@@ -1,0 +1,45 @@
+name: Construir APK de Android
+
+on:
+  workflow_dispatch: # Permite ejecutar la compilación manualmente con un clic
+  push:
+    branches:
+      - main # También compila automáticamente si subes cambios a main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar el código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Generar código nativo de Android (Expo Prebuild)
+        run: npx expo prebuild --platform android --clean
+
+      - name: Compilar el APK
+        run: |
+          cd android
+          ./gradlew assembleRelease
+
+      - name: Subir el APK final para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventarios-app
+          path: android/app/build/outputs/apk/release/app-release.apk
