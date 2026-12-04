@@ -1,22 +1,30 @@
 /*
- * Planilla 10 — Canal de riego trapezoidal (flujo uniforme, Manning).
+ * Planilla 10 — Canal de riego (flujo uniforme, Manning).
  * Motor de cálculo puro (sin React) para poder probarlo con node --test.
  * Unidades SI: m, s, m3/s.
  */
 const G = 9.81;
 
-const REVESTIMIENTOS = {
-  concreto: { nombre: 'Concreto', n: 0.014, vMax: 3.0, vMin: 0.6 },
-  mamposteria: { nombre: 'Mampostería de piedra', n: 0.025, vMax: 2.0, vMin: 0.6 },
-  tierra: { nombre: 'Tierra (sin revestir)', n: 0.025, vMax: 0.7, vMin: 0.4 },
+const { propiedades, bMaxEficiencia, bMinInfiltracion } = require('./secciones');
+const { REVESTIMIENTOS, SUELOS, SECCIONES, compatible } = require('./revestimientos');
+
+const geom = (b, y, z) => propiedades('trapezoidal', { b, z }, y);
+
+// SELECCIONADO: llenado máximo usual en conductos circulares abiertos.
+const LLENADO_DISENO = 0.75;
+const LLENADO_CAPACIDAD = 0.938;
+// SELECCIONADO: longitud de anclaje de geomembrana por cada lado, en metros.
+const ANCLAJE_GEOMEMBRANA = 0.50;
+
+const CRITERIOS = {
+  eficiente: 'Máxima eficiencia hidráulica',
+  infiltracion: 'Mínima infiltración',
+  fijo: 'Dimensiones fijadas por el usuario',
 };
 
-const geom = (b, y, z) => {
-  const A = y * (b + z * y);
-  const P = b + 2 * y * Math.sqrt(1 + z * z);
-  const T = b + 2 * z * y;
-  return { A, P, T, R: A / P, D: A / T };
-};
+const FACTORES_PENDIENTE = { 'm/m': 1, '%': 100, '‰': 1000 };
+const pendienteAmm = (valor, unidad) => valor / FACTORES_PENDIENTE[unidad];
+const pendienteDesdeMm = (S, unidad) => S * FACTORES_PENDIENTE[unidad];
 
 // Biseca f en [lo, hi] (f creciente o decreciente, con cambio de signo).
 function biseccion(f, lo, hi, tol = 1e-7, it = 200) {
@@ -30,25 +38,49 @@ function biseccion(f, lo, hi, tol = 1e-7, it = 200) {
   return (lo + hi) / 2;
 }
 
-// Ancho de fondo de máxima eficiencia hidráulica para un tirante y talud dados.
-const bMaxEficiencia = (y, z) => 2 * y * (Math.sqrt(1 + z * z) - z);
+function anchoDiseno(modo, y, z) {
+  return modo === 'infiltracion' ? bMinInfiltracion(y, z) : bMaxEficiencia(y, z);
+}
 
-function tiranteNormal({ Q, S, n, z, b, modo }) {
+function factorManning(tipo, dims, y) {
+  const { A, R } = propiedades(tipo, dims, y);
+  return A * Math.pow(R, 2 / 3);
+}
+
+function tiranteNormal({ Q, S, n, z, b, modo, seccion = 'trapezoidal', diametro }) {
   const objetivo = (Q * n) / Math.sqrt(S);
+  if (seccion === 'circular') {
+    return bisecarCircular(diametro, (y) => factorManning(seccion, { D: diametro }, y) / objetivo - 1);
+  }
+
+  const dimensionar = (seccion === 'trapezoidal' || seccion === 'rectangular')
+    && (modo === 'eficiente' || modo === 'infiltracion');
+  const talud = seccion === 'rectangular' ? 0 : z;
   const f = (y) => {
-    const bb = modo === 'eficiente' ? bMaxEficiencia(y, z) : b;
-    const { A, R } = geom(bb, y, z);
-    return A * Math.pow(R, 2 / 3) - objetivo;
+    const ancho = dimensionar ? anchoDiseno(modo, y, talud) : b;
+    return factorManning(seccion, { b: ancho, z: talud }, y) - objetivo;
   };
   return biseccion(f, 1e-4, 50);
 }
 
-function tiranteCritico({ Q, z, b }) {
+function bisecarCircular(diametro, f) {
+  const lo = 1e-4;
+  const hi = LLENADO_CAPACIDAD * diametro;
+  if (hi < lo) return null;
+  const flo = f(lo);
+  const fhi = f(hi);
+  if (flo === 0) return lo;
+  if (fhi === 0) return hi;
+  if (!Number.isFinite(flo) || !Number.isFinite(fhi) || Math.sign(flo) === Math.sign(fhi)) return null;
+  return biseccion(f, lo, hi, 1e-13);
+}
+
+function tiranteCritico({ Q, z, b, seccion = 'trapezoidal', diametro }) {
   const f = (y) => {
-    const { A, T } = geom(b, y, z);
+    const { A, T } = propiedades(seccion, { b, z, D: diametro }, y);
     return (Q * Q * T) / (G * A * A * A) - 1;
   };
-  return biseccion(f, 1e-4, 50);
+  return seccion === 'circular' ? bisecarCircular(diametro, f) : biseccion(f, 1e-4, 50);
 }
 
 /*
@@ -70,55 +102,116 @@ function bordoLibreUSBR(Q, y) {
 const redondearArriba = (x, paso = 0.05) => Math.ceil(x / paso - 1e-9) * paso;
 
 function calcularCanal(entrada) {
+  const seccion = entrada.seccion ?? 'trapezoidal';
+  const revestimiento = Object.hasOwn(REVESTIMIENTOS, entrada.revestimiento)
+    ? entrada.revestimiento : 'concreto';
+  const material = REVESTIMIENTOS[revestimiento];
+  const esTierra = !material.revestido;
+  const modoSolicitado = entrada.modo ?? 'automatico';
+  const modo = modoSolicitado === 'automatico'
+    ? (esTierra ? 'infiltracion' : 'eficiente') : modoSolicitado;
+  const circular = seccion === 'circular';
+  const triangular = seccion === 'triangular';
+  const rectangular = seccion === 'rectangular';
+
+  // Las llamadas de la app anterior conservan sus parámetros sin selector de suelo.
+  const legado = entrada.seccion == null && (modoSolicitado === 'fijo' || modoSolicitado === 'eficiente');
+  const suelo = esTierra ? (entrada.suelo ?? 'franco_firme') : null;
+  const datosSuelo = Object.hasOwn(SUELOS, suelo) ? SUELOS[suelo] : null;
+  const rev = datosSuelo && !(legado && entrada.suelo == null)
+    ? { ...material, n: datosSuelo.n, vMax: datosSuelo.vMax } : material;
+  const nUsuario = Number(entrada.n);
+  const n = nUsuario > 0 ? nUsuario : rev.n;
+  const espesorDefecto = legado && revestimiento === 'mamposteria' ? 0.075 : rev.espesor;
+
   const e = {
     Q: Number(entrada.Q),
     S: Number(entrada.S),
-    z: Number(entrada.z),
-    b: Number(entrada.b),
-    modo: entrada.modo === 'eficiente' ? 'eficiente' : 'fijo',
-    revestimiento: entrada.revestimiento || 'concreto',
-    espesor: entrada.revestimiento === 'tierra' ? 0 : Number(entrada.espesor ?? 0.075),
+    z: rectangular || circular ? 0 : Number(entrada.z ?? (triangular && modo === 'eficiente' ? 1 : NaN)),
+    b: circular || triangular ? 0 : Number(entrada.b),
+    seccion, modo, revestimiento, suelo,
+    diametro: circular && modo === 'fijo' ? Number(entrada.diametro) : null,
+    espesor: esTierra ? 0 : Number(entrada.espesor ?? espesorDefecto),
     longitud: Number(entrada.longitud ?? 100),
     criterioBL: entrada.criterioBL === 'practico' ? 'practico' : 'usbr',
   };
-  const rev = REVESTIMIENTOS[e.revestimiento] || REVESTIMIENTOS.concreto;
-  const n = Number(entrada.n) > 0 ? Number(entrada.n) : rev.n;
 
   const errores = [];
-  if (!(e.Q > 0)) errores.push('El caudal Q debe ser mayor que cero.');
+  if (!(e.Q > 0) || !Number.isFinite(e.Q)) errores.push('El caudal Q debe ser mayor que cero y finito.');
   if (!(e.S > 0 && e.S < 0.2)) errores.push('La pendiente S debe estar entre 0 y 0.2 m/m.');
+  if (!SECCIONES.includes(seccion)) {
+    errores.push(`Sección desconocida. Secciones posibles: ${SECCIONES.join(', ')}.`);
+  } else if (!compatible(seccion, revestimiento)) {
+    errores.push(`La sección ${seccion} es incompatible con ${rev.nombre}. Secciones posibles: ${rev.secciones.join(', ')}.`);
+  }
+  if (esTierra && !datosSuelo) errores.push(`Suelo desconocido. Suelos posibles: ${Object.keys(SUELOS).join(', ')}.`);
+  if (!Object.hasOwn(CRITERIOS, modo)) errores.push('Modo desconocido. Usa automático, eficiente, infiltración o fijo.');
+  if (modo === 'infiltracion' && (rectangular || circular)) {
+    errores.push('La mínima infiltración se aplica a secciones trapezoidales o triangulares.');
+  }
   if (!(e.z >= 0 && e.z <= 4)) errores.push('El talud z debe estar entre 0 y 4.');
-  if (e.modo === 'fijo' && !(e.b > 0)) errores.push('El ancho de fondo b debe ser mayor que cero.');
+  else if (triangular && e.z === 0) errores.push('La sección triangular requiere un talud z mayor que cero.');
+  if (modo === 'fijo' && !triangular && !circular && !(e.b > 0 && Number.isFinite(e.b))) {
+    errores.push('El ancho de fondo b debe ser mayor que cero y finito.');
+  }
+  if (circular && modo === 'fijo' && !(e.diametro > 0 && Number.isFinite(e.diametro))) {
+    errores.push('El diámetro debe ser mayor que cero y finito.');
+  }
   if (errores.length) return { ok: false, errores };
 
-  let y = tiranteNormal({ ...e, n });
-  const b = e.modo === 'eficiente' ? redondearArriba(bMaxEficiencia(y, e.z), 0.05) : e.b;
-  if (e.modo === 'eficiente') y = tiranteNormal({ ...e, n, b, modo: 'fijo' });
+  let b = e.b;
+  let diametro = e.diametro;
+  if (circular && modo === 'eficiente') {
+    // A·R^(2/3) escala con D^(8/3) a una fracción de llenado constante.
+    const factorUnitario = factorManning(seccion, { D: 1 }, LLENADO_DISENO);
+    const objetivo = (e.Q * n) / Math.sqrt(e.S);
+    diametro = redondearArriba(Math.pow(objetivo / factorUnitario, 3 / 8));
+  }
 
-  const g = geom(b, y, e.z);
+  let y = tiranteNormal({ ...e, n, diametro });
+  if (y === null) {
+    return { ok: false, errores: ['El diámetro no admite el caudal solicitado en el intervalo de tirante normal hasta y/D = 0.938.'] };
+  }
+  if (!triangular && !circular && modo !== 'fijo') {
+    b = redondearArriba(anchoDiseno(modo, y, e.z));
+    y = tiranteNormal({ ...e, n, b, modo: 'fijo' });
+  }
+
+  const dims = { b, z: e.z, D: diametro };
+  const g = propiedades(seccion, dims, y);
   const V = e.Q / g.A;
   const Fr = V / Math.sqrt(G * g.D);
-  const yc = tiranteCritico({ Q: e.Q, z: e.z, b });
+  const yc = tiranteCritico({ ...e, b, diametro });
   const E = y + (V * V) / (2 * G);
   const { BL: blUsbr, C } = bordoLibreUSBR(e.Q, y);
   // Criterio práctico (y/3, mínimo 0.15 m): habitual en canales revestidos pequeños; verificar
   // contra la norma o términos de referencia del contratante.
   const blPractico = Math.max(0.15, y / 3);
   const BL = e.criterioBL === 'practico' ? blPractico : blUsbr;
-  const H = redondearArriba(y + BL, 0.05);
+  const H = circular ? diametro : redondearArriba(y + BL, 0.05);
   const BLadoptado = H - y;
-  const Tcorona = b + 2 * e.z * H;
-  const talud = Math.sqrt(1 + e.z * e.z);
+  const { P: perimetro, T: Tcorona } = propiedades(seccion, dims, H);
 
-  // Cómputos por metro lineal (aprox.: revestimiento de espesor e en fondo y taludes).
-  const concretoPorM = e.espesor * (b + 2 * H * talud);
-  const bExc = b + 2 * e.espesor;
-  const Hexc = H + e.espesor;
-  const excavacionPorM = Hexc * (bExc + e.z * Hexc);
+  // Cómputo aproximado de volumen de revestimiento por metro lineal.
+  const unidadRevestimiento = rev.unidad;
+  let cantidadRevestimientoPorM = 0;
+  if (unidadRevestimiento === 'm³') cantidadRevestimientoPorM = e.espesor * perimetro;
+  if (unidadRevestimiento === 'm²') cantidadRevestimientoPorM = perimetro + 2 * ANCLAJE_GEOMEMBRANA;
+  const concretoPorM = revestimiento === 'concreto' ? cantidadRevestimientoPorM : 0;
 
+  // La geomembrana es una lámina y su espesor no incrementa la excavación.
+  const espesorExc = unidadRevestimiento === 'm²' ? 0 : e.espesor;
+  const Hexc = H + espesorExc;
+  const bExc = b + 2 * espesorExc;
+  // Excavación aproximada: sección triangular ampliada en altura o zanja envolvente circular.
+  let excavacionPorM = Hexc * (bExc + e.z * Hexc);
+  if (triangular) excavacionPorM = e.z * Hexc ** 2;
+  if (circular) excavacionPorM = (diametro + 2 * espesorExc) * Hexc;
+
+  const decimalesVMax = esTierra && rev !== material ? 2 : 1;
   const verificaciones = [
     {
-      id: 'vmax', texto: `Velocidad ≤ ${rev.vMax.toFixed(1)} m/s (${rev.nombre.toLowerCase()})`,
+      id: 'vmax', texto: `Velocidad ≤ ${rev.vMax.toFixed(decimalesVMax)} m/s (${rev.nombre.toLowerCase()})`,
       ok: V <= rev.vMax, valor: V,
     },
     {
@@ -128,14 +221,30 @@ function calcularCanal(entrada) {
     { id: 'fr', texto: 'Froude < 0.8 (flujo subcrítico estable)', ok: Fr < 0.8, valor: Fr },
   ];
 
+  if (datosSuelo && e.z < datosSuelo.zMin) {
+    verificaciones.push({
+      id: 'talud', ok: false, valor: e.z,
+      texto: `Talud z ≥ ${datosSuelo.zMin} para ${datosSuelo.nombre} (recomendado)`,
+    });
+  }
+  if (circular) {
+    const llenado = y / diametro;
+    verificaciones.push({
+      id: 'llenado', texto: 'Llenado y/D ≤ 0.75', ok: llenado <= LLENADO_DISENO + 1e-9, valor: llenado,
+    });
+  }
+
+  const cantidadRevestimiento = cantidadRevestimientoPorM * e.longitud;
   return {
     ok: true,
-    entrada: { ...e, n, b },
+    entrada: { ...e, n, b, diametro },
+    seccion, criterio: CRITERIOS[modo], suelo, diametro,
     revestimiento: rev,
     y, b, H, BL: BLadoptado, BLusbr: blUsbr, BLpractico: blPractico, C_usbr: C,
-    A: g.A, P: g.P, R: g.R, T: g.T, Tcorona, D: g.D,
+    A: g.A, P: g.P, R: g.R, T: g.T, Tcorona, D: g.D, Dh: g.D,
     V, Fr, yc, E,
     regimen: Fr < 1 ? 'Subcrítico' : Fr > 1 ? 'Supercrítico' : 'Crítico',
+    cantidadRevestimiento, cantidadRevestimientoPorM, unidadRevestimiento,
     concretoPorM, excavacionPorM,
     concretoTotal: concretoPorM * e.longitud,
     excavacionTotal: excavacionPorM * e.longitud,
@@ -146,5 +255,5 @@ function calcularCanal(entrada) {
 
 module.exports = {
   calcularCanal, geom, tiranteNormal, tiranteCritico, bordoLibreUSBR,
-  bMaxEficiencia, REVESTIMIENTOS, G,
+  bMaxEficiencia, REVESTIMIENTOS, G, pendienteAmm, pendienteDesdeMm,
 };

@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularCanal, geom, tiranteNormal, tiranteCritico, bMaxEficiencia } = require('../src/calc/canal');
+const { calcularCanal, geom, tiranteNormal, tiranteCritico, bMaxEficiencia, pendienteAmm, pendienteDesdeMm } = require('../src/calc/canal');
+const { propiedades } = require('../src/calc/secciones');
+const casos = require('./casosDxf');
 
 test('tirante normal satisface Manning (Q recalculado = Q dado)', () => {
   const d = { Q: 1.5, S: 0.0008, n: 0.014, z: 1, b: 1.0, modo: 'fijo' };
@@ -58,7 +60,7 @@ test('criterio práctico de bordo libre da BL menor o igual que USBR en canal pe
 });
 
 test('canal en tierra ignora el espesor y calcula la excavación sin sobreancho', () => {
-  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, revestimiento: 'tierra', espesor: 0.075 });
+  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, modo: 'fijo', revestimiento: 'tierra', espesor: 0.075 });
   assert.equal(r.ok, true);
   assert.equal(r.entrada.espesor, 0);
   assert.equal(r.concretoPorM, 0);
@@ -68,10 +70,119 @@ test('canal en tierra ignora el espesor y calcula la excavación sin sobreancho'
 });
 
 test('canal de concreto conserva los cómputos del caso de referencia', () => {
-  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, revestimiento: 'concreto' });
+  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, modo: 'fijo', revestimiento: 'concreto' });
   assert.equal(r.entrada.espesor, 0.075);
   assert.ok(Math.abs(r.concretoPorM - 0.25713203435596427) < 1e-9);
   assert.ok(Math.abs(r.concretoTotal - 25.713203435596427) < 1e-9);
   assert.ok(Math.abs(r.excavacionPorM - 1.961875) < 1e-9);
   assert.ok(Math.abs(r.excavacionTotal - 196.1875) < 1e-9);
 });
+
+const diseno = { Q: 0.5, S: 0.001, z: 1, seccion: 'trapezoidal' };
+
+test('modo automático elige el criterio según el revestimiento', () => {
+  const concreto = calcularCanal(diseno);
+  const tierra = calcularCanal({ ...diseno, revestimiento: 'tierra' });
+  assert.equal(concreto.entrada.modo, 'eficiente');
+  assert.equal(concreto.criterio, 'Máxima eficiencia hidráulica');
+  assert.equal(tierra.entrada.modo, 'infiltracion');
+  assert.equal(tierra.criterio, 'Mínima infiltración');
+  assert.ok(tierra.b > concreto.b);
+
+  const eficiente = calcularCanal({ ...diseno, revestimiento: 'tierra', modo: 'eficiente' });
+  assert.ok(tierra.b > eficiente.b);
+  assert.equal(tierra.suelo, 'franco_firme');
+  assert.equal(tierra.entrada.n, 0.020);
+});
+
+for (const seccion of ['trapezoidal', 'rectangular', 'triangular', 'circular']) {
+  test(`Manning y tirante crítico cierran para la sección ${seccion}`, () => {
+    const r = calcularCanal({ Q: diseno.Q, S: diseno.S, seccion, z: seccion === 'trapezoidal' ? 1 : undefined });
+    assert.equal(r.ok, true);
+    const Q = r.A * r.R ** (2 / 3) * Math.sqrt(diseno.S) / r.entrada.n;
+    assert.ok(Math.abs(Q / diseno.Q - 1) < 1e-4);
+    assert.equal(r.Dh, r.A / r.T);
+
+    const critico = propiedades(seccion,
+      { b: r.b, z: r.entrada.z, D: r.diametro }, r.yc);
+    assert.ok(Math.abs(diseno.Q ** 2 * critico.T / (9.81 * critico.A ** 3) - 1) < 1e-4);
+  });
+}
+
+test('rechaza secciones desconocidas o incompatibles e indica las posibles', () => {
+  for (const [seccion, revestimiento] of [['rectangular', 'tierra'], ['circular', 'geomembrana'], ['otra', 'concreto']]) {
+    const r = calcularCanal({ ...diseno, seccion, revestimiento });
+    assert.equal(r.ok, false);
+    assert.match(r.errores.join(' '), /Secciones posibles: trapezoidal/);
+  }
+});
+
+test('circular fijo rechaza diámetro insuficiente y advierte llenado superior a 0.75', () => {
+  const entrada = { ...diseno, seccion: 'circular', modo: 'fijo' };
+  const insuficiente = calcularCanal({ ...entrada, diametro: 0.25 });
+  assert.equal(insuficiente.ok, false);
+  assert.match(insuficiente.errores.join(' '), /diámetro no admite el caudal/);
+
+  const diametro = 0.9;
+  const { A, R } = propiedades('circular', { D: diametro }, 0.82 * diametro);
+  const Q = A * R ** (2 / 3) * Math.sqrt(entrada.S) / 0.014;
+  const r = calcularCanal({ ...entrada, Q, diametro });
+  assert.equal(r.ok, true);
+  assert.equal(r.b, 0);
+  assert.equal(r.H, r.diametro);
+  assert.equal(r.BL, r.diametro - r.y);
+  assert.equal(r.verificaciones.find((v) => v.id === 'llenado').ok, false);
+  assert.equal(r.cantidadRevestimientoPorM, 0.075 * (Math.PI * r.diametro));
+  assert.equal(r.excavacionPorM, (r.diametro + 2 * 0.075) * (r.diametro + 0.075));
+});
+
+test('geomembrana computa área con anclajes y excavación sin espesor de lámina', () => {
+  const r = calcularCanal({ ...diseno, revestimiento: 'geomembrana' });
+  assert.equal(r.unidadRevestimiento, 'm²');
+  assert.equal(r.entrada.espesor, 0.0015);
+  assert.equal(r.concretoTotal, 0);
+  assert.equal(r.cantidadRevestimientoPorM, r.b + 2 * r.H * Math.sqrt(2) + 1);
+  assert.equal(r.cantidadRevestimiento, r.cantidadRevestimientoPorM * r.entrada.longitud);
+  assert.equal(r.excavacionPorM, r.H * (r.b + r.H));
+});
+
+test('talud de tierra bajo el mínimo recomendado genera una advertencia', () => {
+  const r = calcularCanal({ ...diseno, revestimiento: 'tierra', suelo: 'arena_fina', n: 0.03 });
+  assert.equal(r.ok, true);
+  assert.equal(r.entrada.n, 0.03);
+  assert.equal(r.revestimiento.vMax, 0.46);
+  assert.deepEqual(r.verificaciones.find((v) => v.id === 'talud'), {
+    id: 'talud', ok: false, valor: 1, texto: 'Talud z ≥ 3 para Arena fina coloidal (recomendado)',
+  });
+});
+
+test('conversión de pendiente entre porcentaje, por mil y m/m', () => {
+  assert.equal(pendienteAmm(0.5, '%'), 0.005);
+  assert.equal(pendienteDesdeMm(0.005, '%'), 0.5);
+  assert.equal(pendienteAmm(5, '‰'), 0.005);
+  assert.equal(pendienteDesdeMm(0.005, '‰'), 5);
+  assert.equal(pendienteDesdeMm(pendienteAmm(0.005, 'm/m'), 'm/m'), 0.005);
+});
+
+// Valores capturados del motor anterior con las entradas originales de DXF.
+const referenciaDxf = {
+  A: {
+    y: 0.5374543557133524, b: 0.45, H: 1.05, V: 0.9421312027692166, Fr: 0.5098817858390131,
+    BL: 0.5125456442866476, concretoTotal: 25.64886360737625, excavacionTotal: 194.0625,
+  },
+  B: {
+    y: 1.708225678655412, b: 3, H: 2.75, V: 0.9123465785091565, Fr: 0.2758964669197224,
+    BL: 1.041774321344588, concretoTotal: 0, excavacionTotal: 2337.5,
+  },
+  C: {
+    y: 0.18781998293101787, b: 0.2, H: 0.5, V: 0.6864327957947419, Fr: 0.6161025418273854,
+    BL: 0.31218001706898213, concretoTotal: 12.106601717798213, excavacionTotal: 53.187499999999986,
+  },
+};
+
+for (const [caso, entrada] of Object.entries(casos)) {
+  test(`regresión exacta del caso DXF ${caso}`, () => {
+    const { y, b, H, V, Fr, BL, concretoTotal, excavacionTotal } = calcularCanal(entrada);
+    assert.deepEqual({ y, b, H, V, Fr, BL, concretoTotal, excavacionTotal }, referenciaDxf[caso]);
+  });
+}
