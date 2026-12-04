@@ -16,6 +16,9 @@ const aforos = [
   [calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3, alto: 0.15, h: 0.4 }),
     'ORIFICIO DE PARED DELGADA', '0.300 m'],
   [calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AFORADOR PARSHALL', 'PLANTA ESQUEMÁTICA S/E'],
+  [calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'VERTEDERO DE CIMACIO CREAGER (PERFIL WES)', 'L′'],
+  [calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'VERTEDERO DE CRESTA ANCHA', 'yc'],
+  [calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'VERTEDERO LATERAL', 'Superficie esquemática'],
 ];
 const casos = [
   ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RH-01', resalto.y2.toFixed(3), '5.000 m³/s'],
@@ -92,4 +95,26 @@ test('AF-01 conserva la superficie horizontal hasta la compuerta', () => {
   const [inicio, cara] = puntos.split(' ').map((punto) => punto.split(',').map(Number));
   assert.equal(inicio[1], cara[1]);
   assert.ok(inicio[0] < cara[0]);
+});
+
+for (const [r, campos, coeficiente] of [
+  [aforos[6][0], ['L', 'h', 'He', 'Hd', 'P', 'Kp', 'Ka', 'C', 'Le', 'Q'], 'C'],
+  [aforos[7][0], ['b', 'Lc', 'h', 'H', 'relacionHL', 'Cd', 'Cv', 'Q'], 'Cd'],
+  [aforos[8][0], ['B', 'P', 'Q1', 'y1', 'L', 'E', 'F1', 'Cm', 'y2', 'Q2', 'Q'], 'Cm'],
+]) {
+  test(`AF-01 muestra los valores calculados de ${r.tipo}`, () => {
+    const { html } = planos.laminaAforoHtml(r);
+    for (const campo of campos) assert.ok(html.includes((r[campo] ?? r.entrada[campo]).toFixed(3)), campo);
+    const { valor, estado } = r.coeficientes.find(({ nombre }) => nombre === coeficiente);
+    assert.ok(html.includes(`${valor.toFixed(3)} · ${estado}`));
+  });
+}
+
+test('AF-01 lateral interpola once estaciones con los extremos del motor', () => {
+  const [r] = aforos[8];
+  const { html } = planos.laminaAforoHtml(r);
+  const [, puntos] = html.match(/<polyline points="([^"]+)" id="superficie-lateral"/);
+  const estaciones = puntos.split(' ').map((p) => p.split(',').map(Number));
+  assert.equal(estaciones.length, 11);
+  assert.ok(estaciones.at(-1)[1] < estaciones[0][1]);
 });

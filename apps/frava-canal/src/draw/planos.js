@@ -1,3 +1,4 @@
+const { perfilCimacio, perfilCrestaAncha, perfilLateral } = require('./vista3d');
 const { esc, num } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria } = require('./seccion');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
@@ -23,11 +24,11 @@ function vista(titulo) {
   const nivelAgua = (p) => trazos.push({ capa: AGUA, puntos: [p], nivel: true });
   const texto = (p, valor, { dx = 0, dy = 3, h = 2.4, capa = TEXTO, giro = 0, alineacion = 1 } = {}) =>
     rotulos.push({ p, valor, dx, dy, h, capa, giro, alineacion });
-  const cota = (a, b, valor, { dx = 0, dy = 0, rotuloX = 0, rotuloY = 2 } = {}) => {
+  const cota = (a, b, valor, { dx = 0, dy = 0, rotuloX = 0, rotuloY = 2, giro = 0 } = {}) => {
     // Los desplazamientos de la línea de cota se aplican en papel.
     trazos.push({ capa: COTA, puntos: [a, b], dx, dy, cota: true });
     texto([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], valor,
-      { dx: dx + rotuloX, dy: dy + rotuloY, capa: COTA });
+      { dx: dx + rotuloX, dy: dy + rotuloY, capa: COTA, giro });
   };
   return { titulo, trazos, rotulos, linea, agua, nivelAgua, texto, cota };
 }
@@ -286,6 +287,9 @@ const TITULOS_AFORO = {
   compuerta: 'COMPUERTA DE FONDO',
   orificio: 'ORIFICIO DE PARED DELGADA',
   parshall: 'AFORADOR PARSHALL',
+  creager: 'VERTEDERO DE CIMACIO CREAGER (PERFIL WES)',
+  crestaAncha: 'VERTEDERO DE CRESTA ANCHA',
+  lateral: 'VERTEDERO LATERAL',
 };
 
 function vertedero(r) {
@@ -370,6 +374,125 @@ function parshall(r) {
   return [planta];
 }
 
+function cotaVertical(v, x, base, altura, nombre, dx, rotuloY = 0) {
+  v.cota([x, base], [x, base + altura], `${nombre} = ${metros(altura)}`,
+    { dx, rotuloX: -2, rotuloY, giro: 90 });
+}
+
+function cimacio(r) {
+  const { L, N } = r.entrada;
+  const { h, He, Hd, Le } = r;
+  const { P, cresta, pie, talud } = perfilCimacio(r);
+  const antes = -Math.max(P, Hd, h);
+  const despues = pie[0] + Math.max(P, Hd);
+  const corte = vista('CORTE LONGITUDINAL');
+  corte.linea(FONDO, [[antes, 0], [0, 0], pie, [despues, pie[1]]]);
+  corte.linea(OBRA, [[0, 0], ...cresta]);
+  if (talud) {
+    corte.linea(OBRA, [cresta.at(-1), pie], [3, 1.5]);
+    corte.texto([pie[0], pie[1]], 'Talud 0.7H:1V esquemático', { dy: -8 });
+  }
+  corte.linea(AGUA, [[antes, P + h], [antes / 2, P + h], [0, P]]);
+  corte.linea(TEXTO, [[antes, P + He], [0, P + He]], [5, 2]);
+  corte.texto([antes / 2, P + He], `Energía He = ${metros(He)}`);
+  cotaVertical(corte, antes, P, h, 'h', -7);
+  cotaVertical(corte, antes, P, Hd, 'Hd', -16);
+  cotaVertical(corte, pie[0], 0, P, 'P', 9);
+
+  const elevacion = vista('ELEVACIÓN AGUAS ABAJO');
+  elevacion.linea(OBRA, [[0, 0], [0, P], [L, P], [L, 0], [0, 0]]);
+  const semipila = Math.min(L / (N + 1) * 0.12, Hd * 0.1);
+  for (let i = 1; i <= N; i++) {
+    const x = L * i / (N + 1);
+    elevacion.linea(OBRA, [[x - semipila, 0], [x - semipila, P + h],
+      [x + semipila, P + h], [x + semipila, 0]]);
+  }
+  const inicio = (L - Le) / 2;
+  elevacion.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -11 });
+  const nivelCota = N ? P + h : P;
+  elevacion.cota([inicio, nivelCota], [inicio + Le, nivelCota], `L′ = ${metros(Le)}`, { dy: 6 });
+
+  const fuente = r.coeficientes.find(({ nombre }) => nombre.startsWith('Perfil WES')).fuente;
+  return {
+    vistas: [corte, elevacion],
+    filas: [['Longitud L', metros(L)], ['Carga h', metros(h)], ['Energía He', metros(He)],
+      ['Carga de diseño Hd', metros(Hd)], ['Altura P', metros(r.entrada.P)], ['Pilas N', String(N)],
+      ['Longitud efectiva Le', metros(Le)]],
+    notas: ['Perfil WES: x^1.85 = 2·Hd^0.85·y.', fuente,
+      ...(r.entrada.P === undefined ? ['P no indicado: altura esquemática'] : []),
+      ...(N ? ['Dimensiones y ubicación de pilas esquemáticas.'] : [])],
+  };
+}
+
+function crestaAncha(r) {
+  const { b, Lc, h2 } = r.entrada;
+  const { P, nariz, radio, yc, antes, despues, agua } = perfilCrestaAncha(r);
+  const corte = vista('CORTE LONGITUDINAL');
+  corte.linea(FONDO, [[antes, 0], [despues, 0]]);
+  corte.linea(OBRA, [[0, 0], ...nariz, [Lc, P], [Lc, 0]]);
+  corte.linea(AGUA, agua);
+  if (h2 !== undefined) corte.linea(AGUA, [[Lc, P + h2], [despues, P + h2]]);
+  cotaVertical(corte, antes, P, r.h, 'h', -7);
+  cotaVertical(corte, 0, 0, P, 'P', -7);
+  cotaVertical(corte, Lc, P, yc, 'yc', 7);
+  corte.cota([0, 0], [Lc, 0], `Lc = ${metros(Lc)}`, { dy: -11 });
+  corte.texto([0, 0], `Radio ${metros(radio)} esquemático`, { dy: -19 });
+
+  const elevacion = vista('ELEVACIÓN AGUAS ABAJO');
+  elevacion.linea(OBRA, [[0, 0], [0, P], [b, P], [b, 0], [0, 0]]);
+  elevacion.cota([0, 0], [b, 0], `b = ${metros(b)}`, { dy: -11 });
+  return {
+    vistas: [corte, elevacion],
+    filas: [['Ancho b', metros(b)], ['Longitud Lc', metros(Lc)], ['Carga h', metros(r.h)],
+      ['Energía H', metros(r.H)], ['H/Lc', num(r.relacionHL)], ['Cv', num(r.Cv)]],
+    notas: r.entrada.P === undefined ? ['P no indicado: altura esquemática'] : [],
+  };
+}
+
+function flecha(v, inicio, fin, etiqueta, rotulo, dyRotulo = 3) {
+  const [x, y] = fin;
+  const dx = (x - inicio[0]) * 0.25, dy = (y - inicio[1]) * 0.25;
+  v.linea(AGUA, [inicio, fin]);
+  v.linea(AGUA, [[x - dx + dy / 2, y - dy - dx / 2], fin, [x - dx - dy / 2, y - dy + dx / 2]]);
+  v.texto(rotulo, etiqueta, { dy: dyRotulo });
+}
+
+function lateral(r) {
+  const { B, P } = r.entrada;
+  const { L, E, y1, y2 } = r;
+  const planta = vista('PLANTA DEL CANAL');
+  planta.linea(OBRA, [[-B, B], [L + B, B]]);
+  planta.linea(OBRA, [[-B, 0], [0, 0]]);
+  planta.linea(OBRA, [[L, 0], [L + B, 0]]);
+  planta.linea(FONDO, [[-B, B / 2], [L + B, B / 2]], [3, 2]);
+  cotaVertical(planta, -B, 0, B, 'B', -7);
+  flecha(planta, [-0.85 * B, B / 2], [-0.15 * B, B / 2], 'Q₁', [-B / 2, B / 2]);
+  flecha(planta, [L + 0.15 * B, B / 2], [L + 0.85 * B, B / 2], 'Q₂', [L + B / 2, B / 2]);
+  flecha(planta, [L / 2, B / 3], [L / 2, -B / 2], 'Q vertido', [L / 2, -B / 2], -5);
+
+  const corte = vista('PERFIL DEL VERTEDERO');
+  corte.linea(FONDO, [[0, 0], [L, 0]]);
+  corte.linea(OBRA, [[0, P], [L, P]]);
+  corte.linea(AGUA, perfilLateral(r), undefined, 'superficie-lateral');
+  corte.linea(TEXTO, [[0, E], [L, E]], [5, 2]);
+  corte.texto([L / 2, E], `E = ${metros(E)}`);
+  cotaVertical(corte, 0, 0, y1, 'y₁', -7);
+  cotaVertical(corte, L, 0, y2, 'y₂', 12);
+  cotaVertical(corte, L, 0, P, 'P', 5);
+  corte.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -10 });
+  corte.texto([L / 2, 0], 'Superficie esquemática', { dy: -17 });
+  return {
+    vistas: [planta, corte],
+    filas: [['Ancho B', metros(B)], ['Altura P', metros(P)], ['Caudal Q₁', caudal(r.Q1)],
+      ['Tirante y₁', metros(y1)], ['Longitud L', metros(L)], ['Energía E', metros(E)],
+      ['Froude F₁', num(r.F1)], ['Tirante y₂', metros(y2)], ['Caudal Q₂', caudal(r.Q2)]],
+    notas: ['Perfil lateral esquemático entre los tirantes de la solución de De Marchi.'],
+  };
+}
+
+const VISTAS_AFORO = { francis: vertedero, thomson: vertedero, compuerta, orificio, parshall };
+const LAMINAS_VERTEDEROS = { creager: cimacio, crestaAncha, lateral };
+
 const CAMPOS_AFORO = {
   L: 'Longitud de cresta L', N: 'Contracciones N', h: 'Carga h', W: 'Garganta W',
   Ha: 'Carga Ha', Hb: 'Carga Hb', b: 'Ancho b', a: 'Abertura a', y1: 'Tirante y₁',
@@ -381,17 +504,19 @@ function caudales(r) {
   const { tipo, entrada, variableResuelta } = r;
   const titulo = TITULOS_AFORO[tipo];
   const sinEscala = tipo === 'parshall';
-  const vistas = { francis: vertedero, thomson: vertedero, compuerta, orificio, parshall }[tipo](r);
-  const datos = Object.entries(entrada).filter(([k]) => Object.hasOwn(CAMPOS_AFORO, k))
+  const especial = LAMINAS_VERTEDEROS[tipo]?.(r);
+  const vistas = especial?.vistas ?? VISTAS_AFORO[tipo](r);
+  const datos = especial?.filas ?? Object.entries(entrada).filter(([k]) => Object.hasOwn(CAMPOS_AFORO, k))
     .map(([k, v]) => [CAMPOS_AFORO[k], k === 'N' ? String(v) : k === 'forma' ? v : metros(v)]);
   return {
     titulo, lamina: 'AF-01', vistas, sinEscala,
     filas: [['Estructura', titulo.replace('VERTEDERO ', '').replace('AFORADOR ', '').toLowerCase()],
-      ...datos, ['Caudal Q', caudal(r.Q)],
+      ...datos, [tipo === 'lateral' ? 'Q vertido' : 'Caudal Q', caudal(r.Q)],
       ['Variable resuelta', variableResuelta ? `${variableResuelta} = ${metros(r[variableResuelta])}` : 'Q'],
       ...r.coeficientes.map(({ nombre, valor, estado }) =>
         [nombre === 'Factor de contracción lateral' ? 'Factor de contracción' : nombre, `${num(valor)} · ${estado}`])],
     notas: [
+      ...(especial?.notas ?? []),
       ...(sinEscala ? ['Dimensiones completas según USBR, Water Measurement Manual; no se dibujan a escala en esta versión']
         : ['Las extensiones de placa, muro y superficie libre sin cota son esquemáticas.']),
       ...r.avisos,
@@ -404,6 +529,11 @@ function laminaRemansoHtml(r, meta = {}) { return laminaA3Html(datosLamina(reman
 function laminaAforoHtml(r, meta = {}) { return laminaA3Html(datosLamina(caudales(r), meta)); }
 function dxfResalto(r, meta = {}) { return dxfLaminaComun(datosLamina(resalto(r), meta)).dxf; }
 function dxfRemanso(r, meta = {}) { return dxfLaminaComun(datosLamina(remanso(r), meta)).dxf; }
-function dxfAforo(r, meta = {}) { return dxfLaminaComun(datosLamina(caudales(r), meta)).dxf; }
+function dxfAforo(r, meta = {}) {
+  const datos = datosLamina(caudales(r), meta);
+  // En texto DXF, un espacio después de ^ codifica un caret literal.
+  const notas = datos.notas.map((nota) => nota.replaceAll('^', '^ '));
+  return dxfLaminaComun({ ...datos, notas }).dxf;
+}
 
 module.exports = { laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo };
