@@ -30,7 +30,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 018 | [Pantallas: vista 3D en la previsualización y planos PDF/DXF en todos los módulos](018-pantallas-3d-y-planos.md) | codex | `App.js`, `src/ui/documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
 | 019 | [Quitar el sello PRELIMINAR de las memorias](019-quitar-sello-preliminar.md) | codex | `src/draw/controlDocumento.js`, `test/controlDocumento.test.js` | ACEPTADA · integrada (1 ronda) |
 | 020 | [Pulir vistas 3D: tubo circular, remanso legible, flecha de flujo](020-pulir-vistas-3d.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
-| 021 | [Pulir planos RH-01, RM-01 y AF-01](021-pulir-planos.md) | codex | `src/draw/planos.js`, `test/planos.test.js`, `tools/validar_dxf.py` | EN CURSO (ciclo) |
+| 021 | [Pulir planos RH-01, RM-01 y AF-01](021-pulir-planos.md) | codex | `src/draw/planos.js`, `test/planos.test.js`, `tools/validar_dxf.py` | ACEPTADA · integrada (2 rondas) |
 
 ## Ciclo automático
 
