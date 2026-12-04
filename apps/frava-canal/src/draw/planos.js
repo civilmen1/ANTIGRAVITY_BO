@@ -246,17 +246,22 @@ function remanso(r) {
     .sort((a, b) => b.x - a.x);
   const cajas = limites(perfil.trazos);
   const { escalaH, escalaV } = escalasDibujo(cajas.w, cajas.h, 1, true);
+  const alturaRotulo = 2.2;
+  const separacionColumnas = 2 * alturaRotulo;
+  const margenEstacion = 1.5 * alturaRotulo;
+  const separacionEstaciones = separacionColumnas + 2 * margenEstacion;
   let anterior = Infinity;
   for (const f of estaciones) {
-    // Dos columnas de texto por estación, con espacio para las progresivas cercanas.
-    if ((anterior - f.x) * 1000 / escalaH < 6) continue;
+    // Ambas columnas quedan a la izquierda de la línea de estación.
+    if ((anterior - f.x) * 1000 / escalaH < separacionEstaciones) continue;
     anterior = f.x;
     const distancia = Math.round(maxX - f.x);
     const progresiva = `${Math.floor(distancia / 1000)}+${String(distancia % 1000).padStart(3, '0')}`;
     const p = [f.x, fondo(f.x)];
     perfil.linea(COTA, [p, nivel(f)]);
-    perfil.texto(p, progresiva, { dx: -1.5, dy: -2, h: 2.2, giro: -90, alineacion: 0 });
-    perfil.texto(p, `y = ${num(f.y, 2)} m`, { dx: 1.5, dy: -2, h: 2.2, giro: -90, alineacion: 0 });
+    const estilo = { dy: -2, h: alturaRotulo, giro: -90, alineacion: 0 };
+    perfil.texto(p, progresiva, { ...estilo, dx: -margenEstacion - separacionColumnas });
+    perfil.texto(p, `y = ${num(f.y, 2)} m`, { ...estilo, dx: -margenEstacion });
   }
   perfil.texto([minX + cajas.w / 2, cajas.ymin], 'Progresivas desde la sección de control (aguas abajo)',
     { dy: -Math.min(25, 70 - cajas.h * 500 / escalaV) });

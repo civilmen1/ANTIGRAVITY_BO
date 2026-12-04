@@ -65,6 +65,20 @@ test('RM-01 rotula las estaciones desde aguas abajo', () => {
   }
 });
 
+test('RM-01 separa las columnas de progresiva y tirante en papel', () => {
+  const { html } = planos.laminaRemansoHtml(remanso);
+  const rotulos = [...html.matchAll(/<text x="([^"]+)" y="[^"]+" text-anchor="start" font-size="([^"]+)" transform="rotate\(90 [^"]+\)">([^<]+)<\/text>/g)];
+  assert.ok(rotulos.length >= 4);
+  assert.equal(rotulos.length % 2, 0);
+  for (let i = 0; i < rotulos.length; i += 2) {
+    const [, xProgresiva, hProgresiva, progresiva] = rotulos[i];
+    const [, xTirante, hTirante, tirante] = rotulos[i + 1];
+    assert.match(progresiva, /^\d+\+\d{3}$/);
+    assert.match(tirante, /^y = \d+\.\d{2} m$/);
+    assert.ok(Math.abs(xTirante - xProgresiva) >= 1.3 * Math.max(hProgresiva, hTirante), progresiva);
+  }
+});
+
 test('RH-01 acota y₂ y rellena el agua en el corte', () => {
   const { html } = planos.laminaResaltoHtml(resalto);
   assert.match(html, /CORTE EN y₂<\/text>(?:<text[^>]*>[^<]*<\/text>)*<text[^>]*>y₂ = [\d.]+ m<\/text>/);
