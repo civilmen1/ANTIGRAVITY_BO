@@ -21,7 +21,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 009 | [Resalto hidráulico en las 5 secciones](009-resalto-hidraulico.md) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, `test/resalto.test.js` | ACEPTADA · integrada (1 ronda) |
 | 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | ACEPTADA · integrada (3 rondas) |
 | 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
-| 012 | [Pantallas y navegación: Canal · Resalto · Remanso · Caudales](012-pantallas-y-navegacion.md) | codex | `App.js`, `src/ui/herramientas.js`, `documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | EN CURSO (ciclo) |
+| 012 | [Pantallas y navegación: Canal · Resalto · Remanso · Caudales](012-pantallas-y-navegacion.md) | codex | `App.js`, `src/ui/herramientas.js`, `documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
 | 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
 | 014 | [Validación contra los 8 problemas del manual de HCanales](014-validacion-contra-hcanales.md) | codex | `test/hcanales.test.js` | ACEPTADA · integrada (1 ronda) |
 
