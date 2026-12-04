@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
-const { dxfSeccion, escalaNormalizada, laminaHtml, svgSeccion } = require('../src/draw/seccion');
+const { dxfSeccion, escalaNormalizada, geometria, laminaHtml, svgSeccion } = require('../src/draw/seccion');
 const { meta: { centinelas } } = require('../src/draw/plantillaLamina');
 const { memoriaHtml } = require('../src/draw/memoria');
-const casos = require('./casosDxf');
+const { todos: casos } = require('./casosDxf');
 
 for (const [caso, entrada] of Object.entries(casos)) {
   test(`lámina DXF R2010 CR-01 · caso ${caso}`, () => {
@@ -22,20 +22,25 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.match(dxf, /\nEquipo CAD\n/);
 
     const { html } = laminaHtml(r, meta);
+    const contenido = `SECCIÓN TÍPICA DE CANAL ${r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
     for (const lamina of [dxf, html]) {
+      assert.ok(lamina.includes(contenido));
+      if (['A', 'C', 'F'].includes(caso)) assert.match(lamina, /DETALLE DE JUNTA/);
+      else assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom/);
+      if (['E', 'F'].includes(caso)) assert.doesNotMatch(lamina, /\bb =/);
+      if (caso === 'F') assert.match(lamina, /Ø D/);
       if (entrada.revestimiento === 'tierra') {
         assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom|revestimiento e/);
         assert.ok(lamina.includes('2. Canal en tierra sin revestimiento: perfilar y compactar taludes y fondo.'));
         assert.ok(lamina.includes('3. Sin juntas de contracción.'));
-      } else {
-        assert.match(lamina, /DETALLE DE JUNTA/);
+
       }
     }
     if (entrada.revestimiento === 'tierra') {
       const memoria = memoriaHtml(r, meta);
       assert.match(memoria, /sin revestimiento/);
       assert.doesNotMatch(memoria, /Revestimiento por metro lineal|Revestimiento en .* m/);
-      assert.doesNotMatch(svgSeccion(r), /#BDB8AA/);
+      assert.doesNotMatch(svgSeccion(r), /#C5D1CF/);
     }
 
     const lineas = dxf.split('\n');
@@ -64,3 +69,20 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.equal(escalaCajetin, `1:${escala}`);
   });
 }
+
+test('la geometría circular comparte el anillo y el segmento mojado', () => {
+  const r = calcularCanal(casos.F);
+  const g = geometria(r);
+  assert.ok(g.interior.length >= 65);
+  assert.equal(g.interior.length, g.exterior.length);
+  assert.ok(Math.abs(g.agua[1][0] - g.agua[0][0] - r.T) < 1e-9);
+  assert.ok(g.mojada.every(([, y]) => y >= -1e-9 && y <= r.y + 1e-9));
+});
+
+test('la geomembrana prolonga el perfil 0.50 m en cada corona', () => {
+  const g = geometria(calcularCanal(casos.E));
+  const [izquierda, derecha] = [g.perfilMembrana[0], g.perfilMembrana.at(-1)];
+  assert.equal(g.exterior.length, 0);
+  assert.deepEqual(izquierda, [g.corona[0][0] - 0.5, g.H]);
+  assert.deepEqual(derecha, [g.corona[1][0] + 0.5, g.H]);
+});

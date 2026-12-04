@@ -38,10 +38,12 @@ CAPAS = {  # nombre NCS: (color ACI, linetype)
     "VIEWPORTS": (8, "CONTINUOUS"),
 }
 
-FILAS = ["Caudal de diseño Q", "Pendiente S", "Rugosidad n (Manning)", "Talud z (H:V)",
-         "Ancho de fondo b", "Tirante normal y", "Tirante crítico yc", "Bordo libre BL",
+FILAS = ["Sección", "Criterio de diseño", "Caudal de diseño Q", "Pendiente S", "Rugosidad n (Manning)", "Talud z (H:V)",
+         "__L6__", "Tirante normal y", "Tirante crítico yc", "Bordo libre BL",
          "Altura total H", "Velocidad V", "Froude Fr", "Régimen"]
 N_NOTAS = 6
+# Paleta de src/ui/tema.js en true color. Los rellenos de material usan ACI por entidad.
+COLORES = {"C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
 
 
 def txt(psp, s, x, y, h, capa="C-ANNO-TEXT", align=TextEntityAlignment.LEFT):
@@ -56,7 +58,11 @@ def construir():
     doc.units = 6  # metros en el espacio modelo
     doc.header["$MEASUREMENT"] = 1
     for n, (c, lt) in CAPAS.items():
-        doc.layers.add(n, color=c, linetype=lt)
+        capa = doc.layers.add(n, color=c, linetype=lt)
+        if n not in {"C-CANL-HTCH", "VIEWPORTS"}:
+            capa.dxf.true_color = int(COLORES.get(n, "#0E1B26")[1:], 16)
+    if "DASHED" not in doc.linetypes:
+        doc.linetypes.new("DASHED", dxfattribs={"description": "Discontinuo", "pattern": [9, 6, -3]})
     doc.layers.get("VIEWPORTS").dxf.plot = 0
     doc.styles.add("FRAVA", font="arial.ttf")
 
@@ -99,7 +105,7 @@ def construir():
         txt(psp, f"__F{i}__", X(404), yy, 2.6, align=TextEntityAlignment.RIGHT)
         psp.add_line((X(290), yy - 1.8), (X(406), yy - 1.8), dxfattribs={"layer": "C-ANNO-TTLB"})
     # detalle de junta (sin escala)
-    jx, jy = X(292), Y(128)
+    jx, jy = X(292), Y(138)
     txt(psp, "DETALLE DE JUNTA", jx, jy + 6, 3, CAPA_JUNTA)
     txt(psp, "S/E", jx + 62, jy + 6, 2.3, CAPA_JUNTA)
     for x0 in (0, 52):

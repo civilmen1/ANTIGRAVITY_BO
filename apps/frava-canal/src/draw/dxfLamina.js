@@ -1,5 +1,5 @@
 const plantilla = require('./plantillaLamina');
-const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina } = require('./seccion');
+const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, NOMBRES_SECCION } = require('./seccion');
 
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 const alturaModelo = (mm, s) => mm * s / 1000;
@@ -10,19 +10,16 @@ const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
 const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
 
 function textosPapel(r, meta, s) {
-  const filas = [
-    `${fmt(r.entrada.Q, 3)} m³/s`, `${fmt(r.entrada.S * 1000)} ‰`, fmt(r.entrada.n, 3),
-    fmt(r.entrada.z), `${fmt(r.b)} m`, `${fmt(r.y, 3)} m`, `${fmt(r.yc, 3)} m`,
-    `${fmt(r.BL)} m`, `${fmt(r.H)} m`, `${fmt(r.V)} m/s`, fmt(r.Fr), r.regimen,
-  ];
+  const filas = filasLamina(r);
   const espesor = fmt(r.entrada.espesor * 100, 1);
   return {
-    ...Object.fromEntries(filas.map((valor, i) => [`F${i}`, valor])),
+    ...Object.fromEntries(filas.map(([, valor], i) => [`F${i}`, valor])),
     ...Object.fromEntries(notasLamina(r).map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
-    SUBTITULO: `Canal trapezoidal · flujo uniforme · Manning · Esc. 1:${s}`,
+    L6: filas[6][0],
+    SUBTITULO: `Canal ${NOMBRES_SECCION[r.seccion].toLowerCase()} · flujo uniforme · Manning · Esc. 1:${s}`,
     JUNTA: `losa e = ${espesor} cm · junta c/3.00 m`,
     PROYECTO: (limpiar(meta.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60).trimEnd(),
-    CONTENIDO: `SECCIÓN TÍPICA DE CANAL ${r.revestimiento.nombre.toUpperCase()}`,
+    CONTENIDO: contenidoLamina(r),
     ELABORADO: limpiar(meta.usuario).slice(0, 34).trimEnd(),
     ESCALA: `1:${s}`,
     LAMINA: 'CR-01',
@@ -35,28 +32,38 @@ function entidadesModelo(r, s, ex, vp, emitir) {
   const mm = (valor) => alturaModelo(valor, s);
   const derecha = ex.xmin + ex.w / 2 + mm(vp.w / 2);
   const linea = (capa, a, b) => emitir('LINE', capa, 100, 'AcDbLine', ...xyz(a), ...xyz(b, 11));
-  const polilinea = (capa, puntos, cerrada = false) => emitir('LWPOLYLINE', capa,
-    100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)));
-  const hatch = (capa, puntos, color) => emitir('HATCH', capa, 62, color, 100, 'AcDbHatch',
-    ...xyz([0, 0]), 210, 0, 220, 0, 230, 1, 2, 'SOLID', 70, 1, 71, 0, 91, 1,
-    92, 3, 72, 0, 73, 1, 93, puntos.length, ...puntos.flatMap((p) => xy(p)),
-    97, 0, 75, 0, 76, 1, 98, 0);
+  const polilinea = (capa, puntos, cerrada = false, atributos = []) => emitir('LWPOLYLINE', capa,
+    ...atributos, 100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)));
+  const hatch = (capa, puntos, color, hueco, colorRGB) => {
+    const lazo = (vertices, externo) => [
+      92, externo ? 3 : 2, 72, 0, 73, 1, 93, vertices.length, ...vertices.flatMap((p) => xy(p)), 97, 0,
+    ];
+    emitir('HATCH', capa, 62, color, ...(colorRGB == null ? [] : [420, colorRGB]), 100, 'AcDbHatch',
+      ...xyz([0, 0]), 210, 0, 220, 0, 230, 1, 2, 'SOLID', 70, 1, 71, 0, 91, hueco ? 2 : 1,
+      ...lazo(puntos, true), ...(hueco ? lazo(hueco, false) : []), 75, 0, 76, 1, 98, 0);
+  };
   const texto = (capa, p, valor, h, alineacion = 1, giro = 0) => emitir('TEXT', capa,
     100, 'AcDbText', ...xyz(p), 40, mm(h), 1, valor, 50, giro, 7, 'FRAVA',
     72, alineacion, ...xyz(p, 11), 100, 'AcDbText');
 
   const agua = 'C-CANL-AGUA';
   const cotas = 'C-ANNO-DIMS';
-  if (g.e === 0) {
-    polilinea('C-TOPO-EXST', g.interior);
+  const revestimiento = 'C-CANL-REVS';
+  if (g.perfilMembrana.length) {
+    polilinea(revestimiento, g.perfilMembrana, false, [62, g.material.aci, 420, 0, 370, 70]);
+  } else if (g.e) {
+    const anillo = g.circular ? g.exterior.slice(0, -1) : g.anillo;
+    const hueco = g.circular ? g.interior.slice(0, -1) : undefined;
+    hatch('C-CANL-HTCH', anillo, g.material.aci, hueco);
+    const estilo = g.material.discontinuo ? [6, 'DASHED', 48, mm(0.5)] : [];
+    polilinea(revestimiento, anillo, true, estilo);
+    if (hueco) polilinea(revestimiento, hueco, true, estilo);
   } else {
-    const anillo = [...g.exterior, ...g.interior.slice().reverse()];
-    hatch('C-CANL-HTCH', anillo, 9);
-    polilinea('C-CANL-REVS', anillo, true);
+    polilinea('C-TOPO-EXST', g.interior, g.circular);
   }
-  hatch(agua, [g.agua[0], g.interior[1], g.interior[2], g.agua[1]], 151);
+  hatch(agua, g.mojada, 151, undefined, 0xD8EAF6); // C.aguaClara (tema.js)
   linea(agua, ...g.agua);
-  const nx = g.xi(g.y) * 0.45;
+  const nx = g.agua[1][0] * 0.45;
   const na = mm(2.5);
   polilinea(agua, [[nx - na / 2, g.y + na], [nx + na / 2, g.y + na], [nx, g.y]], true);
   texto(agua, [nx + na * 0.9, g.y + na * 0.2], 'N.A.', 2, 0);
@@ -111,7 +118,7 @@ function dxfLamina(r, meta = {}) {
   const ex = extension(r);
   const valores = textosPapel(r, meta, escala);
   let base = plantilla.dxf;
-  if (r.entrada.revestimiento === 'tierra') {
+  if (r.entrada.revestimiento !== 'concreto') {
     // Omite las entidades de la junta, incluso si se abre el plano con todas las capas visibles.
     const marcaCapa = '\n' + grupos(8, capaJunta);
     base = base.split(/(?=^  0\n)/m).filter((registro) => !registro.includes(marcaCapa)).join('');
