@@ -1,0 +1,283 @@
+// Hidráulica de rápidas y caídas. Unidades SI.
+const { G } = require('./canal');
+const { propiedades } = require('./secciones');
+const { calcularResalto } = require('./resalto');
+
+const CARABUCO = 'Planilla de Carabuco, Anexo 9';
+const PASO = `Rocha, Hidráulica de tuberías y canales, §8.7; ${CARABUCO}`;
+const AIRE = `Douma (USACE EM 1110-2-1603, citado en ${CARABUCO}); verificar`;
+const MURO = `USBR, Design of Small Canal Structures; ${CARABUCO}; verificar`;
+const FRENCH = 'French, Hidráulica de canales abiertos, §9.3';
+const SAF = `Blaisdell, en ${FRENCH}, ecs. 9.3.12–9.3.16; verificar`;
+const II = `Bradley y Peterka (1957), en ${FRENCH}, fig. 9.32; verificar`;
+const IV = `${FRENCH}, fig. 9.33; verificar`;
+const LONGITUD_RESALTO = 'Rocha, ec. 7-95';
+const CHANSON = 'Chanson (1994), planilla del Anexo 3; verificar con Chanson (2001)';
+const RAND = 'Rand (1955), en French, Hidráulica de canales abiertos, §9.4 (error ≤ 5 %)';
+const TABLA_II = [[4, 3.6], [6, 4.0], [8, 4.2], [10, 4.3], [12, 4.3], [14, 4.25]];
+const SIN_POZA = 'sin poza (resalto ondular)';
+
+const positivo = (v) => Number.isFinite(v) && v > 0;
+const noNegativo = (v) => Number.isFinite(v) && v >= 0;
+const coeficiente = (nombre, valor, fuente, estado = 'SELECCIONADO') => ({ nombre, valor, fuente, estado });
+const resultado = (tipo, entrada) => ({ ok: true, tipo, entrada, errores: [], avisos: [], coeficientes: [] });
+const error = (r, mensaje) => ({ ...r, ok: false, errores: [mensaje] });
+const criticoRectangular = (q) => Math.cbrt(q ** 2 / G);
+
+function relacionLongitudII(F1, avisos) {
+  const ultimo = TABLA_II.length - 1;
+  if (F1 < TABLA_II[0][0] || F1 > TABLA_II[ultimo][0]) {
+    avisos.push('F₁ fuera de la tabla USBR II: se usa el valor del extremo (leído de figura, verificar).');
+  }
+  const i = TABLA_II.findIndex(([f]) => f >= F1);
+  if (i === -1) return TABLA_II[ultimo][1];
+  if (i === 0) return TABLA_II[0][1];
+  const [fa, ra] = TABLA_II[i - 1];
+  const [fb, rb] = TABLA_II[i];
+  return ra + (rb - ra) * (F1 - fa) / (fb - fa);
+}
+
+function dimensionesPoza(tipo, b, resalto, avisos, coeficientes) {
+  const { y1, y2, Fr1: F1, L } = resalto;
+  if (tipo === 'SAF') {
+    const LB = 4.5 * y2 / F1 ** 0.76;
+    const factor = F1 <= 5.5 ? 1.10 - F1 ** 2 / 120 : F1 <= 11 ? 0.85 : 1.00 - F1 ** 2 / 800;
+    const dientes = { altura: y1, ancho: 0.75 * y1, separacion: 0.75 * y1 };
+    coeficientes.push(
+      coeficiente('Longitud SAF (factor y exponente)', '4.5, 0.76', SAF),
+      coeficiente('Bloques y dentellones (ancho, separación, posición/LB)', '0.75, 0.75, 1/3', SAF),
+      coeficiente('Umbral/y₂ y bordo/y₂', '0.07, 1/3', SAF),
+      coeficiente('Tirante requerido/y₂ (según intervalo de F₁)', factor, SAF),
+    );
+    return {
+      tipo, LB, tiranteRequerido: factor * y2, bloques: dientes,
+      dentellones: { ...dientes, posicion: LB / 3 }, umbral: { altura: 0.07 * y2 }, bordo: y2 / 3,
+    };
+  }
+  if (tipo === 'USBR II') {
+    const relacionLongitud = relacionLongitudII(F1, avisos);
+    coeficientes.push(
+      coeficiente('LB/y₂', relacionLongitud, `${II}; leído de figura, verificar`),
+      coeficiente('Retiro de bloques/y₁', 0.5, II),
+      coeficiente('Umbral/y₂ (altura, ancho y separación de dientes)', '0.20, 0.15, 0.15', II),
+      coeficiente('Talud del umbral', '2:1', II),
+      coeficiente('Tirante requerido/y₂', 1.05, II),
+    );
+    return {
+      tipo, LB: relacionLongitud * y2, relacionLongitud, tiranteRequerido: 1.05 * y2,
+      bloques: { altura: y1, ancho: y1, separacion: y1, retiroPared: 0.5 * y1 },
+      umbral: { altura: 0.2 * y2, ancho: 0.15 * y2, separacion: 0.15 * y2, talud: '2:1' },
+    };
+  }
+  // Tres bloques y dos separaciones interiores de 2.5 anchos.
+  const ancho = Math.min(y1, b / (3 + 2 * 2.5));
+  coeficientes.push(
+    coeficiente('Bloques IV (mínimo, altura/y₁, ancho máximo/y₁, separación/ancho)', '3, 2, 1, 2.5', IV),
+    coeficiente('Tirante requerido/y₂ (extremo superior del rango 1.05–1.10)', 1.10, IV),
+    coeficiente('Longitud del resalto libre/(y₂ − y₁)', 6.9, LONGITUD_RESALTO, 'VERIFICADO'),
+  );
+  return {
+    tipo, LB: L, tiranteRequerido: 1.10 * y2,
+    bloques: { cantidad: 3, altura: 2 * y1, anchoMaximo: y1, ancho, separacion: 2.5 * ancho },
+  };
+}
+
+function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn } = {}) {
+  const r = resultado('poza', { Q, b, y1, caida, ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }) });
+  if (![Q, b, y1].every(positivo) || !noNegativo(caida) || (dn != null && !noNegativo(dn))) {
+    return error(r, 'Q, b e y₁ deben ser positivos y finitos. La caída y dn deben ser no negativos y finitos.');
+  }
+  const V1 = Q / (b * y1);
+  const F1 = V1 / Math.sqrt(G * y1);
+  if (!positivo(F1) || !positivo(Q / b)) return error(r, 'No se pudo calcular un caudal unitario y F₁ finitos.');
+  const resalto = F1 > 1 ? calcularResalto({ seccion: 'rectangular', dims: { b }, Q, y1 }) : null;
+  if (resalto && !resalto.ok) return error(r, resalto.errores[0]);
+  const q = Q / b;
+  const pozasAplicables = [];
+  if (F1 > 4.5 && caida <= 61 && q <= 46) pozasAplicables.push('USBR II');
+  if (F1 >= 2.5 && F1 <= 4.5) pozasAplicables.push('USBR IV');
+  if (F1 >= 1.7 && F1 <= 17) pozasAplicables.push('SAF');
+  const pozaRecomendada = pozasAplicables[0] ?? (F1 < 1.7 ? SIN_POZA : null);
+  const solicitada = String(tipoPoza ?? '').trim().toUpperCase();
+  if (solicitada === 'USBR III' || solicitada === 'III') {
+    r.avisos.push('USBR III no implementado: falta la fuente (EM-25)');
+  } else if (solicitada && !pozasAplicables.includes(solicitada)) {
+    r.avisos.push('La poza solicitada no es aplicable. Se usa la recomendación si existe.');
+  }
+  if (F1 > 4.5 && !pozasAplicables.includes('USBR II')) {
+    r.avisos.push('USBR II fuera de sus límites de caída (≤ 61 m) o caudal unitario (≤ 46 m³/s/m).');
+  }
+  if (!pozaRecomendada) r.avisos.push('No hay una poza aplicable entre los tipos implementados.');
+  if (resalto) {
+    r.avisos.push(...resalto.avisos);
+    r.coeficientes.push(coeficiente('Tirantes conjugados', 'Ecuación de Bélanger', FRENCH, 'VERIFICADO'));
+  }
+  r.coeficientes.push(coeficiente('Aplicabilidad de pozas', 'F₁, caída y caudal unitario', `${FRENCH}, págs. 440–448; verificar`));
+  const elegida = pozasAplicables.includes(solicitada) ? solicitada : pozasAplicables[0];
+  const poza = elegida ? dimensionesPoza(elegida, b, resalto, r.avisos, r.coeficientes) : null;
+  const deltaZ = poza && dn != null ? Math.max(0, poza.tiranteRequerido - dn) : null;
+  if (deltaZ > 0) r.avisos.push(`Tirante aguas abajo insuficiente: profundizar la poza en ΔZ = ${deltaZ.toFixed(3)} m`);
+  return { ...r, y1, V1, F1, y2: resalto?.y2 ?? null, pozasAplicables, pozaRecomendada, poza, deltaZ };
+}
+
+// Las bisecciones de los motores existentes son privadas. Acota el cero
+// de una función creciente con signos opuestos en los extremos.
+function bisecarCreciente(f, alto) {
+  let bajo = 0;
+  for (;;) {
+    const medio = bajo + (alto - bajo) / 2;
+    if (medio === bajo || medio === alto) return medio;
+    const valor = f(medio);
+    if (valor === 0) return medio;
+    if (valor < 0) bajo = medio;
+    else alto = medio;
+  }
+}
+
+function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
+  alfa = 1, y0, tipoPoza, dn } = {}) {
+  const tipo = 'rapida';
+  const entrada = { Q, b, n, S0, longitud, dx, alfa, ...(y0 != null && { y0 }),
+    ...(cotaInicio != null && { cotaInicio }), ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }) };
+  const r = resultado(tipo, entrada);
+  if (![Q, b, n, S0, longitud, dx, alfa].every(positivo) || (y0 != null && !positivo(y0)) ||
+      (cotaInicio != null && !Number.isFinite(cotaInicio)) || (dn != null && !noNegativo(dn))) {
+    return error(r, 'Q, b, n, S₀, longitud, dx, α e y₀ deben ser positivos y finitos. La cota debe ser finita y dn no negativo y finito.');
+  }
+  const q = Q / b;
+  const yc = criticoRectangular(q);
+  const caida = S0 * longitud;
+  const theta = Math.atan(S0);
+  const cosTheta = Math.cos(theta);
+  if (!positivo(yc) || !positivo(caida)) return error(r, 'El tirante crítico y la caída deben ser positivos y finitos.');
+  const dims = { b };
+  const hidraulica = (d) => {
+    const { A, P, R } = propiedades('rectangular', dims, d);
+    const V = Q / A;
+    const E = d * cosTheta + alfa * V ** 2 / (2 * G);
+    const Sf = (n * V / R ** (2 / 3)) ** 2;
+    return { d, A, P, R, V, E, Sf };
+  };
+  const muro = (d, V) => d + 0.60 + 0.037 * V * Math.cbrt(d);
+  const fila = (x, estado) => {
+    const { d, V, R } = estado;
+    const F = V / Math.sqrt(G * d);
+    const aire = 10 * Math.sqrt(Math.max(0, 0.2 * V ** 2 / (G * R) - 1));
+    const da = d * (1 + aire / 100);
+    return {
+      x, ...estado, F, 'B%': aire, da, muro: muro(d, V), muroAire: muro(da, V),
+      ...(cotaInicio != null && { cota: cotaInicio - S0 * x }),
+    };
+  };
+  const tramos = Math.max(1, Math.ceil(longitud / dx - Number.EPSILON * longitud / dx));
+  if (!Number.isSafeInteger(tramos) || tramos > 100000) return error(r, 'dx genera demasiados tramos para el cálculo.');
+  const inicio = y0 ?? yc;
+  entrada.y0 = inicio;
+  const perfil = [fila(0, hidraulica(inicio))];
+  for (let i = 1; i <= tramos; i++) {
+    const anterior = perfil[i - 1];
+    const x = i === tramos ? longitud : i * dx;
+    const paso = x - anterior.x;
+    const balance = ({ E, Sf }) => anterior.E - E + (S0 - (anterior.Sf + Sf) / 2) * paso;
+
+    let alto = Math.min(anterior.d, yc);
+    // E + Sf·paso/2 es convexa. Si el extremo no encierra la raíz,
+    // se busca su mínimo dentro del intervalo antes de bisecar.
+    if (balance(hidraulica(alto)) < 0) {
+      const derivada = (d) => {
+        const { V, Sf, P } = hidraulica(d);
+        const dSf = -Sf * (2 + 4 * (b / P) / 3) / d;
+        return cosTheta - alfa * V ** 2 / (G * d) + dSf * paso / 2;
+      };
+      if (derivada(alto) > 0) alto = bisecarCreciente(derivada, alto);
+    }
+    if (!(balance(hidraulica(alto)) >= 0)) {
+      return error(r, `No se encontró un tirante supercrítico decreciente en x = ${x} m.`);
+    }
+    const d = bisecarCreciente((tirante) => balance(hidraulica(tirante)), alto);
+    perfil.push(fila(x, hidraulica(d)));
+  }
+  if (!perfil.every((f) => Object.values(f).every(Number.isFinite))) return error(r, 'El perfil contiene valores fuera del rango numérico.');
+  const pie = calcularPoza({ Q, b, y1: perfil[perfil.length - 1].d, caida, tipoPoza, dn });
+  if (!pie.ok) return error(r, pie.errores[0]);
+  const { y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ } = pie;
+  r.avisos.push('muroAire usa el tirante aireado como alternativa conservadora; verificar.', ...pie.avisos);
+  r.coeficientes.push(
+    coeficiente('Perfil por paso estándar', 'Balance de energía', PASO, 'VERIFICADO'),
+    coeficiente('Coeficiente de energía α', alfa, `${PASO}; verificar para el flujo de diseño`),
+    coeficiente('Manning n', n, 'Valor introducido por el usuario; verificar para el revestimiento'),
+    coeficiente('Aire incorporado (factor exterior y factor del radicando)', '10, 0.2', AIRE),
+    coeficiente('Altura de muro (bordo fijo y factor de velocidad)', '0.60 m, 0.037', MURO),
+    ...pie.coeficientes,
+  );
+  return { ...r, q, yc, theta, caida, perfil, y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ };
+}
+
+function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, factorMuro = 1.2 } = {}) {
+  const r = resultado('escalonada', { Q, b, h, l, ...(alturaTotal != null && { alturaTotal }), ce, fe, factorMuro });
+  if (![Q, b, h, l, fe, factorMuro].every(positivo) || !(ce >= 0 && ce < 1) || !Number.isFinite(ce) ||
+      (alturaTotal != null && !positivo(alturaTotal))) {
+    return error(r, 'Q, b, h, l, fe, factorMuro y alturaTotal deben ser positivos y finitos. ce debe estar en [0, 1).');
+  }
+  const q = Q / b;
+  const yc = criticoRectangular(q);
+  const theta = Math.atan(h / l);
+  const seno = Math.sin(theta);
+  const coseno = Math.cos(theta);
+  const ks = h * coseno;
+  const dc_onset = h * (1.057 - 0.465 * h / l);
+  const regimen = yc < dc_onset ? 'nappe' : 'rasante';
+  if (regimen === 'nappe') r.avisos.push('Flujo escalón a escalón (nappe): las fórmulas de flujo rasante no aplican');
+  const Fstar = q / Math.sqrt(G * seno * ks ** 3);
+  const LI = 9.719 * seno ** 0.0796 * Fstar ** 0.713 * ks;
+  const di = 0.4034 * seno ** (-0.04) * Fstar ** 0.592 * ks;
+  const longitudInclinada = alturaTotal == null ? null : alturaTotal / seno;
+  if (longitudInclinada !== null && LI > longitudInclinada) r.avisos.push('El flujo no llega a airearse');
+  const doClaro = Math.cbrt(fe * q ** 2 / (8 * G * seno));
+  const y90 = doClaro / (1 - ce);
+  const V = q / doClaro;
+  const muro = factorMuro * y90;
+  const Hres = doClaro * coseno + V ** 2 / (2 * G);
+  if (![q, yc, ks, Fstar, LI, di, doClaro, y90, V, muro, Hres].every(positivo) ||
+      !Number.isFinite(dc_onset) || (longitudInclinada !== null && !positivo(longitudInclinada))) {
+    return error(r, 'No se obtuvieron resultados finitos para la rápida escalonada.');
+  }
+  r.coeficientes.push(
+    coeficiente('Inicio del flujo rasante', '1.057, 0.465', CHANSON),
+    coeficiente('Escala de rugosidad y F*', 'ks = h·cosθ', CHANSON),
+    coeficiente('LI (factor y exponentes)', '9.719, 0.0796, 0.713', CHANSON),
+    coeficiente('di (factor y exponentes)', '0.4034, −0.04, 0.592', CHANSON),
+    coeficiente('Concentración de aire ce', ce, CHANSON),
+    coeficiente('Factor de fricción fe', fe, CHANSON),
+    coeficiente('Tirante uniforme de agua clara (divisor y exponente)', '8, 1/3', CHANSON),
+    coeficiente('Factor de muro', factorMuro, CHANSON),
+    coeficiente('Energía residual', 'Tirante de agua clara', CHANSON),
+  );
+  return { ...r, q, yc, theta, ks, dc_onset, regimen, Fstar, LI, di, longitudInclinada, do: doClaro, y90, V, muro, Hres };
+}
+
+function calcularCaidaVertical({ Q, b, dz } = {}) {
+  const r = resultado('caida', { Q, b, dz });
+  if (![Q, b, dz].every(positivo)) return error(r, 'Q, b y dz deben ser positivos y finitos.');
+  const q = Q / b;
+  const yc = criticoRectangular(q);
+  const D = yc / dz;
+  const y1 = dz * 0.54 * D ** 1.275;
+  const y2 = dz * 1.66 * D ** 0.81;
+  const Ld = dz * 4.30 * D ** 0.09;
+  const Lj = 6.9 * (y2 - y1);
+  const escalonFinal = y2 / 6;
+  if (![q, yc, D, y1, y2, Ld, Lj, escalonFinal].every(positivo)) {
+    return error(r, 'Las ecuaciones de caída no dan tirantes y longitudes positivos y finitos.');
+  }
+  r.coeficientes.push(
+    coeficiente('y₁/dz (factor y exponente de D)', '0.54, 1.275', RAND, 'VERIFICADO'),
+    coeficiente('y₂/dz (factor y exponente de D)', '1.66, 0.81', RAND, 'VERIFICADO'),
+    coeficiente('Ld/dz (factor y exponente de D)', '4.30, 0.09', RAND, 'VERIFICADO'),
+    coeficiente('Lj/(y₂ − y₁)', 6.9, LONGITUD_RESALTO, 'VERIFICADO'),
+    coeficiente('Escalón final/y₂', '1/6', RAND),
+  );
+  return { ...r, q, yc, D, y1, y2, Ld, Lj, escalonFinal };
+}
+
+module.exports = { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };
