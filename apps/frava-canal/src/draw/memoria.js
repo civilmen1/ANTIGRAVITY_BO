@@ -1,4 +1,5 @@
 /* Memoria de cálculo A4 (HTML para expo-print). */
+const { vista3dCanal, figuraIsometrica } = require('./vista3d');
 const { REVESTIMIENTOS, SUELOS } = require('../calc/revestimientos');
 const { svgSeccion, NOMBRES_SECCION, nombreCanal } = require('./seccion');
 
@@ -131,6 +132,8 @@ function memoriaHtml(r, meta = {}) {
     ${circular ? '' : fila('Ancho en coronación', num(r.Tcorona, 2), 'm')}
   </table>
   <div class="fig">${svgSeccion(r, { ancho: 520, alto: 230 })}</div>
+
+  ${figuraIsometrica(vista3dCanal(r))}
 
   <h3>Cómputos aproximados</h3>
   ${parabolica ? '<div>Excavación aproximada por el área exterior (2/3)·T′·(H + e), con T′ = 2√(2(p + e)(H + e)). Para la geomembrana se toma e = 0 en la excavación.</div>' : ''}
