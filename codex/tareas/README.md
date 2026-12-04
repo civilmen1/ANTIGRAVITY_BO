@@ -35,7 +35,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 023 | [Plano AF-01 y vista 3D de los vertederos nuevos](023-dibujo-vertederos-nuevos.md) | codex | `src/draw/planos.js`, `vista3d.js`, `tools/validar_dxf.py`, `test/planos.test.js`, `test/vista3d.test.js` | ACEPTADA · integrada (2 corridas) |
 | 024 | [Pantalla Caudales: vertederos nuevos](024-pantalla-vertederos-nuevos.md) | codex | `src/ui/herramientas.js`, `src/ui/pantallas/Caudales.js`, `test/herramientas.test.js` | ACEPTADA · integrada (2 rondas) |
 | 025 | [Obras de toma: lateral con azud, tirolesa y galería filtrante (motor y memoria)](025-obras-de-toma.md) | codex | `src/calc/tomas.js`, `src/draw/memoriaToma.js`, `test/tomas.test.js` | EN CURSO |
-| 026 | [Rápidas: lisa, pozas SAF/USBR II/IV, escalonada y caída (motor y memoria)](026-rapidas.md) | codex | `src/calc/rapidas.js`, `src/draw/memoriaRapida.js`, `test/rapidas.test.js` | EN CURSO |
+| 026 | [Rápidas: lisa, pozas SAF/USBR II/IV, escalonada y caída (motor y memoria)](026-rapidas.md) | codex | `src/calc/rapidas.js`, `src/draw/memoriaRapida.js`, `test/rapidas.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
