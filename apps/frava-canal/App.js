@@ -25,7 +25,7 @@ import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
 import {
-  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente,
+  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 } from './src/ui/formulario';
 
 const FORMAS = {
@@ -36,8 +36,11 @@ const FORMAS = {
 };
 const UNIDADES_PENDIENTE = ['m/m', '%', '‰'];
 const OPCIONES_SUELO = Object.entries(SUELOS).map(([clave, suelo]) => [
-  clave, `${suelo.nombre} · v máx. ${suelo.vMax.toFixed(2)} m/s`,
+  clave, `${suelo.nombre} · v máx. ${suelo.vMax.toFixed(2)} m/s · z ≥ ${suelo.zMin}`,
 ]);
+const OPCIONES_N_MAMPOSTERIA = Object.entries(REVESTIMIENTOS.mamposteria.variantesN).map(
+  ([clave, { n }]) => [clave, `n = ${n.toFixed(3)} (${clave === 'chow' ? 'Chow' : 'Horton/Villón'})`],
+);
 const DOCUMENTOS = [
   { accion: 'memoria', nombre: 'Memoria de cálculo', descarga: 'DESCARGAR PDF' },
   { accion: 'plano', nombre: 'Plano tipo A3', descarga: 'DESCARGAR PDF' },
@@ -64,6 +67,7 @@ function Pantalla() {
   }, []);
 
   const campos = camposVisibles(d);
+  const sugerencia = sugerenciaB(d);
   const esTierra = campos.includes('suelo');
   const circular = d.seccion === 'circular';
   const region = REGIONES[regionDe(depto)];
@@ -164,6 +168,13 @@ function Pantalla() {
         <Text style={s.etq}>Revestimiento</Text>
         <Opciones acento={region.color} valor={d.revestimiento} onChange={set('revestimiento')}
           opciones={opcionesRevestimiento(d.seccion)} />
+        {d.revestimiento === 'mamposteria' && (
+          <>
+            <Text style={s.etq}>Rugosidad de Manning</Text>
+            <Opciones acento={region.color} valor={d.varianteN} onChange={set('varianteN')}
+              opciones={OPCIONES_N_MAMPOSTERIA} />
+          </>
+        )}
         {esTierra && (
           <>
             <Text style={s.etq}>Tipo de suelo</Text>
@@ -184,6 +195,15 @@ function Pantalla() {
           </Text>
         )}
         {campos.includes('b') && <Campo etiqueta="Ancho de fondo b" unidad="m" valor={d.b} onChange={set('b')} />}
+        {sugerencia && (
+          <View style={s.fila}>
+            <Text style={s.ayuda}>{sugerencia.texto}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Usar el ancho de fondo sugerido"
+              onPress={() => set('b')(sugerencia.b.toFixed(2))} hitSlop={6}>
+              <Text style={[s.ayuda, s.usar]}>Usar</Text>
+            </Pressable>
+          </View>
+        )}
         {campos.includes('D') && <Campo etiqueta="Diámetro D" unidad="m" valor={d.D} onChange={set('D')} />}
         <Text style={s.etq}>Bordo libre</Text>
         <Opciones acento={region.color} valor={d.criterioBL} onChange={set('criterioBL')}
@@ -309,6 +329,7 @@ const s = StyleSheet.create({
   unidades: { marginTop: 1 },
   descarga: { flex: 1 },
   ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginBottom: 12 },
+  usar: { fontFamily: F.textoB, color: C.tinta, textDecorationLine: 'underline' },
   etq: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
   grilla: { flexDirection: 'row', flexWrap: 'wrap', padding: 4, backgroundColor: C.aguaClara, borderWidth: 2, borderColor: C.tinta },
   celda: { width: '48%', margin: '1%', padding: 10, backgroundColor: C.blanco },

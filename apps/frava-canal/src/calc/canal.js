@@ -105,7 +105,11 @@ function calcularCanal(entrada) {
   const seccion = entrada.seccion ?? 'trapezoidal';
   const revestimiento = Object.hasOwn(REVESTIMIENTOS, entrada.revestimiento)
     ? entrada.revestimiento : 'concreto';
-  const material = REVESTIMIENTOS[revestimiento];
+  let material = REVESTIMIENTOS[revestimiento];
+  if (material.variantesN && Object.hasOwn(material.variantesN, entrada.varianteN)) {
+    const varianteN = entrada.varianteN;
+    material = { ...material, ...material.variantesN[varianteN], varianteN };
+  }
   const esTierra = !material.revestido;
   const modoSolicitado = entrada.modo ?? 'automatico';
   const modo = modoSolicitado === 'automatico'
@@ -224,7 +228,7 @@ function calcularCanal(entrada) {
   if (datosSuelo && e.z < datosSuelo.zMin) {
     verificaciones.push({
       id: 'talud', ok: false, valor: e.z,
-      texto: `Talud z ≥ ${datosSuelo.zMin} para ${datosSuelo.nombre} (recomendado)`,
+      texto: `Talud z ≥ ${datosSuelo.zMin} para ${datosSuelo.nombre} (Villón: ${datosSuelo.materialTalud})`,
     });
   }
   if (circular) {

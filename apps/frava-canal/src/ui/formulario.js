@@ -1,10 +1,13 @@
 const { pendienteAmm, pendienteDesdeMm } = require('../calc/canal');
 const { REVESTIMIENTOS, compatible } = require('../calc/revestimientos');
 
+const { anchoSoleraSugerido } = require('../calc/criterios');
+
 const INICIAL = {
   seccion: 'trapezoidal', Q: '0.50', S: '1', unidadPendiente: '‰', z: '1',
   b: '0.50', D: '1', espesor: '7.5', longitud: '100', modo: 'automatico',
   revestimiento: 'concreto', suelo: 'franco_firme', criterioBL: 'usbr',
+  varianteN: REVESTIMIENTOS.mamposteria.varianteN,
 };
 
 const num = (s) => Number(String(s).replace(',', '.'));
@@ -13,7 +16,7 @@ function opcionesRevestimiento(seccion) {
   return Object.entries(REVESTIMIENTOS)
     .filter(([clave]) => compatible(seccion, clave))
     .map(([clave, material]) => [
-      clave, material.revestido ? `${material.nombre} · n ${material.n.toFixed(3)}` : material.nombre,
+      clave, material.revestido && !material.variantesN ? `${material.nombre} · n ${material.n.toFixed(3)}` : material.nombre,
     ]);
 }
 
@@ -38,6 +41,14 @@ function camposVisibles({ seccion, revestimiento, modo }) {
   return campos;
 }
 
+function sugerenciaB(datos) {
+  if (!camposVisibles(datos).includes('b')) return null;
+  const sugerencia = anchoSoleraSugerido(num(datos.Q));
+  if (!sugerencia) return null;
+  const { b } = sugerencia;
+  return { b, texto: `Sugerido por caudal (Villón): ${b.toFixed(2)} m` };
+}
+
 function entradaMotor(datos) {
   const { seccion, revestimiento, modo, criterioBL } = datos;
   const campos = camposVisibles(datos);
@@ -51,6 +62,7 @@ function entradaMotor(datos) {
   if (campos.includes('D')) entrada.diametro = num(datos.D);
   if (campos.includes('suelo')) entrada.suelo = datos.suelo;
   if (campos.includes('espesor')) entrada.espesor = num(datos.espesor) / 100;
+  if (revestimiento === 'mamposteria') entrada.varianteN = datos.varianteN ?? INICIAL.varianteN;
   if (revestimiento === 'geomembrana') entrada.espesor = REVESTIMIENTOS.geomembrana.espesor;
   return entrada;
 }
@@ -65,5 +77,5 @@ function cambiarUnidadPendiente(datos, unidadNueva) {
 }
 
 module.exports = {
-  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente,
+  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 };

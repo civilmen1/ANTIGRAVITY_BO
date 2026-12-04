@@ -152,7 +152,7 @@ test('talud de tierra bajo el mínimo recomendado genera una advertencia', () =>
   assert.equal(r.entrada.n, 0.03);
   assert.equal(r.revestimiento.vMax, 0.46);
   assert.deepEqual(r.verificaciones.find((v) => v.id === 'talud'), {
-    id: 'talud', ok: false, valor: 1, texto: 'Talud z ≥ 3 para Arena fina coloidal (recomendado)',
+    id: 'talud', ok: false, valor: 1, texto: 'Talud z ≥ 3 para Arena fina coloidal (Villón: arena fina y limo (no plástico))',
   });
 });
 
@@ -186,3 +186,32 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.deepEqual({ y, b, H, V, Fr, BL, concretoTotal, excavacionTotal }, referenciaDxf[caso]);
   });
 }
+
+test('mampostería aplica la variante de Manning y respeta un n explícito', () => {
+  const entrada = { ...diseno, revestimiento: 'mamposteria', modo: 'fijo', b: 0.6 };
+  const chow = calcularCanal({ ...entrada, varianteN: 'chow' });
+  const horton = calcularCanal({ ...entrada, varianteN: 'horton' });
+  assert.equal(chow.ok, true);
+  assert.equal(horton.ok, true);
+  assert.equal(chow.revestimiento.n, 0.025);
+  assert.equal(horton.revestimiento.n, 0.020);
+  assert.equal(horton.entrada.n, 0.020);
+  assert.ok(horton.y < chow.y);
+  assert.match(chow.revestimiento.fuente, /^Chow/);
+  assert.match(horton.revestimiento.fuente, /^Horton/);
+  assert.deepEqual(calcularCanal(entrada), chow);
+  assert.deepEqual(calcularCanal({ ...entrada, varianteN: 'desconocida' }), chow);
+  assert.equal(calcularCanal({ ...entrada, varianteN: 'horton', n: 0.03 }).entrada.n, 0.03);
+});
+
+test('el talud de Villón advierte en franco limoso y admite z = 1 en franco firme', () => {
+  const entrada = { ...diseno, revestimiento: 'tierra' };
+  const limoso = calcularCanal({ ...entrada, suelo: 'franco_limoso', z: 1.5 });
+  const firme = calcularCanal({ ...entrada, suelo: 'franco_firme', z: 1 });
+  assert.equal(limoso.ok, true);
+  assert.equal(firme.ok, true);
+  const aviso = limoso.verificaciones.find((v) => v.id === 'talud');
+  assert.equal(aviso.ok, false);
+  assert.match(aviso.texto, /z ≥ 3.*Franco limoso.*Villón: arena fina y limo/);
+  assert.ok(!firme.verificaciones.some((v) => v.id === 'talud'));
+});
