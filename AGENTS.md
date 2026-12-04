@@ -2,9 +2,13 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
 
-# Trabajo con Codex
+# Trabajo con Codex y Antigravity
 
-En este repositorio **Codex escribe el código y Claude lo revisa**.
+En este repositorio **Codex y Antigravity escriben el código y Claude lo especifica y revisa**.
+Roles, archivos exclusivos y reglas para no duplicar código: `codex/ROLES.md` (léelo antes de empezar).
+
+- Haz solo tareas cuyo encabezado diga `Agente:` con tu nombre, y modifica solo los `Archivos:` listados.
+- Antes de escribir una función, busca si ya existe en el repositorio y reutilízala.
 
 - Las tareas están en `codex/tareas/NNN-*.md`. Ejecuta solo la tarea que te indiquen, completa.
 - Lee todos los archivos que la tarea pide leer antes de escribir código.

@@ -50,6 +50,7 @@ jobs:
           fi
           if [ -z "$t" ]; then echo "No hay tarea nueva"; echo "ruta=" >> "$GITHUB_OUTPUT"; exit 0; fi
           [ -f "$t" ] || { echo "::error::No existe $t"; exit 1; }
+          if head -5 "$t" | grep -qi '^Agente: *antigravity'; then echo "Tarea de Antigravity: el ciclo no la ejecuta"; echo "ruta=" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "ruta=$t" >> "$GITHUB_OUTPUT"
           echo "rama=codex/$(basename "$t" .md)" >> "$GITHUB_OUTPUT"
 
