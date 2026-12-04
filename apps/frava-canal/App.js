@@ -71,7 +71,12 @@ function Pantalla() {
     setOcupado(true);
     try {
       registrar('descarga', { telefono: p?.telefono, accion, departamento: depto, diseno: resumen() });
-      const m = { ...meta(), proyecto: p?.proyecto || 'Canal de riego', usuario: p?.nombre || '' };
+      const m = {
+        ...meta(),
+        proyecto: p?.proyecto || 'Canal de riego',
+        usuario: p?.nombre || '',
+        fecha: new Date().toLocaleDateString('es-BO'),
+      };
       if (accion === 'memoria') {
         const { uri } = await Print.printToFileAsync({ html: memoriaHtml(r, m), width: 595, height: 842 });
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Memoria de cálculo' });
