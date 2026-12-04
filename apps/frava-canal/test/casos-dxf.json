@@ -1,0 +1,5 @@
+{
+  "A": { "Q": 0.5, "S": 0.001, "z": 1, "modo": "eficiente", "revestimiento": "concreto" },
+  "B": { "Q": 10, "S": 0.0005, "z": 2, "b": 3, "modo": "fijo", "revestimiento": "tierra" },
+  "C": { "Q": 0.05, "S": 0.002, "z": 1, "modo": "eficiente", "revestimiento": "concreto" }
+}
