@@ -47,10 +47,20 @@ function factorManning(tipo, dims, y) {
   return A * Math.pow(R, 2 / 3);
 }
 
-function tiranteNormal({ Q, S, n, z, b, modo, seccion = 'trapezoidal', diametro }) {
+function tiranteNormal({ Q, S, n, z, b, modo, seccion = 'trapezoidal', diametro, p }) {
   const objetivo = (Q * n) / Math.sqrt(S);
   if (seccion === 'circular') {
     return bisecarCircular(diametro, (y) => factorManning(seccion, { D: diametro }, y) / objetivo - 1);
+  }
+
+  if (seccion === 'parabolica') {
+    if (modo === 'eficiente') {
+      // SELECCIONADO: p = y, Chow (1959), tabla 7-2 con perímetro aproximado.
+      // Con p/y constante, A·R^(2/3) escala con y^(8/3) también con el P exacto.
+      const factorUnitario = factorManning(seccion, { p: 1 }, 1);
+      return (objetivo / factorUnitario) ** (3 / 8);
+    }
+    return bisecarParabolica((y) => factorManning(seccion, { p }, y) / objetivo - 1);
   }
 
   const dimensionar = (seccion === 'trapezoidal' || seccion === 'rectangular')
@@ -75,11 +85,26 @@ function bisecarCircular(diametro, f) {
   return biseccion(f, lo, hi, 1e-13);
 }
 
-function tiranteCritico({ Q, z, b, seccion = 'trapezoidal', diametro }) {
+// Ambos residuos crecen con y después de invertir la ecuación crítica.
+function bisecarParabolica(f) {
+  let hi = 1;
+  while (Number.isFinite(hi) && f(hi) < 0) hi *= 2;
+  let lo = hi / 2;
+  while (lo > 0 && f(lo) > 0) {
+    hi = lo;
+    lo /= 2;
+  }
+  if (!Number.isFinite(hi) || !(f(lo) <= 0 && f(hi) >= 0)) return null;
+  // Resolver en y/hi con la tolerancia relativa al tamaño de la sección.
+  return hi * biseccion((fraccion) => f(hi * fraccion), lo / hi, 1, 1e-13);
+}
+
+function tiranteCritico({ Q, z, b, seccion = 'trapezoidal', diametro, p }) {
   const f = (y) => {
-    const { A, T } = propiedades(seccion, { b, z, D: diametro }, y);
+    const { A, T } = propiedades(seccion, { b, z, D: diametro, p }, y);
     return (Q * Q * T) / (G * A * A * A) - 1;
   };
+  if (seccion === 'parabolica') return bisecarParabolica((y) => -f(y));
   return seccion === 'circular' ? bisecarCircular(diametro, f) : biseccion(f, 1e-4, 50);
 }
 
@@ -115,6 +140,7 @@ function calcularCanal(entrada) {
   const modo = modoSolicitado === 'automatico'
     ? (esTierra ? 'infiltracion' : 'eficiente') : modoSolicitado;
   const circular = seccion === 'circular';
+  const parabolica = seccion === 'parabolica';
   const triangular = seccion === 'triangular';
   const rectangular = seccion === 'rectangular';
 
@@ -131,10 +157,11 @@ function calcularCanal(entrada) {
   const e = {
     Q: Number(entrada.Q),
     S: Number(entrada.S),
-    z: rectangular || circular ? 0 : Number(entrada.z ?? (triangular && modo === 'eficiente' ? 1 : NaN)),
-    b: circular || triangular ? 0 : Number(entrada.b),
+    z: rectangular || circular || parabolica ? 0 : Number(entrada.z ?? (triangular && modo === 'eficiente' ? 1 : NaN)),
+    b: circular || triangular || parabolica ? 0 : Number(entrada.b),
     seccion, modo, revestimiento, suelo,
     diametro: circular && modo === 'fijo' ? Number(entrada.diametro) : null,
+    ...(parabolica ? { p: modo === 'fijo' ? Number(entrada.p) : null } : {}),
     espesor: esTierra ? 0 : Number(entrada.espesor ?? espesorDefecto),
     longitud: Number(entrada.longitud ?? 100),
     criterioBL: entrada.criterioBL === 'practico' ? 'practico' : 'usbr',
@@ -150,16 +177,19 @@ function calcularCanal(entrada) {
   }
   if (esTierra && !datosSuelo) errores.push(`Suelo desconocido. Suelos posibles: ${Object.keys(SUELOS).join(', ')}.`);
   if (!Object.hasOwn(CRITERIOS, modo)) errores.push('Modo desconocido. Usa automático, eficiente, infiltración o fijo.');
-  if (modo === 'infiltracion' && (rectangular || circular)) {
+  if (modo === 'infiltracion' && (rectangular || circular || parabolica)) {
     errores.push('La mínima infiltración se aplica a secciones trapezoidales o triangulares.');
   }
   if (!(e.z >= 0 && e.z <= 4)) errores.push('El talud z debe estar entre 0 y 4.');
   else if (triangular && e.z === 0) errores.push('La sección triangular requiere un talud z mayor que cero.');
-  if (modo === 'fijo' && !triangular && !circular && !(e.b > 0 && Number.isFinite(e.b))) {
+  if (modo === 'fijo' && !triangular && !circular && !parabolica && !(e.b > 0 && Number.isFinite(e.b))) {
     errores.push('El ancho de fondo b debe ser mayor que cero y finito.');
   }
   if (circular && modo === 'fijo' && !(e.diametro > 0 && Number.isFinite(e.diametro))) {
     errores.push('El diámetro debe ser mayor que cero y finito.');
+  }
+  if (parabolica && modo === 'fijo' && !(e.p > 0 && Number.isFinite(e.p))) {
+    errores.push('El parámetro p debe ser mayor que cero y finito.');
   }
   if (errores.length) return { ok: false, errores };
 
@@ -173,19 +203,27 @@ function calcularCanal(entrada) {
   }
 
   let y = tiranteNormal({ ...e, n, diametro });
-  if (y === null) {
+  if (circular && y === null) {
     return { ok: false, errores: ['El diámetro no admite el caudal solicitado en el intervalo de tirante normal hasta y/D = 0.938.'] };
   }
-  if (!triangular && !circular && modo !== 'fijo') {
+  let p = e.p;
+  if (parabolica && modo === 'eficiente') {
+    p = Math.max(0.05, redondearArriba(y));
+    y = tiranteNormal({ ...e, n, p, modo: 'fijo' });
+  }
+  if (parabolica && !(y > 0 && Number.isFinite(y))) {
+    return { ok: false, errores: ['No se pudo resolver el tirante normal con los datos de la parábola.'] };
+  }
+  if (!triangular && !circular && !parabolica && modo !== 'fijo') {
     b = redondearArriba(anchoDiseno(modo, y, e.z));
     y = tiranteNormal({ ...e, n, b, modo: 'fijo' });
   }
 
-  const dims = { b, z: e.z, D: diametro };
+  const dims = { b, z: e.z, D: diametro, p };
   const g = propiedades(seccion, dims, y);
   const V = e.Q / g.A;
   const Fr = V / Math.sqrt(G * g.D);
-  const yc = tiranteCritico({ ...e, b, diametro });
+  const yc = tiranteCritico({ ...e, b, diametro, p });
   const E = y + (V * V) / (2 * G);
   const { BL: blUsbr, C } = bordoLibreUSBR(e.Q, y);
   // Criterio práctico (y/3, mínimo 0.15 m): habitual en canales revestidos pequeños; verificar
@@ -211,6 +249,9 @@ function calcularCanal(entrada) {
   let excavacionPorM = Hexc * (bExc + e.z * Hexc);
   if (triangular) excavacionPorM = e.z * Hexc ** 2;
   if (circular) excavacionPorM = (diametro + 2 * espesorExc) * Hexc;
+
+  // Aproximar la curva exterior con el radio de curvatura p + e en el vértice.
+  if (parabolica) excavacionPorM = propiedades(seccion, { p: p + espesorExc }, Hexc).A;
 
   const decimalesVMax = esTierra && rev !== material ? 2 : 1;
   const verificaciones = [
@@ -241,7 +282,8 @@ function calcularCanal(entrada) {
   const cantidadRevestimiento = cantidadRevestimientoPorM * e.longitud;
   return {
     ok: true,
-    entrada: { ...e, n, b, diametro },
+    entrada: { ...e, n, b, diametro, ...(parabolica ? { p } : {}) },
+    ...(parabolica ? { p } : {}),
     seccion, criterio: CRITERIOS[modo], suelo, diametro,
     revestimiento: rev,
     y, b, H, BL: BLadoptado, BLusbr: blUsbr, BLpractico: blPractico, C_usbr: C,

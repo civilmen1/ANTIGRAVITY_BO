@@ -1,5 +1,5 @@
 const plantilla = require('./plantillaLamina');
-const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, NOMBRES_SECCION } = require('./seccion');
+const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 const alturaModelo = (mm, s) => mm * s / 1000;
@@ -16,7 +16,7 @@ function textosPapel(r, meta, s) {
     ...Object.fromEntries(filas.map(([, valor], i) => [`F${i}`, valor])),
     ...Object.fromEntries(notasLamina(r).map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
     L6: filas[6][0],
-    SUBTITULO: `Canal ${NOMBRES_SECCION[r.seccion].toLowerCase()} · flujo uniforme · Manning · Esc. 1:${s}`,
+    SUBTITULO: `Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${s}`,
     JUNTA: `losa e = ${espesor} cm · junta c/3.00 m`,
     PROYECTO: (limpiar(meta.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60).trimEnd(),
     CONTENIDO: contenidoLamina(r),

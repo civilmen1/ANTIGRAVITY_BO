@@ -22,12 +22,17 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.match(dxf, /\nEquipo CAD\n/);
 
     const { html } = laminaHtml(r, meta);
-    const contenido = `SECCIÓN TÍPICA DE CANAL ${r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
+    const contenido = `SECCIÓN TÍPICA DE CANAL ${caso === 'I' ? 'parabólico' : r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
     for (const lamina of [dxf, html]) {
       assert.ok(lamina.includes(contenido));
-      if (['A', 'C', 'F'].includes(caso)) assert.match(lamina, /DETALLE DE JUNTA/);
+      if (['A', 'C', 'F', 'I'].includes(caso)) assert.match(lamina, /DETALLE DE JUNTA/);
       else assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom/);
       if (['E', 'F'].includes(caso)) assert.doesNotMatch(lamina, /\bb =/);
+      if (caso === 'I') {
+        assert.doesNotMatch(lamina, /\bb =|1 :/);
+        assert.match(lamina, /x² = 2p·y, p = /);
+        assert.match(lamina, /Parámetro p/);
+      }
       if (caso === 'F') assert.match(lamina, /Ø D/);
       if (entrada.revestimiento === 'tierra') {
         assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom|revestimiento e/);
@@ -85,4 +90,18 @@ test('la geomembrana prolonga el perfil 0.50 m en cada corona', () => {
   assert.equal(g.exterior.length, 0);
   assert.deepEqual(izquierda, [g.corona[0][0] - 0.5, g.H]);
   assert.deepEqual(derecha, [g.corona[1][0] + 0.5, g.H]);
+});
+
+test('el perfil parabólico desplaza el exterior en la normal y recorta el agua al tirante', () => {
+  const r = calcularCanal(casos.I);
+  const g = geometria(r);
+  assert.ok(g.interior.length >= 65);
+  assert.equal(g.interior.length, g.exterior.length);
+  for (const [i, [x, y]] of g.interior.entries()) {
+    const [xe, ye] = g.exterior[i];
+    assert.ok(Math.abs(Math.hypot(xe - x, ye - y) - g.e) < 1e-9);
+    assert.ok(Math.abs(xe - x + (ye - y) * x / r.p) < 1e-9);
+  }
+  assert.ok(g.mojada.every(([, y]) => y >= 0 && y <= r.y));
+  assert.ok(Math.abs(g.agua[1][0] - g.agua[0][0] - r.T) < 1e-9);
 });

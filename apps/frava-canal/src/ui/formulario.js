@@ -5,7 +5,7 @@ const { anchoSoleraSugerido } = require('../calc/criterios');
 
 const INICIAL = {
   seccion: 'trapezoidal', Q: '0.50', S: '1', unidadPendiente: '‰', z: '1',
-  b: '0.50', D: '1', espesor: '7.5', longitud: '100', modo: 'automatico',
+  b: '0.50', D: '1', p: '0.50', espesor: '7.5', longitud: '100', modo: 'automatico',
   revestimiento: 'concreto', suelo: 'franco_firme', criterioBL: 'usbr',
   varianteN: REVESTIMIENTOS.mamposteria.varianteN,
 };
@@ -35,6 +35,7 @@ function camposVisibles({ seccion, revestimiento, modo }) {
   if (modo === 'fijo') {
     if (seccion === 'trapezoidal' || seccion === 'rectangular') campos.push('b');
     if (seccion === 'circular') campos.push('D');
+    if (seccion === 'parabolica') campos.push('p');
   }
   if (revestimiento === 'tierra') campos.push('suelo');
   else if (revestimiento !== 'geomembrana') campos.push('espesor');
@@ -59,6 +60,7 @@ function entradaMotor(datos) {
   };
   if (campos.includes('z')) entrada.z = num(datos.z);
   if (campos.includes('b')) entrada.b = num(datos.b);
+  if (campos.includes('p')) entrada.p = num(datos.p);
   if (campos.includes('D')) entrada.diametro = num(datos.D);
   if (campos.includes('suelo')) entrada.suelo = datos.suelo;
   if (campos.includes('espesor')) entrada.espesor = num(datos.espesor) / 100;
