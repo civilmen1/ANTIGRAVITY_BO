@@ -11,7 +11,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | N.º | Tarea | Agente | Archivos | Estado |
 |---|---|---|---|---|
 | 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | codex | `src/draw/dxfLamina.js`, `seccion.js` (dxfSeccion), `App.js` (descarga DXF), pruebas y `tools/` del DXF | ACEPTADA · integrada (1 ronda) |
-| 002 | [Canal de tierra sin revestimiento](002-canal-tierra-sin-revestimiento.md) | codex | `calc/canal.js`, `draw/` (seccion, dxfLamina, memoria, plantilla), `App.js` (espesor y cómputos), pruebas | EN CURSO (ciclo) |
+| 002 | [Canal de tierra sin revestimiento](002-canal-tierra-sin-revestimiento.md) | codex | `calc/canal.js`, `draw/` (seccion, dxfLamina, memoria, plantilla), `App.js` (espesor y cómputos), pruebas | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
