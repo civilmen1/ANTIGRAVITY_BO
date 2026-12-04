@@ -22,9 +22,24 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.match(dxf, /\nEquipo CAD\n/);
 
     const { html } = laminaHtml(r, meta);
+    const espejo = caso === 'B' ? `T = ${(3 + 2 * 2 * r.y).toFixed(2)}`
+      : caso === 'I' ? 'T = 1.80' : `T = ${r.T.toFixed(2)}`;
+    const corona = caso === 'B' ? 'Tc = 14.00'
+      : caso === 'I' ? `Tc = ${(2 * Math.sqrt(2 * r.p * r.H)).toFixed(2)}` : `Tc = ${r.Tcorona.toFixed(2)}`;
+    const pantalla = svgSeccion(r);
+    if (caso === 'F') {
+      assert.ok(pantalla.includes(espejo));
+      assert.doesNotMatch(pantalla, /Tc =/);
+    } else {
+      assert.ok(pantalla.includes(corona));
+      assert.doesNotMatch(pantalla, /\bT =/);
+    }
     const contenido = `SECCIÓN TÍPICA DE CANAL ${caso === 'I' ? 'parabólico' : r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
     for (const lamina of [dxf, html]) {
       assert.ok(lamina.includes(contenido));
+      assert.ok(lamina.includes(espejo));
+      if (caso === 'F') assert.doesNotMatch(lamina, /Tc =/);
+      else assert.ok(lamina.includes(corona));
       if (['A', 'C', 'F', 'I'].includes(caso)) assert.match(lamina, /DETALLE DE JUNTA/);
       else assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom/);
       if (['E', 'F'].includes(caso)) assert.doesNotMatch(lamina, /\bb =/);
@@ -54,10 +69,16 @@ for (const [caso, entrada] of Object.entries(casos)) {
     let escalaCajetin;
     let tipo;
     let texto;
+    let capa;
     for (let i = 0; i + 1 < lineas.length; i += 2) {
       const codigo = Number(lineas[i]);
       const valor = lineas[i + 1];
       if (codigo === 0) tipo = valor;
+      if (codigo === 8) capa = valor;
+      if (codigo === 1 && (valor === espejo || valor === corona)) {
+        assert.equal(tipo, 'TEXT');
+        assert.equal(capa, 'C-ANNO-DIMS');
+      }
       if (codigo === 1) texto = valor;
       if (codigo === 2 && tipo === 'ATTRIB' && valor === 'ESCALA') escalaCajetin = texto;
       if (codigo === 5) {

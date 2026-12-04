@@ -1,5 +1,5 @@
 const plantilla = require('./plantillaLamina');
-const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
+const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, nombreCanal, posicionNivelAgua } = require('./seccion');
 
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 const alturaModelo = (mm, s) => mm * s / 1000;
@@ -63,8 +63,8 @@ function entidadesModelo(r, s, ex, vp, emitir) {
   }
   hatch(agua, g.mojada, 151, undefined, 0xD8EAF6); // C.aguaClara (tema.js)
   linea(agua, ...g.agua);
-  const nx = g.agua[1][0] * 0.45;
   const na = mm(2.5);
+  const nx = posicionNivelAgua(g, na, mm(2));
   polilinea(agua, [[nx - na / 2, g.y + na], [nx + na / 2, g.y + na], [nx, g.y]], true);
   texto(agua, [nx + na * 0.9, g.y + na * 0.2], 'N.A.', 2, 0);
   polilinea('C-TOPO-EXST', g.terrenoIzq);
