@@ -32,6 +32,7 @@ const FORMAS = {
   trapezoidal: { nombre: 'Trapezoidal', trazo: 'M2 4 L7 16 H17 L22 4' },
   triangular: { nombre: 'Triangular', trazo: 'M2 4 L12 16 L22 4' },
   rectangular: { nombre: 'Rectangular', trazo: 'M3 4 V16 H21 V4' },
+  parabolica: { nombre: 'Parabólica', trazo: 'M2 4 Q12 28 22 4' },
   circular: { nombre: 'Circular', trazo: 'M12 2 A8 8 0 1 1 12 18 A8 8 0 1 1 12 2 Z' },
 };
 const UNIDADES_PENDIENTE = ['m/m', '%', '‰'];
@@ -69,6 +70,7 @@ function Pantalla() {
   const campos = camposVisibles(d);
   const sugerencia = sugerenciaB(d);
   const esTierra = campos.includes('suelo');
+  const parabolica = d.seccion === 'parabolica';
   const circular = d.seccion === 'circular';
   const region = REGIONES[regionDe(depto)];
   const entrada = useMemo(() => entradaMotor(d), [d]);
@@ -205,6 +207,9 @@ function Pantalla() {
           </View>
         )}
         {campos.includes('D') && <Campo etiqueta="Diámetro D" unidad="m" valor={d.D} onChange={set('D')} />}
+        {campos.includes('p') && <Campo etiqueta="Parámetro p" unidad="m"
+          valor={d.p} onChange={set('p')}
+          ayuda={r.ok ? `T a la altura H = ${f(r.Tcorona)} m` : undefined} />}
         <Text style={s.etq}>Bordo libre</Text>
         <Opciones acento={region.color} valor={d.criterioBL} onChange={set('criterioBL')}
           opciones={[['usbr', 'USBR (conservador)'], ['practico', 'Práctico y/3']]} />
@@ -214,7 +219,7 @@ function Pantalla() {
         {r.ok ? (
           <>
             <View style={s.grilla}>
-              {[['TIRANTE y', f(r.y, 3), 'm'], [circular ? 'Ø D' : 'ANCHO b', f(circular ? r.diametro : r.b), 'm'], ['ALTURA H', f(r.H), 'm'], ['VELOCIDAD', f(r.V), 'm/s'],
+              {[['TIRANTE y', f(r.y, 3), 'm'], [circular ? 'Ø D' : parabolica ? 'PARÁMETRO p' : 'ANCHO b', f(circular ? r.diametro : parabolica ? r.p : r.b), 'm'], ['ALTURA H', f(r.H), 'm'], ['VELOCIDAD', f(r.V), 'm/s'],
                 ['BORDO LIBRE', f(r.BL), 'm'], ['FROUDE', f(r.Fr), r.regimen.toLowerCase()]].map(([a, v, u]) => (
                 <View key={a} style={s.celda}>
                   <Text style={s.celdaEt}>{a}</Text>

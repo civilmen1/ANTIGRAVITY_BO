@@ -5,7 +5,7 @@ const variantesNMamposteria = {
   horton: { n: 0.020, fuente: 'Horton, en Villón (HCanales 3.0): superficie de mampostería con cemento' },
 };
 
-const SECCIONES = ['trapezoidal', 'rectangular', 'triangular', 'circular'];
+const SECCIONES = ['trapezoidal', 'rectangular', 'triangular', 'circular', 'parabolica'];
 const CON_FONDO = ['trapezoidal', 'rectangular'];
 const CON_TALUD = ['trapezoidal', 'triangular'];
 
@@ -32,7 +32,7 @@ const REVESTIMIENTOS = {
   },
   geomembrana: {
     nombre: 'Geomembrana HDPE', n: 0.011, vMax: 1.5, vMin: 0.4, espesor: 0.0015,
-    unidad: 'm²', secciones: CON_TALUD, revestido: true,
+    unidad: 'm²', secciones: [...CON_TALUD, 'parabolica'], revestido: true,
     fuente: 'Valores usuales de fabricantes y de la práctica', estado: 'SELECCIONADO',
   },
   gaviones: {

@@ -215,3 +215,31 @@ test('el talud de Villón advierte en franco limoso y admite z = 1 en franco fir
   assert.match(aviso.texto, /z ≥ 3.*Franco limoso.*Villón: arena fina y limo/);
   assert.ok(!firme.verificaciones.some((v) => v.id === 'talud'));
 });
+
+test('parábola eficiente conserva Manning antes y después de redondear p', () => {
+  const entrada = casos.todos.I;
+  const r = calcularCanal(entrada);
+  assert.equal(r.ok, true);
+  const { Q, S, n } = r.entrada;
+  const yDiseno = tiranteNormal({ ...entrada, n, modo: 'eficiente' });
+  const { A, R } = propiedades('parabolica', { p: yDiseno }, yDiseno);
+  assert.ok(Math.abs(A * R ** (2 / 3) * Math.sqrt(S) / n - Q) < 1e-4);
+  assert.equal(r.p, Math.ceil(yDiseno / 0.05) * 0.05);
+  assert.ok(Math.abs(r.A * r.R ** (2 / 3) * Math.sqrt(S) / n - Q) < 1e-4);
+  assert.equal(r.Tcorona, 2 * Math.sqrt(2 * r.p * r.H));
+
+  const critica = propiedades('parabolica', { p: r.p }, r.yc);
+  assert.ok(Math.abs(Q ** 2 * critica.T / (9.81 * critica.A ** 3) - 1) < 1e-9);
+});
+
+test('parábola fija requiere p positivo y admite solo los revestimientos compatibles', () => {
+  const entrada = { ...casos.todos.I, modo: 'fijo', p: 0.55 };
+  const r = calcularCanal(entrada);
+  assert.equal(r.ok, true);
+  assert.equal(r.p, entrada.p);
+  assert.equal(calcularCanal({ ...entrada, revestimiento: 'geomembrana' }).ok, true);
+  assert.equal(calcularCanal({ ...entrada, revestimiento: 'tierra' }).ok, false);
+  for (const p of [undefined, 0, -1, Infinity]) {
+    assert.equal(calcularCanal({ ...entrada, p }).ok, false);
+  }
+});

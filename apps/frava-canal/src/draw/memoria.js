@@ -1,6 +1,6 @@
 /* Memoria de cálculo A4 (HTML para expo-print). */
 const { SUELOS } = require('../calc/revestimientos');
-const { svgSeccion, NOMBRES_SECCION } = require('./seccion');
+const { svgSeccion, NOMBRES_SECCION, nombreCanal } = require('./seccion');
 
 const f = (x, d = 3) => Number(x).toFixed(d);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8,6 +8,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function memoriaHtml(r, meta = {}) {
   const e = r.entrada;
   const esTierra = e.revestimiento === 'tierra';
+  const parabolica = r.seccion === 'parabolica';
   const circular = r.seccion === 'circular';
   const suelo = SUELOS[r.suelo];
   const fecha = meta.fecha || new Date().toLocaleDateString('es-BO');
@@ -21,6 +22,8 @@ function memoriaHtml(r, meta = {}) {
     relacion = r.seccion === 'triangular'
       ? 'Talud z de entrada. Para la sección trapezoidal de mínima infiltración, b = 4y(√(1+z²) − z), según Villón Béjar, Hidráulica de canales.'
       : 'b = 4y(√(1+z²) − z), según Villón Béjar, Hidráulica de canales.';
+  } else if (parabolica && e.modo === 'eficiente') {
+    relacion = 'SELECCIONADO · p = y antes de redondear p hacia arriba a 0.05 m. Chow (1959), tabla 7-2, deriva esta proporción con un perímetro aproximado. Se recalcula y por Manning con el perímetro exacto.';
   } else if (e.modo === 'eficiente') {
     const relaciones = {
       trapezoidal: 'b = 2y(√(1+z²) − z)',
@@ -31,7 +34,9 @@ function memoriaHtml(r, meta = {}) {
   }
   const formulas = circular
     ? 'θ = 2 arccos(1 − 2y/D), A = D²(θ − sen θ)/8, P = Dθ/2'
-    : 'A = y(b + z·y), P = b + 2y√(1+z²)';
+    : parabolica
+      ? 'x² = 2p·y, X = √(2p·y), T = 2X, A = (2/3)·T·y, P = X·√(1 + X²/p²) + p·asinh(X/p), Dₕ = A/T = (2/3)·y'
+      : 'A = y(b + z·y), P = b + 2y√(1+z²)';
   const blTexto = e.criterioBL === 'practico'
     ? `Criterio práctico: BL = máx(0.15 m; y/3) = ${f(r.BLpractico)} m.`
     : `USBR (bordo de terraplén): BL = √(C·y) en pies, con C = ${f(r.C_usbr, 2)} interpolado entre 1.5 (Q ≤ 20 pie³/s) y 2.5 (Q ≥ 3000 pie³/s) → ${f(r.BLusbr)} m. Criterio conservador para canales revestidos.`;
@@ -53,7 +58,7 @@ function memoriaHtml(r, meta = {}) {
   .meta td{border:none;padding:1px 4px}
   .pie{margin-top:18px;font-size:8.5pt;color:#555;border-top:1px solid #D9D4C7;padding-top:6px}
   </style></head><body>
-  <div class="top"><div><h1>Memoria de cálculo</h1><div>Canal de riego ${NOMBRES_SECCION[r.seccion].toLowerCase()} · flujo uniforme</div></div><div class="marca">FRAVA</div></div>
+  <div class="top"><div><h1>Memoria de cálculo</h1><div>Canal de riego ${nombreCanal(r.seccion)} · flujo uniforme</div></div><div class="marca">FRAVA</div></div>
   <table class="meta" style="margin-top:8px">
     <tr><td>Proyecto:</td><td><b>${esc(meta.proyecto || 'Canal de riego')}</b></td><td>Código:</td><td>${esc(codigo)}</td></tr>
     <tr><td>Solicitante:</td><td>${esc(meta.usuario || '')}</td><td>Fecha:</td><td>${esc(fecha)}</td></tr>
@@ -74,9 +79,10 @@ function memoriaHtml(r, meta = {}) {
       + fila('Velocidad máxima de referencia del suelo', f(suelo.vMax, 2), 'm/s')
       + fila('Fuente de los valores de referencia del suelo', esc(suelo.fuente))
       + fila(`Talud mínimo recomendado (${suelo.estadoTalud}) · ${esc(suelo.fuenteTalud)}`, f(suelo.zMin, 2)) : ''}
-    ${fila('Talud z (H:V)', circular || r.seccion === 'rectangular' ? '—' : f(e.z, 2))}
+    ${fila('Talud z (H:V)', circular || parabolica || r.seccion === 'rectangular' ? '—' : f(e.z, 2))}
     ${circular ? fila('Diámetro D', f(r.diametro, 2), 'm')
-      : fila('Ancho de fondo b', r.b > 0 ? f(r.b, 2) : '—', r.b > 0 ? 'm' : '')}
+      : parabolica ? fila('Parámetro p', f(r.p, 2), 'm')
+        : fila('Ancho de fondo b', r.b > 0 ? f(r.b, 2) : '—', r.b > 0 ? 'm' : '')}
     ${esTierra ? fila('Espesor de revestimiento e', 'sin revestimiento')
       : e.revestimiento === 'geomembrana' ? fila('Espesor de geomembrana', f(e.espesor * 1000, 1), 'mm')
         : fila('Espesor de revestimiento e', f(e.espesor * 100, 1), 'cm')}
@@ -118,6 +124,7 @@ function memoriaHtml(r, meta = {}) {
   <div style="margin-top:4px;font-size:9pt">Los límites de velocidad y de Froude son criterios de práctica usuales; contrástelos con los términos de referencia del proyecto.</div>
 
   <h2>5. Cómputos aproximados</h2>
+  ${parabolica ? '<div>Excavación aproximada por el área exterior (2/3)·T′·(H + e), con T′ = 2√(2(p + e)(H + e)). Para la geomembrana se toma e = 0 en la excavación.</div>' : ''}
   <table>
     ${esTierra ? '' : fila('Revestimiento por metro lineal', f(r.cantidadRevestimientoPorM), `${r.unidadRevestimiento}/m`)
       + fila(`Revestimiento en ${f(e.longitud, 0)} m`, f(r.cantidadRevestimiento, 2), r.unidadRevestimiento)}

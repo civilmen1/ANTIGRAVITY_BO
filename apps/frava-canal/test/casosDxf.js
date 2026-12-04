@@ -7,6 +7,7 @@ const todos = {
   F: { seccion: 'circular', revestimiento: 'concreto', Q: 1, S: 0.001 },
   G: { seccion: 'trapezoidal', revestimiento: 'tierra', suelo: 'arena_fina', Q: 0.3, S: 0.0005, z: 3 },
   H: { seccion: 'trapezoidal', revestimiento: 'gaviones', Q: 5, S: 0.002, z: 1.5 },
+  I: { seccion: 'parabolica', revestimiento: 'concreto', Q: 0.8, S: 0.001 },
 };
 
 const { A, B, C } = todos;

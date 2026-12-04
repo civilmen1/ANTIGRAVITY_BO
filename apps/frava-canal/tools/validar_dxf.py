@@ -39,11 +39,16 @@ def validar(caso, escala):
 
     modelo = doc.modelspace()
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
-    assert hay_junta == (caso in {"A", "C", "F"})
+    assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:
         assert not modelo.query('*[layer=="C-CANL-REVS"]')
         assert not modelo.query('*[layer=="C-CANL-HTCH"]')
         assert len(modelo.query('LWPOLYLINE[layer=="C-TOPO-EXST"]')) == 3
+    if caso == "I":
+        assert cajetin.get_attrib_text("CONTENIDO") == "SECCIÓN TÍPICA DE CANAL PARABÓLICO · CONCRETO"
+        cotas = [texto.dxf.text for texto in modelo.query('TEXT[layer=="C-ANNO-DIMS"]')]
+        assert any(texto.startswith("x² = 2p·y, p = ") for texto in cotas)
+        assert not any(texto.startswith(("b =", "1 :")) for texto in cotas)
     limites = bbox.extents(modelo)
     centro = ventana.dxf.view_center_point
     semialto = ventana.dxf.view_height / 2

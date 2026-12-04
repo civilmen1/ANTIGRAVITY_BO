@@ -85,3 +85,14 @@ test('envía la variante de n solo para mampostería', () => {
     else assert.ok(!Object.hasOwn(entrada, 'varianteN'));
   }
 });
+
+test('parabólica ofrece concreto y geomembrana y muestra p solo en modo fijo', () => {
+  const datos = { ...INICIAL, seccion: 'parabolica', modo: 'fijo', p: '0,55' };
+  assert.deepEqual(opcionesRevestimiento(datos.seccion).map(([clave]) => clave), ['concreto', 'geomembrana']);
+  assert.deepEqual(camposVisibles(datos), ['p', 'espesor']);
+  assert.deepEqual(camposVisibles({ ...datos, modo: 'automatico' }), ['espesor']);
+  const entrada = entradaMotor(datos);
+  assert.equal(entrada.p, 0.55);
+  assert.ok(!Object.hasOwn(entrada, 'b'));
+  assert.ok(!Object.hasOwn(entrada, 'z'));
+});

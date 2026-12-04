@@ -8,6 +8,7 @@ const textos = {
   A: [/Máxima eficiencia/],
   E: [/verificar con ficha técnica/, /m²\/m/],
   F: [/y\/D/],
+  I: [/x² = 2p·y/, /SELECCIONADO/, /Excavación aproximada/],
   G: [/Mínima infiltración/, /Fortier/],
 };
 

@@ -5,6 +5,8 @@
  *    notas, detalle de junta y cajetín (para expo-print -> PDF)
  *  - dxfSeccion(): lámina A3 editable en DXF R2010, con modelo en metros
  */
+const { propiedades } = require('../calc/secciones');
+
 const ESCALAS = [10, 20, 25, 50, 75, 100, 200, 250, 500];
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26,7 +28,9 @@ const MATERIALES = {
 };
 const NOMBRES_SECCION = {
   trapezoidal: 'Trapezoidal', rectangular: 'Rectangular', triangular: 'Triangular', circular: 'Circular',
+  parabolica: 'Parabólica',
 };
+const nombreCanal = (tipo) => tipo === 'parabolica' ? 'parabólico' : NOMBRES_SECCION[tipo].toLowerCase();
 // canal.js no exporta esta longitud de anclaje (m).
 const ANCLAJE_GEOMEMBRANA = 0.50;
 
@@ -37,10 +41,23 @@ function arcoCircular(radio, centroY, angulo) {
   });
 }
 
+function arcoParabolico(p, altura, espesor = 0) {
+  const X = propiedades('parabolica', { p }, altura).T / 2;
+  return Array.from({ length: 65 }, (_, i) => {
+    const fraccion = i / 32 - 1;
+    const x = X * fraccion;
+    const y = altura * fraccion ** 2;
+    const pendiente = x / p;
+    const offset = espesor / Math.hypot(1, pendiente);
+    return [x + pendiente * offset, y - offset];
+  });
+}
+
 // Elementos en metros; origen en el centro del fondo interior del canal.
 function geometria(r, extra = {}) {
   const { b, H, y } = r;
   const { z, revestimiento } = r.entrada;
+  const parabolica = r.seccion === 'parabolica';
   const circular = r.seccion === 'circular';
   const membrana = revestimiento === 'geomembrana';
   const material = MATERIALES[revestimiento];
@@ -54,29 +71,32 @@ function geometria(r, extra = {}) {
     [-ancho, alto], ...(pie > 0 ? [[-pie, fondo], [pie, fondo]] : [[0, fondo]]), [ancho, alto],
   ];
   const radio = r.diametro / 2;
-  const interior = circular ? arcoCircular(radio, radio, Math.PI) : perfil(xi(H), H, 0, b / 2);
+  const interior = circular ? arcoCircular(radio, radio, Math.PI)
+    : parabolica ? arcoParabolico(r.p, H) : perfil(xi(H), H, 0, b / 2);
   const exterior = !e ? [] : circular ? arcoCircular(radio + e, radio, Math.PI)
-    : perfil(xo(H), H, fondoExterior, b > 0 ? xo(fondoExterior) : 0);
+    : parabolica ? arcoParabolico(r.p, H, e)
+      : perfil(xo(H), H, fondoExterior, b > 0 ? xo(fondoExterior) : 0);
   const mojada = circular ? arcoCircular(radio, radio, Math.acos(1 - y / radio))
-    : perfil(xi(y), y, 0, b / 2);
+    : parabolica ? arcoParabolico(r.p, y) : perfil(xi(y), y, 0, b / 2);
   const agua = [mojada[0], mojada[mojada.length - 1]];
   const corona = [interior[0], interior[interior.length - 1]];
   const anillo = e && !circular ? [...exterior, ...interior.slice().reverse()] : [];
-  const borde = circular ? 0 : xo(H);
+  const extremo = parabolica ? (e ? exterior : interior).at(-1) : [xo(H), H];
+  const borde = circular ? 0 : extremo[0];
   const anclaje = membrana ? ANCLAJE_GEOMEMBRANA : 0;
-  const nivelTerreno = circular ? H + e : H;
+  const nivelTerreno = circular ? H + e : extremo[1];
   const terrenoIzq = [[-borde - banqueta - 0.8, nivelTerreno], [-borde, nivelTerreno]];
-  const nivelCamino = H - camino * 0.02;
+  const nivelCamino = nivelTerreno - camino * 0.02;
   const terrenoDer = circular ? [[0, nivelTerreno], [camino + 0.8, nivelTerreno]] : [
-    [borde, H],
+    [borde, nivelTerreno],
     ...(membrana ? [[borde + anclaje, H]] : []),
     [borde + camino, nivelCamino], [borde + camino + 0.8, nivelCamino],
   ];
   const perfilMembrana = membrana ? [[corona[0][0] - anclaje, H], ...interior, [corona[1][0] + anclaje, H]] : [];
   const rotulo = membrana ? 'geomembrana HDPE 1.5 mm' : material.relleno
     ? `${r.revestimiento.nombre.toLowerCase()} e = ${fmt(e * 100, 1)} cm` : '';
-  return { b, H, y, z, e, xi, interior, exterior, corona, anillo, mojada, agua, terrenoIzq, terrenoDer,
-    banqueta, camino, circular, material, perfilMembrana, rotulo, borde, T: circular ? r.T : r.Tcorona };
+  return { b, H, y, p: r.p, z, e, xi, interior, exterior, corona, anillo, mojada, agua, terrenoIzq, terrenoDer,
+    banqueta, camino, circular, material, perfilMembrana, rotulo, borde, T: circular || parabolica ? r.T : r.Tcorona };
 }
 
 /* Dibuja la sección en un sistema de papel (mm) dado por P(x,y) y alturas de texto th. */
@@ -154,7 +174,8 @@ function anotarSeccion(g, u, cota, tx, compacto) {
     cota(...g.agua, ymax - g.y + 6 * u, `T = ${fmt(g.T)}`);
     cota([izq, 0], [izq, g.H], -6 * u, `Ø D = ${fmt(g.H)} m`, true);
   } else {
-    cota(...g.corona, 6 * u, `T = ${fmt(g.T)}`);
+    const puntosT = g.p ? g.agua : g.corona;
+    cota(...puntosT, ymax - puntosT[0][1] + 6 * u, `T = ${fmt(g.T)}`);
     cota([izq, 0], [izq, g.H], -6 * u, `H = ${fmt(g.H)}`, true);
   }
   cota([der, 0], [der, g.y], 8 * u, `y = ${fmt(g.y)}`, true, 'der');
@@ -167,7 +188,8 @@ function anotarSeccion(g, u, cota, tx, compacto) {
     const x = -g.xi(altura + alturaTexto) - g.e * Math.hypot(1, g.z) - 3 * u;
     tx([x, altura], `1 : ${fmt(g.z)}`, { anchor: 'end', factor });
   }
-  if (g.rotulo) tx([0, ymin - 16 * u], g.rotulo, { factor: 0.8 });
+  if (g.p) tx([0, ymin - 10 * u], `x² = 2p·y, p = ${fmt(g.p)} m`, { factor: 0.8 });
+  if (g.rotulo) tx([0, ymin - (g.p ? 21 : 16) * u], g.rotulo, { factor: 0.8 });
   if (!compacto && !g.circular) {
     tx([g.borde + g.camino / 2, g.H + 2.5 * u], `camino de servicio ${fmt(g.camino, 1)} m · 2%`, { factor: 0.75 });
     tx([-g.borde - g.banqueta / 2, g.H + 2.5 * u], 'banqueta', { factor: 0.75 });
@@ -235,7 +257,8 @@ function filasLamina(r) {
     ['Rugosidad n (Manning)', fmt(r.entrada.n, 3)],
     ['Talud z (H:V)', ['trapezoidal', 'triangular'].includes(r.seccion) ? fmt(r.entrada.z, 2) : '—'],
     r.seccion === 'circular' ? ['Diámetro D', `${fmt(r.diametro)} m`]
-      : ['Ancho de fondo b', r.b > 0 ? `${fmt(r.b)} m` : '—'],
+      : r.seccion === 'parabolica' ? ['Parámetro p', `${fmt(r.p)} m`]
+        : ['Ancho de fondo b', r.b > 0 ? `${fmt(r.b)} m` : '—'],
     ['Tirante normal y', `${fmt(r.y, 3)} m`],
     ['Tirante crítico yc', r.yc == null ? '—' : `${fmt(r.yc, 3)} m`],
     ['Bordo libre BL', `${fmt(r.BL)} m`],
@@ -247,7 +270,7 @@ function filasLamina(r) {
 }
 
 function contenidoLamina(r) {
-  return `SECCIÓN TÍPICA DE CANAL ${NOMBRES_SECCION[r.seccion]} · ${r.revestimiento.nombre}`.toUpperCase();
+  return `SECCIÓN TÍPICA DE CANAL ${nombreCanal(r.seccion)} · ${r.revestimiento.nombre}`.toUpperCase();
 }
 
 /* Lámina A3 horizontal (420 x 297 mm). Devuelve HTML listo para expo-print. */
@@ -311,7 +334,7 @@ function laminaHtml(r, meta = {}) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}" font-family="JetBrains Mono, monospace">
     <rect x="${m}" y="${m}" width="${W - 2 * m}" height="${Hh - 2 * m}" fill="none" stroke="${TINTA}" stroke-width="0.7"/>
     <text x="${zona.x}" y="${m + 12}" font-size="6" font-weight="900" font-family="Archivo Black, sans-serif">SECCIÓN TÍPICA</text>
-    <text x="${zona.x}" y="${m + 18}" font-size="2.8">Canal ${NOMBRES_SECCION[r.seccion].toLowerCase()} · flujo uniforme · Manning · Esc. 1:${s}</text>
+    <text x="${zona.x}" y="${m + 18}" font-size="2.8">Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${s}</text>
     <text x="${W - m - 118}" y="${m + 16}" font-size="3" font-weight="700">CUADRO DE DATOS HIDRÁULICOS</text>
     ${tabla}
     ${figura}
@@ -332,5 +355,5 @@ function dxfSeccion(r, meta) {
 }
 
 module.exports = {
-  svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, notasLamina, filasLamina, contenidoLamina, NOMBRES_SECCION, ESCALAS,
+  svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, notasLamina, filasLamina, contenidoLamina, NOMBRES_SECCION, nombreCanal, ESCALAS,
 };
