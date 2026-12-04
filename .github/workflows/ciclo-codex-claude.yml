@@ -81,9 +81,14 @@ jobs:
           pip install ezdxf matplotlib
           (cd apps/frava-canal && npm ci)
           echo ".ciclo/" >> .git/info/exclude
+          # el script del ciclo sale SIEMPRE de la rama de trabajo, no de la rama de la tarea
+          cp .github/scripts/ciclo_codex_claude.sh "$RUNNER_TEMP/ciclo.sh"
+          git config user.name "ciclo-codex-claude[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           rama="${{ steps.tarea.outputs.rama }}"
           if git ls-remote --exit-code --heads origin "$rama" > /dev/null; then
             git fetch -q origin "$rama" && git checkout -B "$rama" "origin/$rama"   # continuar trabajo previo
+            git merge --no-edit "origin/$BASE"   # traer reglas y cambios nuevos de la rama de trabajo
           else
             git checkout -B "$rama"
           fi
@@ -97,7 +102,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MAX_RONDAS: ${{ github.event.inputs.max_rondas || '5' }}
-        run: bash .github/scripts/ciclo_codex_claude.sh "${{ steps.tarea.outputs.ruta }}"
+        run: bash "$RUNNER_TEMP/ciclo.sh" "${{ steps.tarea.outputs.ruta }}"
 
       - name: Subir rama y abrir o actualizar PR
         if: steps.tarea.outputs.ruta != '' && always()

@@ -19,9 +19,9 @@ mkdir -p "$CICLO" codex/revisiones
 BASE_SHA="$(git merge-base HEAD "origin/${BASE:-cl_lfg/exciting-allen-0yl9w5}")"
 # Si la rama ya trae trabajo de Codex sin revisión, la ronda 1 empieza directo por la revisión.
 SALTAR_CODEX=0
-if [ "$(git rev-list --count "$BASE_SHA..HEAD")" -gt 0 ] && [ ! -f "$REVISION" ]; then
+if [ -n "$(git log --format=%s "$BASE_SHA..HEAD" | grep "^codex: tarea $NUM")" ] && [ ! -f "$REVISION" ]; then
   SALTAR_CODEX=1; echo "La rama ya tiene trabajo de Codex: la ronda 1 empieza por la revisión de Claude."
-  git log -1 --format=%B > "$CICLO/codex_ronda_1.md"
+  git log -1 --grep "^codex: tarea $NUM" --format=%B > "$CICLO/codex_ronda_1.md"
 fi
 
 git config user.name "ciclo-codex-claude[bot]"
