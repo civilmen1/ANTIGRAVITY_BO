@@ -16,6 +16,12 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 004 | [Paleta de colores](004-paleta-de-colores.md) | codex | `src/ui/tema.js`, `piezas.js`, `Registro.js`, `test/tema.test.js` | ACEPTADA · integrada (1 ronda) |
 | 005 | [Dibujo de las 4 secciones y revestimientos](005-dibujo-secciones-revestimientos.md) | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js`, `casosDxf.js`, `memoria.test.js` | ACEPTADA · integrada (2 rondas) |
 | 006 | [Pantalla: sección primero, unidad de pendiente y vista previa](006-pantalla-secciones-pendiente-vista-previa.md) | codex | `App.js`, `src/ui/formulario.js`, `test/formulario.test.js` | ACEPTADA · integrada (1 ronda) |
+| 007 | [Criterios de Villón: taludes, solera sugerida, n de mampostería](007-criterios-villon.md) | codex | `src/calc/` (revestimientos, criterios, canal), `src/ui/formulario.js`, `App.js`, pruebas | EN CURSO (ciclo) |
+| 008 | Sección parabólica (tirante normal, dibujo, pantalla) | codex | `src/calc/secciones.js`, `canal.js`, `revestimientos.js`, `src/draw/`, `formulario.js`, `App.js` | ESPERA 007 |
+| 009 | Resalto hidráulico en las 5 secciones (tirantes conjugados, longitud, pérdida) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, pruebas | ESPERA 008 |
+| 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | EN CURSO (ciclo, en paralelo) |
+| 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | EN CURSO (ciclo, en paralelo) |
+| 012 | Pantallas y navegación de las herramientas (Canal · Resalto · Remanso · Caudales) | codex | `App.js`, `src/ui/pantallas/` | ESPERA 007–011 |
 
 ## Ciclo automático
 
