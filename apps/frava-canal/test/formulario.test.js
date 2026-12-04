@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { calcularCanal } = require('../src/calc/canal');
 const { SECCIONES, REVESTIMIENTOS, compatible } = require('../src/calc/revestimientos');
 const {
-  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente,
+  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 } = require('../src/ui/formulario');
 
 test('ofrece los revestimientos compatibles y etiqueta la tierra sin n', () => {
@@ -65,3 +65,23 @@ for (const seccion of SECCIONES) {
     });
   }
 }
+
+test('sugiere un ancho solo cuando la sección tiene un ancho fijo editable', () => {
+  for (const seccion of SECCIONES) {
+    for (const modo of ['automatico', 'eficiente', 'infiltracion', 'fijo']) {
+      const sugerencia = sugerenciaB({ ...INICIAL, seccion, modo, Q: '0,4' });
+      const tieneAnchoFijo = modo === 'fijo' && ['trapezoidal', 'rectangular'].includes(seccion);
+      assert.deepEqual(sugerencia, tieneAnchoFijo
+        ? { b: 0.75, texto: 'Sugerido por caudal (Villón): 0.75 m' } : null);
+    }
+  }
+  assert.equal(sugerenciaB({ ...INICIAL, modo: 'fijo', Q: '0' }), null);
+});
+
+test('envía la variante de n solo para mampostería', () => {
+  for (const revestimiento of Object.keys(REVESTIMIENTOS)) {
+    const entrada = entradaMotor({ ...INICIAL, revestimiento, varianteN: 'horton' });
+    if (revestimiento === 'mamposteria') assert.equal(entrada.varianteN, 'horton');
+    else assert.ok(!Object.hasOwn(entrada, 'varianteN'));
+  }
+});

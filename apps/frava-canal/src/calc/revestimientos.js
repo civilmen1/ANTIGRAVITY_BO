@@ -1,3 +1,10 @@
+const { VILLON } = require('./criterios');
+
+const variantesNMamposteria = {
+  chow: { n: 0.025, fuente: 'Chow (1959), tabla 5-6, mampostería de piedra con mortero (normal)' },
+  horton: { n: 0.020, fuente: 'Horton, en Villón (HCanales 3.0): superficie de mampostería con cemento' },
+};
+
 const SECCIONES = ['trapezoidal', 'rectangular', 'triangular', 'circular'];
 const CON_FONDO = ['trapezoidal', 'rectangular'];
 const CON_TALUD = ['trapezoidal', 'triangular'];
@@ -6,18 +13,22 @@ const REVESTIMIENTOS = {
   concreto: {
     nombre: 'Concreto', n: 0.014, vMax: 3.0, vMin: 0.6, espesor: 0.075,
     unidad: 'm³', secciones: SECCIONES, revestido: true,
-    fuente: 'Valores previos del repositorio', estado: 'SELECCIONADO',
+    vMaxRango: [3.0, 6.0],
+    fuente: `n: Horton, en ${VILLON}. vMax: límite inferior de ${VILLON}.`,
+    estado: 'VERIFICADO',
   },
   mamposteria: {
-    nombre: 'Mampostería de piedra', n: 0.025, vMax: 2.0, vMin: 0.6, espesor: 0.25,
+    nombre: 'Mampostería de piedra', ...variantesNMamposteria.chow, vMax: 2.0, vMin: 0.6, espesor: 0.25,
     unidad: 'm³', secciones: CON_FONDO, revestido: true,
-    fuente: 'Valores previos del repositorio', estado: 'SELECCIONADO',
+    fuenteVMax: VILLON, estado: 'VERIFICADO',
+    variantesN: variantesNMamposteria, varianteN: 'chow',
   },
   ladrillo: {
     nombre: 'Ladrillo con mortero', n: 0.015, vMax: 2.5, vMin: 0.6, espesor: 0.12,
     unidad: 'm³', secciones: CON_FONDO, revestido: true,
-    fuente: 'n: Chow (1959), tabla 5-6. vMax: práctica usual.',
-    estado: 'SELECCIONADO', estadoN: 'VERIFICADO',
+    vMaxRango: [2.5, 3.5],
+    fuente: `n: Chow (1959), tabla 5-6. vMax: límite inferior de ${VILLON}.`,
+    estado: 'VERIFICADO', estadoN: 'VERIFICADO',
   },
   geomembrana: {
     nombre: 'Geomembrana HDPE', n: 0.011, vMax: 1.5, vMin: 0.4, espesor: 0.0015,
@@ -41,18 +52,21 @@ const REVESTIMIENTOS = {
 const procedenciaSuelo = {
   fuente: 'Fortier y Scobey (1926), en Chow (1959), tabla 7-3, agua clara',
   estado: 'VERIFICADO',
-  fuenteTalud: 'Práctica usual de taludes estables en tierra',
-  estadoTalud: 'SELECCIONADO',
+  fuenteTalud: VILLON,
+  estadoTalud: 'DERIVADO',
 };
 
+const arenaFinaYLimo = { zMin: 3, materialTalud: 'arena fina y limo (no plástico)' };
+const arenaYGrava = { zMin: 2, materialTalud: 'arena y grava, arena bien granulada' };
+
 const SUELOS = {
-  arena_fina: { nombre: 'Arena fina coloidal', n: 0.020, vMax: 0.46, zMin: 3.0, ...procedenciaSuelo },
-  franco_arenoso: { nombre: 'Franco arenoso', n: 0.020, vMax: 0.53, zMin: 2.0, ...procedenciaSuelo },
-  franco_limoso: { nombre: 'Franco limoso', n: 0.020, vMax: 0.61, zMin: 1.5, ...procedenciaSuelo },
-  franco_firme: { nombre: 'Franco firme', n: 0.020, vMax: 0.76, zMin: 1.5, ...procedenciaSuelo },
-  grava_fina: { nombre: 'Grava fina', n: 0.020, vMax: 0.76, zMin: 1.5, ...procedenciaSuelo },
-  arcilla_firme: { nombre: 'Arcilla firme muy coloidal', n: 0.025, vMax: 1.14, zMin: 1.0, ...procedenciaSuelo },
-  grava_gruesa: { nombre: 'Grava gruesa no coloidal', n: 0.025, vMax: 1.22, zMin: 1.5, ...procedenciaSuelo },
+  arena_fina: { nombre: 'Arena fina coloidal', n: 0.020, vMax: 0.46, ...arenaFinaYLimo, ...procedenciaSuelo },
+  franco_arenoso: { nombre: 'Franco arenoso', n: 0.020, vMax: 0.53, ...arenaYGrava, ...procedenciaSuelo },
+  franco_limoso: { nombre: 'Franco limoso', n: 0.020, vMax: 0.61, ...arenaFinaYLimo, ...procedenciaSuelo },
+  franco_firme: { nombre: 'Franco firme', n: 0.020, vMax: 0.76, zMin: 1, materialTalud: 'arcilla con grava, suelo franco', ...procedenciaSuelo },
+  grava_fina: { nombre: 'Grava fina', n: 0.020, vMax: 0.76, ...arenaYGrava, ...procedenciaSuelo },
+  arcilla_firme: { nombre: 'Arcilla firme muy coloidal', n: 0.025, vMax: 1.14, zMin: 0.75, materialTalud: 'arcillas compactas o conglomerados', ...procedenciaSuelo },
+  grava_gruesa: { nombre: 'Grava gruesa no coloidal', n: 0.025, vMax: 1.22, ...arenaYGrava, ...procedenciaSuelo },
 };
 
 function compatible(tipoSeccion, revestimiento) {
