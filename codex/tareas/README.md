@@ -14,7 +14,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 002 | [Canal de tierra sin revestimiento](002-canal-tierra-sin-revestimiento.md) | codex | `calc/canal.js`, `draw/` (seccion, dxfLamina, memoria, plantilla), `App.js` (espesor y cómputos), pruebas | ACEPTADA · integrada (1 ronda) |
 | 003 | [Motor: 4 secciones, revestimientos y criterio automático](003-motor-secciones-revestimientos.md) | codex | `src/calc/` (canal, secciones, revestimientos), `test/canal.test.js`, `test/secciones.test.js` | ACEPTADA · integrada (1 ronda) |
 | 004 | [Paleta de colores](004-paleta-de-colores.md) | codex | `src/ui/tema.js`, `piezas.js`, `Registro.js`, `test/tema.test.js` | ACEPTADA · integrada (1 ronda) |
-| 005 | [Dibujo de las 4 secciones y revestimientos](005-dibujo-secciones-revestimientos.md) | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js`, `casosDxf.js`, `memoria.test.js` | EN CURSO (ciclo) |
+| 005 | [Dibujo de las 4 secciones y revestimientos](005-dibujo-secciones-revestimientos.md) | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js`, `casosDxf.js`, `memoria.test.js` | ACEPTADA · integrada (2 rondas) |
 | 006 | [Pantalla: sección primero, unidad de pendiente y vista previa](006-pantalla-secciones-pendiente-vista-previa.md) | codex | `App.js`, `src/ui/formulario.js`, `test/formulario.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
