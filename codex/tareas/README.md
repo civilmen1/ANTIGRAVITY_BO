@@ -20,7 +20,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 008 | [Sección parabólica (tirante normal, dibujo, pantalla)](008-seccion-parabolica.md) | codex | `src/calc/secciones.js`, `canal.js`, `revestimientos.js`, `src/draw/`, `formulario.js`, `App.js`, pruebas | EN CURSO (ciclo) |
 | 009 | Resalto hidráulico en las 5 secciones (tirantes conjugados, longitud, pérdida) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, pruebas | ESPERA 008 |
 | 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | EN CURSO (ciclo, en paralelo) |
-| 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | EN CURSO (ciclo, en paralelo) |
+| 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
 | 012 | Pantallas y navegación de las herramientas (Canal · Resalto · Remanso · Caudales) | codex | `App.js`, `src/ui/pantallas/` | ESPERA 007–011 |
 
 ## Ciclo automático
