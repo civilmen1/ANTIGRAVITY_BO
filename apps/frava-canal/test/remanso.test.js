@@ -51,16 +51,42 @@ test('Bresse con Chézy constante difiere menos de 2 % del método directo con M
   const yn = normal(e);
   const q = e.Q / e.dims.b;
   const yc = Math.cbrt(q ** 2 / G);
-  const u1 = 1.5;
-  const u2 = 1.05;
-  // Chézy constante calibrado en yn, con R ≈ y: Sf/S0 = (yn/y)^3.
+  const y1 = 1.5 * yn;
+  const y2 = 1.05 * yn;
+  const ym = (y1 + y2) / 2;
+  // Chow (1959), cap. 10, método de Bresse. Chézy constante al tirante medio, con R ≈ y.
+  const C = ym ** (1 / 6) / e.n;
+  const ynChezy = Math.cbrt(q ** 2 / (C ** 2 * e.S0));
+  const u1 = y1 / ynChezy;
+  const u2 = y2 / ynChezy;
+  const eta = (yc / ynChezy) ** 3;
   // La integral de 1/(u³ − 1) se obtiene por fracciones parciales.
   const bresse = (u) => Math.log(u - 1) / 3 - Math.log(u * u + u + 1) / 6
     - Math.atan((2 * u + 1) / Math.sqrt(3)) / Math.sqrt(3);
-  const Lb = yn / e.S0 * (u1 - u2 + (1 - (yc / yn) ** 3) * (bresse(u1) - bresse(u2)));
-  const { L } = metodoDirecto({ ...e, y1: u1 * yn, y2: u2 * yn, tramos: 200 });
+  const Lb = ynChezy / e.S0 * (u1 - u2 + (1 - eta) * (bresse(u1) - bresse(u2)));
+  const { L } = metodoDirecto({ ...e, y1, y2, tramos: 200 });
+
+  // Simpson compuesto de dx/dy = (dE/dy)/(S0 − Sf), con la geometría rectangular exacta.
+  const { b } = e.dims;
+  const integrando = (y) => {
+    const A = b * y;
+    const R = A / (b + 2 * y);
+    const Sf = (e.Q * e.n / A) ** 2 / R ** (4 / 3);
+    return (1 - q ** 2 / (G * y ** 3)) / (e.S0 - Sf);
+  };
+  const subintervalos = 20000;
+  const h = (y1 - y2) / subintervalos;
+  let suma = integrando(y2) + integrando(y1);
+  for (let i = 1; i < subintervalos; i++) {
+    suma += (i % 2 === 0 ? 2 : 4) * integrando(y2 + i * h);
+  }
+  const Lsimpson = h * suma / 3;
+  const errorSimpson = Math.abs(L - Lsimpson) / Lsimpson;
+  const detalleSimpson = `Simpson con Manning: ${Lsimpson.toFixed(2)} m. Diferencia: ${(100 * errorSimpson).toFixed(4)} %.`;
+  assert.ok(errorSimpson < 0.001, `Directo: ${L.toFixed(2)} m. ${detalleSimpson}`);
+
   const error = Math.abs(L - Lb) / Lb;
-  assert.ok(error < 0.02, `Directo: ${L.toFixed(2)} m. Bresse: ${Lb.toFixed(2)} m. Diferencia: ${(100 * error).toFixed(2)} %.`);
+  assert.ok(error < 0.02, `Directo: ${L.toFixed(2)} m. Bresse: ${Lb.toFixed(2)} m. Diferencia: ${(100 * error).toFixed(2)} %. ${detalleSimpson}`);
 });
 
 test('las cuatro secciones calculan M1 y M2 con ambos métodos y filas finitas', () => {
