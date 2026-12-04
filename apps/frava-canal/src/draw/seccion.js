@@ -3,7 +3,7 @@
  *  - svgSeccion(): figura para la pantalla (escala libre, ajustada al cuadro)
  *  - laminaHtml(): lámina A3 horizontal a escala normalizada, con cuadro de datos,
  *    notas, detalle de junta y cajetín (para expo-print -> PDF)
- *  - dxfSeccion(): DXF R12 solo con espacio modelo (sin lámina), en metros
+ *  - dxfSeccion(): lámina A3 editable en DXF R2010, con modelo en metros
  */
 const ESCALAS = [10, 20, 25, 50, 75, 100, 200, 250, 500];
 const fmt = (x, d = 2) => Number(x).toFixed(d);
@@ -79,21 +79,25 @@ function dibujo(r, P, th, opts = {}) {
       else if (vertical) tx(m, texto, { rot: -90, color: dcol, h: th * 0.85, dx: -th * 0.45 });
       else tx(m, texto, { color: dcol, h: th * 0.85, dy: -th * 0.45 });
     };
-    const u = opts.metrosPorMm || 0.02; // metros de modelo por mm de papel (para offsets)
-    cota([-g.b / 2, -g.e], [g.b / 2, -g.e], -6 * u, `b = ${fmt(g.b)}`, false, 'abajo');
-    cota([-g.xi(g.H), g.H], [g.xi(g.H), g.H], 6 * u, `T = ${fmt(g.b + 2 * g.z * g.H)}`);
-    cota([-g.xo(g.H) - g.banqueta - 0.8, 0], [-g.xo(g.H) - g.banqueta - 0.8, g.H], -6 * u, `H = ${fmt(g.H)}`, true);
-    cota([g.xo(g.H) + g.camino + 0.8, 0], [g.xo(g.H) + g.camino + 0.8, g.y], 8 * u, `y = ${fmt(g.y)}`, true, 'der');
-    cota([g.xo(g.H) + g.camino + 0.8, g.y], [g.xo(g.H) + g.camino + 0.8, g.H], 8 * u, `BL = ${fmt(g.H - g.y)}`, true, 'der');
-    // talud
-    const tm = [-(g.xi(g.H * 0.55)) - 6 * u, g.H * 0.55];
-    tx(tm, g.z > 0 ? `1 : ${fmt(g.z, 2)}` : 'vertical', { anchor: 'end', h: th * 0.85 });
-    // espesor
-    if (!opts.compacto) tx([0, -g.e - 16 * u], `revestimiento e = ${fmt(g.e * 100, 1)} cm`, { h: th * 0.8 });
-    if (!opts.compacto) tx([g.xo(g.H) + g.camino / 2, g.H + 2.5 * u], `camino de servicio ${fmt(g.camino, 1)} m · 2%`, { h: th * 0.75 });
-    if (!opts.compacto) tx([-g.xo(g.H) - g.banqueta / 2, g.H + 2.5 * u], `banqueta`, { h: th * 0.75 });
+    anotarSeccion(g, opts.metrosPorMm || 0.02, cota, (p, texto, { factor, ...estilo }) =>
+      tx(p, texto, { ...estilo, h: th * factor }), opts.compacto);
   }
   return { svg: out.join('\n'), g };
+}
+
+function anotarSeccion(g, u, cota, tx, compacto) {
+  cota([-g.b / 2, -g.e], [g.b / 2, -g.e], -6 * u, `b = ${fmt(g.b)}`, false, 'abajo');
+  cota([-g.xi(g.H), g.H], [g.xi(g.H), g.H], 6 * u, `T = ${fmt(g.b + 2 * g.z * g.H)}`);
+  cota([-g.xo(g.H) - g.banqueta - 0.8, 0], [-g.xo(g.H) - g.banqueta - 0.8, g.H], -6 * u, `H = ${fmt(g.H)}`, true);
+  cota([g.xo(g.H) + g.camino + 0.8, 0], [g.xo(g.H) + g.camino + 0.8, g.y], 8 * u, `y = ${fmt(g.y)}`, true, 'der');
+  cota([g.xo(g.H) + g.camino + 0.8, g.y], [g.xo(g.H) + g.camino + 0.8, g.H], 8 * u, `BL = ${fmt(g.H - g.y)}`, true, 'der');
+  // talud
+  const tm = [-(g.xi(g.H * 0.55)) - 6 * u, g.H * 0.55];
+  tx(tm, g.z > 0 ? `1 : ${fmt(g.z, 2)}` : 'vertical', { anchor: 'end', factor: 0.85 });
+  // espesor
+  if (!compacto) tx([0, -g.e - 16 * u], `revestimiento e = ${fmt(g.e * 100, 1)} cm`, { factor: 0.8 });
+  if (!compacto) tx([g.xo(g.H) + g.camino / 2, g.H + 2.5 * u], `camino de servicio ${fmt(g.camino, 1)} m · 2%`, { factor: 0.75 });
+  if (!compacto) tx([-g.xo(g.H) - g.banqueta / 2, g.H + 2.5 * u], `banqueta`, { factor: 0.75 });
 }
 
 function extension(r, opts = {}) {
@@ -218,35 +222,10 @@ function laminaHtml(r, meta = {}) {
   };
 }
 
-/* DXF R12 (AC1009), solo espacio modelo, unidades: metros. */
-function dxfSeccion(r) {
-  const g = geometria(r);
-  const capas = { 'C-CANL-REVS': 7, 'C-CANL-AGUA': 5, 'C-TOPO-EXST': 3, 'C-ANNO-TEXT': 2 };
-  const L = [];
-  const p = (...kv) => { for (let i = 0; i < kv.length; i += 2) L.push(String(kv[i]), String(kv[i + 1])); };
-  p(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 0, 'ENDSEC');
-  p(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, Object.keys(capas).length);
-  for (const [n, c] of Object.entries(capas)) p(0, 'LAYER', 2, n, 70, 0, 62, c, 6, 'CONTINUOUS');
-  p(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
-  const linea = (pts, capa) => {
-    for (let i = 0; i < pts.length - 1; i++) {
-      p(0, 'LINE', 8, capa, 10, fmt(pts[i][0], 4), 20, fmt(pts[i][1], 4), 30, 0, 11, fmt(pts[i + 1][0], 4), 21, fmt(pts[i + 1][1], 4), 31, 0);
-    }
-  };
-  const texto = (x, y, h, s, capa = 'C-ANNO-TEXT') => p(0, 'TEXT', 8, capa, 10, fmt(x, 4), 20, fmt(y, 4), 30, 0, 40, fmt(h, 3), 1, s);
-  linea(g.interior, 'C-CANL-REVS');
-  linea(g.exterior, 'C-CANL-REVS');
-  linea([g.interior[0], g.exterior[0]], 'C-CANL-REVS');
-  linea([g.interior[3], g.exterior[3]], 'C-CANL-REVS');
-  linea(g.agua, 'C-CANL-AGUA');
-  linea(g.terrenoIzq, 'C-TOPO-EXST');
-  linea(g.terrenoDer, 'C-TOPO-EXST');
-  const h = Math.max(0.05, r.H / 12);
-  texto(-g.b / 2, -g.e - 2 * h, h, `b=${fmt(g.b)} m  y=${fmt(g.y, 3)} m  BL=${fmt(g.H - g.y)} m  H=${fmt(g.H)} m  z=${fmt(g.z)}`);
-  texto(-g.b / 2, -g.e - 3.6 * h, h, `Q=${fmt(r.entrada.Q, 3)} m3/s  S=${fmt(r.entrada.S, 5)}  n=${fmt(r.entrada.n, 3)}  V=${fmt(r.V)} m/s  Fr=${fmt(r.Fr)}`);
-  texto(-g.b / 2, -g.e - 5.2 * h, h * 0.8, 'FRAVA Canal - seccion tipica referencial (unidades: m)');
-  p(0, 'ENDSEC', 0, 'EOF');
-  return L.join('\r\n') + '\r\n';
+function dxfSeccion(r, meta) {
+  return require('./dxfLamina').dxfLamina(r, meta).dxf;
 }
 
-module.exports = { svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, ESCALAS };
+module.exports = {
+  svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, ESCALAS,
+};
