@@ -22,7 +22,7 @@ const CSS_BASE = `
   tr,figure,.firmas{break-inside:avoid}
   .meta{margin-top:8px}
   .meta th,.meta td{border:none}
-  .sello,.aviso{color:${AVISO};font-weight:700}
+  .aviso{color:${AVISO};font-weight:700}
   .ok{color:${OK};font-weight:700}
   .no{color:${MAL};font-weight:700}
   .n{text-align:right;font-family:'Courier New',monospace}
@@ -79,8 +79,7 @@ function cabecera({ titulo, subtitulo, codigo, meta }) {
     <tr><th scope="row">Ubicación</th><td>${esc(meta.ubicacion)}</td><th>Revisión</th><td>${revision(meta)}</td></tr>
     <tr><th scope="row">Solicitante</th><td>${esc(meta.usuario)}</td><th>Fecha</th><td>${esc(meta.fecha || '—')}</td></tr>
     <tr><th scope="row">Programa</th><td colspan="3">${version(meta)}</td></tr>
-  </table>
-  <p class="sello">PRELIMINAR · NO VÁLIDO PARA CONSTRUCCIÓN SIN FIRMA</p>`;
+  </table>`;
 }
 
 function tablaTrazabilidad(items) {
