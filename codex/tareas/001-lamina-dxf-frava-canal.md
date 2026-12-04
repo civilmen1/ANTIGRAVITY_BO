@@ -1,6 +1,6 @@
 # 001 · Lámina DXF R2010 de FRAVA Canal
 
-Rama: `codex/001-lamina-dxf` · PR en borrador hacia `cl_lfg/exciting-allen-0yl9w5`
+Rama: la crea el ciclo automático (`codex/001-lamina-dxf-frava-canal`). Pruebas: `codex/tareas/001.pruebas.sh`.
 
 ## Objetivo
 Hoy el botón "SECCIÓN PARA CAD · DXF" de la app entrega un DXF R12 que solo tiene espacio modelo.

@@ -8,4 +8,10 @@ Para lanzar una tarea en Codex: `Ejecuta codex/tareas/NNN-nombre.md`.
 
 | N.º | Tarea | Estado |
 |---|---|---|
-| 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | ABIERTA |
+| 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | ABIERTA · espera secretos para el ciclo |
+
+## Ciclo automático
+
+Subir `codex/tareas/NNN-nombre.md` + `codex/tareas/NNN.pruebas.sh` a `cl_lfg/exciting-allen-0yl9w5` dispara
+`.github/workflows/ciclo-codex-claude.yml`: Codex implementa → pruebas → Claude revisa → repite hasta
+ACEPTADA (máx. 5 rondas). También se lanza a mano: Actions → ciclo-codex-claude → Run workflow.

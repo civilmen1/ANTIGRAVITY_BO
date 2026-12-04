@@ -17,3 +17,12 @@ En este repositorio **Codex escribe el código y Claude lo revisa**.
 - Unidades SI. Los cálculos de ingeniería no se cambian sin fuente: si crees que un criterio está
   mal, anótalo en el PR en lugar de cambiarlo.
 - Claude revisará el PR y dejará el resultado en `codex/revisiones/NNN.md`.
+
+## Ciclo automático (GitHub Actions)
+
+Cuando te lance `.github/workflows/ciclo-codex-claude.yml`:
+- **No** crees ramas, **no** hagas commit, push ni PR: el flujo lo hace después de cada ronda.
+- No toques `.github/`, `.claude/`, `AGENTS.md` ni `codex/revisiones/`: el flujo revierte esos cambios.
+- Corre tú mismo las pruebas de la tarea mientras trabajas; el flujo las vuelve a correr y se las pasa a Claude.
+- En las rondas siguientes, lee `codex/revisiones/NNN.md` y corrige cada punto de CAMBIOS.
+- Tu mensaje final debe resumir qué hiciste, qué pruebas corriste y con qué resultado.

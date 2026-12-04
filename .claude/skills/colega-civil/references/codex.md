@@ -26,6 +26,11 @@ Crear `codex/tareas/NNN-nombre-corto.md` con este orden:
 Registrar la tarea en `codex/tareas/README.md` con estado `ABIERTA`.
 
 ## 2. Ejecutar (Codex)
+- **Ciclo automático (vía principal):** `.github/workflows/ciclo-codex-claude.yml`. Al subir una tarea nueva
+  `codex/tareas/NNN-*.md` a la rama de trabajo (o a mano desde Actions) Codex implementa, el flujo corre
+  `codex/tareas/NNN.pruebas.sh`, Claude revisa y se repite hasta ACEPTADA (máx. 5 rondas). Deja la rama
+  `codex/NNN-*`, un PR en borrador y un aviso en el PR de trabajo. Requiere los secretos
+  `OPENAI_API_KEY` y `ANTHROPIC_API_KEY` en GitHub. Cada tarea debe traer su `NNN.pruebas.sh`.
 - Codex en la nube conectado al repositorio: el titular abre la tarea en Codex y le indica
   `Ejecuta codex/tareas/NNN-nombre-corto.md`. Codex lee `AGENTS.md` de la raíz.
 - Codex CLI en este entorno, solo si la clave de OpenAI funciona:
