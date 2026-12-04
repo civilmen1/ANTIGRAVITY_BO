@@ -12,6 +12,10 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 |---|---|---|---|---|
 | 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | codex | `src/draw/dxfLamina.js`, `seccion.js` (dxfSeccion), `App.js` (descarga DXF), pruebas y `tools/` del DXF | ACEPTADA · integrada (1 ronda) |
 | 002 | [Canal de tierra sin revestimiento](002-canal-tierra-sin-revestimiento.md) | codex | `calc/canal.js`, `draw/` (seccion, dxfLamina, memoria, plantilla), `App.js` (espesor y cómputos), pruebas | ACEPTADA · integrada (1 ronda) |
+| 003 | [Motor: 4 secciones, revestimientos y criterio automático](003-motor-secciones-revestimientos.md) | codex | `src/calc/` (canal, secciones, revestimientos), `test/canal.test.js`, `test/secciones.test.js` | EN CURSO (ciclo) |
+| 004 | [Paleta de colores](004-paleta-de-colores.md) | codex | `src/ui/tema.js`, `piezas.js`, `Registro.js`, `test/tema.test.js` | EN CURSO (ciclo) |
+| 005 | Dibujo de las 4 secciones y revestimientos en pantalla, memoria, PDF y DXF | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js` | ESPERA 003 |
+| 006 | Pantalla: tipo de sección primero, revestimientos, unidad de pendiente (% / m/m) y vista previa antes de exportar | codex | `App.js` | ESPERA 003, 004 y 005 |
 
 ## Ciclo automático
 
