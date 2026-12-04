@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Share, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { SvgXml } from 'react-native-svg';
+import Svg, { Path, SvgXml } from 'react-native-svg';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useFonts } from 'expo-font';
@@ -13,7 +13,8 @@ const Archivo_700Bold = require('@expo-google-fonts/archivo/700Bold/Archivo_700B
 const JetBrainsMono_500Medium = require('@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf');
 const JetBrainsMono_700Bold = require('@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf');
 
-import { calcularCanal, REVESTIMIENTOS } from './src/calc/canal';
+import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
+import { REVESTIMIENTOS, SECCIONES, SUELOS } from './src/calc/revestimientos';
 import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
 import { memoriaHtml } from './src/draw/memoria';
 import { REGIONES, DEPARTAMENTOS, regionDe } from './src/data/region';
@@ -23,9 +24,26 @@ import { ENLACE_DESCARGA } from './src/config';
 import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
+import {
+  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente,
+} from './src/ui/formulario';
 
-const INICIAL = { Q: '0.50', S: '0.001', z: '1', b: '0.50', espesor: '7.5', longitud: '100', modo: 'fijo', revestimiento: 'concreto', criterioBL: 'usbr' };
-const num = (s) => Number(String(s).replace(',', '.'));
+const FORMAS = {
+  trapezoidal: { nombre: 'Trapezoidal', trazo: 'M2 4 L7 16 H17 L22 4' },
+  triangular: { nombre: 'Triangular', trazo: 'M2 4 L12 16 L22 4' },
+  rectangular: { nombre: 'Rectangular', trazo: 'M3 4 V16 H21 V4' },
+  circular: { nombre: 'Circular', trazo: 'M12 2 A8 8 0 1 1 12 18 A8 8 0 1 1 12 2 Z' },
+};
+const UNIDADES_PENDIENTE = ['m/m', '%', '‰'];
+const OPCIONES_SUELO = Object.entries(SUELOS).map(([clave, suelo]) => [
+  clave, `${suelo.nombre} · v máx. ${suelo.vMax.toFixed(2)} m/s`,
+]);
+const DOCUMENTOS = [
+  { accion: 'memoria', nombre: 'Memoria de cálculo', descarga: 'DESCARGAR PDF' },
+  { accion: 'plano', nombre: 'Plano tipo A3', descarga: 'DESCARGAR PDF' },
+  { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
+];
+
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
 function Pantalla() {
@@ -45,49 +63,53 @@ function Pantalla() {
     })();
   }, []);
 
-  const esTierra = d.revestimiento === 'tierra';
+  const campos = camposVisibles(d);
+  const esTierra = campos.includes('suelo');
+  const circular = d.seccion === 'circular';
   const region = REGIONES[regionDe(depto)];
-  const r = useMemo(() => calcularCanal({
-    Q: num(d.Q), S: num(d.S), z: num(d.z), b: num(d.b), modo: d.modo,
-    revestimiento: d.revestimiento, espesor: num(d.espesor) / 100, longitud: num(d.longitud),
-    criterioBL: d.criterioBL,
-  }), [d]);
-  const set = (k) => (v) => setD((p) => ({ ...p, [k]: v }));
+  const entrada = useMemo(() => entradaMotor(d), [d]);
+  const r = useMemo(() => calcularCanal(entrada), [entrada]);
+  const set = (k) => (v) => setD((p) => normalizar({ ...p, [k]: v }));
 
   if (!listo) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
   if (!depto) return <ElegirDepto onElegir={(dep) => { guardar('depto.json', dep); setDepto(dep); }} />;
 
-  const meta = () => ({
-    proyecto: perfil?.proyecto || 'Canal de riego',
-    usuario: perfil?.nombre || '',
-    ubicacion: [perfil?.municipio, depto].filter(Boolean).join(', '),
+  const meta = (p) => ({
+    proyecto: p?.proyecto || 'Canal de riego',
+    usuario: p?.nombre || '',
+    ubicacion: [p?.municipio, depto].filter(Boolean).join(', '),
+    fecha: new Date().toLocaleDateString('es-BO'),
   });
 
   const resumen = () => ({
     Q: r.entrada.Q, S: r.entrada.S, z: r.entrada.z, b: r.b, y: Number(r.y.toFixed(3)),
-    H: r.H, revestimiento: r.entrada.revestimiento, cumple: r.cumple,
+    H: r.H, revestimiento: r.entrada.revestimiento, cumple: r.cumple, seccion: r.seccion, suelo: r.suelo,
   });
 
-  async function ejecutar(accion, p = perfil) {
+  async function ejecutar(accion, p = perfil, vistaPrevia = false) {
     setOcupado(true);
     try {
-      registrar('descarga', { telefono: p?.telefono, accion, departamento: depto, diseno: resumen() });
-      const m = {
-        ...meta(),
-        proyecto: p?.proyecto || 'Canal de riego',
-        usuario: p?.nombre || '',
-        fecha: new Date().toLocaleDateString('es-BO'),
-      };
-      if (accion === 'memoria') {
-        const { uri } = await Print.printToFileAsync({ html: memoriaHtml(r, m), width: 595, height: 842 });
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Memoria de cálculo' });
-      } else if (accion === 'plano') {
-        const { html } = laminaHtml(r, m);
-        const { uri } = await Print.printToFileAsync({ html, width: 1191, height: 842 });
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Plano tipo A3' });
-      } else if (accion === 'dxf') {
+      const m = meta(p);
+      if (!vistaPrevia) {
+        registrar('descarga', { telefono: p?.telefono, accion, departamento: depto, diseno: resumen() });
+      }
+      if (accion === 'dxf' && !vistaPrevia) {
         const uri = escribirTexto(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
         await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
+      } else {
+        const memoria = accion === 'memoria';
+        const opciones = memoria
+          ? { html: memoriaHtml(r, m), width: 595, height: 842 }
+          : { html: laminaHtml(r, m).html, width: 1191, height: 842 };
+        if (vistaPrevia) {
+          await Print.printAsync(memoria ? opciones : { ...opciones, orientation: Print.Orientation.landscape });
+        } else {
+          const { uri } = await Print.printToFileAsync(opciones);
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            dialogTitle: memoria ? 'Memoria de cálculo' : 'Plano tipo A3',
+          });
+        }
       }
     } catch (e) {
       Alert.alert('No se pudo generar', String(e?.message || e));
@@ -96,10 +118,10 @@ function Pantalla() {
     }
   }
 
-  const pedir = (accion) => {
+  const pedir = (accion, vistaPrevia = false) => {
     if (!r.ok) return Alert.alert('Revisa los datos', r.errores.join('\n'));
-    if (!perfil) return setPedido(accion);
-    ejecutar(accion);
+    if (!vistaPrevia && !perfil) return setPedido(accion);
+    ejecutar(accion, perfil, vistaPrevia);
   };
 
   return (
@@ -114,38 +136,65 @@ function Pantalla() {
         <Text style={s.bajada}>{region.bajada}</Text>
         <View style={[s.franja, { backgroundColor: region.color }]} />
 
-        <Titulo n="01">Datos del canal</Titulo>
+        <Titulo n="01">Tipo de sección</Titulo>
+        <Opciones acento={region.color} valor={d.seccion} onChange={set('seccion')}
+          opciones={SECCIONES.map((tipo) => [
+            tipo,
+            <React.Fragment>
+              <Svg width={20} height={17} viewBox="0 0 24 20">
+                <Path d={FORMAS[tipo].trazo} fill="none" stroke={tipo === d.seccion ? C.papel : C.tinta} strokeWidth={2} />
+              </Svg>
+              {` ${FORMAS[tipo].nombre}`}
+            </React.Fragment>,
+          ])} />
+
+        <Titulo n="02">Datos del canal</Titulo>
+        <Campo etiqueta="Caudal Q" unidad="m³/s" valor={d.Q} onChange={set('Q')} />
         <View style={s.fila}>
-          <Campo etiqueta="Caudal Q" unidad="m³/s" valor={d.Q} onChange={set('Q')} />
-          <View style={{ width: 10 }} />
-          <Campo etiqueta="Pendiente S" unidad="m/m" valor={d.S} onChange={set('S')} ayuda="0.001 = 1 por mil" />
+          <Campo etiqueta="Pendiente S" valor={d.S} onChange={set('S')}
+            ayuda={d.S.trim() && Number.isFinite(entrada.S)
+              ? `= ${f(pendienteDesdeMm(entrada.S, '%'))} % = ${f(pendienteDesdeMm(entrada.S, '‰'))} ‰` : undefined} />
+          <View style={s.unidades}>
+            <Text style={s.etq}>Unidad</Text>
+            <Opciones acento={region.color} valor={d.unidadPendiente}
+              opciones={UNIDADES_PENDIENTE.map((unidad) => [unidad, unidad])}
+              onChange={(unidad) => setD((prev) => cambiarUnidadPendiente(prev, unidad))} />
+          </View>
         </View>
         <Text style={s.etq}>Revestimiento</Text>
         <Opciones acento={region.color} valor={d.revestimiento} onChange={set('revestimiento')}
-          opciones={Object.entries(REVESTIMIENTOS).map(([k, v]) => [k, `${v.nombre} · n ${v.n}`])} />
-        <View style={s.fila}>
-          <Campo etiqueta="Talud z" unidad="H:1V" valor={d.z} onChange={set('z')} ayuda="0 = rectangular" />
-          {!esTierra && (
-            <>
-              <View style={{ width: 10 }} />
-              <Campo etiqueta="Espesor" unidad="cm" valor={d.espesor} onChange={set('espesor')} />
-            </>
-          )}
-        </View>
-        <Text style={s.etq}>Ancho de fondo</Text>
+          opciones={opcionesRevestimiento(d.seccion)} />
+        {esTierra && (
+          <>
+            <Text style={s.etq}>Tipo de suelo</Text>
+            <Opciones acento={region.color} valor={d.suelo} onChange={set('suelo')} opciones={OPCIONES_SUELO} />
+          </>
+        )}
+        {campos.includes('z') && <Campo etiqueta="Talud z" unidad="H:1V" valor={d.z} onChange={set('z')} />}
+        {campos.includes('espesor') && <Campo etiqueta="Espesor" unidad="cm" valor={d.espesor} onChange={set('espesor')} />}
+        {d.revestimiento === 'geomembrana' && (
+          <Text style={s.ayuda}>Espesor fijo · {REVESTIMIENTOS.geomembrana.espesor * 1000} mm</Text>
+        )}
+        <Text style={s.etq}>Criterio de diseño</Text>
         <Opciones acento={region.color} valor={d.modo} onChange={set('modo')}
-          opciones={[['fijo', 'Lo pongo yo'], ['eficiente', 'Máxima eficiencia']]} />
-        {d.modo === 'fijo' ? <Campo etiqueta="Ancho de fondo b" unidad="m" valor={d.b} onChange={set('b')} /> : null}
+          opciones={[['automatico', 'Automático (recomendado)'], ['fijo', 'Lo pongo yo']]} />
+        {r.ok && (
+          <Text style={s.ayuda}>
+            {r.criterio}{d.modo === 'automatico' && esTierra ? ' (canal sin revestir)' : ''}
+          </Text>
+        )}
+        {campos.includes('b') && <Campo etiqueta="Ancho de fondo b" unidad="m" valor={d.b} onChange={set('b')} />}
+        {campos.includes('D') && <Campo etiqueta="Diámetro D" unidad="m" valor={d.D} onChange={set('D')} />}
         <Text style={s.etq}>Bordo libre</Text>
         <Opciones acento={region.color} valor={d.criterioBL} onChange={set('criterioBL')}
           opciones={[['usbr', 'USBR (conservador)'], ['practico', 'Práctico y/3']]} />
-        <Campo etiqueta="Longitud del tramo" unidad="m" valor={d.longitud} onChange={set('longitud')} ayuda={esTierra ? 'Para el cómputo de excavación' : 'Para el cómputo de concreto y excavación'} />
+        <Campo etiqueta="Longitud del tramo" unidad="m" valor={d.longitud} onChange={set('longitud')} ayuda={esTierra ? 'Para el cómputo de excavación' : 'Para el cómputo de revestimiento y excavación'} />
 
-        <Titulo n="02">Resultado</Titulo>
+        <Titulo n="03">Resultado</Titulo>
         {r.ok ? (
           <>
             <View style={s.grilla}>
-              {[['TIRANTE y', f(r.y, 3), 'm'], ['ANCHO b', f(r.b), 'm'], ['ALTURA H', f(r.H), 'm'], ['VELOCIDAD', f(r.V), 'm/s'],
+              {[['TIRANTE y', f(r.y, 3), 'm'], [circular ? 'Ø D' : 'ANCHO b', f(circular ? r.diametro : r.b), 'm'], ['ALTURA H', f(r.H), 'm'], ['VELOCIDAD', f(r.V), 'm/s'],
                 ['BORDO LIBRE', f(r.BL), 'm'], ['FROUDE', f(r.Fr), r.regimen.toLowerCase()]].map(([a, v, u]) => (
                 <View key={a} style={s.celda}>
                   <Text style={s.celdaEt}>{a}</Text>
@@ -158,25 +207,37 @@ function Pantalla() {
             </View>
             {r.verificaciones.map((v) => (
               <View key={v.id} style={s.ver}>
-                <Text style={[s.verMarca, { backgroundColor: v.ok ? C.ok : C.mal }]}>{v.ok ? 'OK' : 'NO'}</Text>
-                <Text style={s.verTxt}>{v.texto}</Text>
+                <Text style={[s.verMarca, { backgroundColor: v.ok ? C.ok : v.id === 'talud' ? C.aviso : C.mal }]}>
+                  {v.ok ? 'OK' : v.id === 'talud' ? 'AVISO' : 'NO'}
+                </Text>
+                <Text style={[s.verTxt, !v.ok && v.id === 'talud' && { color: C.aviso }]}>{v.texto}</Text>
               </View>
             ))}
             <Text style={s.computo}>
-              {!esTierra && <Text>Concreto ≈ <Text style={s.mono}>{f(r.concretoTotal, 1)} m³</Text> · </Text>}
+              {!esTierra && <Text>Revestimiento ≈ <Text style={s.mono}>{f(r.cantidadRevestimiento, 1)} {r.unidadRevestimiento}</Text> · </Text>}
               Excavación ≈ <Text style={s.mono}>{f(r.excavacionTotal, 1)} m³</Text> en {d.longitud} m
             </Text>
-            {!r.cumple ? <Text style={s.aviso}>Algo no cierra. Cambia el ancho, la pendiente o el revestimiento antes de construir.</Text> : null}
+            {r.verificaciones.some((v) => !v.ok && v.id !== 'talud') ? <Text style={s.aviso}>Algo no cierra. Cambia el ancho, la pendiente o el revestimiento antes de construir.</Text> : null}
           </>
         ) : (
           r.errores.map((e) => <Text key={e} style={s.aviso}>{e}</Text>)
         )}
 
-        <Titulo n="03">Llevátelo</Titulo>
-        {ocupado ? <ActivityIndicator color={C.tinta} style={{ marginBottom: 14 }} /> : null}
-        <Boton texto="MEMORIA DE CÁLCULO · PDF" onPress={() => pedir('memoria')} deshabilitado={ocupado} />
-        <Boton texto="PLANO TIPO A3 · PDF" acento={region.color} onPress={() => pedir('plano')} deshabilitado={ocupado} />
-        <Boton texto="SECCIÓN PARA CAD · DXF" secundario onPress={() => pedir('dxf')} deshabilitado={ocupado} />
+        <Titulo n="04">Vista previa y descarga</Titulo>
+        {ocupado && <ActivityIndicator color={C.tinta} style={{ marginBottom: 14 }} />}
+        {DOCUMENTOS.map(({ accion, nombre, descarga }) => (
+          <View key={accion}>
+            <Text style={s.etq}>{nombre}</Text>
+            <View style={s.fila}>
+              <Boton texto="VER" secundario onPress={() => pedir(accion, true)} deshabilitado={ocupado} />
+              <View style={s.descarga}>
+                <Boton texto={descarga} acento={accion === 'dxf' ? C.obra : accion === 'plano' ? region.color : C.agua}
+                  onPress={() => pedir(accion)} deshabilitado={ocupado} />
+              </View>
+            </View>
+            {accion === 'dxf' && <Text style={s.ayuda}>VER abre la vista previa del plano PDF con la misma lámina.</Text>}
+          </View>
+        ))}
         <Pressable onPress={() => Share.share({ message: `${region.compartir} ${ENLACE_DESCARGA}` })}>
           <Text style={s.compartir}>Pasásela a quien está por construir un canal →</Text>
         </Pressable>
@@ -244,16 +305,19 @@ const s = StyleSheet.create({
   bajada: { fontFamily: F.texto, fontSize: 17, color: C.tinta, marginTop: 4 },
   hola: { fontFamily: F.display, fontSize: 34, lineHeight: 37, color: C.tinta, marginTop: 28, marginBottom: 6, letterSpacing: -1 },
   franja: { height: 6, marginTop: 14, width: 64 },
-  fila: { flexDirection: 'row' },
+  fila: { flexDirection: 'row', gap: 10 },
+  unidades: { marginTop: 1 },
+  descarga: { flex: 1 },
+  ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginBottom: 12 },
   etq: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
-  grilla: { flexDirection: 'row', flexWrap: 'wrap', borderLeftWidth: 2, borderTopWidth: 2, borderColor: C.tinta },
-  celda: { width: '50%', borderRightWidth: 2, borderBottomWidth: 2, borderColor: C.tinta, padding: 10, backgroundColor: '#fff' },
+  grilla: { flexDirection: 'row', flexWrap: 'wrap', padding: 4, backgroundColor: C.aguaClara, borderWidth: 2, borderColor: C.tinta },
+  celda: { width: '48%', margin: '1%', padding: 10, backgroundColor: C.blanco },
   celdaEt: { fontFamily: F.textoB, fontSize: 11, color: C.gris, letterSpacing: 0.6 },
   celdaV: { fontFamily: F.monoB, fontSize: 26, color: C.tinta, marginTop: 2 },
   celdaU: { fontFamily: F.mono, fontSize: 13, color: C.gris },
-  figura: { height: 200, marginVertical: 12, borderWidth: 2, borderColor: C.tinta, backgroundColor: '#fff' },
+  figura: { height: 200, marginVertical: 12, borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
   ver: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  verMarca: { fontFamily: F.monoB, fontSize: 11, color: '#fff', paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
+  verMarca: { fontFamily: F.monoB, fontSize: 11, color: C.blanco, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
   verTxt: { fontFamily: F.texto, fontSize: 14, color: C.tinta, flex: 1 },
   computo: { fontFamily: F.texto, fontSize: 14, color: C.tinta, marginTop: 6 },
   mono: { fontFamily: F.monoB },
