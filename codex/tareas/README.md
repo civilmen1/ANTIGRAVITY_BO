@@ -26,10 +26,11 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 014 | [Validación contra los 8 problemas del manual de HCanales](014-validacion-contra-hcanales.md) | codex | `test/hcanales.test.js` | ACEPTADA · integrada (1 ronda) |
 | 015 | [Memorias con control documental ISO 9001 y módulo común](015-memorias-control-documental-iso.md) | codex | `src/draw/controlDocumento.js`, las 4 memorias, `App.js` (meta), `test/controlDocumento.test.js`, `test/memoria.test.js` | ACEPTADA · integrada (1 ronda) |
 | 016 | [Vistas 3D isométricas de las 4 herramientas y en las memorias](016-vistas-3d.md) | codex | `src/draw/vista3d.js`, las 4 memorias, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
-| 017 | [Planos A3 y DXF para Resalto, Remanso y Caudales con lámina común](017-planos-todos-los-modulos.md) | codex | `src/draw/laminaA3.js`, `planos.js`, `seccion.js`, `dxfLamina.js`, plantilla y `tools/`, `test/planos.test.js`, `test/dxf.test.js` | EN CURSO (ciclo) |
-| 018 | Pantallas: vista 3D en la previsualización y botones de plano (PDF y DXF) en todos los módulos | codex | `App.js`, `src/ui/` | ESPERA 017 y 020 |
+| 017 | [Planos A3 y DXF para Resalto, Remanso y Caudales con lámina común](017-planos-todos-los-modulos.md) | codex | `src/draw/laminaA3.js`, `planos.js`, `seccion.js`, `dxfLamina.js`, plantilla y `tools/`, `test/planos.test.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
+| 018 | Pantallas: vista 3D en la previsualización y botones de plano (PDF y DXF) en todos los módulos | codex | `App.js`, `src/ui/` | ESPERA 020 y 021 |
 | 019 | [Quitar el sello PRELIMINAR de las memorias](019-quitar-sello-preliminar.md) | codex | `src/draw/controlDocumento.js`, `test/controlDocumento.test.js` | ACEPTADA · integrada (1 ronda) |
 | 020 | [Pulir vistas 3D: tubo circular, remanso legible, flecha de flujo](020-pulir-vistas-3d.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | EN CURSO (ciclo) |
+| 021 | [Pulir planos RH-01, RM-01 y AF-01](021-pulir-planos.md) | codex | `src/draw/planos.js`, `test/planos.test.js`, `tools/validar_dxf.py` | EN CURSO (ciclo) |
 
 ## Ciclo automático
 
