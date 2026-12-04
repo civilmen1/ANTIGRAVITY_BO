@@ -38,10 +38,9 @@ def validar(caso, escala):
     )
 
     modelo = doc.modelspace()
-    hay_junta = bool(layout.query('TEXT[layer=="C-CANL-JNTA"]'))
-    assert hay_junta == (caso != "B")
-    if caso == "B":
-        assert not layout.query('*[layer=="C-CANL-JNTA"]')
+    hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
+    assert hay_junta == (caso in {"A", "C", "F"})
+    if caso in {"B", "G"}:
         assert not modelo.query('*[layer=="C-CANL-REVS"]')
         assert not modelo.query('*[layer=="C-CANL-HTCH"]')
         assert len(modelo.query('LWPOLYLINE[layer=="C-TOPO-EXST"]')) == 3
