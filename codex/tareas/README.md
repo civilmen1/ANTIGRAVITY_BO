@@ -24,7 +24,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 012 | [Pantallas y navegación: Canal · Resalto · Remanso · Caudales](012-pantallas-y-navegacion.md) | codex | `App.js`, `src/ui/herramientas.js`, `documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
 | 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
 | 014 | [Validación contra los 8 problemas del manual de HCanales](014-validacion-contra-hcanales.md) | codex | `test/hcanales.test.js` | ACEPTADA · integrada (1 ronda) |
-| 015 | [Memorias con control documental ISO 9001 y módulo común](015-memorias-control-documental-iso.md) | codex | `src/draw/controlDocumento.js`, las 4 memorias, `App.js` (meta), `test/controlDocumento.test.js`, `test/memoria.test.js` | EN CURSO (ciclo) |
+| 015 | [Memorias con control documental ISO 9001 y módulo común](015-memorias-control-documental-iso.md) | codex | `src/draw/controlDocumento.js`, las 4 memorias, `App.js` (meta), `test/controlDocumento.test.js`, `test/memoria.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
