@@ -46,7 +46,7 @@ for ronda in $(seq 1 "$MAX_RONDAS"); do
   else
     pedido="Sigue con la tarea $TAREA (AGENTS.md, sección 'Ciclo automático'). Claude la revisó en $REVISION con veredicto CAMBIOS: corrige todo lo que pide ahí. Si discrepas de un punto, explícalo en tu mensaje final en lugar de ignorarlo."
   fi
-  env -u ANTHROPIC_API_KEY -u GH_TOKEN -u GITHUB_TOKEN \
+  env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN -u GH_TOKEN -u GITHUB_TOKEN \
     codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \
       -o "$CICLO/codex_ronda_${ronda}.md" "$pedido" || echo "::warning::Codex terminó con error en la ronda $ronda"
   revertir "$PRE" Codex prohibido '^(\.github/|codex/revisiones/|AGENTS\.md$|\.claude/)'

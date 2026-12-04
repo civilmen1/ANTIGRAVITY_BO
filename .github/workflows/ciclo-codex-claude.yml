@@ -2,7 +2,8 @@ name: ciclo-codex-claude
 
 # Codex implementa una tarea de codex/tareas/, Claude la revisa y repiten hasta ACEPTADA (máx. 5 rondas).
 # Se dispara solo al subir una tarea nueva a la rama de trabajo, o a mano desde la pestaña Actions.
-# Secretos necesarios (Settings → Secrets and variables → Actions): OPENAI_API_KEY y ANTHROPIC_API_KEY.
+# Secretos (Settings → Secrets and variables → Actions): OPENAI_API_KEY, y para Claude uno de estos dos:
+# CLAUDE_CODE_OAUTH_TOKEN (tu suscripción de Claude, se obtiene con `claude setup-token`) o ANTHROPIC_API_KEY.
 
 on:
   push:
@@ -56,9 +57,10 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           [ -n "$OPENAI_API_KEY" ] || { echo "::error::Falta el secreto OPENAI_API_KEY"; exit 1; }
-          [ -n "$ANTHROPIC_API_KEY" ] || { echo "::error::Falta el secreto ANTHROPIC_API_KEY"; exit 1; }
+          [ -n "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ] || { echo "::error::Falta CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY"; exit 1; }
 
       - uses: actions/setup-node@v4
         if: steps.tarea.outputs.ruta != ''
@@ -84,6 +86,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MAX_RONDAS: ${{ github.event.inputs.max_rondas || '5' }}
         run: bash .github/scripts/ciclo_codex_claude.sh "${{ steps.tarea.outputs.ruta }}"
 
