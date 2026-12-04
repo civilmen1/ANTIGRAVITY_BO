@@ -25,6 +25,9 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
 | 014 | [Validación contra los 8 problemas del manual de HCanales](014-validacion-contra-hcanales.md) | codex | `test/hcanales.test.js` | ACEPTADA · integrada (1 ronda) |
 | 015 | [Memorias con control documental ISO 9001 y módulo común](015-memorias-control-documental-iso.md) | codex | `src/draw/controlDocumento.js`, las 4 memorias, `App.js` (meta), `test/controlDocumento.test.js`, `test/memoria.test.js` | ACEPTADA · integrada (1 ronda) |
+| 016 | [Vistas 3D isométricas de las 4 herramientas y en las memorias](016-vistas-3d.md) | codex | `src/draw/vista3d.js`, las 4 memorias, `test/vista3d.test.js` | EN CURSO (ciclo) |
+| 017 | [Planos A3 y DXF para Resalto, Remanso y Caudales con lámina común](017-planos-todos-los-modulos.md) | codex | `src/draw/laminaA3.js`, `planos.js`, `seccion.js`, `dxfLamina.js`, plantilla y `tools/`, `test/planos.test.js`, `test/dxf.test.js` | EN CURSO (ciclo) |
+| 018 | Pantallas: vista 3D en la previsualización y botones de plano (PDF y DXF) en todos los módulos | codex | `App.js`, `src/ui/` | ESPERA 016 y 017 |
 
 ## Ciclo automático
 
