@@ -21,13 +21,15 @@ const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
 const planos = require('./src/draw/planos');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
-for (const [modulo, resultado, lamina] of [
-  ['Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RH-01'],
-  ['Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
-  ['Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
+for (const [caso, modulo, resultado, lamina] of [
+  ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RH-01'],
+  ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
+  ['Aforo', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
+  ['Compuerta', 'Aforo', calcularAforo({ tipo: 'compuerta', b: 2, y1: 1.5, a: 0.2 }), 'AF-01'],
+  ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
 ]) {
   const { escala } = planos[`lamina${modulo}Html`](resultado);
-  salidas[modulo] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
+  salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
 }
 console.log(JSON.stringify(salidas));
 """
