@@ -80,7 +80,12 @@ jobs:
           pip install ezdxf matplotlib
           (cd apps/frava-canal && npm ci)
           echo ".ciclo/" >> .git/info/exclude
-          git checkout -B "${{ steps.tarea.outputs.rama }}"
+          rama="${{ steps.tarea.outputs.rama }}"
+          if git ls-remote --exit-code --heads origin "$rama" > /dev/null; then
+            git fetch -q origin "$rama" && git checkout -B "$rama" "origin/$rama"   # continuar trabajo previo
+          else
+            git checkout -B "$rama"
+          fi
 
       - name: Ciclo Codex ↔ Claude
         id: ciclo
@@ -114,7 +119,8 @@ jobs:
           pr="$(gh api "repos/${{ github.repository }}/pulls?head=${{ github.repository_owner }}:$RAMA&state=open" --jq '.[0].number // empty')"
           if [ -z "$pr" ]; then
             pr="$(gh api "repos/${{ github.repository }}/pulls" -f title="Codex: $(basename "$TAREA" .md)" \
-                  -f head="$RAMA" -f base="$BASE" -f body="$cuerpo" -F draft=true --jq .number)"
+                  -f head="$RAMA" -f base="$BASE" -f body="$cuerpo" -F draft=true --jq .number 2>/dev/null)" || pr=""
+            [ -n "$pr" ] || { echo "::warning::Actions no puede abrir PRs en este repositorio; queda la rama $RAMA"; pr="(sin PR: rama $RAMA)"; }
           else
             gh api "repos/${{ github.repository }}/issues/$pr/comments" -f body="$cuerpo" > /dev/null
           fi
