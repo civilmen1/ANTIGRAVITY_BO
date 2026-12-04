@@ -37,6 +37,9 @@ revertir() {
   return 0
 }
 
+# Codex CLI no lee OPENAI_API_KEY por sí solo: hay que registrarla.
+printenv OPENAI_API_KEY | codex login --with-api-key > /dev/null
+
 veredicto="SIN-REVISION"
 for ronda in $(seq 1 "$MAX_RONDAS"); do
   echo "::group::Ronda $ronda · Codex implementa"
@@ -48,9 +51,14 @@ for ronda in $(seq 1 "$MAX_RONDAS"); do
   fi
   env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN -u GH_TOKEN -u GITHUB_TOKEN \
     codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \
-      -o "$CICLO/codex_ronda_${ronda}.md" "$pedido" || echo "::warning::Codex terminó con error en la ronda $ronda"
+      -o "$CICLO/codex_ronda_${ronda}.md" "$pedido" || {
+        echo "::warning::Codex terminó con error en la ronda $ronda"
+        if [ ! -s "$CICLO/codex_ronda_${ronda}.md" ] && git diff --quiet "$PRE" && [ -z "$(git ls-files -o --exclude-standard)" ]; then
+          echo "::error::Codex no produjo nada (¿clave de OpenAI?). Se corta el ciclo."; veredicto="ERROR-CODEX"
+          { echo "veredicto=$veredicto"; echo "rondas=$ronda"; echo "num=$NUM"; } >> "${GITHUB_OUTPUT:-/dev/null}"; exit 1
+        fi; }
   revertir "$PRE" Codex prohibido '^(\.github/|codex/revisiones/|AGENTS\.md$|\.claude/)'
-  git add -A -- . ":(exclude)$CICLO"
+  git add -A   # .ciclo/ está en .git/info/exclude
   git commit -q -m "codex: tarea $NUM, ronda $ronda" || echo "Codex no cambió archivos en la ronda $ronda"
   echo "::endgroup::"
 
