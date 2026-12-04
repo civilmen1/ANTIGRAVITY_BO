@@ -57,10 +57,14 @@ function componer(vistas, perfil, sinEscala) {
   const ancho = cajas.reduce((total, { w }) => total + w, 0);
   const alto = Math.max(...cajas.map(({ h }) => h));
   const ventanasPropias = vistas.every(({ anchoVentana }) => anchoVentana);
-  const escalasVentana = ventanasPropias ? vistas.map(({ anchoVentana }, i) =>
-    elegirEscala(Math.max(cajas[i].w * 1000 / anchoVentana, cajas[i].h * 1000 / 100))) : [];
+  const escalasVentana = ventanasPropias ? vistas.map(({ anchoVentana, exagerarVertical }, i) => {
+    const horizontal = cajas[i].w * 1000 / anchoVentana;
+    const vertical = cajas[i].h * 1000 / 108;
+    const escalaH = elegirEscala(exagerarVertical ? horizontal : Math.max(horizontal, vertical));
+    return { escalaH, escalaV: exagerarVertical ? elegirEscala(vertical) : escalaH };
+  }) : [];
   const { escalaH, escalaV } = ventanasPropias
-    ? { escalaH: escalasVentana[0], escalaV: escalasVentana[0] }
+    ? escalasVentana[0]
     : escalasDibujo(ancho, alto, vistas.length, perfil);
   const escala = sinEscala ? 'S/E' : perfil ? { escalaH, escalaV } : escalaH;
   const k = sinEscala ? 1 : 1000 / escalaH;
@@ -68,20 +72,25 @@ function componer(vistas, perfil, sinEscala) {
   const trazos = [];
   const rotulos = [];
   const escalasLocales = ventanasPropias ? escalasVentana : vistas.map(({ anchoMaximo }, i) =>
-    cajas[i].w * k > anchoMaximo ? elegirEscala(cajas[i].w * 1000 / anchoMaximo) : null);
-  const anchosPapel = cajas.map(({ w }, i) => w * (escalasLocales[i] ? 1000 / escalasLocales[i] : k));
+    cajas[i].w * k > anchoMaximo ? { escalaH: elegirEscala(cajas[i].w * 1000 / anchoMaximo) } : null);
+  const anchosPapel = cajas.map(({ w }, i) => w * (escalasLocales[i] ? 1000 / escalasLocales[i].escalaH : k));
   let inicio = -(anchosPapel.reduce((total, w) => total + w, 0) + (vistas.length - 1) * 44) / 2;
   for (const [i, v] of vistas.entries()) {
     const { xmin, ymin, h } = cajas[i];
     const local = escalasLocales[i];
-    const kx = local ? 1000 / local : k;
-    const ky = local ? kx : kv;
+    const kx = local ? 1000 / local.escalaH : k;
+    const ky = local ? 1000 / (local.escalaV ?? local.escalaH) : kv;
     const centro = inicio + anchosPapel[i] / 2;
     const P = ([x, y], dx = 0, dy = 0) => [
       inicio + (x - xmin) * kx + dx, (y - ymin - h / 2) * ky + dy,
     ];
-    if (v.titulo) rotulos.push({ p: [centro, h * ky / 2 + (ventanasPropias ? 21 : 16)], valor: v.titulo, h: 3, capa: TEXTO });
-    if (local) rotulos.push({ p: [centro, ventanasPropias ? h * ky / 2 + 15 : -h * ky / 2 - 17], valor: `Esc. ${textoEscala(local)}`, h: 2.4, capa: TEXTO });
+    const tituloY = ventanasPropias ? 70 : h * ky / 2 + 16;
+    if (v.titulo) rotulos.push({ p: [centro, tituloY], valor: v.titulo, h: 3, capa: TEXTO });
+    if (local) {
+      const escalaVista = local.escalaV && local.escalaV !== local.escalaH ? local : local.escalaH;
+      rotulos.push({ p: [centro, ventanasPropias ? tituloY - 5 : -h * ky / 2 - 17],
+        valor: `Esc. ${textoEscala(escalaVista)}`, h: 2.4, capa: TEXTO });
+    }
     for (const { puntos, capa, trazo, dx, dy, cota, relleno, id, nivel } of v.trazos) {
       const papel = puntos.map((p) => P(p, dx, dy));
       if (nivel) {
@@ -391,22 +400,25 @@ function cimacio(r) {
   const antes = -Math.max(P / 2, Hd, h);
   const despues = pie[0] + Math.max(P / 3, Hd);
   const corte = vista('CORTE LONGITUDINAL');
-  corte.anchoVentana = 110;
+  corte.anchoVentana = 125;
   corte.linea(FONDO, [[antes, 0], [0, 0], pie, [despues, pie[1]]]);
   corte.linea(OBRA, [[0, 0], ...cresta]);
   if (talud) {
     corte.linea(OBRA, [cresta.at(-1), pie], [3, 1.5]);
     corte.texto([pie[0], pie[1]], 'Talud 0.7H:1V esquemático', { dx: -12, dy: -8 });
   }
-  corte.linea(AGUA, [[antes, P + h], [antes / 2, P + h], [0, P]]);
-  corte.linea(TEXTO, [[antes * 0.35, P + He], [0, P + He]], [5, 2]);
-  corte.texto([antes * 0.18, P + He], `Energía He = ${metros(He)}`);
-  cotaVertical(corte, antes, P, h, 'h', -7, -18);
-  cotaVertical(corte, antes, P, Hd, 'Hd', -19, -18);
+  corte.linea(AGUA, [[antes, P + h], [0, P + h], ...cresta.slice(0, 1)]);
+  const finEnergia = pie[0] || despues;
+  corte.linea(TEXTO, [[0, P + He], [finEnergia, P + He]], [5, 2]);
+  corte.texto([finEnergia / 2, P + He], `Energía He = ${metros(He)}`);
+  corte.linea(COTA, [[antes, P], [0, P]]);
+  cotaVertical(corte, antes, P, h, 'h', -7);
+  corte.cota([0, P - Hd], [0, P], `Hd = ${metros(Hd)}`,
+    { dx: -8, rotuloX: -11, rotuloY: -12 });
   cotaVertical(corte, despues, 0, P, 'P', 9, 0, 5);
 
   const elevacion = vista('ELEVACIÓN AGUAS ABAJO');
-  elevacion.anchoVentana = 66;
+  elevacion.anchoVentana = 102;
   elevacion.linea(OBRA, [[0, 0], [0, P], [L, P], [L, 0], [0, 0]]);
   const semipila = Math.min(L / (N + 1) * 0.12, Hd * 0.1);
   for (let i = 1; i <= N; i++) {
@@ -414,6 +426,7 @@ function cimacio(r) {
     elevacion.linea(OBRA, [[x - semipila, 0], [x - semipila, P + h],
       [x + semipila, P + h], [x + semipila, 0]]);
   }
+  if (!N) elevacion.texto([L / 2, 0], 'Sin pilas (N = 0)', { dy: -20 });
   const inicio = (L - Le) / 2;
   elevacion.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -11 });
   const nivelCota = N ? P + h : P;
@@ -436,26 +449,28 @@ function crestaAncha(r) {
   const { b, Lc, h2 } = r.entrada;
   const { P, nariz, radio, yc, antes, despues, agua } = perfilCrestaAncha(r);
   const corte = vista('CORTE LONGITUDINAL');
-  corte.anchoVentana = 110;
+  corte.anchoVentana = 125;
   corte.linea(FONDO, [[antes, 0], [despues, 0]]);
   corte.linea(OBRA, [[0, 0], ...nariz, [Lc, P], [Lc, 0]]);
   corte.linea(AGUA, agua);
   if (h2 !== undefined) corte.linea(AGUA, [[Lc, P + h2], [despues, P + h2]]);
-  cotaVertical(corte, antes, P, r.h, 'h', -20);
-  cotaVertical(corte, antes, 0, P, 'P', -8, -6);
+  cotaVertical(corte, antes / 2, P, r.h, 'h', -6, -6);
+  cotaVertical(corte, 0, 0, P, 'P', -8);
   cotaVertical(corte, Lc, P, yc, 'yc', 10, 0, 5);
-  corte.cota([0, 0], [Lc, 0], `Lc = ${metros(Lc)}`, { dy: -11 });
-  corte.texto([0, 0], `Radio ${metros(radio)} esquemático`, { dy: -19 });
+  corte.cota([0, 0], [Lc, 0], `Lc = ${metros(Lc)}`, { dy: -10, rotuloY: -4 });
+  corte.texto([Lc / 2, 0], `Radio de nariz esquemático: ${metros(radio)}`, { dy: -22 });
 
   const elevacion = vista('ELEVACIÓN AGUAS ABAJO');
-  elevacion.anchoVentana = 66;
+  elevacion.anchoVentana = 80;
   elevacion.linea(OBRA, [[0, 0], [0, P], [b, P], [b, 0], [0, 0]]);
   elevacion.cota([0, 0], [b, 0], `b = ${metros(b)}`, { dy: -11 });
   return {
     vistas: [corte, elevacion],
     filas: [['Ancho b', metros(b)], ['Longitud Lc', metros(Lc)], ['Carga h', metros(r.h)],
       ['Energía H', metros(r.H)], ['H/Lc', num(r.relacionHL)], ['Cv', num(r.Cv)]],
-    notas: r.entrada.P === undefined ? ['P no indicado: altura esquemática'] : [],
+    notas: [`Cd · ${r.coeficientes.find(({ nombre }) => nombre === 'Cd').fuente}.`,
+      'Tirante sobre la cresta representado esquemáticamente con yc = 2H/3.',
+      ...(r.entrada.P === undefined ? ['P no indicado: altura esquemática'] : [])],
   };
 }
 
@@ -482,17 +497,20 @@ function lateral(r) {
   flecha(planta, [L / 2, B / 3], [L / 2, -B / 2], 'Q vertido', [L / 2, -B / 2], -5);
 
   const corte = vista('PERFIL DEL VERTEDERO');
-  corte.anchoVentana = 60;
+  corte.anchoVentana = 85;
+  corte.exagerarVertical = true;
+  const superficie = perfilLateral(r);
+  corte.agua([[0, 0], ...superficie, [L, 0]]);
   corte.linea(FONDO, [[0, 0], [L, 0]]);
-  corte.linea(OBRA, [[0, P], [L, P]]);
-  corte.linea(AGUA, perfilLateral(r), undefined, 'superficie-lateral');
-  corte.linea(TEXTO, [[0, E], [L, E]]);
-  corte.texto([L / 2, E], `E = ${metros(E)}`);
+  if (P > 0) corte.linea(OBRA, [[0, 0], [0, P], [L, P], [L, 0]]);
+  corte.linea(AGUA, superficie, undefined, 'superficie-lateral');
+  corte.linea(TEXTO, [[0, E], [L, E]], [5, 2]);
+  corte.texto([L / 2, E], `Línea de energía E = ${metros(E)}`);
+  corte.texto([L / 2, y1], 'Superficie esquemática', { dy: -6 });
   cotaVertical(corte, 0, 0, y1, 'y₁', -7);
   cotaVertical(corte, L, 0, y2, 'y₂', 19, 0, 5);
   cotaVertical(corte, L, 0, P, 'P', 7, 0, 5);
   corte.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -10 });
-  corte.texto([L / 2, 0], 'Superficie esquemática', { dy: -17 });
   return {
     vistas: [planta, corte],
     filas: [['Ancho B', metros(B)], ['Altura P', metros(P)], ['Caudal Q₁', caudal(r.Q1)],
