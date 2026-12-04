@@ -46,7 +46,7 @@ test('paso estándar reproduce el tirante del método directo y conserva energí
   }
 });
 
-test('Bresse con Chézy constante difiere menos de 2 % del método directo con Manning', () => {
+test('Bresse verifica la fórmula con Chézy y acota el directo con Manning (10 %)', () => {
   const e = { ...base, dims: { b: 200 }, Q: 100 };
   const yn = normal(e);
   const q = e.Q / e.dims.b;
@@ -66,27 +66,36 @@ test('Bresse con Chézy constante difiere menos de 2 % del método directo con M
   const Lb = ynChezy / e.S0 * (u1 - u2 + (1 - eta) * (bresse(u1) - bresse(u2)));
   const { L } = metodoDirecto({ ...e, y1, y2, tramos: 200 });
 
-  // Simpson compuesto de dx/dy = (dE/dy)/(S0 − Sf), con la geometría rectangular exacta.
+  // Simpson compuesto de dx/dy = (dE/dy)/(S0 − Sf) para ambas leyes de fricción.
+  function simpson(pendienteFriccion) {
+    const integrando = (y) => (1 - q ** 2 / (G * y ** 3)) / (e.S0 - pendienteFriccion(y));
+    const subintervalos = 20000;
+    const h = (y1 - y2) / subintervalos;
+    let suma = integrando(y2) + integrando(y1);
+    for (let i = 1; i < subintervalos; i++) {
+      suma += (i % 2 === 0 ? 2 : 4) * integrando(y2 + i * h);
+    }
+    return h * suma / 3;
+  }
+
+  const LsimpsonChezy = simpson((y) => q ** 2 / (C ** 2 * y ** 3));
+  const errorChezy = Math.abs(Lb - LsimpsonChezy) / LsimpsonChezy;
+  assert.ok(errorChezy < 0.001, `Bresse: ${Lb.toFixed(2)} m. Simpson con Chézy: ${LsimpsonChezy.toFixed(2)} m. Diferencia: ${(100 * errorChezy).toFixed(4)} %.`);
+
   const { b } = e.dims;
-  const integrando = (y) => {
+  const Lsimpson = simpson((y) => {
     const A = b * y;
     const R = A / (b + 2 * y);
-    const Sf = (e.Q * e.n / A) ** 2 / R ** (4 / 3);
-    return (1 - q ** 2 / (G * y ** 3)) / (e.S0 - Sf);
-  };
-  const subintervalos = 20000;
-  const h = (y1 - y2) / subintervalos;
-  let suma = integrando(y2) + integrando(y1);
-  for (let i = 1; i < subintervalos; i++) {
-    suma += (i % 2 === 0 ? 2 : 4) * integrando(y2 + i * h);
-  }
-  const Lsimpson = h * suma / 3;
+    return (e.Q * e.n / A) ** 2 / R ** (4 / 3);
+  });
   const errorSimpson = Math.abs(L - Lsimpson) / Lsimpson;
   const detalleSimpson = `Simpson con Manning: ${Lsimpson.toFixed(2)} m. Diferencia: ${(100 * errorSimpson).toFixed(4)} %.`;
   assert.ok(errorSimpson < 0.001, `Directo: ${L.toFixed(2)} m. ${detalleSimpson}`);
 
-  const error = Math.abs(L - Lb) / Lb;
-  assert.ok(error < 0.02, `Directo: ${L.toFixed(2)} m. Bresse: ${Lb.toFixed(2)} m. Diferencia: ${(100 * error).toFixed(2)} %. ${detalleSimpson}`);
+  // Verificación de orden de magnitud entre Chézy y Manning, con C calibrado en ym.
+  // Bresse da 1274 m y el directo 1371.6 m, una diferencia del 7.7 % respecto al directo.
+  const error = Math.abs(L - Lb) / L;
+  assert.ok(error < 0.10, `Directo: ${L.toFixed(2)} m. Bresse: ${Lb.toFixed(2)} m. Diferencia: ${(100 * error).toFixed(2)} %. ${detalleSimpson}`);
 });
 
 test('las cuatro secciones calculan M1 y M2 con ambos métodos y filas finitas', () => {
