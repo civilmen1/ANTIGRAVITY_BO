@@ -27,6 +27,9 @@ for (const [caso, modulo, resultado, lamina] of [
   ['Aforo', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
   ['Compuerta', 'Aforo', calcularAforo({ tipo: 'compuerta', b: 2, y1: 1.5, a: 0.2 }), 'AF-01'],
   ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
+  ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
+  ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
+  ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
 ]) {
   const { escala } = planos[`lamina${modulo}Html`](resultado);
   salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
@@ -57,6 +60,23 @@ def validar(caso, escala, lamina):
     escala_texto = (f"H 1:{escala_h} · V 1:{escala['escalaV']}"
                     if isinstance(escala, dict) else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
+
+    if caso in {"Creager", "CrestaAncha", "Lateral"}:
+        filas = {
+            texto.dxf.insert.y for texto in layout.query('TEXT[layer=="C-ANNO-TEXT"]')
+            if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251 and texto.dxf.text
+        }
+        separadores = {
+            linea.dxf.start.y for linea in layout.query('LINE[layer=="C-ANNO-TTLB"]')
+            if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
+        }
+        assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
+        if caso == "Creager":
+            ecuacion, = [
+                texto.dxf.text for texto in layout.query("TEXT") if "Perfil WES:" in texto.dxf.text
+            ]
+            assert ecuacion.isascii()
+            assert "x^ 1.85 = 2*Hd^ 0.85*y" in ecuacion
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)

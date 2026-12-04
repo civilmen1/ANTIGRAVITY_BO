@@ -276,10 +276,11 @@ function vista3dRemanso(r, opciones) {
   return escena(caras, { ...opciones, lineas, rotulos, agua });
 }
 
-function lecho(estaciones, alto) {
+function lecho(estaciones, alto, paredCercana = true) {
   return estaciones.slice(1).flatMap(([x1, w1], i) => {
     const [x0, w0] = estaciones[i];
-    const perfil = (w) => [[-w / 2, alto], [-w / 2, 0], [w / 2, 0], [w / 2, alto * 0.15]];
+    const perfil = (w) => [[-w / 2, alto], [-w / 2, 0], [w / 2, 0],
+      ...(paredCercana ? [[w / 2, alto * 0.15]] : [])];
     return laterales(seccionEn(x0, perfil(w0)), seccionEn(x1, perfil(w1)), CONCRETO);
   });
 }
@@ -394,13 +395,113 @@ function aforoOrificio({ forma, diametro, ancho, alto, h }) {
   };
 }
 
+// Perfiles longitudinales compartidos por AF-01 y la isometría.
+function perfilCimacio(r) {
+  const P = r.entrada.P ?? Math.max(1.5 * r.Hd, 1);
+  const cresta = r.perfil.map(({ x, y }) => [x, P - y]);
+  const [x, z] = cresta.at(-1);
+  const pie = [x + 0.7 * z, 0];
+  const limite = cresta.findIndex(([, altura]) => altura <= 0);
+  if (limite < 0) return { P, cresta, pie, talud: true };
+  if (limite === 0) return { P, cresta, pie: cresta.at(-1), talud: false };
+  const [a, za] = cresta[limite - 1];
+  const [b, zb] = cresta[limite];
+  const corte = [a + (b - a) * za / (za - zb), 0];
+  return { P, cresta: [...cresta.slice(0, limite), corte], pie: corte, talud: false };
+}
+
+function perfilCrestaAncha(r) {
+  const { Lc, P = Math.max(1.5 * r.H, 1) } = r.entrada;
+  const radio = Math.min(0.2 * r.H, P, Lc);
+  const nariz = radio > 0 ? Array.from({ length: 9 }, (_, i) => {
+    const theta = i * Math.PI / 16;
+    return [radio * (1 - Math.cos(theta)), P - radio * (1 - Math.sin(theta))];
+  }) : [[0, P]];
+  const yc = 2 * r.H / 3;
+  const antes = -Math.max(P, Lc, r.h);
+  const despues = Lc - antes;
+  const agua = [[antes, P + r.h], [antes / 2, P + r.h], [Lc / 2, P + yc], [Lc, P + yc]];
+  return { P, radio, nariz, yc, antes, despues, agua };
+}
+
+function perfilLateral({ L, y1, y2 }) {
+  // El motor no exporta la inversa de φ de De Marchi.
+  return Array.from({ length: 11 }, (_, i) => [L * (i / 10), y1 + (y2 - y1) * (i / 10)]);
+}
+
+function aforoCresta(ancho, estacionesFondo, bloque, lamina, rotulos) {
+  const carasBloque = extruir(bloque, -ancho / 2, ancho / 2, PLACA).map((f) =>
+    cara(f.puntos3d.map(([y, x, z]) => [x, y, z]), f));
+  const agua = lamina.map(([x, z]) => espejo(x, ancho, z));
+  const [[inicio, nivel]] = lamina;
+  const alto = 1.15 * Math.max(...lamina.map(([, z]) => z));
+  return {
+    caras: [
+      ...lecho(estacionesFondo.map((x) => [x, ancho]), alto, false),
+      ...carasBloque, ...superficie(agua),
+      cara(plano(inicio, -ancho / 2, ancho / 2, 0, nivel), CORTE_AGUA),
+    ],
+    agua, rotulos,
+  };
+}
+
+function aforoCimacio(r) {
+  const { L } = r.entrada;
+  const { P, cresta, pie, talud } = perfilCimacio(r);
+  const inicio = -Math.max(P, r.h, r.Hd);
+  const perfil = talud ? [...cresta, pie] : cresta;
+  // Una franja esquemática sigue el paramento aguas abajo.
+  const agua = [[inicio, P + r.h], [inicio / 2, P + r.h], ...perfil.map(([x, z], i) =>
+    [x, z + r.h * (i === 0 ? 0.4 : 0.12)])];
+  return aforoCresta(L, [inicio, 0, pie[0]],
+    [[0, 0], ...perfil], agua,
+    [rotulo(cota('L', L), cota('h', r.h), cota('Hd', r.Hd), cota('P', P))]);
+}
+
+function aforoCrestaAncha(r) {
+  const { b, Lc, h2 } = r.entrada;
+  const { P, nariz, yc, antes, despues, agua } = perfilCrestaAncha(r);
+  const escenaCresta = aforoCresta(b, [antes, 0, Lc, despues],
+    [[0, 0], ...nariz, [Lc, P], [Lc, 0]], agua,
+    [rotulo(cota('b', b), cota('Lc', Lc), cota('P', P)), rotulo(cota('h', r.h), cota('yc', yc))]);
+  if (h2 !== undefined) escenaCresta.caras.push(...superficie([
+    espejo(Lc, b, P + h2), espejo(despues, b, P + h2),
+  ]));
+  return escenaCresta;
+}
+
+function aforoLateral(r) {
+  const { B, P } = r.entrada;
+  const { L, y1, y2 } = r;
+  const inicio = -B, fin = L + B;
+  const alto = 1.15 * y2;
+  const perfil = perfilLateral(r);
+  const agua = [[inicio, y1], ...perfil, [fin, y2]].map(([x, y]) => espejo(x, B, y));
+  const borde = B / 2;
+  const pared = (x0, x1, altura) => altura > 0 ?
+    barrer([[borde, 0], [borde, altura]], x0, x1, CONCRETO) : [];
+  const vertido = perfil.map(([x, y]) => [[x, borde, y], [x, borde + B / 2, P / 2]]);
+  return {
+    caras: [
+      ...lecho([[inicio, B], [0, B], [L, B], [fin, B]], alto, false),
+      ...pared(inicio, 0, alto), ...pared(0, L, P), ...pared(L, fin, alto),
+      ...superficie(agua), ...superficie(vertido),
+      cara(plano(inicio, -borde, borde, 0, y1), CORTE_AGUA),
+    ],
+    agua,
+    rotulos: [rotulo(cota('B', B), cota('L', L), cota('P', P)),
+      rotulo(cota('y₁', y1), cota('y₂', y2), 'Superficie esquemática')],
+  };
+}
+
 const AFOROS = {
   francis: aforoVertedero, thomson: aforoVertedero, compuerta: aforoCompuerta,
   orificio: aforoOrificio, parshall: aforoParshall,
 };
+const VERTEDEROS = { creager: aforoCimacio, crestaAncha: aforoCrestaAncha, lateral: aforoLateral };
 
 function vista3dAforo(r, opciones) {
-  const { caras, rotulos, agua } = AFOROS[r.tipo](r.entrada);
+  const { caras, rotulos, agua } = VERTEDEROS[r.tipo]?.(r) ?? AFOROS[r.tipo](r.entrada);
   return escena(caras, { ...opciones, rotulos, agua });
 }
 
@@ -408,4 +509,7 @@ function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, figuraIsometrica };
+module.exports = {
+  isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, figuraIsometrica,
+  perfilCimacio, perfilCrestaAncha, perfilLateral,
+};

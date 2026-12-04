@@ -133,3 +133,15 @@ for (const entrada of [
     comprobarMemoria(memoriaAforoHtml(r));
   });
 }
+
+for (const entrada of [
+  { tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 },
+  { tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 },
+  { tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 },
+]) {
+  test(`vista isométrica de ${entrada.tipo}`, () => {
+    const r = calcularAforo(entrada);
+    assert.equal(r.ok, true);
+    comprobarSvg(vista3dAforo(r));
+  });
+}
