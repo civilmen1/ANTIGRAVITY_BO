@@ -7,10 +7,10 @@ const AGUA = '#0B6AA8';
 const AGUA_CLARA = '#D8EAF6';
 const OBRA = '#A8571B';
 const PAPEL = '#F6F8F7';
-const LINEA = '#C5D1CF';
 const GRIS = '#4F5D68';
-const fmt = (x, d = 3) => Number(x).toFixed(d);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const {
+  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+} = require('./controlDocumento');
 const curva = ({ perfil }) => `Curva ${perfil.tipo}${perfil.zona}`;
 
 function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
@@ -32,7 +32,7 @@ function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
     cotaMax = Math.max(cotaMax, fondo(0) + y, fondo(xFinal) + y);
   }
   const kV = (alto - 90) / (cotaMax - cotaMin);
-  const P = (x, z) => `${fmt(margen + (x - xMin) * kH, 2)},${fmt(42 + (cotaMax - z) * kV, 2)}`;
+  const P = (x, z) => `${num(margen + (x - xMin) * kH, 2)},${num(42 + (cotaMax - z) * kV, 2)}`;
   const solera = [P(0, fondo(0)), P(xFinal, fondo(xFinal))];
   const agua = filas.map(({ x, y }) => P(x, fondo(x) + y));
   const linea = (puntos, color, trazo = '') => `<polyline points="${puntos.join(' ')}" fill="none" stroke="${color}" stroke-width="1.5"${trazo ? ` stroke-dasharray="${trazo}" stroke-linecap="round"` : ''}/>`;
@@ -56,7 +56,7 @@ function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
   ${linea(solera, OBRA)}
   ${linea(agua, AGUA)}
   ${L === 0 ? `<polyline points="${solera[0]} ${agua[0]}" stroke="${AGUA}" stroke-width="2"/>` : ''}
-  ${cota}<text x="${mitad}" y="${cotaY - 5}" text-anchor="middle">L = ${fmt(L)} m</text>
+  ${cota}<text x="${mitad}" y="${cotaY - 5}" text-anchor="middle">L = ${num(L)} m</text>
   ${leyenda}
   </svg>`;
 }
@@ -75,49 +75,50 @@ function memoriaRemansoHtml(r, meta = {}) {
   const dimensiones = [
     ['b', 'Ancho de fondo b', 'm'], ['z', 'Talud z (H:V)', ''], ['D', 'Diámetro D', 'm'],
   ].filter(([k]) => Number.isFinite(e.dims[k]));
-  const fila = (nombre, valor, unidad = '') =>
-    `<tr><th scope="row">${nombre}</th><td>${valor} ${unidad}</td></tr>`;
-  const fecha = meta.fecha || new Date().toLocaleDateString('es-BO');
+  const codigo = meta.codigo || codigoDocumento('REM', e);
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
-  @page{size:A4;margin:16mm 15mm}
-  body{font-family:'Helvetica Neue',Arial,sans-serif;color:${TINTA};font-size:10.5pt;line-height:1.38}
-  h1{font-family:'Archivo Black',Arial Black,sans-serif;font-size:20pt;margin:0}
-  h2{font-size:11pt;text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid ${TINTA};margin:16px 0 6px}
-  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:6px solid ${TINTA};padding-bottom:6px}
-  .marca{background:${TINTA};color:${PAPEL};padding:6px 10px;font-weight:900}
-  .eq{font-family:'Courier New',monospace;background:${PAPEL};padding:6px 8px;border-left:3px solid ${TINTA}}
-  table{width:100%;border-collapse:collapse}
-  th,td{padding:3px 4px;border-bottom:1px solid ${LINEA};text-align:left}
-  tr,figure{break-inside:avoid}
-  thead{display:table-header-group}
+  ${CSS_BASE}
   .tramos th,.tramos td{text-align:right;font-family:'Courier New',monospace;font-size:9pt}
-  figure{margin:6px 0;height:230px;border:1px solid ${LINEA}}
+  figure{margin:6px 0;height:230px;border:1px solid #C5D1CF}
   </style></head><body>
-  <header><div><h1>Memoria de cálculo</h1><div>Curva de remanso · flujo gradualmente variado</div></div><div class="marca">FRAVA</div></header>
-  <p>${esc(meta.proyecto || 'Canal de riego')} · ${esc(fecha)}${[meta.codigo, meta.usuario, meta.ubicacion].filter(Boolean).map((valor) => ` · ${esc(valor)}`).join('')}</p>
-  <h2>Datos de diseño</h2>
+  ${cabecera({ titulo: 'Memoria de cálculo',
+    subtitulo: 'Curva de remanso · flujo gradualmente variado', codigo, meta })}
+  <h2>1. Datos de diseño</h2>
   <table>
   ${fila('Sección', NOMBRES_SECCION[e.seccion])}
-  ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, fmt(e.dims[k]), unidad)).join('')}
-  ${fila('Caudal Q', fmt(e.Q), 'm³/s')}
-  ${fila('Rugosidad n de Manning', fmt(e.n, 5))}
-  ${fila('Pendiente S₀', fmt(e.S0, 6), 'm/m')}
-  ${fila('Tirante inicial y₁', fmt(e.y1), 'm')}
-  ${directo ? fila('Tirante final y₂', fmt(e.y2), 'm') : fila('Paso Δx', fmt(e.dx), 'm')}
+  ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, num(e.dims[k]), unidad)).join('')}
+  ${fila('Caudal Q', num(e.Q), 'm³/s')}
+  ${fila('Rugosidad n de Manning', num(e.n, 5))}
+  ${fila('Pendiente S₀', num(e.S0, 6), 'm/m')}
+  ${fila('Tirante inicial y₁', num(e.y1), 'm')}
+  ${directo ? fila('Tirante final y₂', num(e.y2), 'm') : fila('Paso Δx', num(e.dx), 'm')}
   ${fila('Tramos solicitados', e.tramos)}
   </table>
-  <h2>Método</h2>
+  <h2>2. Método y ecuaciones</h2>
   <p>${metodo}. Δx es positivo aguas abajo y negativo aguas arriba.</p>
   <p class="eq">V = Q/A · R = A/P<br>E = y + V²/(2g) · Sf = (V·n)²/R<sup>4/3</sup><br>${ecuacion}${directo ? ' · S̄f = (Sf₁ + Sf₂)/2' : ''}</p>
   <p>Referencias de cálculo. Máximo Villón Béjar, <i>Hidráulica de canales</i>. Ven Te Chow, <i>Open-Channel Hydraulics</i> (1959), cap. 10.</p>
-  <h2>Perfil calculado</h2>
-  <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${fmt(yn)} m` : '—'} · yc = ${fmt(yc)} m · L = ${fmt(L)} m</p>
-  ${aviso ? `<p><strong>${esc(aviso)}</strong></p>` : ''}
+  <h2>3. Resultados</h2>
+  <h3>Perfil calculado</h3>
+  <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${num(yn)} m` : '—'} · yc = ${num(yc)} m · L = ${num(L)} m</p>
   <figure>${svgPerfil(r)}</figure>
-  <h2>Tabla de tramos</h2>
+  <h3>Tabla de tramos</h3>
   <table class="tramos"><thead><tr><th scope="col">Tramo</th>${COLUMNAS.map(([k, u]) => `<th scope="col">${k}<br>(${u})</th>`).join('')}</tr></thead>
-  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${fmt(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${num(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <h2>4. Verificaciones</h2>
+  ${aviso ? `<p><strong>${esc(aviso)}</strong></p>` : '<p>Se completaron los tramos solicitados.</p>'}
+  ${tablaTrazabilidad([
+    { dato: 'Rugosidad n de Manning', valor: num(e.n, 5), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
+    ...dimensiones.filter(([k]) => k === 'z').map(([k, dato]) => ({
+      dato, valor: num(e.dims[k]), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
+    })),
+  ])}
+  ${seccionValidacion('REM')}
+  <h2>7. Alcance y limitaciones</h2>
+  <p>Flujo gradualmente variado en canal prismático. El cálculo se limita a la misma rama del perfil.</p>
+  ${cuadroFirmas(meta)}
+  ${pie(codigo, meta)}
   </body></html>`;
 }
 
