@@ -52,7 +52,30 @@ test('resalto sin longitud y perfil horizontal en tramos fijos', () => {
   const perfil = metodoTramosFijos({ ...remanso.entrada, S0: 0, dx: -5, tramos: 10 });
   for (const salida of [planos.laminaRemansoHtml(perfil).html, planos.dxfRemanso(perfil)]) {
     assert.match(salida, /Tramos fijos/);
-    assert.match(salida, /x -50\.00/);
+    assert.match(salida, /0\+050/);
     assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
   }
+});
+
+test('RM-01 rotula las estaciones desde aguas abajo', () => {
+  for (const salida of [planos.laminaRemansoHtml(remanso).html, planos.dxfRemanso(remanso)]) {
+    assert.match(salida, /0\+000/);
+    assert.match(salida, /Progresivas desde la sección de control \(aguas abajo\)/);
+    assert.doesNotMatch(salida, /x -/);
+  }
+});
+
+test('RH-01 acota y₂ y rellena el agua en el corte', () => {
+  const { html } = planos.laminaResaltoHtml(resalto);
+  assert.match(html, /CORTE EN y₂<\/text>(?:<text[^>]*>[^<]*<\/text>)*<text[^>]*>y₂ = [\d.]+ m<\/text>/);
+  assert.match(html, /<polygon points="[^"]+" id="corte-agua" fill="#D8EAF6"\/>/);
+});
+
+test('AF-01 conserva la superficie horizontal hasta la compuerta', () => {
+  const [compuerta] = aforos[2];
+  const { html } = planos.laminaAforoHtml(compuerta);
+  const [, puntos] = html.match(/<polyline points="([^"]+)" id="superficie-arriba"/);
+  const [inicio, cara] = puntos.split(' ').map((punto) => punto.split(',').map(Number));
+  assert.equal(inicio[1], cara[1]);
+  assert.ok(inicio[0] < cara[0]);
 });
