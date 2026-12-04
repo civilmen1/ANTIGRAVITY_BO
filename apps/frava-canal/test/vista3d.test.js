@@ -41,7 +41,9 @@ function comprobarSvg(svg) {
   assert.match(svg, /^<svg.*viewBox="0 0 360 220"/);
   assert.ok((svg.match(/<polygon /g) ?? []).length >= 6);
   assert.doesNotMatch(svg, /NaN|undefined|null|Infinity/);
-  assert.match(svg, /Flujo ↗/);
+  assert.match(svg, /<(?:polygon|path) [^>]*id="flujo"/);
+  assert.match(svg, />Flujo<\/text>/);
+  assert.doesNotMatch(svg, /Flujo ↗/);
 }
 
 function comprobarMemoria(html) {
@@ -55,6 +57,11 @@ for (const id of ['A', 'D', 'E', 'F', 'I']) {
     assert.equal(r.ok, true);
     const svg = vista3dCanal(r);
     comprobarSvg(svg);
+    if (id === 'F') {
+      const poligonos = svg.match(/<polygon [^>]+>/g);
+      assert.ok(poligonos.filter((p) => p.includes('stroke="#0E1B26"')).length < 10);
+      assert.ok(poligonos.filter((p) => p.includes('stroke="none"')).length > 30);
+    }
     if (id === 'E') assert.match(svg, /geomembrana/);
     comprobarMemoria(memoriaHtml(r));
   });
@@ -76,11 +83,37 @@ test('vistas y memorias de remanso con los dos métodos', () => {
   for (const r of [metodoDirecto({ ...e, y2: 1.4 }), metodoTramosFijos({ ...e, dx: -20 })]) {
     const svg = vista3dRemanso(r);
     comprobarSvg(svg);
-    assert.match(svg, /Esc\. V = \d+ × H/);
+    assert.match(svg, /Esc\. V = [\d.,]+ × H/);
     assert.match(svg, /stroke-dasharray="6 4"/);
     assert.match(svg, /stroke-dasharray="1 3"/);
     comprobarMemoria(memoriaRemansoHtml(r));
   }
+});
+
+test('el remanso inicial de 1280 m muestra la lámina y el desnivel', () => {
+  const r = metodoDirecto({
+    seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5, n: 0.015,
+    S0: 0.001, y1: 2.5, y2: 1.3, tramos: 20,
+  });
+  const svg = vista3dRemanso(r);
+  comprobarSvg(svg);
+  assert.match(svg, /L = 1280\.39 m/);
+  assert.match(svg, /H comprimida/);
+  const puntos = (elemento) => elemento.match(/points="([^"]+)"/)[1]
+    .split(' ').map((par) => par.split(',').map(Number));
+  const caja = (pares, eje) => {
+    const valores = pares.map((p) => p[eje]);
+    return Math.max(...valores) - Math.min(...valores);
+  };
+  const superficies = svg.match(/<polygon [^>]+fill-opacity="0\.75"\/>/g).map(puntos);
+  const lamina = superficies.flat();
+  assert.ok(caja(lamina, 0) / caja(lamina, 1) <= 4);
+  // v + u / √3 elimina la contribución de x. El promedio de ambas orillas
+  // elimina la contribución transversal y deja la variación de cota.
+  const cotas = superficies.flatMap(([a, b, c, d]) => [[a, b], [c, d]])
+    .map(([a, b]) => (a[1] + b[1] + (a[0] + b[0]) / Math.sqrt(3)) / 2);
+  const dibujo = svg.match(/<(?:polygon|polyline) [^>]+>/g).flatMap(puntos);
+  assert.ok(Math.max(...cotas) - Math.min(...cotas) >= 0.15 * caja(dibujo, 1));
 });
 
 for (const entrada of [

@@ -42,7 +42,7 @@ function sombrear(puntos, color) {
     Math.round(parseInt(canal, 16) * factor).toString(16).padStart(2, '0')).join('');
 }
 
-function escena(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], flujo } = {}) {
+function escena(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [] } = {}) {
   // (-1, 1, 1) apunta hacia la cámara y es perpendicular al plano de proyección.
   const elementos = [...caras, ...lineas].map((elemento) => {
     const { puntos3d } = elemento;
@@ -62,24 +62,24 @@ function escena(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lin
   }
   if (!elementos.length) uMin = uMax = vMin = vMax = 0;
   const cabecera = rotulos.length * 13;
-  const pie = flujo ? 16 : 0;
   const k = Math.min(
     (ancho - 2 * margen) / (uMax - uMin || 1),
-    (alto - 2 * margen - cabecera - pie) / (vMax - vMin || 1),
+    (alto - 2 * margen - cabecera) / (vMax - vMin || 1),
   );
   const encajar = ([u, v]) => [
     num(ancho / 2 + (u - (uMin + uMax) / 2) * k, 2),
-    num((alto + cabecera - pie) / 2 + (v - (vMin + vMax) / 2) * k, 2),
+    num((alto + cabecera) / 2 + (v - (vMin + vMax) / 2) * k, 2),
   ].join(',');
   const dibujo = elementos.map(({ proyectados, puntos3d, relleno, trazo, opacidad, guiones }) => {
     const pts = proyectados.map(encajar).join(' ');
-    if (guiones) {
-      return `<polyline points="${pts}" fill="none" stroke="${esc(trazo)}" stroke-dasharray="${guiones}"/>`;
+    if (!relleno) {
+      return `<polyline points="${pts}" fill="none" stroke="${esc(trazo)}" ${guiones ? `stroke-dasharray="${guiones}"` : 'stroke-width="0.5"'}/>`;
     }
     return `<polygon points="${pts}" fill="${esc(sombrear(puntos3d, relleno))}" stroke="${esc(trazo)}" stroke-width="0.5" stroke-linejoin="round" fill-opacity="${opacidad}"/>`;
   }).join('');
   const texto = (s, y) => `<text x="${margen}" y="${y}" fill="${TINTA}" font-family="sans-serif" font-size="11">${esc(s)}</text>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${dibujo}${rotulos.map((s, i) => texto(s, margen + i * 13)).join('')}${flujo ? texto('Flujo ↗', alto - margen / 2) : ''}</svg>`;
+  const flujo = flechaFlujo(agua, (p) => encajar(isometrica(p)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${dibujo}${rotulos.map((s, i) => texto(s, margen + i * 13)).join('')}${flujo}</svg>`;
 }
 
 const seccionEn = (x, puntos) => puntos.map(([y, z]) => [x, y, z]);
@@ -106,42 +106,90 @@ const rotulo = (...cotas) => cotas.join(' · ');
 const superficie = (estaciones) => estaciones.slice(1).flatMap((fin, i) =>
   laterales(estaciones[i], fin, LAMINA));
 
+// Forma la flecha en coordenadas de la lámina y proyecta sus vértices como el resto de la escena.
+function flechaFlujo(estaciones, proyectar) {
+  if (estaciones.length < 2) return '';
+  const x0 = estaciones[0][0][0];
+  const largo = estaciones.at(-1)[0][0] - x0;
+  if (largo <= 0) return '';
+  const punto = (avance, lateral) => {
+    const x = x0 + avance * largo;
+    const i = estaciones.findIndex(([p]) => p[0] >= x);
+    const [a, b] = estaciones[i - 1];
+    const [c, d] = estaciones[i];
+    const t = (x - a[0]) / (c[0] - a[0]);
+    const y0 = a[1] + (b[1] - a[1]) * lateral;
+    const y1 = c[1] + (d[1] - c[1]) * lateral;
+    return proyectar([x, y0 + (y1 - y0) * t, a[2] + (c[2] - a[2]) * t]);
+  };
+  const vertices = [[0.22, 0.46], [0.42, 0.46], [0.42, 0.35], [0.56, 0.5],
+    [0.42, 0.65], [0.42, 0.54], [0.22, 0.54]];
+  const pts = vertices.map(([avance, lateral]) => punto(avance, lateral)).join(' ');
+  const [x, y] = punto(0.34, 0.72).split(',');
+  return `<polygon id="flujo" points="${pts}" fill="#FFFFFF" stroke="${TINTA}" stroke-width="0.75" stroke-linejoin="round"/>`
+    + `<text x="${x}" y="${y}" font-family="sans-serif" font-size="11" fill="${TINTA}" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">Flujo</text>`;
+}
+
 function vista3dCanal(r, opciones) {
   const g = geometria(r);
   const largo = Math.max(4 * r.Tcorona, 3);
   const revestimiento = { relleno: g.material.relleno || OBRA };
   const perfil = g.perfilMembrana.length ? g.perfilMembrana : g.interior;
-  // Retira la parte superior próxima de la tubería para mostrar su interior.
-  const visible = (puntos) => g.circular ? puntos.filter(([y, z]) => y <= 0 || z <= r.y) : puntos;
-  const terrenoDer = g.circular
-    ? [[Math.min(r.diametro / 2 + g.e, g.terrenoDer[1][0]), g.terrenoDer[0][1]], g.terrenoDer[1]]
-    : g.terrenoDer;
+  const agua = [seccionEn(0, g.agua), seccionEn(largo, g.agua)];
+  const radioExterior = r.diametro / 2 + g.e;
+  const terrenoIzq = g.circular ? [
+    [Math.min(g.terrenoIzq[0][0], -radioExterior - 0.6), g.H + g.e],
+    [-radioExterior, g.H + g.e],
+  ] : g.terrenoIzq;
+  // La zanja se abre del lado cercano para que el terreno no oculte el tubo.
+  const terrenoDer = g.circular ? [] : g.terrenoDer;
   const caras = [
-    ...barrer(visible(perfil), 0, largo, revestimiento),
-    ...barrer(g.terrenoIzq, 0, largo, { relleno: OBRA, opacidad: 0.6 }),
+    ...barrer(terrenoIzq, 0, largo, { relleno: OBRA, opacidad: 0.6 }),
     ...barrer(terrenoDer, 0, largo, { relleno: OBRA, opacidad: 0.6 }),
-    ...barrer(g.agua, 0, largo, LAMINA),
+    ...superficie(agua),
     cara(seccionEn(0, g.mojada), CORTE_AGUA),
   ];
+  const lineas = [];
+  if (g.circular) {
+    // Conserva el arco continuo desde la corona lejana hasta el borde del corte.
+    const corte = g.interior.findIndex(([y, z], i) => i > 32 && y > 0 && z > r.y);
+    const interior = g.interior.slice(0, corte < 0 ? undefined : corte);
+    const exterior = g.exterior.slice(0, interior.length);
+    const faceta = { ...revestimiento, trazo: 'none' };
+    caras.push(...barrer(interior, 0, largo, faceta));
+    const borde = exterior.length ? exterior : interior;
+    if (exterior.length) {
+      for (let i = 1; i < exterior.length; i++) {
+        caras.push(cara(seccionEn(0, [exterior[i - 1], exterior[i], interior[i], interior[i - 1]]), faceta));
+      }
+      for (const i of [0, interior.length - 1]) {
+        caras.push(...barrer([interior[i], exterior[i]], 0, largo, revestimiento));
+      }
+    }
+    const contorno = exterior.length ? [...exterior, ...interior.slice().reverse(), exterior[0]] : interior;
+    lineas.push({ puntos3d: seccionEn(0, contorno), trazo: TINTA });
+    const normal = ([y, z]) => y - z;
+    for (const signo of [-1, 1]) {
+      const silueta = borde.reduce((extremo, p) => signo * (normal(p) - normal(extremo)) > 0 ? p : extremo);
+      lineas.push({ puntos3d: [[0, ...silueta], [largo, ...silueta]], trazo: TINTA });
+    }
+  } else {
+    caras.push(...barrer(perfil, 0, largo, revestimiento));
+  }
   if (g.anillo.length) {
     caras.push(cara(seccionEn(0, g.anillo), revestimiento));
     caras.push(...barrer(g.exterior, 0, largo, revestimiento));
     for (const corona of [0, g.interior.length - 1]) {
       caras.push(...barrer([g.interior[corona], g.exterior[corona]], 0, largo, revestimiento));
     }
-  } else if (g.exterior.length) {
-    // El anillo cerrado circular se divide en dovelas para conservar el hueco.
-    for (let i = 1; i < g.interior.length; i++) {
-      caras.push(cara(seccionEn(0, [g.exterior[i - 1], g.exterior[i], g.interior[i], g.interior[i - 1]]), revestimiento));
-    }
   }
   const dimension = g.circular ? cota('D', r.diametro) : g.b ? cota('b', g.b) : cota('Tc', r.Tcorona);
   const rotulos = [rotulo(cota('y', r.y), dimension)];
   if (g.perfilMembrana.length) rotulos.push(g.rotulo);
-  return escena(caras, { ...opciones, rotulos, flujo: true });
+  return escena(caras, { ...opciones, rotulos, agua, lineas });
 }
 
-function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, transversal = 1, referencias = [] } = {}) {
+function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, referencias = [] } = {}) {
   const geometriaPerfil = (y) => geometria({
     seccion, H, y, b: dims.b ?? 0, p: dims.p, diametro: dims.D,
     entrada: { z: dims.z ?? 0, revestimiento: 'tierra' },
@@ -149,13 +197,13 @@ function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, transversal =
   const g = geometriaPerfil(estaciones[0].y);
   const x0 = estaciones[0].x;
   const x1 = estaciones.at(-1).x;
-  const escalar = (puntos) => puntos.map(([y, z]) => [transversal * y, vertical * z]);
+  const escalar = (puntos) => puntos.map(([y, z]) => [y, vertical * z]);
   // El corte longitudinal de la pared cercana permite ver el perfil del agua.
   const pared = escalar(g.interior.filter(([y, z]) => y <= 0 || z === 0));
   const agua = estaciones.map(({ x, y }) =>
-    espejo(x, transversal * propiedades(seccion, dims, y).T, vertical * y));
+    espejo(x, propiedades(seccion, dims, y).T, vertical * y));
   const lineas = referencias.filter(({ y }) => Number.isFinite(y)).map(({ y, guiones }) => {
-    const semiancho = transversal * propiedades(seccion, dims, y).T / 2;
+    const semiancho = propiedades(seccion, dims, y).T / 2;
     return { puntos3d: [[x0, -semiancho, vertical * y], [x1, -semiancho, vertical * y]], trazo: TINTA, guiones };
   });
   return {
@@ -165,7 +213,7 @@ function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, transversal =
       cara(seccionEn(x0, escalar(g.mojada)), CORTE_AGUA),
       cara(seccionEn(x1, escalar(geometriaPerfil(estaciones.at(-1).y).mojada)), CORTE_AGUA),
     ],
-    lineas,
+    lineas, agua,
   };
 }
 
@@ -182,9 +230,9 @@ function vista3dResalto(r, opciones) {
   }
   estaciones.push({ x: largo, y: y2 });
   const H = dims.D ?? 1.2 * y2;
-  const { caras } = canalPerfil(seccion, dims, H, estaciones);
+  const { caras, agua } = canalPerfil(seccion, dims, H, estaciones);
   const rotulos = [rotulo(cota('y₁', y1), cota('y₂', y2), L == null ? 'L = —' : cota('L', L)), 'Resalto esquemático'];
-  return escena(caras, { ...opciones, rotulos, flujo: true });
+  return escena(caras, { ...opciones, rotulos, agua });
 }
 
 function vista3dRemanso(r, opciones) {
@@ -194,16 +242,38 @@ function vista3dRemanso(r, opciones) {
   const largo = estaciones.at(-1).x - origen;
   const altura = estaciones.reduce((maximo, { y }) => Math.max(maximo, y), Math.max(r.yn ?? 0, r.yc));
   const H = dims.D ?? 1.15 * altura;
-  const k = Math.max(1, Math.round(largo / (5 * altura)));
+  const anchos = estaciones.map(({ y }) => propiedades(seccion, dims, y).T);
+  const ancho = Math.max(...anchos);
+  const desnivel = Math.abs(estaciones.at(-1).y - estaciones[0].y);
+  const tirantes = estaciones.map(({ y }) => y);
+  const rango = Math.max(...tirantes) - Math.min(...tirantes);
+  let horizontal = Math.min(1, 4 * ancho / (largo || 1));
+  // El semiancho proyecta en vertical. Si cancela la pendiente longitudinal,
+  // la sección más ancha da una altura proyectada mínima de ancho / 2.
+  const escalarX = ({ x, y }) => ({ x: (x - origen) * horizontal, y });
+  const vertical = () => {
+    const alturaDisponible = desnivel - 0.15 * H;
+    // Con tirantes casi iguales se toma como referencia la altura de la lámina.
+    const cambio = alturaDisponible > 0 ? alturaDisponible : desnivel - 0.15 * rango;
+    return cambio > 0 ? Math.max(1, 0.15 * (largo * horizontal + ancho) / (2 * cambio)) : 1;
+  };
+  let k = vertical();
+  const limites = estaciones.flatMap((estacion, i) =>
+    espejo(escalarX(estacion).x, anchos[i], k * estacion.y).map((p) => isometrica(p)));
+  const us = limites.map(([u]) => u);
+  const vs = limites.map(([, v]) => v);
+  if (Math.max(...us) - Math.min(...us) > 4 * (Math.max(...vs) - Math.min(...vs))) {
+    horizontal = Math.min(horizontal, (4 / Math.sqrt(3) - 1) * ancho / (largo || 1));
+    k = vertical();
+  }
   const referencias = [{ y: r.yn, guiones: '6 4' }, { y: r.yc, guiones: '1 3' }];
-  const { caras, lineas } = canalPerfil(seccion, dims, H,
-    estaciones.map(({ x, y }) => ({ x: x - origen, y })),
-    { vertical: k, transversal: k, referencias });
+  const { caras, lineas, agua } = canalPerfil(seccion, dims, H,
+    estaciones.map(escalarX), { vertical: k, referencias });
   const rotulos = [
     rotulo(Number.isFinite(r.yn) ? cota('yn', r.yn) : 'yn = —', cota('yc', r.yc), cota('L', largo)),
-    `Esc. V = ${k} × H longitudinal · ancho esquemático`,
+    `Esc. V = ${num(k / horizontal, 2)} × H${horizontal < 1 ? ` · H comprimida 1:${num(1 / horizontal, 2)}` : ''}`,
   ];
-  return escena(caras, { ...opciones, lineas, rotulos, flujo: true });
+  return escena(caras, { ...opciones, lineas, rotulos, agua });
 }
 
 function lecho(estaciones, alto) {
@@ -221,8 +291,10 @@ const PLACA = { relleno: OBRA };
 function aforoParshall({ W, Ha }) {
   // Proporciones gráficas sin relación con las dimensiones normalizadas USBR.
   const planta = [[0, 2.5], [1, 2.5], [2.5, 1], [3.6, 1], [5.4, 2]];
+  const agua = planta.map(([x, w]) => espejo(x, w, 0.42));
   return {
-    caras: [...lecho(planta, 0.85), ...superficie(planta.map(([x, w]) => espejo(x, w, 0.42)))],
+    caras: [...lecho(planta, 0.85), ...superficie(agua)],
+    agua: agua.slice(0, 2),
     rotulos: [rotulo(cota('W', W), cota('Ha', Ha)), 'Parshall esquemático, sin escala'],
   };
 }
@@ -232,14 +304,16 @@ function aforoCompuerta({ b, y1, a, Cc }) {
   const largo = 3 * Math.max(b, y1);
   const x = largo / 2;
   const y2 = Cc * a;
+  const agua = [espejo(0, b, y1), espejo(x * 0.8, b, y1)];
   return {
     caras: [
       ...lecho([[0, b], [x, b], [largo, b]], alto),
-      ...superficie([espejo(0, b, y1), espejo(x * 0.8, b, y1), espejo(x, b, a),
+      ...superficie([...agua, espejo(x, b, a),
         espejo(x * 1.25, b, y2), espejo(largo, b, y2)]),
       ...extruir([[-b / 2, a], [b / 2, a], [b / 2, alto], [-b / 2, alto]], x, x + largo * 0.015, PLACA),
       cara(plano(0, -b / 2, b / 2, 0, y1), CORTE_AGUA),
     ],
+    agua,
     rotulos: [rotulo(cota('a', a), cota('y₁', y1), cota('Cc·a', y2))],
   };
 }
@@ -259,16 +333,18 @@ function aforoVertedero({ h, L }) {
     [-bocaSuperior, alto], [-ancho / 2, alto],
   ];
   const anchoLamina = francis ? L : 2 * h;
+  const agua = [espejo(0, ancho, cresta + h), espejo(0.85 * x, ancho, cresta + h)];
   const lamina = perfilPlaca.slice(4, francis ? 6 : 5);
   return {
     caras: [
       ...lecho([[0, ancho], [x, ancho], [2 * x, ancho]], alto),
-      ...superficie([espejo(0, ancho, cresta + h), espejo(0.85 * x, ancho, cresta + h),
+      ...superficie([...agua,
         espejo(x, anchoLamina, cresta + h), espejo(1.22 * x, anchoLamina, cresta + 0.7 * h),
         espejo(1.5 * x, anchoLamina * 0.9, 0.15 * h)]),
       cara(seccionEn(x, perfilPlaca), PLACA),
       cara(seccionEn(x, [[anchoLamina / 2, cresta + h], ...lamina, [-anchoLamina / 2, cresta + h]]), CORTE_AGUA),
     ],
+    agua,
     rotulos: [rotulo(cota('h', h), francis ? cota('L', L) : 'Escotadura de 90°')],
   };
 }
@@ -281,6 +357,7 @@ function aforoOrificio({ forma, diametro, ancho, alto, h }) {
   const corona = centro + 1.25 * h;
   const mitad = w;
   const x = Math.max(2 * w, corona);
+  const agua = [espejo(0, 2 * mitad, centro + h), espejo(x, 2 * mitad, centro + h)];
   const abertura = circular ? Array.from({ length: 24 }, (_, i) => {
     const theta = i * Math.PI / 12;
     return [w / 2 * Math.cos(theta), centro + d / 2 * Math.sin(theta)];
@@ -307,11 +384,12 @@ function aforoOrificio({ forma, diametro, ancho, alto, h }) {
   return {
     caras: [
       ...lecho([[0, 2 * mitad], [x, 2 * mitad], [2 * x, 2 * mitad]], corona),
-      ...superficie([espejo(0, 2 * mitad, centro + h), espejo(x, 2 * mitad, centro + h)]),
+      ...superficie(agua),
       ...laterales(seccionEn(x, cierre(perfiles)), seccionEn(x, cierre(borde)), PLACA),
       ...laterales(seccionEn(x, cierre(perfiles)), seccionEn(1.65 * x, cierre(chorro)), LAMINA),
       cara(seccionEn(x, perfiles), CORTE_AGUA),
     ],
+    agua,
     rotulos: [rotulo(cota('h', h), circular ? cota('Ø', w) : rotulo(cota('Ancho', w), cota('alto', d)))],
   };
 }
@@ -322,8 +400,8 @@ const AFOROS = {
 };
 
 function vista3dAforo(r, opciones) {
-  const { caras, rotulos } = AFOROS[r.tipo](r.entrada);
-  return escena(caras, { ...opciones, rotulos, flujo: true });
+  const { caras, rotulos, agua } = AFOROS[r.tipo](r.entrada);
+  return escena(caras, { ...opciones, rotulos, agua });
 }
 
 function figuraIsometrica(svg) {
