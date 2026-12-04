@@ -1,0 +1,362 @@
+const { propiedades } = require('../calc/secciones');
+const { esc, num } = require('./controlDocumento');
+const { NOMBRES_SECCION, geometria } = require('./seccion');
+const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
+const { dxfLaminaComun, dibujoModelo, dibujarBarra } = require('./dxfLamina');
+
+const FONDO = 'C-TOPO-EXST';
+const AGUA = 'C-CANL-AGUA';
+const OBRA = 'C-CANL-REVS';
+const COTA = 'C-ANNO-DIMS';
+const TEXTO = 'C-ANNO-TEXT';
+const COLORES = { [FONDO]: '#A8571B', [AGUA]: '#0B6AA8' };
+const metros = (x) => Number.isFinite(x) ? `${num(x)} m` : '—';
+const caudal = (x) => `${num(x)} m³/s`;
+
+// Cada vista conserva sus coordenadas en metros. Los rótulos y separaciones
+// entre vistas se desplazan en mm de papel, independientemente de la escala.
+function vista(titulo) {
+  const trazos = [];
+  const rotulos = [];
+  const linea = (capa, puntos, trazo) => trazos.push({ capa, puntos, trazo });
+  const texto = (p, valor, { dx = 0, dy = 3, h = 2.4, capa = TEXTO } = {}) =>
+    rotulos.push({ p, valor, dx, dy, h, capa });
+  const cota = (a, b, valor, { dx = 0, dy = 0, rotuloX = 0, rotuloY = 2 } = {}) => {
+    // Los desplazamientos de la línea de cota se aplican en papel.
+    trazos.push({ capa: COTA, puntos: [a, b], dx, dy, cota: true });
+    texto([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], valor,
+      { dx: dx + rotuloX, dy: dy + rotuloY, capa: COTA });
+  };
+  return { titulo, trazos, rotulos, linea, texto, cota };
+}
+
+function limites(trazos) {
+  let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
+  for (const { puntos } of trazos) for (const [x, y] of puntos) {
+    xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
+    ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+  }
+  return { xmin, ymin, w: xmax - xmin, h: ymax - ymin };
+}
+
+function escalasDibujo(ancho, alto, numeroVistas, perfil) {
+  const anchoUtil = ZONA.w - 58 - (numeroVistas - 1) * 44;
+  const altoUtil = ZONA.h - 54;
+  const limiteH = ancho * 1000 / anchoUtil;
+  const limiteV = alto * 1000 / altoUtil;
+  const vertical = elegirEscala(limiteV);
+  const escalaH = elegirEscala(Math.max(limiteH, perfil ? vertical * (1 + Number.EPSILON) : limiteV));
+  return { escalaH, escalaV: perfil ? vertical : escalaH };
+}
+
+function componer(vistas, perfil, sinEscala) {
+  const cajas = vistas.map(({ trazos }) => limites(trazos));
+  const ancho = cajas.reduce((total, { w }) => total + w, 0);
+  const alto = Math.max(...cajas.map(({ h }) => h));
+  const { escalaH, escalaV } = escalasDibujo(ancho, alto, vistas.length, perfil);
+  const escala = sinEscala ? 'S/E' : perfil ? { escalaH, escalaV } : escalaH;
+  const k = sinEscala ? 1 : 1000 / escalaH;
+  const kv = sinEscala ? 1 : 1000 / escalaV;
+  const trazos = [];
+  const rotulos = [];
+  let inicio = -(ancho * k + (vistas.length - 1) * 44) / 2;
+  for (const [i, v] of vistas.entries()) {
+    const { xmin, ymin, w, h } = cajas[i];
+    const P = ([x, y], dx = 0, dy = 0) => [
+      inicio + (x - xmin) * k + dx, (y - ymin - h / 2) * kv + dy,
+    ];
+    if (v.titulo) rotulos.push({ p: [inicio + w * k / 2, h * kv / 2 + 16], valor: v.titulo, h: 3, capa: TEXTO });
+    for (const { puntos, capa, trazo, dx, dy, cota, extremo } of v.trazos) {
+      const papel = puntos.map((p, j) => j === 1 && extremo ? P(p, ...extremo) : P(p, dx, dy));
+      trazos.push({ puntos: papel, capa, trazo });
+      if (cota) for (const [j, [x, y]] of papel.entries()) {
+        trazos.push({ puntos: [[x - 0.8, y - 0.8], [x + 0.8, y + 0.8]], capa });
+        if (dx || dy) trazos.push({ puntos: [P(puntos[j]), [x, y]], capa });
+      }
+    }
+    for (const { p, valor, dx, dy, h, capa } of v.rotulos) rotulos.push({ p: P(p, dx, dy), valor, h, capa });
+    inicio += w * k + 44;
+  }
+  return { escala, k, trazos, rotulos, extension: { xmin: -ZONA.w / (2 * k), ymin: -ZONA.h / (2 * kv),
+    w: ZONA.w / k, h: ZONA.h / kv } };
+}
+
+function figuraSvg({ trazos, rotulos }, P) {
+  // El papel se compone una vez para ambos destinos. P fija el origen de la vista.
+  const [ox, oy] = P(0, 0);
+  const puntosSvg = (puntos) => puntos.map(([x, y]) => `${ox + x},${oy - y}`).join(' ');
+  return trazos.map(({ puntos, capa, trazo }) =>
+    `<polyline points="${puntosSvg(puntos)}" fill="none" stroke="${COLORES[capa] ?? '#0E1B26'}" stroke-width="${capa === COTA ? 0.18 : 0.42}"${trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : ''}/>`).join('')
+    + rotulos.map(({ p: [x, y], valor, h }) =>
+      `<text x="${ox + x}" y="${oy - y}" text-anchor="middle" font-size="${h}">${esc(valor)}</text>`).join('');
+}
+
+// Traza en papel para que el patrón se conserve también en visores DXF
+// que aplican su propia escala de tipo de línea al dibujar el viewport.
+function segmentosTrazo(puntos, [marca, pausa]) {
+  const segmentos = [];
+  const periodo = marca + pausa;
+  let distancia = 0;
+  for (let i = 1; i < puntos.length; i++) {
+    const [x, y] = puntos[i - 1];
+    const dx = puntos[i][0] - x, dy = puntos[i][1] - y;
+    const longitud = Math.hypot(dx, dy);
+    const fin = distancia + longitud;
+    const punto = (s) => [x + dx * (s - distancia) / longitud, y + dy * (s - distancia) / longitud];
+    for (let inicio = Math.floor(distancia / periodo) * periodo; inicio < fin; inicio += periodo) {
+      const a = Math.max(inicio, distancia), b = Math.min(inicio + marca, fin);
+      if (a < b) segmentos.push([punto(a), punto(b)]);
+    }
+    distancia = fin;
+  }
+  return segmentos;
+}
+
+function datosLamina({ titulo, lamina, vistas, filas, notas, perfil, sinEscala }, meta) {
+  const dibujo = componer(vistas, perfil, sinEscala);
+  const { escala, extension, k, trazos, rotulos } = dibujo;
+  const referencia = perfil ? escala.escalaH : escala;
+  const orden = 10 ** Math.floor(Math.log10(referencia / 20));
+  const longitudBarra = sinEscala ? 0 : [1, 2, 5, 10].find((n) => n * orden * k >= 20) * orden;
+  const subtitulo = textoEscala(escala);
+  return {
+    titulo, subtitulo, escala, extension, filas, notas, longitudBarra,
+    cajetin: { proyecto: meta.proyecto || 'OBRA HIDRÁULICA', contenido: titulo,
+      elaborado: meta.usuario, lamina, fecha: meta.fecha },
+    figura: (P) => figuraSvg(dibujo, P),
+    entidades(emitir) {
+      // El viewport DXF tiene una única escala. Las ordenadas del perfil se
+      // representan exageradas en modelo para conservar H y V en la impresión.
+      const modelo = ([x, y]) => [x / k, y / k];
+      const herramientas = dibujoModelo(emitir, (mm) => mm / k);
+      const { polilinea, texto } = herramientas;
+      for (const { puntos, capa, trazo } of trazos) {
+        for (const segmento of trazo ? segmentosTrazo(puntos, trazo) : [puntos]) {
+          polilinea(capa, segmento.map(modelo));
+        }
+      }
+      for (const { p, valor, h, capa } of rotulos) texto(capa, modelo(p), valor, h);
+      if (sinEscala) return;
+      const x = -ZONA.w / 2 + 6;
+      const y = -ZONA.h / 2 + 6;
+      dibujarBarra(herramientas, modelo([x, y]), longitudBarra, 1 / k);
+    },
+  };
+}
+
+function corteResalto(seccion, dims, y) {
+  const corte = vista('CORTE EN y₂');
+  let contorno;
+  if (seccion === 'circular' || seccion === 'parabolica') {
+    const altura = seccion === 'circular' ? dims.D : y;
+    const mitad = Array.from({ length: 65 }, (_, i) => {
+      const nivel = altura * i / 64;
+      return [propiedades(seccion, dims, nivel).T / 2, nivel];
+    });
+    contorno = [...mitad.slice().reverse().map(([x, nivel]) => [-x, nivel]), ...mitad.slice(1)];
+  } else {
+    // El resalto da el tirante, sin altura de coronamiento ni revestimiento.
+    const { interior } = geometria({ seccion, b: seccion === 'triangular' ? 0 : dims.b,
+      H: y, y, entrada: { z: seccion === 'rectangular' ? 0 : dims.z, revestimiento: 'tierra' } });
+    contorno = interior;
+  }
+  const t = propiedades(seccion, dims, y).T / 2;
+  corte.linea(OBRA, contorno);
+  corte.linea(AGUA, [[-t, y], [t, y]]);
+  return corte;
+}
+
+function resalto(r) {
+  if (!r.ok) throw new RangeError('Se requiere un resalto calculado.');
+  const { seccion, dims, Q } = r.entrada;
+  const L = r.L ?? 10 * (r.y2 - r.y1);
+  const antes = -0.12 * L, despues = 1.12 * L;
+  const perfil = vista('PERFIL LONGITUDINAL');
+  const curva = Array.from({ length: 33 }, (_, i) => {
+    const t = i / 32;
+    return [t * L, r.y1 + (r.y2 - r.y1) * t ** 2 * (3 - 2 * t)];
+  });
+  perfil.linea(FONDO, [[antes, 0], [despues, 0]]);
+  perfil.linea(AGUA, [[antes, r.y1], ...curva, [despues, r.y2]]);
+  perfil.linea(TEXTO, [[antes, r.E1], [0, r.E1], [L, r.E2], [despues, r.E2]], [6, 3]);
+  perfil.texto([L / 2, r.E1], 'Línea de energía');
+  perfil.texto([L * 0.43, r.y1 / 2], 'Superficie esquemática', { dy: 0 });
+  perfil.cota([antes, 0], [antes, r.y1], `y₁ = ${metros(r.y1)}`, { dx: -6, rotuloX: -11 });
+  perfil.cota([despues, 0], [despues, r.y2], `y₂ = ${metros(r.y2)}`, { dx: 7, rotuloX: 12 });
+  perfil.cota([despues, r.E2], [despues, r.E1], `ΔE = ${metros(r.dE)}`, { dx: 7, rotuloX: 12, rotuloY: 0 });
+  perfil.cota([0, 0], [L, 0], r.L == null ? 'L no calculada' : `L = ${metros(L)}`, { dy: -12 });
+  return {
+    titulo: 'RESALTO HIDRÁULICO', lamina: 'RH-01', vistas: [perfil, corteResalto(seccion, dims, r.y2)],
+    filas: [['Sección', NOMBRES_SECCION[seccion]], ['Caudal Q', caudal(Q)],
+      ['Tirante y₁', metros(r.y1)], ['Tirante y₂', metros(r.y2)], ['Tirante crítico yc', metros(r.yc)],
+      ['Froude Fr₁', num(r.Fr1)], ['Froude Fr₂', num(r.Fr2)], ['Pérdida ΔE', metros(r.dE)],
+      ['Eficiencia E₂/E₁', num(r.eficiencia)], ['Longitud L', metros(r.L)], ['Tipo de resalto', r.tipo],
+      ['Estado de L', r.estadoL ?? 'No calculada']],
+    notas: ['Superficie del resalto representada por una curva esquemática.',
+      'M = Q²/(g·A) + A·ȳ. Villón, HCanales 3.0, ecuación general del resalto.',
+      r.fuenteL ? `${r.estadoL} · ${r.fuenteL} · verificar.` : 'Extensión gráfica = 10·(y₂ − y₁).',
+      ...r.avisos],
+  };
+}
+
+function remanso(r) {
+  const { entrada: e, filas, yn, yc, L } = r;
+  const final = filas.at(-1);
+  const directo = r.metodo === 'directo';
+  const perfil = vista();
+  const fondo = (x) => -e.S0 * x;
+  const nivel = ({ x, y }) => [x, fondo(x) + y];
+  const xs = filas.map(({ x }) => x);
+  const minX = xs.reduce((a, b) => Math.min(a, b));
+  const maxX = xs.reduce((a, b) => Math.max(a, b));
+  const extremos = [minX, maxX];
+  perfil.linea(FONDO, extremos.map((x) => [x, fondo(x)]));
+  perfil.linea(AGUA, L ? filas.map(nivel) : [[0, 0], nivel(final)]);
+  for (const [y, trazo] of [[yn, [6, 3]], [yc, [1, 3]]]) {
+    if (Number.isFinite(y) && minX !== maxX) perfil.linea(TEXTO, extremos.map((x) => nivel({ x, y })), trazo);
+  }
+  const estaciones = filas.filter((_, i) => i % 5 === 0 || i === filas.length - 1)
+    .filter((f, i, lista) => i === 0 || f.x !== lista[i - 1].x);
+  // Distribuye los rótulos en el papel aunque las estaciones se concentren cerca de yc.
+  const cajas = limites(perfil.trazos);
+  const h = Math.min(2.2, 49 / Math.max(1, estaciones.length - 1));
+  const { escalaH } = escalasDibujo(cajas.w, cajas.h, 1, true);
+  const k = 1000 / escalaH;
+  estaciones.sort((a, b) => a.x - b.x).forEach((f, i) => {
+    const dy = -8 - (i % 2) * 8;
+    const xPapel = estaciones.length === 1 ? 0 : -105 + 210 * i / (estaciones.length - 1);
+    const dx = xPapel - (f.x - (minX + maxX) / 2) * k;
+    const p = [f.x, cajas.ymin];
+    perfil.linea(COTA, [[f.x, fondo(f.x)], nivel(f)]);
+    perfil.trazos.push({ capa: COTA, puntos: [[f.x, fondo(f.x)], p], extremo: [dx, dy + h + 1] });
+    perfil.texto(p, `x ${num(f.x, 2)}`, { dx, dy, h });
+    perfil.texto(p, `y ${num(f.y)} m`, { dx, dy: dy - h - 0.7, h });
+  });
+  return {
+    titulo: 'PERFIL DE FLUJO GRADUALMENTE VARIADO', lamina: 'RM-01', vistas: [perfil], perfil: true,
+    filas: [['Perfil', `${r.perfil.tipo}${r.perfil.zona}`],
+      ['Método', directo ? 'Directo por tramos' : 'Tramos fijos'], ['Caudal Q', caudal(e.Q)],
+      ['Rugosidad n', num(e.n, 5)], ['Pendiente S₀', `${num(e.S0, 6)} m/m`],
+      ['Tirante normal yn', metros(yn)], ['Tirante crítico yc', metros(yc)], ['Tirante inicial y₁', metros(e.y1)],
+      ['Tirante final', metros(final.y)], ['Longitud L', metros(L)], ['Tramos calculados', filas.length - 1]],
+    notas: [directo ? 'Δx = (E₂ − E₁)/(S₀ − S̄f).' : 'E₂ + Δx·Sf₂/2 = S₀·Δx + E₁ − Δx·Sf₁/2.',
+      'Fuentes: Villón, Hidráulica de canales. Chow, Open-Channel Hydraulics, cap. 10.',
+      'yn discontinua (si existe) · yc punteada · estaciones y tirantes en m.',
+      'Las ordenadas del modelo DXF se representan con la exageración de la lámina.',
+      ...(r.aviso ? [r.aviso] : [])],
+  };
+}
+
+const TITULOS_AFORO = {
+  francis: 'VERTEDERO RECTANGULAR FRANCIS',
+  thomson: 'VERTEDERO TRIANGULAR THOMSON',
+  compuerta: 'COMPUERTA DE FONDO',
+  orificio: 'ORIFICIO DE PARED DELGADA',
+  parshall: 'AFORADOR PARSHALL',
+};
+
+function vertedero(r) {
+  const { h, entrada: { L } } = r;
+  const thomson = r.tipo === 'thomson';
+  const semi = thomson ? h : L / 2;
+  const borde = semi + Math.max(h, semi) * 0.35;
+  const arriba = h * 1.25;
+  const elevacion = vista('ELEVACIÓN DE PLACA');
+  const cresta = thomson ? [[-arriba, arriba], [0, 0], [arriba, arriba]]
+    : [[-semi, arriba], [-semi, 0], [semi, 0], [semi, arriba]];
+  const ancho = thomson ? arriba + h * 0.35 : borde;
+  elevacion.linea(OBRA, [[-ancho, arriba], ...cresta, [ancho, arriba], [ancho, -h / 2],
+    [-ancho, -h / 2], [-ancho, arriba]]);
+  elevacion.linea(AGUA, [[-semi, h], [semi, h]]);
+  if (thomson) elevacion.texto([0, 0], '90°', { dy: -5 });
+  else elevacion.cota([-semi, 0], [semi, 0], `L = ${metros(L)}`, { dy: -13 });
+  const corte = vista('CORTE LONGITUDINAL');
+  const alcance = Math.max(h * 2, semi / 2);
+  corte.linea(OBRA, [[0, -h / 2], [0, 0]]);
+  corte.linea(AGUA, [[-alcance, h], [-alcance / 3, h], [0, h * 0.8], [h, h * 0.45]]);
+  corte.cota([-alcance, 0], [-alcance, h], `h = ${metros(h)}`, { dx: -4, rotuloX: 0, rotuloY: -10 });
+  return [elevacion, corte];
+}
+
+function compuerta(r) {
+  const { entrada: { y1, a }, y2 } = r;
+  const corte = vista('CORTE LONGITUDINAL');
+  const arriba = Math.max(y1, y2) * 1.12;
+  corte.linea(FONDO, [[-y1, 0], [y1, 0]]);
+  corte.linea(OBRA, [[0, a], [0, arriba]]);
+  corte.linea(AGUA, [[-y1, y1], [-y1 / 2, y1], [0, a], [y1 / 2, y2], [y1, y2]]);
+  corte.cota([-y1, 0], [-y1, y1], `y₁ = ${metros(y1)}`, { dx: -8, rotuloX: -10 });
+  corte.cota([0, 0], [0, a], `a = ${metros(a)}`, { dx: -8, dy: -8 });
+  corte.cota([y1, 0], [y1, y2], `Cc·a = ${metros(y2)}`, { dx: 8, rotuloX: 10 });
+  return [corte];
+}
+
+function orificio(r) {
+  const { h, entrada: { diametro, ancho, alto } } = r;
+  const w = (diametro ?? ancho) / 2, v = (diametro ?? alto) / 2;
+  const elevacion = vista('ELEVACIÓN DEL MURO');
+  const hueco = diametro ? Array.from({ length: 65 }, (_, i) => {
+    const a = i * Math.PI / 32;
+    return [w * Math.cos(a), v * Math.sin(a)];
+  }) : [[-w, -v], [w, -v], [w, v], [-w, v], [-w, -v]];
+  elevacion.linea(OBRA, hueco);
+  elevacion.linea(OBRA, [[-1.5 * w, -1.5 * v], [1.5 * w, -1.5 * v], [1.5 * w, h + v / 2],
+    [-1.5 * w, h + v / 2], [-1.5 * w, -1.5 * v]]);
+  elevacion.linea(AGUA, [[-1.5 * w, h], [1.5 * w, h]]);
+  const corte = vista('CORTE POR EL ORIFICIO');
+  corte.linea(OBRA, [[0, -1.5 * v], [0, -v]]);
+  corte.linea(OBRA, [[0, v], [0, h + v / 2]]);
+  corte.linea(AGUA, [[-h, h], [0, h]]);
+  corte.linea(TEXTO, [[-h, 0], [h / 2, 0]], [6, 3]);
+  corte.cota([-h, 0], [-h, h], `h = ${metros(h)}`, { dx: -7, rotuloY: -10 });
+  return [elevacion, corte];
+}
+
+function parshall(r) {
+  // Coordenadas de papel para la planta esquemática, sin dimensiones asumidas.
+  const planta = vista('PLANTA ESQUEMÁTICA S/E');
+  for (const lado of [-1, 1]) planta.linea(OBRA,
+    [[-78, lado * 25], [-20, lado * 10], [22, lado * 10], [75, lado * 23]]);
+  planta.linea(AGUA, [[-42, -16], [-42, 16]], [6, 3]);
+  planta.texto([-44, 16], `Medición Ha = ${metros(r.Ha)}`, { dy: 12 });
+  planta.cota([20, -10], [20, 10], `W = ${metros(r.entrada.W)}`, { dx: 20, rotuloX: 12 });
+  return [planta];
+}
+
+const CAMPOS_AFORO = {
+  L: 'Longitud de cresta L', N: 'Contracciones N', h: 'Carga h', W: 'Garganta W',
+  Ha: 'Carga Ha', Hb: 'Carga Hb', b: 'Ancho b', a: 'Abertura a', y1: 'Tirante y₁',
+  forma: 'Forma', diametro: 'Diámetro', ancho: 'Ancho', alto: 'Alto',
+};
+
+function caudales(r) {
+  if (!r.ok) throw new RangeError('Se requiere un aforo calculado.');
+  const { tipo, entrada, variableResuelta } = r;
+  const titulo = TITULOS_AFORO[tipo];
+  const sinEscala = tipo === 'parshall';
+  const vistas = { francis: vertedero, thomson: vertedero, compuerta, orificio, parshall }[tipo](r);
+  const datos = Object.entries(entrada).filter(([k]) => Object.hasOwn(CAMPOS_AFORO, k))
+    .map(([k, v]) => [CAMPOS_AFORO[k], k === 'N' ? String(v) : k === 'forma' ? v : metros(v)]);
+  return {
+    titulo, lamina: 'AF-01', vistas, sinEscala,
+    filas: [['Estructura', titulo.replace('VERTEDERO ', '').replace('AFORADOR ', '').toLowerCase()],
+      ...datos, ['Caudal Q', caudal(r.Q)],
+      ['Variable resuelta', variableResuelta ? `${variableResuelta} = ${metros(r[variableResuelta])}` : 'Q'],
+      ...r.coeficientes.map(({ nombre, valor, estado }) =>
+        [nombre === 'Factor de contracción lateral' ? 'Factor de contracción' : nombre, `${num(valor)} · ${estado}`])],
+    notas: [
+      ...(sinEscala ? ['Dimensiones completas según USBR, Water Measurement Manual; no se dibujan a escala en esta versión']
+        : ['Las extensiones de placa, muro y superficie libre sin cota son esquemáticas.']),
+      ...r.avisos,
+    ],
+  };
+}
+
+function laminaResaltoHtml(r, meta = {}) { return laminaA3Html(datosLamina(resalto(r), meta)); }
+function laminaRemansoHtml(r, meta = {}) { return laminaA3Html(datosLamina(remanso(r), meta)); }
+function laminaAforoHtml(r, meta = {}) { return laminaA3Html(datosLamina(caudales(r), meta)); }
+function dxfResalto(r, meta = {}) { return dxfLaminaComun(datosLamina(resalto(r), meta)).dxf; }
+function dxfRemanso(r, meta = {}) { return dxfLaminaComun(datosLamina(remanso(r), meta)).dxf; }
+function dxfAforo(r, meta = {}) { return dxfLaminaComun(datosLamina(caudales(r), meta)).dxf; }
+
+module.exports = { laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo };

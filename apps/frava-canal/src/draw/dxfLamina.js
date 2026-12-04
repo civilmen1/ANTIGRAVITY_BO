@@ -1,3 +1,4 @@
+const { textoEscala, segmentosEscala } = require('./laminaA3');
 const plantilla = require('./plantillaLamina');
 const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina, filasLamina, contenidoLamina, nombreCanal, posicionNivelAgua } = require('./seccion');
 
@@ -9,28 +10,7 @@ const grupos = (...pares) => pares.map((valor, i) =>
 const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
 const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
 
-function textosPapel(r, meta, s) {
-  const filas = filasLamina(r);
-  const espesor = fmt(r.entrada.espesor * 100, 1);
-  return {
-    ...Object.fromEntries(filas.map(([, valor], i) => [`F${i}`, valor])),
-    ...Object.fromEntries(notasLamina(r).map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
-    L6: filas[6][0],
-    SUBTITULO: `Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${s}`,
-    JUNTA: `losa e = ${espesor} cm · junta c/3.00 m`,
-    PROYECTO: (limpiar(meta.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60).trimEnd(),
-    CONTENIDO: contenidoLamina(r),
-    ELABORADO: limpiar(meta.usuario).slice(0, 34).trimEnd(),
-    ESCALA: `1:${s}`,
-    LAMINA: 'CR-01',
-    FECHA: limpiar(meta.fecha) || new Date().toLocaleDateString('es-BO'),
-  };
-}
-
-function entidadesModelo(r, s, ex, vp, emitir) {
-  const g = geometria(r);
-  const mm = (valor) => alturaModelo(valor, s);
-  const derecha = ex.xmin + ex.w / 2 + mm(vp.w / 2);
+function dibujoModelo(emitir, mm) {
   const linea = (capa, a, b) => emitir('LINE', capa, 100, 'AcDbLine', ...xyz(a), ...xyz(b, 11));
   const polilinea = (capa, puntos, cerrada = false, atributos = []) => emitir('LWPOLYLINE', capa,
     ...atributos, 100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)));
@@ -46,6 +26,14 @@ function entidadesModelo(r, s, ex, vp, emitir) {
     100, 'AcDbText', ...xyz(p), 40, mm(h), 1, valor, 50, giro, 7, 'FRAVA',
     72, alineacion, ...xyz(p, 11), 100, 'AcDbText');
 
+  return { linea, polilinea, hatch, texto };
+}
+
+function entidadesModelo(r, s, ex, vp, emitir) {
+  const g = geometria(r);
+  const mm = (valor) => alturaModelo(valor, s);
+  const derecha = ex.xmin + ex.w / 2 + mm(vp.w / 2);
+  const { linea, polilinea, hatch, texto } = dibujoModelo(emitir, mm);
   const agua = 'C-CANL-AGUA';
   const cotas = 'C-ANNO-DIMS';
   const revestimiento = 'C-CANL-REVS';
@@ -97,50 +85,78 @@ function entidadesModelo(r, s, ex, vp, emitir) {
   anotarSeccion(g, mm(1), cota, (p, valor, { anchor, factor }) =>
     texto(cotas, p, valor, 3 * factor, anchor === 'end' ? 2 : 1));
 
-  const capa = 'C-ANNO-TEXT';
   const x = ex.xmin + ex.w / 2 - mm(vp.w / 2 - 6);
   const y = Math.max(ex.ymin - mm(30), ex.ymin + ex.h / 2 - mm(vp.h / 2 - 6));
-  const paso = 0.25;
-  for (let i = 0; i < 4; i++) {
-    const a = x + i * paso;
-    const b = a + paso;
-    const puntos = [[a, y], [b, y], [b, y + mm(1.6)], [a, y + mm(1.6)]];
-    if (i % 2 === 0) hatch(capa, puntos, 7);
+  dibujarBarra({ hatch, polilinea, texto }, [x, y], 1, mm(1));
+}
+
+function dibujarBarra({ hatch, polilinea, texto }, [x, y], largo, unidadMm) {
+  const capa = 'C-ANNO-TEXT';
+  for (const { puntos, relleno } of segmentosEscala(x, y, largo, 1.6 * unidadMm)) {
+    if (relleno) hatch(capa, puntos, 7);
     polilinea(capa, puntos, true);
   }
-  texto(capa, [x, y - mm(3.4)], '0', 2.2, 0);
-  texto(capa, [x + 1, y - mm(3.4)], '1 m', 2.2);
+  texto(capa, [x, y - 3.4 * unidadMm], '0', 2.2, 0);
+  texto(capa, [x + largo, y - 3.4 * unidadMm], `${largo} m`, 2.2);
 }
 
 function dxfLamina(r, meta = {}) {
-  const { vp, msp, handseed, centinelas, capaJunta } = plantilla.meta;
+  const { vp } = plantilla.meta;
   const escala = escalaNormalizada(r, vp.w - 30, vp.h - 45);
   const ex = extension(r);
-  const valores = textosPapel(r, meta, escala);
+  return dxfLaminaComun({
+    titulo: 'SECCIÓN TÍPICA',
+    subtitulo: `Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${escala}`,
+    filas: filasLamina(r), notas: notasLamina(r), extension: ex, escala,
+    cajetin: { proyecto: meta.proyecto, contenido: contenidoLamina(r), elaborado: meta.usuario,
+      lamina: 'CR-01', fecha: meta.fecha },
+    conJunta: r.entrada.revestimiento === 'concreto',
+    junta: `losa e = ${fmt(r.entrada.espesor * 100, 1)} cm · junta c/3.00 m`,
+    entidades: (emitir) => entidadesModelo(r, escala, ex, vp, emitir),
+  });
+}
+
+function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, extension: ex, escala,
+  entidades, conJunta = false, junta = '' }) {
+  const { vp, msp, handseed, centinelas, capaJunta } = plantilla.meta;
+  const s = escala === 'S/E' ? 1000 : escala.escalaH ?? escala;
+  const valores = {
+    TITULO: titulo, SUBTITULO: subtitulo, JUNTA: junta,
+    PROYECTO: (limpiar(cajetin.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60),
+    CONTENIDO: cajetin.contenido, ELABORADO: limpiar(cajetin.elaborado).slice(0, 34),
+    ESCALA: textoEscala(escala), LAMINA: cajetin.lamina,
+    FECHA: limpiar(cajetin.fecha) || new Date().toLocaleDateString('es-BO'),
+  };
+  for (let i = 0; i < 14; i++) {
+    [valores[`L${i}`], valores[`F${i}`]] = filas[i] ?? ['', ''];
+  }
+  for (let i = 0; i < 6; i++) valores[`N${i}`] = notas[i] ? `${i + 1}. ${notas[i]}` : '';
+
   let base = plantilla.dxf;
-  if (r.entrada.revestimiento !== 'concreto') {
+  if (!conJunta) {
     // Omite las entidades de la junta, incluso si se abre el plano con todas las capas visibles.
     const marcaCapa = '\n' + grupos(8, capaJunta);
     base = base.split(/(?=^  0\n)/m).filter((registro) => !registro.includes(marcaCapa)).join('');
   }
-  let dxf = base.replace(centinelas.vh, alturaModelo(vp.h, escala))
+  let dxf = base.replace(centinelas.vh, alturaModelo(vp.h, s))
     .replace(centinelas.vcx, ex.xmin + ex.w / 2)
     .replace(centinelas.vcy, ex.ymin + ex.h / 2)
+    .replace(centinelas.alturaEscala, typeof escala === 'object' ? Math.min(2.6, 50 / valores.ESCALA.length) : 4.0)
     .replace(/__([^\r\n]+?)__/g, (token, clave) => {
       if (!Object.hasOwn(valores, clave)) throw new Error(`Marca sin resolver en la lámina DXF: ${token}`);
-      return valores[clave];
+      return limpiar(valores[clave]);
     });
 
   let handle = parseInt(handseed, 16);
   const hex = (n) => n.toString(16).toUpperCase();
-  const entidades = [];
-  entidadesModelo(r, escala, ex, vp, (tipo, capa, ...datos) => entidades.push(
+  const registros = [];
+  entidades((tipo, capa, ...datos) => registros.push(
     grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', 8, capa, ...datos)));
   const inicio = dxf.indexOf(grupos(0, 'SECTION', 2, 'ENTITIES'));
   const fin = dxf.indexOf(grupos(0, 'ENDSEC'), inicio);
-  dxf = (dxf.slice(0, fin) + entidades.join('') + dxf.slice(fin))
+  dxf = (dxf.slice(0, fin) + registros.join('') + dxf.slice(fin))
     .replace(grupos(9, '$HANDSEED', 5, handseed), grupos(9, '$HANDSEED', 5, hex(handle)));
   return { escala, dxf };
 }
 
-module.exports = { dxfLamina };
+module.exports = { dxfLamina, dxfLaminaComun, dibujoModelo, dibujarBarra };

@@ -126,3 +126,10 @@ test('el perfil parabólico desplaza el exterior en la normal y recorta el agua 
   assert.ok(g.mojada.every(([, y]) => y >= 0 && y <= r.y));
   assert.ok(Math.abs(g.agua[1][0] - g.agua[0][0] - r.T) < 1e-9);
 });
+
+test('la sección usa el escape HTML compartido', () => {
+  const { readFileSync } = require('node:fs');
+  const fuente = readFileSync(require.resolve('../src/draw/seccion'), 'utf8');
+  assert.match(fuente, /\{ esc \} = require\('\.\/controlDocumento'\)/);
+  assert.doesNotMatch(fuente, /\b(?:function|const|let|var)\s+esc\b/);
+});

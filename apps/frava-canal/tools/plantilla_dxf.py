@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Genera la plantilla DXF R2010 de la lámina CR-01 (A3 horizontal) que usa la app.
+Genera la plantilla DXF R2010 de la lámina común (A3 horizontal) que usa la app.
 
 La app (JavaScript) no tiene una librería fiable para escribir layouts, viewports y
 bloques con atributos, así que la estructura se fabrica aquí con ezdxf y se guarda como
@@ -21,6 +21,7 @@ from ezdxf.enums import TextEntityAlignment
 HOJA = (420, 297)
 MARGEN = 10
 VP = {"cx": 18 + 131, "cy": 40 + 75, "w": 262, "h": 150}  # centro de la zona de la sección, mm desde arriba-izquierda de la hoja
+ALTURA_ESCALA_CENTINELA = 4.03125
 VH_CENTINELA = 987654.25          # view_height a reemplazar
 VCX_CENTINELA, VCY_CENTINELA = 876543.125, 765432.0625
 
@@ -38,9 +39,7 @@ CAPAS = {  # nombre NCS: (color ACI, linetype)
     "VIEWPORTS": (8, "CONTINUOUS"),
 }
 
-FILAS = ["Sección", "Criterio de diseño", "Caudal de diseño Q", "Pendiente S", "Rugosidad n (Manning)", "Talud z (H:V)",
-         "__L6__", "Tirante normal y", "Tirante crítico yc", "Bordo libre BL",
-         "Altura total H", "Velocidad V", "Froude Fr", "Régimen"]
+N_FILAS = 14
 N_NOTAS = 6
 # Paleta de src/ui/tema.js en true color. Los rellenos de material usan ACI por entidad.
 COLORES = {"C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
@@ -86,7 +85,7 @@ def construir():
     for tag, x, y, hh in atributos:
         blk.add_attdef(tag, (x, y), height=hh, dxfattribs={**cap, "style": "FRAVA"})
 
-    psp = doc.layouts.new("CR-01")
+    psp = doc.layouts.new("__LAMINA__")
     psp.page_setup(size=HOJA, margins=(MARGEN,) * 4, units="mm")
     # en ezdxf el origen del papel es la esquina inferior izquierda del área útil
     o = -MARGEN
@@ -96,12 +95,12 @@ def construir():
     Y = lambda y_desde_arriba: HOJA[1] - y_desde_arriba + o   # coordenada y desde el borde superior de la hoja
     X = lambda x: x + o
 
-    txt(psp, "SECCIÓN TÍPICA", X(18), Y(22), 6)
+    txt(psp, "__TITULO__", X(18), Y(22), 6)
     txt(psp, "__SUBTITULO__", X(18), Y(28), 2.8)
     txt(psp, "CUADRO DE DATOS HIDRÁULICOS", X(292), Y(26), 3)
-    for i, f in enumerate(FILAS):
+    for i in range(N_FILAS):
         yy = Y(36 + i * 6.2)
-        txt(psp, f, X(292), yy, 2.6)
+        txt(psp, f"__L{i}__", X(292), yy, 2.6)
         txt(psp, f"__F{i}__", X(404), yy, 2.6, align=TextEntityAlignment.RIGHT)
         psp.add_line((X(290), yy - 1.8), (X(406), yy - 1.8), dxfattribs={"layer": "C-ANNO-TTLB"})
     # detalle de junta (sin escala)
@@ -130,7 +129,9 @@ def construir():
                            dxfattribs={"layer": "C-ANNO-TTLB"})
     ins.add_auto_attribs({t: f"__{t}__" for t, *_ in atributos})
 
-    doc.layouts.set_active_layout("CR-01")   # el archivo abre directo en la lámina
+    ins.get_attrib("ESCALA").dxf.height = ALTURA_ESCALA_CENTINELA
+
+    doc.layouts.set_active_layout("__LAMINA__")   # el archivo abre directo en la lámina
     doc.layouts.delete("Layout1")
     msp_handle = doc.modelspace().block_record_handle
     assert not doc.audit().has_errors
@@ -142,13 +143,13 @@ def main():
     buf = io.StringIO()
     doc.write(buf)
     texto = buf.getvalue()
-    for c in (VH_CENTINELA, VCX_CENTINELA, VCY_CENTINELA):
+    for c in (VH_CENTINELA, VCX_CENTINELA, VCY_CENTINELA, ALTURA_ESCALA_CENTINELA):
         assert texto.count(repr(c)) == 1, (c, texto.count(repr(c)))
     seed = doc.header["$HANDSEED"]
     salida = Path(__file__).resolve().parents[1] / "src" / "draw" / "plantillaLamina.js"
     meta = {
         "vp": VP, "hoja": HOJA, "msp": msp_handle, "handseed": seed, "capaJunta": CAPA_JUNTA,
-        "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA)},
+        "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA), "alturaEscala": repr(ALTURA_ESCALA_CENTINELA)},
     }
     salida.write_text(
         "// GENERADO por tools/plantilla_dxf.py (ezdxf " + ezdxf.__version__ + "). No editar a mano.\n"
