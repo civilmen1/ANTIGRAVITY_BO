@@ -1,0 +1,157 @@
+/* Memoria A4 de obras de toma (HTML para expo-print). */
+const { G } = require('../calc/canal');
+const {
+  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+} = require('./controlDocumento');
+
+const ESTRUCTURAS = {
+  lateral: {
+    nombre: 'Toma lateral con azud',
+    dibujo: `<rect x="20" y="26" width="280" height="55" fill="#DBF0F6"/>
+      <path d="M20 26H300 M20 81H104 M169 81H300" stroke="#19769A"/>
+      <path d="M199 26V81" stroke="#4F5D68" stroke-width="8"/>
+      <path d="M104 81L117 120H156L169 81Z" fill="#DBF0F6" stroke="#19769A"/>
+      <path d="M104 81H169" stroke="#14130F" stroke-width="3" stroke-dasharray="4 3"/>
+      <path d="M30 52H82L74 46M82 52L74 58" stroke="#19769A" fill="none"/>
+      <text x="90" y="56">Río</text><text x="210" y="56">Azud</text><text x="58" y="101">Reja</text><text x="164" y="116">Canal</text>`,
+    datos: [['Q', 'Caudal Q', 'm³/s'], ['H', 'Carga H', 'm'], ['Z', 'Desnivel Z', 'm'],
+      ['M', 'Coeficiente M'], ['K', 'Contracción K'], ['separacion', 'Luz máxima', 'm'],
+      ['barrote', 'Ancho de barrote', 'm'], ['Vr', 'Velocidad del río', 'm/s'],
+      ['Vc', 'Velocidad de entrada', 'm/s'], ['anchoCanal', 'Ancho del canal', 'm']],
+    resultados: [['hsH', 'Relación hs/H'], ['s', 'Corrección por sumergencia s'],
+      ['b', 'Ancho libre b', 'm'], ['n', 'Espacios'], ['barrotes', 'Barrotes'],
+      ['B', 'Ancho total B', 'm'], ['alfa', 'Ángulo de la toma α', '°']],
+    metodo: [
+      'Q = K·s·M·b·H³ᐟ². Krochin, Ejemplo 5.1 (VERIFICADO para b). Para (H − Z)/H se interpola la tabla 5.3 de Komov (SELECCIONADO, verificar). En descarga libre se usa s = 1.',
+      'n = ⌈b/separación⌉, B = b + (n − 1)·barrote. Criterio de dimensionamiento (SELECCIONADO, verificar). α = acos(Vr/Vc), Krochin, ec. 5.1 (VERIFICADO).',
+    ],
+    validacion: 'En el Ejemplo 5.1, Krochin adopta b = 2,8 m, 14 espacios y B = 4,1 m. El cálculo con b sin redondear (2,812 m) y redondeo hacia arriba del número de espacios da 15 espacios y B = 4,212 m.',
+  },
+  tirolesa: {
+    nombre: 'Toma tirolesa de rejilla de fondo',
+    dibujo: `<path d="M22 28H293V73H198L116 54H22Z" fill="#DBF0F6"/>
+      <path d="M22 54H116 M198 73H293 M107 54V116H207V73" stroke="#4F5D68" stroke-width="4" fill="none"/>
+      <path d="M116 54L198 73" stroke="#14130F" stroke-width="4" stroke-dasharray="4 2"/>
+      <path d="M148 66V89L143 83M148 89L153 83" stroke="#19769A" fill="none"/>
+      <text x="129" y="45">Rejilla</text><text x="111" y="108">Galería</text><text x="52" y="44">Río</text>`,
+    datos: [['Qdis', 'Caudal de diseño', 'm³/s'], ['Qmax', 'Caudal de crecida', 'm³/s'],
+      ['Brio', 'Ancho del río', 'm'], ['a', 'Luz entre barrotes', 'm'], ['t', 'Ancho de barrote', 'm'],
+      ['alfa', 'Inclinación α', '°'], ['mu', 'Coeficiente μ'], ['b', 'Ancho de rejilla', 'm'],
+      ['L', 'Largo adoptado', 'm'], ['obstruccion', 'Obstrucción (fracción)'],
+      ['anchoGaleria', 'Ancho de la galería', 'm'], ['V0', 'Velocidad inicial', 'm/s'],
+      ['V1', 'Velocidad final', 'm/s'], ['n', 'Rugosidad de Manning']],
+    resultados: [['c', 'Coeficiente c'], ['k', 'Coeficiente k'], ['hcr', 'Tirante crítico de diseño', 'm'],
+      ['h', 'Tirante de diseño sobre rejilla', 'm'], ['Lnec', 'Largo necesario con rejilla limpia', 'm'],
+      ['Ldiseno', 'Largo de diseño', 'm'], ['Hcrecida', 'Carga en crecida', 'm'],
+      ['hcrCrecida', 'Tirante crítico en crecida', 'm'], ['hCrecida', 'Tirante sobre rejilla en crecida', 'm'],
+      ['Qcap', 'Captación en crecida', 'm³/s'], ['L_FC', 'Largo de contraste (French)', 'm'],
+      ['Fr', 'Froude al final de la galería']],
+    metodo: [
+      'Planilla Bocatoma Cargachi (GTZ, 1989, y Krochin), VERIFICADO para c, k y Qcap. ε = a/(a + t), c = 0,6·ε·cos(α)³ᐟ² y k = 0,88·cos(α).',
+      'hcr = [Qdis²/(g·b²)]¹ᐟ³, h = k·hcr, Lnec = Qdis/[(2/3)·c·μ·b·√(2g·h)] y Ldiseño = Lnec/(1 − obstrucción).',
+      'En crecida H = [Qmax/(1,7·Brio)]²ᐟ³, h = k·(2/3)·H y Qcap = (2/3)·c·μ·b·L·√(2g·h). La corrección por obstrucción se aplica solo al largo de diseño. Qcap se verifica con rejilla limpia, como en la planilla.',
+      'Contraste de French, ec. 6.4.28 (SELECCIONADO, verificar). L_FC = [E/(ε·CD)]·(hcr/E)·√(1 − hcr/E), con E = 1,5·hcr de diseño. Se usa para comparar longitudes.',
+      'Galería colectora según la planilla (SELECCIONADO, verificar). Q(x) = Qdis·x/b, V(x) varía linealmente, d = Q/(V·ancho), S = (V·n/R²ᐟ³)² y Fr = V/√(g·d) a la salida.',
+    ],
+    validacion: 'La planilla Bocatoma Cargachi da c = 0,24077, k = 0,82693 y Qcap = 0,1278 m³/s para la crecida del caso de prueba.',
+  },
+  galeria: {
+    nombre: 'Galería filtrante',
+    dibujo: `<path d="M22 42Q111 43 160 90Q211 43 298 42V115H22Z" fill="#DBF0F6"/>
+      <path d="M22 42Q111 43 160 90Q211 43 298 42" stroke="#19769A" fill="none"/>
+      <path d="M22 115H298" stroke="#4F5D68" stroke-width="4"/>
+      <rect x="149" y="79" width="22" height="34" fill="#D9D4C7" stroke="#4F5D68"/>
+      <path d="M84 91H134L128 85M134 91L128 97 M237 91H187L193 85M187 91L193 97" stroke="#19769A" fill="none"/>
+      <text x="90" y="32">Curva de Dupuit</text><text x="175" y="107">Dren</text>`,
+    datos: [['K', 'Conductividad K', 'm/s'], ['H', 'Espesor saturado H', 'm'],
+      ['h', 'Tirante del dren h', 'm'], ['R', 'Radio de influencia', 'm'],
+      ['Lgaleria', 'Longitud de galería', 'm'], ['Qdis', 'Caudal de diseño', 'm³/s']],
+    resultados: [['q', 'Aporte unitario bilateral', 'm³/s/m'], ['Q', 'Caudal captado', 'm³/s'],
+      ['Lnecesaria', 'Longitud para Qdis', 'm']],
+    metodo: [
+      'Dupuit (1863), SELECCIONADO, verificar con el estudio hidrogeológico. Cada lado aporta K·(H² − h²)/(2R). El aporte unitario bilateral es q = K·(H² − h²)/R.',
+      'Q = q·Lgalería. Cuando se indica Qdis, la longitud requerida es Qdis/q.',
+    ],
+    validacion: 'Comprobación directa de la ecuación bilateral de Dupuit. Con K = 0,001 m/s, H = 4 m, h = 1 m, R = 50 m y L = 20 m, se obtiene q = 0,0003 m³/s/m y Q = 0,006 m³/s.',
+  },
+};
+
+const formato = (v) => num(v, 'significativos');
+
+function filas(objeto, campos) {
+  return campos.filter(([clave]) => Number.isFinite(objeto[clave]))
+    .map(([clave, etiqueta, unidad]) => fila(etiqueta, formato(objeto[clave]), unidad)).join('');
+}
+
+function tabla(caption, encabezados, datos) {
+  const titulos = encabezados.map((titulo) => `<th scope="col">${esc(titulo)}</th>`).join('');
+  const cuerpo = datos.map((row) => `<tr>${row.map((valor) => `<td>${formato(valor)}</td>`).join('')}</tr>`).join('');
+  return `<table><caption>${esc(caption)}</caption><thead><tr>${titulos}</tr></thead><tbody>${cuerpo}</tbody></table>`;
+}
+
+function contenido(r, estructura) {
+  const metodo = [...estructura.metodo];
+  let datos = filas(r.entrada, estructura.datos);
+  let resultados = `<table>${filas(r, estructura.resultados)}</table>`;
+  if (r.transicion) {
+    metodo.push('Transición de dos arcos tangentes según Krochin, Ejemplo 5.3 (SELECCIONADO, verificar). L = |B − ancho del canal|/(2·tan 12,5°) y radio = L/[2·sen(25°)].');
+    resultados += `<table>${filas(r.transicion, [['L', 'Longitud de transición', 'm'], ['radio', 'Radio de los arcos', 'm']])}</table>`;
+    resultados += tabla('Anchos de transición', ['x (m)', 'Ancho (m)'],
+      r.transicion.puntos.map(({ x, ancho }) => [x, ancho]));
+  }
+  if (r.azud) {
+    datos += filas(r.entrada.azud, [['L', 'Longitud neta del azud', 'm'], ['P', 'Altura del azud', 'm'],
+      ['Qcrecida', 'Crecida del azud', 'm³/s'], ['dn', 'Tirante aguas abajo', 'm']]);
+    metodo.push('Creager para longitud neta, Krochin, Ejemplos 5.4 y 5.5 (VERIFICADO). Q = C·L·H₀³ᐟ² y H₀ incluye la carga de velocidad de llegada.');
+    resultados += `<table>${filas(r.azud, [['H0', 'Carga de energía de crecida H₀', 'm'], ['h', 'Carga sobre la cresta', 'm']])}</table>`;
+    if (r.azud.colchon) {
+      metodo.push('Colchón de Krochin, ec. 5.16 y Ejemplo 5.5 (VERIFICADO para los tirantes de referencia). Se itera d₁ = q/[k·√(2g·(T₀ − d₁))]. Con d₂ del resalto rectangular se calcula Y = Kc·d₂ − dn. Se repite con T₀ + Y y se usa L = 6,9·(d₂ − d₁), Rocha, ec. 7-95.');
+      resultados += tabla('Colchón disipador', ['Pasada', 'T₀ (m)', 'd₁ (m)', 'd₂ (m)', 'Y (m)', 'Longitud (m)'],
+        Object.values(r.azud.colchon).map(({ T0, d1, d2, Y, longitud }, i) => [i + 1, T0, d1, d2, Y, longitud]));
+    }
+  }
+  if (r.tipo === 'tirolesa') {
+    resultados += tabla('Galería colectora', ['x (m)', 'Q (m³/s)', 'V (m/s)', 'd (m)', 'R (m)', 'S (m/m)'],
+      r.galeria.map(({ x, Q, V, d, R, S }) => [x, Q, V, d, R, S]));
+    resultados += '<p>En el origen la sección está seca y la pendiente de Manning es indeterminada.</p>';
+  }
+  const nombre = esc(estructura.nombre);
+  return `<h2>1. Datos</h2><table>${datos}</table>
+    <h2>2. Método y ecuaciones</h2><div class="eq">${metodo.map((texto) => `<p>${esc(texto)}</p>`).join('')}</div>
+    ${r.tipo === 'tirolesa' || r.azud ? `<p>g = ${formato(G)} m/s²</p>` : ''}
+    <h2>3. Resultados</h2>${resultados}
+    <figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
+      role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
+      <figcaption>Esquema sin escala</figcaption></figure>`;
+}
+
+function memoriaTomaHtml(r, meta = {}) {
+  const codigo = meta.codigo || codigoDocumento('TOM', { tipo: r.tipo, ...r.entrada });
+  const estructura = r.ok && ESTRUCTURAS[r.tipo];
+  const avisos = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
+  const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
+    dato: nombre, valor: formato(valor), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
+  }));
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de obra de toma</title><style>
+    ${CSS_BASE}
+    figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
+    svg{display:block;margin:auto;max-width:100%}
+    figcaption{font-size:9pt;padding-bottom:4px}
+    caption{text-align:left;font-weight:700;margin-top:8px}
+  </style></head><body>
+    ${cabecera({ titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
+      codigo, meta: { ...meta, proyecto: meta.proyecto || 'Captación de agua' } })}
+    ${estructura ? `
+      ${contenido(r, estructura)}
+      <h2>4. Verificaciones</h2>${avisos ? `<ul>${avisos}</ul>` : '<p>Cálculo completado sin avisos.</p>'}
+      ${tablaTrazabilidad(items)}
+      ${seccionValidacion('TOM')}
+      <p>${esc(estructura.validacion)}</p>
+      <h2>7. Alcance y limitaciones</h2>
+      <p>El alcance comprende el cálculo hidráulico. Se excluyen el diseño estructural y la estabilidad del azud.</p>
+      ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${avisos}</ul>`}
+    ${pie(codigo, meta)}
+  </body></html>`;
+}
+
+module.exports = { memoriaTomaHtml };
