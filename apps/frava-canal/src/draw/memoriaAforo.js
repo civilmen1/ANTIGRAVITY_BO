@@ -42,6 +42,30 @@ const ESTRUCTURAS = {
     datos: [['W', 'Ancho de garganta W', 'm'], ['Ha', 'Carga aguas arriba Ha', 'm'], ['Hb', 'Carga aguas abajo Hb', 'm']],
     derivados: [['sumergencia', 'Relación Hb/Ha'], ['limiteSumergencia', 'Límite de flujo libre']],
   },
+  creager: {
+    nombre: 'Vertedero de cimacio Creager (perfil WES)',
+    ecuacion: 'Q = C · Le · He<sup>3/2</sup><br>Le = L − 2·(N·Kp + Ka)·He<br>He = h + [Q/(L·(P + h))]²/(2g)<br>x<sup>1.85</sup> = 2 · Hd<sup>0.85</sup> · y',
+    dibujo: '<path d="M30 38H113Q145 38 178 61L178 75Q145 55 113 55H30Z" fill="#DBF0F6"/><path d="M105 116V56Q110 55 118 55C175 55 206 109 277 116Z" fill="#D9D4C7" stroke="#14130F"/><path d="M30 38H113Q145 38 178 61" fill="none" stroke="#19769A"/><path d="M97 38V55" stroke="#14130F"/><text x="81" y="51">h</text>',
+    datos: [['L', 'Longitud neta L', 'm'], ['h', 'Carga sobre la cresta h', 'm'], ['P', 'Altura del paramento P', 'm'], ['N', 'Número de pilas N']],
+    derivados: [['He', 'Carga de energía He', 'm'], ['Le', 'Longitud efectiva Le', 'm'], ['Hd', 'Carga de diseño Hd', 'm'], ['Cv', 'Coeficiente de velocidad Cv']],
+    alcance: 'C por defecto válido para P/Hd ≥ 3 y He = Hd.',
+  },
+  crestaAncha: {
+    nombre: 'Vertedero de cresta ancha',
+    ecuacion: 'Q = Cd · (2/3) · √(2g/3) · b · H<sup>3/2</sup><br>H = h + [Q/(b·(P + h))]²/(2g)<br>Cd de Bos = 0.93 + 0.10·H/Lc<br>Cv = (H/h)<sup>3/2</sup>',
+    dibujo: '<path d="M30 36H100Q115 36 128 47H221V59H110V115H30Z" fill="#DBF0F6"/><path d="M30 36H100Q115 36 128 47H221" fill="none" stroke="#19769A"/><path d="M108 115V69Q108 59 119 59H221V115Z" fill="#D9D4C7" stroke="#14130F"/><path d="M108 95H221" stroke="#14130F"/><text x="156" y="89">Lc</text>',
+    datos: [['b', 'Ancho de cresta b', 'm'], ['Lc', 'Longitud de cresta Lc', 'm'], ['h', 'Carga sobre la cresta h', 'm'], ['P', 'Altura de la cresta P', 'm'], ['h2', 'Carga aguas abajo h₂', 'm']],
+    derivados: [['H', 'Carga de energía H', 'm'], ['Cd', 'Coeficiente de descarga Cd'], ['relacionHL', 'Relación H/Lc'], ['Cv', 'Coeficiente de velocidad Cv']],
+    alcance: 'Cd de Bos para cresta de nariz redondeada.',
+  },
+  lateral: {
+    nombre: 'Vertedero lateral (De Marchi)',
+    ecuacion: 'E = y₁ + Q₁²/(2g·B²·y₁²)<br>dQ/dx = −(2/3)·Cm·√(2g)·(y − P)<sup>3/2</sup><br>L = (3B/(2Cm))·[φ(y₂) − φ(y₁)]<br>φ(y) = [(2E − 3P)/(E − P)]·√[(E − y)/(y − P)] − 3·asin(√[(E − y)/(E − P)])<br>Q₂ = B·y₂·√[2g·(E − y₂)], Q = Q₁ − Q₂<br>F₁ = Q₁/(B·y₁·√(g·y₁))<br>Cm de Subramanya y Awasthy = 0.611·√[1 − 3F₁²/(F₁² + 2)]',
+    dibujo: '<path d="M30 35H290V90H210V116H113V90H30Z" fill="#DBF0F6"/><path d="M30 35H290M30 90H113V116M210 116V90H290" fill="none" stroke="#14130F"/><path d="M113 90H210" stroke="#19769A" stroke-dasharray="5 3"/><path d="M50 64H92L85 59M92 64L85 69M161 72V107L156 100M161 107L166 100M230 64H270L263 59M270 64L263 69" fill="none" stroke="#19769A"/><text x="58" y="57">Q₁</text><text x="240" y="57">Q₂</text><text x="174" y="105">Q</text>',
+    datos: [['B', 'Ancho del canal B', 'm'], ['P', 'Altura de la cresta P', 'm'], ['Q1', 'Caudal aguas arriba Q₁', 'm³/s'], ['y1', 'Tirante aguas arriba y₁', 'm'], ['L', 'Longitud del vertedero L', 'm']],
+    derivados: [['E', 'Energía específica E', 'm'], ['F1', 'Número de Froude F₁'], ['Cm', 'Coeficiente de De Marchi Cm'], ['y2', 'Tirante aguas abajo y₂', 'm'], ['Q2', 'Caudal aguas abajo Q₂', 'm³/s']],
+    alcance: 'Solo canal rectangular y régimen subcrítico.',
+  },
 };
 
 function esquema(r, estructura) {
@@ -74,6 +98,10 @@ function memoriaAforoHtml(r, meta = {}) {
       fuente: 'Criterio de sumergencia del motor Parshall (src/calc/aforos.js)' });
   }
   const avisos = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
+  const perfil = estructura && r.tipo === 'creager' ? `
+    <table><caption>Perfil WES aguas abajo</caption><thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th></tr></thead>
+    <tbody>${r.perfil.filter((_, i) => i % 4 === 0)
+      .map(({ x, y }) => `<tr><td>${num(x, 'significativos')}</td><td>${num(y, 'significativos')}</td></tr>`).join('')}</tbody></table>` : '';
   const contenido = estructura ? `
     <h2>1. Datos</h2><table>${datos}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
     <h2>2. Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
@@ -81,8 +109,10 @@ function memoriaAforoHtml(r, meta = {}) {
     ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
     <h2>3. Resultados</h2>
     <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila('Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
+    ${perfil}
     <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>
-    ${figuraIsometrica(vista3dAforo(r))}` : '';
+    ${['orificio', 'compuerta', 'francis', 'thomson', 'parshall'].includes(r.tipo)
+      ? figuraIsometrica(vista3dAforo(r)) : ''}` : '';
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de aforo</title><style>
     ${CSS_BASE}
@@ -99,6 +129,7 @@ function memoriaAforoHtml(r, meta = {}) {
     ${seccionValidacion('AFO')}
     <h2>7. Alcance y limitaciones</h2>
     <p>Se aplican las ecuaciones de la estructura seleccionada. El aforador Parshall calcula el caudal libre.</p>
+    ${estructura?.alcance ? `<p>${estructura.alcance}</p>` : ''}
     ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${avisos}</ul>`}
     ${pie(codigo, meta)}
   </body></html>`;
