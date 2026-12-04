@@ -145,7 +145,185 @@ function parshall(e) {
   };
 }
 
-const MODELOS = { orificio, compuerta, francis, thomson, parshall };
+const USUARIO = 'Valor introducido por el usuario';
+const PRESAS = 'USBR, Design of Small Dams';
+const BOS = 'Bos, Discharge Measurement Structures (ILRI, 1989), §4.1 (verificar)';
+const SIN_LLEGADA = 'Velocidad de llegada despreciada (H = h)';
+const opcional = (valor) => valor == null || valor === '' ? undefined : Number(valor);
+const noNegativo = (n) => Number.isFinite(n) && n >= 0;
+
+function cargaConLlegada(h, P, ancho, caudalDeH) {
+  if (P === undefined) return h;
+  const area = ancho * (P + h);
+  let H = h;
+  for (let i = 0; i < 100; i++) {
+    const Q = caudalDeH(H);
+    if (!noNegativo(Q)) break;
+    const siguiente = h + (Q / area) ** 2 / (2 * G);
+    if (Math.abs(siguiente - H) < 1e-12) return siguiente;
+    H = siguiente;
+  }
+  return undefined;
+}
+
+function perfilCreager(Hd, puntos = 17) {
+  if (!positivo(Hd) || !Number.isInteger(puntos) || puntos < 2) return [];
+  return Array.from({ length: puntos }, (_, i) => {
+    const x = 1.6 * Hd * (i / (puntos - 1));
+    return { x, y: x ** 1.85 / (2 * Hd ** 0.85) };
+  });
+}
+
+function creager(e) {
+  const L = Number(e.L);
+  const P = opcional(e.P);
+  const diseno = opcional(e.Hd);
+  const N = Number(e.N ?? 0);
+  const Kp = Number(e.Kp ?? 0.01);
+  const Ka = Number(e.Ka ?? 0.10);
+  const C = Number(e.C ?? 2.18);
+  if (![L, C].every(positivo) || (diseno !== undefined && !positivo(diseno))) {
+    return { error: 'L, Hd y C deben ser positivos y finitos.' };
+  }
+  if (!Number.isInteger(N) || ![N, Kp, Ka].every(noNegativo)) {
+    return { error: 'N debe ser entero y N, Kp y Ka deben ser no negativos y finitos.' };
+  }
+  if (P !== undefined && !noNegativo(P)) return { error: 'P debe ser no negativa y finita.' };
+
+  const contraccion = 2 * (N * Kp + Ka);
+  const maximo = contraccion > 0 ? L / contraccion : Infinity;
+  const longitudEfectiva = (H) => L - contraccion * H;
+  const caudalDeH = (H) => C * longitudEfectiva(H) * H ** 1.5;
+  const fuenteContraccion = PRESAS + ', cap. 9 (verificar según forma de pilas y estribos)';
+  const errorLe = { error: 'La longitud efectiva de cresta debe ser mayor que cero.' };
+  return {
+    maximo,
+    // Como en Francis, la inversa usa la rama creciente de Q.
+    maximoInverso: 0.6 * maximo,
+    caudalDeH, anchoLlegada: L, P,
+    evaluar(h) {
+      if (h >= maximo) return errorLe;
+      const He = cargaConLlegada(h, P, L, caudalDeH);
+      if (He === undefined) return { error: 'La carga con velocidad de llegada no converge dentro del dominio de la ecuación.' };
+      const Le = longitudEfectiva(He);
+      if (!positivo(Le)) return errorLe;
+      const Hd = diseno ?? h;
+      const avisos = P === undefined ? [SIN_LLEGADA] : [];
+      if (P !== undefined && P / Hd < 3) {
+        avisos.push('P/Hd < 3: el coeficiente C disminuye; leerlo en USBR fig. 9-23 e ingresarlo');
+      }
+      if (Math.abs(He / Hd - 1) > 0.05) {
+        avisos.push('He ≠ Hd: corregir C con USBR fig. 9-24 e ingresarlo');
+      }
+      avisos.push('Se calcula solo el perfil aguas abajo; el cuadrante aguas arriba según USBR');
+      return {
+        Q: caudalDeH(He), h, He, Hd, Le, Cv: (He / h) ** 1.5, perfil: perfilCreager(Hd),
+        entrada: { L, h, ...(P !== undefined && { P }), Hd, N, Kp, Ka, C },
+        coeficientes: [
+          coeficiente('C', C, e.C == null ? PRESAS + ', fig. 9-23 (verificar)' : USUARIO),
+          coeficiente('Kp', Kp, fuenteContraccion),
+          coeficiente('Ka', Ka, fuenteContraccion),
+          coeficiente('Perfil WES (K = 2, n = 1.85)', 2,
+            'USACE-WES Hydraulic Design Criteria, en USBR Design of Small Dams cap. 9 y Chow (1959) (verificar)'),
+        ],
+        avisos,
+      };
+    },
+  };
+}
+
+function crestaAncha(e) {
+  const b = Number(e.b);
+  const Lc = Number(e.Lc);
+  const P = opcional(e.P);
+  const h2 = opcional(e.h2);
+  const CdUsuario = opcional(e.Cd);
+  if (![b, Lc].every(positivo) || (CdUsuario !== undefined && !positivo(CdUsuario))) {
+    return { error: 'b, Lc y Cd deben ser positivos y finitos.' };
+  }
+  if ([P, h2].some((n) => n !== undefined && !noNegativo(n))) {
+    return { error: 'P y h2 deben ser no negativas y finitas.' };
+  }
+
+  const limite = 0.66;
+  const CdDeH = (H) => CdUsuario ?? (0.93 + 0.10 * (H / Lc));
+  const caudalDeH = (H) => CdDeH(H) * (2 / 3) * Math.sqrt(2 * G / 3) * b * H ** 1.5;
+  return {
+    caudalDeH, anchoLlegada: b, P,
+    evaluar(h) {
+      const H = cargaConLlegada(h, P, b, caudalDeH);
+      if (H === undefined) return { error: 'La carga con velocidad de llegada no converge dentro del dominio de la ecuación.' };
+      const relacionHL = H / Lc;
+      const Cd = CdDeH(H);
+      const avisos = P === undefined ? [SIN_LLEGADA] : [];
+      if (CdUsuario === undefined && (relacionHL < 0.1 || relacionHL > 1)) {
+        avisos.push('H/Lc fuera del rango de Bos (0.1–1.0): Cd extrapolado');
+      }
+      if (h2 !== undefined && h2 > limite * h) {
+        avisos.push('Flujo sumergido (h2/h > 0.66, límite modular de Bos): el caudal libre sobrestima');
+      }
+      return {
+        Q: caudalDeH(H), h, H, Cd, Cv: (H / h) ** 1.5, relacionHL,
+        entrada: { b, Lc, h, ...(P !== undefined && { P }), ...(h2 !== undefined && { h2 }),
+          ...(CdUsuario !== undefined && { Cd: CdUsuario }) },
+        coeficientes: [
+          coeficiente('Cd', Cd, CdUsuario === undefined ? BOS : USUARIO),
+          coeficiente('Límite modular', limite, BOS),
+        ],
+        avisos,
+      };
+    },
+  };
+}
+
+function lateral(e) {
+  const B = Number(e.B);
+  const P = opcional(e.P);
+  const Q1 = Number(e.Q1);
+  const y1 = Number(e.y1);
+  const CmUsuario = opcional(e.Cm);
+  if (![B, Q1, y1].every(positivo) || !noNegativo(P)) {
+    return { error: 'B, Q1 y y1 deben ser positivos y finitos, y P no negativa y finita.' };
+  }
+  if (y1 <= P) return { error: 'y1 debe ser mayor que P.' };
+  const v1 = Q1 / (B * y1);
+  const F1 = v1 / Math.sqrt(G * y1);
+  if (F1 >= 1) return { error: 'Régimen supercrítico: no cubierto por esta versión' };
+  const Cm = CmUsuario ?? (0.611 * Math.sqrt(1 - 3 * F1 ** 2 / (F1 ** 2 + 2)));
+  if (!positivo(Cm)) return { error: 'Cm debe ser positivo y finito.' };
+
+  const cargaCinetica = v1 ** 2 / (2 * G);
+  const E = y1 + cargaCinetica;
+  // d = E − y. Conservar d evita restar tirantes casi iguales al calcular Q2.
+  const phi = (d) => ((2 * E - 3 * P) / (E - P)) * Math.sqrt(d / (E - P - d))
+    - 3 * Math.asin(Math.sqrt(d / (E - P)));
+  const phi1 = phi(cargaCinetica);
+  const longitud = (d) => (3 * B / (2 * Cm)) * (phi(d) - phi1);
+  const caudalRestante = (d) => B * (E - d) * Math.sqrt(2 * G * d);
+  const maximo = longitud(0);
+
+  return {
+    resolver(Q) {
+      const Q2 = Q1 - Q;
+      const d = bisecarCreciente(caudalRestante, Q2, 0, cargaCinetica);
+      return longitud(d);
+    },
+    evaluar(L) {
+      if (L >= maximo) return { error: 'La longitud vierte todo el caudal: reducir L' };
+      const d = bisecarCreciente((x) => -longitud(x), -L, 0, cargaCinetica);
+      const y2 = E - d;
+      const Q2 = caudalRestante(d);
+      return {
+        Q: Q1 - Q2, Q1, Q2, y1, y2, E, F1, Cm, L,
+        entrada: { B, P, Q1, y1, L, ...(CmUsuario !== undefined && { Cm: CmUsuario }) },
+        coeficientes: [coeficiente('Cm', Cm, CmUsuario === undefined
+          ? 'Subramanya y Awasthy (1972), J. Hydraulics Div. ASCE 98(1) (verificar)' : USUARIO)],
+      };
+    },
+  };
+}
+
+const MODELOS = { orificio, compuerta, francis, thomson, parshall, creager, crestaAncha, lateral };
 
 function calcularAforo(entrada = {}) {
   const { tipo } = entrada;
@@ -154,8 +332,8 @@ function calcularAforo(entrada = {}) {
   if (modelo.error) return error(tipo, modelo.error);
 
   const carga = Number(tipo === 'parshall' ? entrada.Ha ?? entrada.h : entrada.h);
-  const variable = tipo === 'compuerta' ? 'a' : tipo === 'parshall' ? 'Ha' : 'h';
-  const valor = tipo === 'compuerta' ? Number(entrada.a) : carga;
+  const variable = tipo === 'compuerta' ? 'a' : tipo === 'parshall' ? 'Ha' : tipo === 'lateral' ? 'L' : 'h';
+  const valor = variable === 'h' || variable === 'Ha' ? carga : Number(entrada[variable]);
   if (!positivo(valor)) return error(tipo, variable + ' debe ser mayor que cero y finita.');
   if (tipo === 'compuerta' && valor >= modelo.maximo) return error(tipo, 'a debe ser menor que y1.');
   if (tipo === 'orificio' && valor < modelo.minimo) {
@@ -163,6 +341,7 @@ function calcularAforo(entrada = {}) {
   }
 
   const resultado = modelo.evaluar(valor);
+  if (resultado.error) return error(tipo, resultado.error);
   if (tipo === 'francis' && resultado.Le <= 0) return error(tipo, 'La longitud efectiva de cresta debe ser mayor que cero.');
   if (!positivo(resultado.Q)) return error(tipo, 'El caudal calculado debe ser positivo y finito.');
   return { ok: true, errores: [], tipo, avisos: [], ...resultado };
@@ -176,8 +355,8 @@ function resolverAforo(entrada, variable) {
   if (modelo.error) return error(tipo, modelo.error);
 
   let inferior = modelo.minimo ?? 0;
-  let superior = modelo.maximo ?? Infinity;
-  const caudal = (x) => x === 0 ? 0 : modelo.evaluar(x).Q;
+  let superior = modelo.maximoInverso ?? modelo.maximo ?? Infinity;
+  const caudal = (x) => x === 0 ? 0 : (modelo.caudalDeH ? modelo.caudalDeH(x) : modelo.evaluar(x).Q);
   const fueraDeRango = 'El caudal solicitado queda fuera del intervalo de la ecuación.';
   const minimo = caudal(inferior);
   if (Q < minimo) return error(tipo, fueraDeRango);
@@ -190,21 +369,16 @@ function resolverAforo(entrada, variable) {
   const maximo = caudal(superior);
   if (!(Q <= maximo) || (variable === 'a' && Q === maximo)) return error(tipo, fueraDeRango);
 
-  let valor = superior;
-  if (Q === minimo) valor = inferior;
-  else if (Q !== maximo) {
-    for (;;) {
-      const medio = inferior + (superior - inferior) / 2;
-      if (medio === inferior || medio === superior) {
-        valor = inferior > 0 ? inferior : superior;
-        break;
-      }
-      valor = medio;
-      const estimado = caudal(medio);
-      if (Math.abs(estimado - Q) <= Math.min(1e-9, Q * 1e-12)) break;
-      if (estimado < Q) inferior = medio;
-      else superior = medio;
-    }
+  let valor = Q === minimo ? inferior : Q === maximo ? superior
+    : bisecarCreciente(caudal, Q, inferior, superior);
+  if (modelo.P !== undefined && modelo.caudalDeH) {
+    // Con Q conocido, H(h) es creciente a partir del tirante crítico.
+    const cargaCinetica = (h) => (Q / (modelo.anchoLlegada * (modelo.P + h))) ** 2 / (2 * G);
+    const energia = (h) => h + cargaCinetica(h);
+    const critico = Math.cbrt((Q / modelo.anchoLlegada) ** 2 / G) - modelo.P;
+    const bajo = Math.max(0, critico);
+    if (bajo >= valor || energia(bajo) > valor) return error(tipo, fueraDeRango);
+    valor = bisecarCreciente(energia, valor, bajo, valor);
   }
   const resultado = calcularAforo({ ...entrada, [variable]: valor });
   return resultado.ok ? { ...resultado, variableResuelta: variable, Qobjetivo: Q } : resultado;
@@ -212,7 +386,7 @@ function resolverAforo(entrada, variable) {
 
 function resolverCarga(entrada = {}) {
   const { tipo } = entrada;
-  if (!Object.hasOwn(MODELOS, tipo) || tipo === 'compuerta') return error(tipo, 'Tipo de aforo incompatible con el cálculo de carga.');
+  if (!Object.hasOwn(MODELOS, tipo) || tipo === 'compuerta' || tipo === 'lateral') return error(tipo, 'Tipo de aforo incompatible con el cálculo de carga.');
   return resolverAforo(entrada, tipo === 'parshall' ? 'Ha' : 'h');
 }
 
@@ -220,4 +394,26 @@ function resolverAbertura(entrada = {}) {
   return resolverAforo({ ...entrada, tipo: 'compuerta' }, 'a');
 }
 
-module.exports = { calcularAforo, resolverCarga, resolverAbertura };
+function bisecarCreciente(evaluar, objetivo, inferior, superior) {
+  for (;;) {
+    const medio = inferior + (superior - inferior) / 2;
+    if (medio === inferior || medio === superior) return inferior > 0 ? inferior : superior;
+    const estimado = evaluar(medio);
+    if (Math.abs(estimado - objetivo) <= Math.min(1e-9, Math.abs(objetivo) * 1e-12)) return medio;
+    if (estimado < objetivo) inferior = medio;
+    else superior = medio;
+  }
+}
+
+function resolverLongitud(entrada = {}) {
+  const { tipo } = entrada;
+  if (tipo !== 'lateral') return error(tipo, 'Tipo de aforo incompatible con el cálculo de longitud.');
+  const modelo = MODELOS[tipo](entrada);
+  if (modelo.error) return error(tipo, modelo.error);
+  const Q = Number(entrada.Q);
+  if (!positivo(Q) || Q >= Number(entrada.Q1)) return error(tipo, 'Q debe ser mayor que cero y menor que Q1.');
+  const resultado = calcularAforo({ ...entrada, L: modelo.resolver(Q) });
+  return resultado.ok ? { ...resultado, variableResuelta: 'L', Qobjetivo: Q } : resultado;
+}
+
+module.exports = { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud, perfilCreager };

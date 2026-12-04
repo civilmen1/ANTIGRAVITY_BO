@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularAforo, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
+const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud, perfilCreager } = require('../src/calc/aforos');
 const { memoriaAforoHtml } = require('../src/draw/memoriaAforo');
 
 function cerca(valor, esperado, tolerancia) {
@@ -130,4 +130,110 @@ test('La memoria genera HTML A4 y SVG para todas las estructuras', () => {
   const htmlInverso = memoriaAforoHtml(inverso);
   assert.match(htmlInverso, /Caudal solicitado Q/);
   assert.match(htmlInverso, /Resultados<\/h2>\s*<table><tr><th scope="row">Abertura a/);
+});
+
+const datosCreager = { tipo: 'creager', L: 10, h: 1, Hd: 1, N: 0, Ka: 0.10, C: 2.18 };
+const datosCrestaAncha = { tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30 };
+const datosLateral = { tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1 };
+
+test('Creager calcula caudal, longitud efectiva y perfil WES', () => {
+  const r = calcularAforo(datosCreager);
+  assert.equal(r.ok, true);
+  cerca(r.Le, 9.8, 1e-12);
+  cerca(r.Q, 21.364, 21.364e-9);
+  assert.ok(r.avisos.includes('Velocidad de llegada despreciada (H = h)'));
+  assert.equal(r.coeficientes[0].fuente, 'Valor introducido por el usuario');
+  cerca(resolverCarga({ ...datosCreager, Q: r.Q }).h, 1, 1e-6);
+  const perfil = perfilCreager(2);
+  assert.equal(perfil.length, 17);
+  assert.deepEqual(perfil[0], { x: 0, y: 0 });
+  cerca(perfil.at(-1).x, 3.2, 1e-12);
+  cerca(perfil.at(-1).y, 3.2 ** 1.85 / (2 * 2 ** 0.85), 1e-12);
+  assert.deepEqual(r.perfil, perfilCreager(1));
+  assert.equal(calcularAforo({ ...datosCreager, h: 50 }).ok, false);
+});
+
+test('Creager y cresta ancha incorporan la velocidad de llegada', () => {
+  for (const [datos, ancho, clave] of [
+    [datosCreager, datosCreager.L, 'He'],
+    [datosCrestaAncha, datosCrestaAncha.b, 'H'],
+  ]) {
+    const P = 4;
+    const r = calcularAforo({ ...datos, P });
+    assert.equal(r.ok, true);
+    assert.ok(r[clave] > r.h);
+    cerca(r[clave], r.h + (r.Q / (ancho * (P + r.h))) ** 2 / (2 * 9.81), 1e-9);
+    cerca(r.Cv, (r[clave] / r.h) ** 1.5, 1e-12);
+    cerca(resolverCarga({ ...datos, P, Q: r.Q }).h, r.h, 1e-6);
+    if (r.tipo === 'creager') cerca(r.Q, datos.C * r.Le * r.He ** 1.5, 1e-9);
+    else cerca(r.Cd, 0.93 + 0.10 * r.H / datos.Lc, 1e-12);
+  }
+  assert.match(calcularAforo({ ...datosCreager, P: 2 }).avisos.join(' '), /P\/Hd < 3/);
+  assert.match(calcularAforo({ ...datosCreager, Hd: 2 }).avisos.join(' '), /He ≠ Hd/);
+  assert.match(calcularAforo({ ...datosCrestaAncha, P: 0, Cd: 10 }).errores.join(' '), /no converge/);
+});
+
+test('Cresta ancha calcula flujo crítico y advierte extrapolación y sumergencia', () => {
+  const r = calcularAforo(datosCrestaAncha);
+  assert.equal(r.ok, true);
+  cerca(r.Cd, 0.96, 1e-12);
+  cerca(r.Q, 0.537874, 1e-5);
+  cerca(resolverCarga({ ...datosCrestaAncha, Q: r.Q }).h, 0.30, 1e-6);
+  assert.match(calcularAforo({ ...datosCrestaAncha, h2: 0.25 }).avisos.join(' '), /Flujo sumergido/);
+  assert.match(calcularAforo({ ...datosCrestaAncha, Lc: 5 }).avisos.join(' '), /Cd extrapolado/);
+  const usuario = calcularAforo({ ...datosCrestaAncha, Lc: 5, Cd: 0.85 });
+  assert.equal(usuario.Cd, 0.85);
+  assert.doesNotMatch(usuario.avisos.join(' '), /Cd extrapolado/);
+});
+
+test('De Marchi reproduce la integración independiente y la ecuación cerrada', () => {
+  const r = calcularAforo({ ...datosLateral, Cm: 0.6 });
+  assert.equal(r.ok, true);
+  cerca(r.Q, 0.65615, 1e-4);
+  cerca(r.y2, 1.02925, 1e-4);
+  const { E } = r;
+  const { P, B } = datosLateral;
+  const phi = (y) => ((2 * E - 3 * P) / (E - P)) * Math.sqrt((E - y) / (y - P))
+    - 3 * Math.asin(Math.sqrt((E - y) / (E - P)));
+  cerca((3 * B / (2 * r.Cm)) * (phi(r.y2) - phi(r.y1)), 1, 1e-9);
+
+  const seleccionado = calcularAforo(datosLateral);
+  cerca(seleccionado.Cm, 0.56481, 1e-4);
+  cerca(seleccionado.Q, 0.61622, 1e-4);
+  const inverso = resolverLongitud({ ...datosLateral, L: undefined, Cm: 0.6, Q: 0.65615 });
+  assert.equal(inverso.ok, true);
+  assert.equal(inverso.variableResuelta, 'L');
+  assert.equal(inverso.Qobjetivo, 0.65615);
+  cerca(inverso.L, 1, 1e-3);
+  cerca(inverso.Q, 0.65615, 1e-9);
+});
+
+test('De Marchi valida el régimen, la cresta y el caudal disponible', () => {
+  assert.match(calcularAforo({ ...datosLateral, y1: 0.5 }).errores[0], /y1 debe ser mayor/);
+  assert.match(calcularAforo({ ...datosLateral, Q1: 8 }).errores[0], /Régimen supercrítico/);
+  assert.match(calcularAforo({ ...datosLateral, L: 3, Cm: 0.6 }).errores[0], /vierte todo el caudal/);
+  assert.equal(resolverLongitud({ ...datosLateral, Q: 2 }).ok, false);
+  assert.match(resolverCarga(datosLateral).errores[0], /Tipo de aforo incompatible/);
+});
+
+test('Las memorias nuevas presentan las ocho secciones y sus fuentes', () => {
+  for (const [datos, nombre, fuente] of [
+    [datosCreager, /Vertedero de cimacio Creager \(perfil WES\)/, /Design of Small Dams/],
+    [datosCrestaAncha, /Vertedero de cresta ancha/, /Bos/],
+    [datosLateral, /Vertedero lateral \(De Marchi\)/, /Subramanya/],
+  ]) {
+    const r = calcularAforo(datos);
+    assert.equal(r.ok, true);
+    const html = memoriaAforoHtml(r);
+    assert.match(html, nombre);
+    assert.match(html, fuente);
+    assert.match(html, /Trazabilidad/);
+    assert.match(html, /viewBox="0 0 320 130"/);
+    assert.doesNotMatch(html, /undefined|NaN|null|vista isométrica/);
+    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => m[1]), ['1', '2', '3', '4', '5', '6', '7', '8']);
+    if (r.tipo === 'creager') {
+      const tabla = html.match(/<caption>Perfil WES aguas abajo<\/caption>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/);
+      assert.equal([...tabla[1].matchAll(/<tr>/g)].length, 5);
+    }
+  }
 });
