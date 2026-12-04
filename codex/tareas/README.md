@@ -22,7 +22,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | ACEPTADA · integrada (3 rondas) |
 | 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
 | 012 | Pantallas y navegación de las herramientas (Canal · Resalto · Remanso · Caudales) | codex | `App.js`, `src/ui/pantallas/` | ESPERA 009 y 013 |
-| 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | EN CURSO (ciclo, en paralelo con 009) |
+| 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
