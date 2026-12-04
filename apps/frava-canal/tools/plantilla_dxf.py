@@ -47,6 +47,9 @@ def txt(psp, s, x, y, h, capa="C-ANNO-TEXT", align=TextEntityAlignment.LEFT):
 
 def construir():
     doc = ezdxf.new("R2010", setup=True)
+    # Evita confundir las muestras gráficas de los tipos de línea con marcas.
+    for linetype in doc.linetypes:
+        linetype.dxf.description = linetype.dxf.description.split("_", 1)[0].rstrip()
     doc.units = 6  # metros en el espacio modelo
     doc.header["$MEASUREMENT"] = 1
     for n, (c, lt) in CAPAS.items():

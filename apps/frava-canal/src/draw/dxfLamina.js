@@ -1,0 +1,137 @@
+const plantilla = require('./plantillaLamina');
+const { anotarSeccion, escalaNormalizada, extension, geometria } = require('./seccion');
+
+const fmt = (x, d = 2) => Number(x).toFixed(d);
+const alturaModelo = (mm, s) => mm * s / 1000;
+const limpiar = (valor) => String(valor ?? '').replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').trim();
+const grupos = (...pares) => pares.map((valor, i) =>
+  i % 2 === 0 ? String(valor).padStart(3) : String(valor)).join('\n') + '\n';
+const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
+const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
+
+function textosPapel(r, meta, s) {
+  const filas = [
+    `${fmt(r.entrada.Q, 3)} m³/s`, `${fmt(r.entrada.S * 1000)} ‰`, fmt(r.entrada.n, 3),
+    fmt(r.entrada.z), `${fmt(r.b)} m`, `${fmt(r.y, 3)} m`, `${fmt(r.yc, 3)} m`,
+    `${fmt(r.BL)} m`, `${fmt(r.H)} m`, `${fmt(r.V)} m/s`, fmt(r.Fr), r.regimen,
+  ];
+  const espesor = fmt(r.entrada.espesor * 100, 1);
+  const notas = [
+    'Cotas y niveles en metros, salvo indicación.',
+    `Revestimiento: ${r.revestimiento.nombre.toLowerCase()}, espesor ${espesor} cm.`,
+    'Juntas de contracción cada 3.00 m con sello elastomérico (ver detalle).',
+    'Subrasante compactada al 95 % del Proctor modificado.',
+    'Ajustar a topografía y estudio de suelos del tramo.',
+    'Plano tipo referencial: requiere revisión y firma de ingeniero civil habilitado.',
+  ];
+  return {
+    ...Object.fromEntries(filas.map((valor, i) => [`F${i}`, valor])),
+    ...Object.fromEntries(notas.map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
+    SUBTITULO: `Canal trapezoidal · flujo uniforme · Manning · Esc. 1:${s}`,
+    JUNTA: `losa e = ${espesor} cm · junta c/3.00 m`,
+    PROYECTO: (limpiar(meta.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60).trimEnd(),
+    CONTENIDO: `SECCIÓN TÍPICA DE CANAL ${r.revestimiento.nombre.toUpperCase()}`,
+    ELABORADO: limpiar(meta.usuario).slice(0, 34).trimEnd(),
+    ESCALA: `1:${s}`,
+    LAMINA: 'CR-01',
+    FECHA: limpiar(meta.fecha) || new Date().toLocaleDateString('es-BO'),
+  };
+}
+
+function entidadesModelo(r, s, ex, vp, emitir) {
+  const g = geometria(r);
+  const mm = (valor) => alturaModelo(valor, s);
+  const derecha = ex.xmin + ex.w / 2 + mm(vp.w / 2);
+  const linea = (capa, a, b) => emitir('LINE', capa, 100, 'AcDbLine', ...xyz(a), ...xyz(b, 11));
+  const polilinea = (capa, puntos, cerrada = false) => emitir('LWPOLYLINE', capa,
+    100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)));
+  const hatch = (capa, puntos, color) => emitir('HATCH', capa, 62, color, 100, 'AcDbHatch',
+    ...xyz([0, 0]), 210, 0, 220, 0, 230, 1, 2, 'SOLID', 70, 1, 71, 0, 91, 1,
+    92, 3, 72, 0, 73, 1, 93, puntos.length, ...puntos.flatMap((p) => xy(p)),
+    97, 0, 75, 0, 76, 1, 98, 0);
+  const texto = (capa, p, valor, h, alineacion = 1, giro = 0) => emitir('TEXT', capa,
+    100, 'AcDbText', ...xyz(p), 40, mm(h), 1, valor, 50, giro, 7, 'FRAVA',
+    72, alineacion, ...xyz(p, 11), 100, 'AcDbText');
+
+  const agua = 'C-CANL-AGUA';
+  const cotas = 'C-ANNO-DIMS';
+  const anillo = [...g.exterior, ...g.interior.slice().reverse()];
+  hatch('C-CANL-HTCH', anillo, 9);
+  polilinea('C-CANL-REVS', anillo, true);
+  hatch(agua, [g.agua[0], g.interior[1], g.interior[2], g.agua[1]], 151);
+  linea(agua, ...g.agua);
+  const nx = g.xi(g.y) * 0.45;
+  const na = mm(2.5);
+  polilinea(agua, [[nx - na / 2, g.y + na], [nx + na / 2, g.y + na], [nx, g.y]], true);
+  texto(agua, [nx + na * 0.9, g.y + na * 0.2], 'N.A.', 2, 0);
+  polilinea('C-TOPO-EXST', g.terrenoIzq);
+  polilinea('C-TOPO-EXST', g.terrenoDer);
+
+  // Las cotas se editan como líneas y texto. DIMENSION requeriría bloques anónimos.
+  const cota = (a, b, off, valor, vertical, lado) => {
+    const desplazar = ([x, y]) => vertical ? [x + off, y] : [x, y + off];
+    const A = desplazar(a);
+    const B = desplazar(b);
+    linea(cotas, a, A);
+    linea(cotas, b, B);
+    linea(cotas, A, B);
+    const t = mm(1.5) / (2 * Math.SQRT2);
+    for (const [x, y] of [A, B]) linea(cotas, [x - t, y - t], [x + t, y + t]);
+    const x = (A[0] + B[0]) / 2;
+    const y = (A[1] + B[1]) / 2;
+    const th = 3; // Altura base de la lámina PDF para los desplazamientos.
+    if (lado === 'der') {
+      // Si falta margen a la derecha, coloca el rótulo al otro lado de la línea de cota.
+      const dx = mm(th * 0.7);
+      const altura = 2.5;
+      const anchoMax = mm(valor.length * altura);
+      const aDerecha = x + dx + anchoMax <= derecha;
+      texto(cotas, [x + (aDerecha ? dx : -dx), y - mm(th * 0.3)], valor, altura, aDerecha ? 0 : 2);
+    } else if (lado === 'abajo') texto(cotas, [x, y - mm(th * 1.25)], valor, 2.5);
+    else if (vertical) texto(cotas, [x - mm(th * 0.45), y], valor, 2.5, 1, 90);
+    else texto(cotas, [x, y + mm(th * 0.45)], valor, 2.5);
+  };
+  anotarSeccion(g, mm(1), cota, (p, valor, { anchor, factor }) =>
+    texto(cotas, p, valor, 3 * factor, anchor === 'end' ? 2 : 1));
+
+  const capa = 'C-ANNO-TEXT';
+  const x = ex.xmin + ex.w / 2 - mm(vp.w / 2 - 6);
+  const y = Math.max(ex.ymin - mm(30), ex.ymin + ex.h / 2 - mm(vp.h / 2 - 6));
+  const paso = 0.25;
+  for (let i = 0; i < 4; i++) {
+    const a = x + i * paso;
+    const b = a + paso;
+    const puntos = [[a, y], [b, y], [b, y + mm(1.6)], [a, y + mm(1.6)]];
+    if (i % 2 === 0) hatch(capa, puntos, 7);
+    polilinea(capa, puntos, true);
+  }
+  texto(capa, [x, y - mm(3.4)], '0', 2.2, 0);
+  texto(capa, [x + 1, y - mm(3.4)], '1 m', 2.2);
+}
+
+function dxfLamina(r, meta = {}) {
+  const { vp, msp, handseed, centinelas } = plantilla.meta;
+  const escala = escalaNormalizada(r, vp.w - 30, vp.h - 45);
+  const ex = extension(r);
+  const valores = textosPapel(r, meta, escala);
+  let dxf = plantilla.dxf.replace(centinelas.vh, alturaModelo(vp.h, escala))
+    .replace(centinelas.vcx, ex.xmin + ex.w / 2)
+    .replace(centinelas.vcy, ex.ymin + ex.h / 2)
+    .replace(/__([^\r\n]+?)__/g, (token, clave) => {
+      if (!Object.hasOwn(valores, clave)) throw new Error(`Marca sin resolver en la lámina DXF: ${token}`);
+      return valores[clave];
+    });
+
+  let handle = parseInt(handseed, 16);
+  const hex = (n) => n.toString(16).toUpperCase();
+  const entidades = [];
+  entidadesModelo(r, escala, ex, vp, (tipo, capa, ...datos) => entidades.push(
+    grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', 8, capa, ...datos)));
+  const inicio = dxf.indexOf(grupos(0, 'SECTION', 2, 'ENTITIES'));
+  const fin = dxf.indexOf(grupos(0, 'ENDSEC'), inicio);
+  dxf = (dxf.slice(0, fin) + entidades.join('') + dxf.slice(fin))
+    .replace(grupos(9, '$HANDSEED', 5, handseed), grupos(9, '$HANDSEED', 5, hex(handle)));
+  return { escala, dxf };
+}
+
+module.exports = { dxfLamina };

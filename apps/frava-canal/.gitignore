@@ -5,3 +5,5 @@ ios/
 dist/
 *.keystore
 __pycache__/
+
+tools/salida/
