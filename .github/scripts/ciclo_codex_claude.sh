@@ -16,7 +16,13 @@ REVISION="codex/revisiones/${NUM}.md"
 PRUEBAS="codex/tareas/${NUM}.pruebas.sh"
 CICLO=".ciclo"
 mkdir -p "$CICLO" codex/revisiones
-BASE_SHA="$(git rev-parse HEAD)"
+BASE_SHA="$(git merge-base HEAD "origin/${BASE:-cl_lfg/exciting-allen-0yl9w5}")"
+# Si la rama ya trae trabajo de Codex sin revisión, la ronda 1 empieza directo por la revisión.
+SALTAR_CODEX=0
+if [ -n "$(git log --format=%s "$BASE_SHA..HEAD" | grep "^codex: tarea $NUM")" ] && [ ! -f "$REVISION" ]; then
+  SALTAR_CODEX=1; echo "La rama ya tiene trabajo de Codex: la ronda 1 empieza por la revisión de Claude."
+  git log -1 --grep "^codex: tarea $NUM" --format=%B > "$CICLO/codex_ronda_1.md"
+fi
 
 git config user.name "ciclo-codex-claude[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -50,6 +56,7 @@ unset CODEX_AUTH_JSON
 
 veredicto="SIN-REVISION"
 for ronda in $(seq 1 "$MAX_RONDAS"); do
+  if [ "$SALTAR_CODEX" = 1 ] && [ "$ronda" -eq 1 ]; then echo "Ronda 1: Codex ya entregó (commit previo)"; else
   echo "::group::Ronda $ronda · Codex implementa"
   PRE="$(git rev-parse HEAD)"
   if [ "$ronda" -eq 1 ]; then
@@ -69,6 +76,7 @@ for ronda in $(seq 1 "$MAX_RONDAS"); do
   git add -A   # .ciclo/ está en .git/info/exclude
   git commit -q -m "codex: tarea $NUM, ronda $ronda" || echo "Codex no cambió archivos en la ronda $ronda"
   echo "::endgroup::"
+  fi
 
   echo "::group::Ronda $ronda · pruebas de aceptación"
   : > "$CICLO/pruebas.txt"
@@ -84,10 +92,7 @@ for ronda in $(seq 1 "$MAX_RONDAS"); do
 
   echo "::group::Ronda $ronda · Claude revisa"
   PRE_CLAUDE="$(git rev-parse HEAD)"
-  env -u OPENAI_API_KEY -u GH_TOKEN -u GITHUB_TOKEN \
-    claude -p --permission-mode dontAsk --max-turns 60 \
-      --allowedTools "Read,Grep,Glob,Write,Edit" \
-      "Eres el revisor del ciclo automático Codex ↔ Claude de este repositorio (ronda $ronda de $MAX_RONDAS).
+  PROMPT_CLAUDE="Eres el revisor del ciclo automático Codex ↔ Claude de este repositorio (ronda $ronda de $MAX_RONDAS).
 Lee: la tarea $TAREA, AGENTS.md, .claude/skills/colega-civil/references/codex.md, el diff completo en $CICLO/diff.patch,
 la salida de las pruebas de aceptación en $CICLO/pruebas.txt (CODIGO_DE_SALIDA al final), el mensaje final de Codex en
 $CICLO/codex_ronda_${ronda}.md y, si existen, las imágenes PNG que generaron las pruebas (búscalas con Glob '**/salida/*.png') y míralas.
@@ -95,7 +100,10 @@ Revisa el diff contra la tarea: cumplimiento de cada punto, unidades, casos bord
 pruebas que pasan de verdad (no ajustadas para pasar). Para planos, juzga lo que ves en los PNG.
 Escribe SOLO el archivo $REVISION (reemplázalo entero). Primera línea exacta: 'VEREDICTO: ACEPTADA', 'VEREDICTO: CAMBIOS' o 'VEREDICTO: RECHAZADA'.
 Después: '## Ronda $ronda', resumen, y para CAMBIOS una lista numerada de correcciones concretas (archivo, qué y por qué) que Codex pueda ejecutar.
-ACEPTADA solo si las pruebas pasan (CODIGO_DE_SALIDA=0) y no queda ninguna corrección necesaria. No modifiques ningún otro archivo." \
+ACEPTADA solo si las pruebas pasan (CODIGO_DE_SALIDA=0) y no queda ninguna corrección necesaria. No modifiques ningún otro archivo."
+  env -u OPENAI_API_KEY -u GH_TOKEN -u GITHUB_TOKEN \
+    claude -p --permission-mode dontAsk --max-turns 60 --allowedTools "Read,Grep,Glob,Write,Edit" \
+      -- "$PROMPT_CLAUDE" \
       > "$CICLO/claude_ronda_${ronda}.txt" || echo "::warning::Claude terminó con error en la ronda $ronda"
   revertir "$PRE_CLAUDE" Claude permitido "^${REVISION//./\\.}\$"
   veredicto="$(head -1 "$REVISION" 2>/dev/null | sed -n 's/^VEREDICTO: *\([A-Z]*\).*/\1/p')"

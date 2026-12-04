@@ -6,9 +6,11 @@ revisa y deja el resultado en `codex/revisiones/NNN.md`. Detalle en
 
 Para lanzar una tarea en Codex: `Ejecuta codex/tareas/NNN-nombre.md`.
 
-| N.º | Tarea | Estado |
-|---|---|---|
-| 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | ABIERTA · espera secretos para el ciclo |
+Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
+
+| N.º | Tarea | Agente | Archivos | Estado |
+|---|---|---|---|---|
+| 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | codex | `src/draw/dxfLamina.js`, `seccion.js` (dxfSeccion), `App.js` (descarga DXF), pruebas y `tools/` del DXF | EN CURSO (ciclo) |
 
 ## Ciclo automático
 

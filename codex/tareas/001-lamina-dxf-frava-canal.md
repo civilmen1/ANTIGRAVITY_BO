@@ -1,4 +1,8 @@
 # 001 · Lámina DXF R2010 de FRAVA Canal
+Agente: codex
+Archivos: apps/frava-canal/src/draw/dxfLamina.js, apps/frava-canal/src/draw/seccion.js (solo dxfSeccion), apps/frava-canal/App.js (solo la descarga DXF), apps/frava-canal/test/dxf.test.js, apps/frava-canal/test/casosDxf.js, apps/frava-canal/tools/validar_dxf.py, apps/frava-canal/tools/plantilla_dxf.py, apps/frava-canal/src/draw/plantillaLamina.js, apps/frava-canal/.gitignore
+Depende de: ninguna
+
 
 Rama: la crea el ciclo automático (`codex/001-lamina-dxf-frava-canal`). Pruebas: `codex/tareas/001.pruebas.sh`.
 

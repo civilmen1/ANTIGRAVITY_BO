@@ -50,6 +50,7 @@ jobs:
           fi
           if [ -z "$t" ]; then echo "No hay tarea nueva"; echo "ruta=" >> "$GITHUB_OUTPUT"; exit 0; fi
           [ -f "$t" ] || { echo "::error::No existe $t"; exit 1; }
+          if head -5 "$t" | grep -qi '^Agente: *antigravity'; then echo "Tarea de Antigravity: el ciclo no la ejecuta"; echo "ruta=" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "ruta=$t" >> "$GITHUB_OUTPUT"
           echo "rama=codex/$(basename "$t" .md)" >> "$GITHUB_OUTPUT"
 
@@ -80,7 +81,17 @@ jobs:
           pip install ezdxf matplotlib
           (cd apps/frava-canal && npm ci)
           echo ".ciclo/" >> .git/info/exclude
-          git checkout -B "${{ steps.tarea.outputs.rama }}"
+          # el script del ciclo sale SIEMPRE de la rama de trabajo, no de la rama de la tarea
+          cp .github/scripts/ciclo_codex_claude.sh "$RUNNER_TEMP/ciclo.sh"
+          git config user.name "ciclo-codex-claude[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rama="${{ steps.tarea.outputs.rama }}"
+          if git ls-remote --exit-code --heads origin "$rama" > /dev/null; then
+            git fetch -q origin "$rama" && git checkout -B "$rama" "origin/$rama"   # continuar trabajo previo
+            git merge --no-edit "origin/$BASE"   # traer reglas y cambios nuevos de la rama de trabajo
+          else
+            git checkout -B "$rama"
+          fi
 
       - name: Ciclo Codex ↔ Claude
         id: ciclo
@@ -91,7 +102,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MAX_RONDAS: ${{ github.event.inputs.max_rondas || '5' }}
-        run: bash .github/scripts/ciclo_codex_claude.sh "${{ steps.tarea.outputs.ruta }}"
+        run: bash "$RUNNER_TEMP/ciclo.sh" "${{ steps.tarea.outputs.ruta }}"
 
       - name: Subir rama y abrir o actualizar PR
         if: steps.tarea.outputs.ruta != '' && always()
@@ -114,7 +125,8 @@ jobs:
           pr="$(gh api "repos/${{ github.repository }}/pulls?head=${{ github.repository_owner }}:$RAMA&state=open" --jq '.[0].number // empty')"
           if [ -z "$pr" ]; then
             pr="$(gh api "repos/${{ github.repository }}/pulls" -f title="Codex: $(basename "$TAREA" .md)" \
-                  -f head="$RAMA" -f base="$BASE" -f body="$cuerpo" -F draft=true --jq .number)"
+                  -f head="$RAMA" -f base="$BASE" -f body="$cuerpo" -F draft=true --jq .number 2>/dev/null)" || pr=""
+            [ -n "$pr" ] || { echo "::warning::Actions no puede abrir PRs en este repositorio; queda la rama $RAMA"; pr="(sin PR: rama $RAMA)"; }
           else
             gh api "repos/${{ github.repository }}/issues/$pr/comments" -f body="$cuerpo" > /dev/null
           fi
