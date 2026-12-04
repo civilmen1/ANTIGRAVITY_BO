@@ -7,16 +7,14 @@
  */
 const { propiedades } = require('../calc/secciones');
 
-const ESCALAS = [10, 20, 25, 50, 75, 100, 200, 250, 500];
+const { esc } = require('./controlDocumento');
+const { ESCALAS, ZONA, elegirEscala, laminaA3Html } = require('./laminaA3');
 const fmt = (x, d = 2) => Number(x).toFixed(d);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
 // Colores de src/ui/tema.js.
 const TINTA = '#0E1B26';
 const AGUA = '#0B6AA8';
 const AGUA_CLARA = '#D8EAF6';
 const OBRA = '#A8571B';
-const PAPEL = '#F6F8F7';
 const LINEA = '#C5D1CF';
 const MATERIALES = {
   concreto: { relleno: LINEA, aci: 9 },
@@ -233,7 +231,7 @@ function svgSeccion(r, { ancho = 360, alto = 210, colorAgua } = {}) {
 
 function escalaNormalizada(r, anchoMm, altoMm) {
   const ex = extension(r);
-  return ESCALAS.find((s) => (ex.w * 1000) / s <= anchoMm && ((ex.h * 1000) / s) <= altoMm) || ESCALAS[ESCALAS.length - 1];
+  return elegirEscala(Math.max(ex.w * 1000 / anchoMm, ex.h * 1000 / altoMm), 500);
 }
 
 function notasLamina(r) {
@@ -283,25 +281,9 @@ function contenidoLamina(r) {
   return `SECCIÓN TÍPICA DE CANAL ${nombreCanal(r.seccion)} · ${r.revestimiento.nombre}`.toUpperCase();
 }
 
-/* Lámina A3 horizontal (420 x 297 mm). Devuelve HTML listo para expo-print. */
 function laminaHtml(r, meta = {}) {
-  const W = 420, Hh = 297, m = 10;
-  const zona = { x: m + 8, y: m + 30, w: 262, h: 150 };
-  const s = escalaNormalizada(r, zona.w - 30, zona.h - 45);
-  const ex = extension(r);
-  const k = 1000 / s;                     // mm de papel por metro
-  const ox = zona.x + (zona.w - ex.w * k) / 2 - ex.xmin * k;
-  const oy = zona.y + zona.h / 2 + (ex.ymin + ex.h / 2) * k;
-  const P = (x, y) => [ox + x * k, oy - y * k];
-  const { svg: figura } = dibujo(r, P, 3.0, { metrosPorMm: 1 / k });
-
-  const tabla = filasLamina(r).map(([a, v], i) => {
-    const yy = m + 26 + i * 6.2;
-    return `<text x="${W - m - 118}" y="${yy}" font-size="2.6">${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="2.6" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="0.12"/>`;
-  }).join('');
-
-  const notas = notasLamina(r).map((t, i) => `<text x="${m + 6}" y="${Hh - m - 40 + i * 5.2}" font-size="2.5">${i + 1}. ${esc(t)}</text>`).join('');
-
+  const W = 420, m = 10;
+  const escala = escalaNormalizada(r, ZONA.w - 30, ZONA.h - 45);
   // detalle de junta (sin escala)
   const jx = W - m - 118, jy = m + 128;
   const junta = r.entrada.revestimiento !== 'concreto' ? '' : `
@@ -315,49 +297,15 @@ function laminaHtml(r, meta = {}) {
     <text x="${jx + 71}" y="${jy - 1.5}" font-size="2.3" fill="${TINTA}">sello elastomérico 1 cm</text>
     <text x="${jx}" y="${jy + 17}" font-size="2.3">losa e = ${fmt(r.entrada.espesor * 100, 1)} cm · junta c/3.00 m</text>`;
 
-  const fecha = meta.fecha || new Date().toLocaleDateString('es-BO');
-  const cx = W - m - 180, cy = Hh - m - 34;
-  const cajetin = `
-    <rect x="${cx}" y="${cy}" width="180" height="34" fill="#fff" stroke="${TINTA}" stroke-width="0.5"/>
-    <rect x="${cx}" y="${cy}" width="38" height="34" fill="${TINTA}"/>
-    <text x="${cx + 19}" y="${cy + 16}" font-size="8" fill="${PAPEL}" text-anchor="middle" font-weight="900" font-family="Archivo Black, sans-serif">FRAVA</text>
-    <text x="${cx + 19}" y="${cy + 23}" font-size="2.3" fill="${PAPEL}" text-anchor="middle">app 01 de 10</text>
-    <line x1="${cx + 38}" y1="${cy + 17}" x2="${cx + 180}" y2="${cy + 17}" stroke="${TINTA}" stroke-width="0.3"/>
-    <line x1="${cx + 100}" y1="${cy + 17}" x2="${cx + 100}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.3"/>
-    <line x1="${cx + 140}" y1="${cy + 17}" x2="${cx + 140}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.3"/>
-    <text x="${cx + 41}" y="${cy + 6}" font-size="2.2">PROYECTO</text>
-    <text x="${cx + 41}" y="${cy + 11.5}" font-size="3.4" font-weight="700">${esc((meta.proyecto || 'CANAL DE RIEGO').toUpperCase().slice(0, 60))}</text>
-    <text x="${cx + 41}" y="${cy + 15.5}" font-size="2.4">${esc(contenidoLamina(r))}</text>
-    <text x="${cx + 41}" y="${cy + 21.5}" font-size="2.2">ELABORADO</text>
-    <text x="${cx + 41}" y="${cy + 28}" font-size="2.8">${esc((meta.usuario || '').slice(0, 34))}</text>
-    <text x="${cx + 103}" y="${cy + 21.5}" font-size="2.2">ESCALA</text>
-    <text x="${cx + 103}" y="${cy + 29}" font-size="4.2" font-weight="700">1:${s}</text>
-    <text x="${cx + 143}" y="${cy + 21.5}" font-size="2.2">LÁMINA · FECHA</text>
-    <text x="${cx + 143}" y="${cy + 26.5}" font-size="3.6" font-weight="700">CR-01</text>
-    <text x="${cx + 143}" y="${cy + 31.5}" font-size="2.4">${esc(fecha)}</text>`;
-
-  // escala gráfica: 1 m
-  const sbx = zona.x + 6, sby = Math.min(oy - ex.ymin * k + 30, zona.y + zona.h + 20);
-  const escalaGrafica = [0, 1, 2, 3, 4].map((i) => `<rect x="${sbx + i * k * 0.25}" y="${sby}" width="${k * 0.25}" height="1.6" fill="${i % 2 ? '#fff' : TINTA}" stroke="${TINTA}" stroke-width="0.2"/>`).slice(0, 4).join('')
-    + `<text x="${sbx}" y="${sby + 5}" font-size="2.2">0</text><text x="${sbx + k}" y="${sby + 5}" font-size="2.2" text-anchor="middle">1 m</text>`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}" font-family="JetBrains Mono, monospace">
-    <rect x="${m}" y="${m}" width="${W - 2 * m}" height="${Hh - 2 * m}" fill="none" stroke="${TINTA}" stroke-width="0.7"/>
-    <text x="${zona.x}" y="${m + 12}" font-size="6" font-weight="900" font-family="Archivo Black, sans-serif">SECCIÓN TÍPICA</text>
-    <text x="${zona.x}" y="${m + 18}" font-size="2.8">Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${s}</text>
-    <text x="${W - m - 118}" y="${m + 16}" font-size="3" font-weight="700">CUADRO DE DATOS HIDRÁULICOS</text>
-    ${tabla}
-    ${figura}
-    ${escalaGrafica}
-    ${junta}
-    <text x="${m + 6}" y="${Hh - m - 46}" font-size="3" font-weight="700">NOTAS</text>
-    ${notas}
-    ${cajetin}
-  </svg>`;
-  return {
-    escala: s,
-    html: `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A3 landscape;margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>${svg}</body></html>`,
-  };
+  return laminaA3Html({
+    titulo: 'SECCIÓN TÍPICA',
+    subtitulo: `Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${escala}`,
+    figura: (P, k) => dibujo(r, P, 3.0, { metrosPorMm: 1 / k }).svg,
+    extension: extension(r), escala, filas: filasLamina(r), notas: notasLamina(r),
+    cajetin: { proyecto: meta.proyecto || 'CANAL DE RIEGO', contenido: contenidoLamina(r),
+      elaborado: meta.usuario, lamina: 'CR-01', fecha: meta.fecha },
+    extras: junta,
+  });
 }
 
 function dxfSeccion(r, meta) {

@@ -1,4 +1,4 @@
-"""Genera y verifica las láminas CR-01 de los casos de prueba."""
+"""Genera y verifica las láminas A3 de los casos de prueba."""
 import json
 import math
 from pathlib import Path
@@ -15,29 +15,49 @@ GENERAR = """
 const { calcularCanal } = require('./src/calc/canal');
 const { dxfLamina } = require('./src/draw/dxfLamina');
 const { todos: casos } = require('./test/casosDxf');
-console.log(JSON.stringify(Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
-  [caso, dxfLamina(calcularCanal(entrada))]))));
+const { calcularResalto } = require('./src/calc/resalto');
+const { calcularAforo } = require('./src/calc/aforos');
+const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
+const planos = require('./src/draw/planos');
+const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
+  [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
+for (const [modulo, resultado, lamina] of [
+  ['Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RH-01'],
+  ['Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
+  ['Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
+]) {
+  const { escala } = planos[`lamina${modulo}Html`](resultado);
+  salidas[modulo] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
+}
+console.log(JSON.stringify(salidas));
 """
 
 
-def validar(caso, escala):
+def validar(caso, escala, lamina):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
     auditoria = doc.audit()
     assert not auditoria.errors, [(error.code, error.message) for error in auditoria.errors]
     layout = doc.active_layout()
-    assert layout.name == "CR-01", layout.name
+    assert layout.name == lamina, layout.name
     ventana, = [
         vp for vp in layout.query('VIEWPORT[layer=="VIEWPORTS"]') if vp.dxf.id > 1
     ]
-    assert math.isclose(ventana.dxf.height / ventana.dxf.view_height, 1000 / escala,
+    escala_h = escala["escalaH"] if isinstance(escala, dict) else escala
+    assert math.isclose(ventana.dxf.height / ventana.dxf.view_height, 1000 / escala_h,
                         rel_tol=0, abs_tol=1e-6)
     cajetin, = layout.query('INSERT[name=="CAJETIN_FRAVA"]')
     assert sorted(a.dxf.tag for a in cajetin.attribs) == sorted(
         ["PROYECTO", "CONTENIDO", "ELABORADO", "ESCALA", "LAMINA", "FECHA"]
     )
 
+    assert cajetin.get_attrib_text("LAMINA") == lamina
+    escala_texto = (f"H 1:{escala_h} · V 1:{escala['escalaV']}"
+                    if isinstance(escala, dict) else f"1:{escala}")
+    assert cajetin.get_attrib_text("ESCALA") == escala_texto
+
     modelo = doc.modelspace()
+    assert all(e.dxf.linetype in doc.linetypes for e in modelo)
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:
@@ -63,7 +83,7 @@ def validar(caso, escala):
 
     png = ruta.with_suffix(".png")
     matplotlib.qsave(layout, png, bg="#FFFFFF", dpi=150)
-    print(f"Caso {caso}: CR-01 a 1:{escala}, auditoría sin errores, modelo dentro de la ventana; {png.relative_to(APP)}")
+    print(f"Caso {caso}: {lamina} a {escala_texto}, auditoría sin errores, modelo dentro de la ventana; {png.relative_to(APP)}")
 
 
 def main():
@@ -71,7 +91,7 @@ def main():
     casos = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
     for caso, datos in casos.items():
         (SALIDA / f"caso_{caso}.dxf").write_text(datos["dxf"], encoding="utf-8")
-        validar(caso, datos["escala"])
+        validar(caso, datos["escala"], datos["lamina"])
 
 
 if __name__ == "__main__":
