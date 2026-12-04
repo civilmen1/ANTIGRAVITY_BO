@@ -1,4 +1,5 @@
 /* Perfil longitudinal SVG y memoria A4 para expo-print. */
+const { vista3dRemanso, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
 
 // Formato y paleta de seccion.js, cuyos auxiliares son privados.
@@ -103,6 +104,7 @@ function memoriaRemansoHtml(r, meta = {}) {
   <h3>Perfil calculado</h3>
   <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${num(yn)} m` : '—'} · yc = ${num(yc)} m · L = ${num(L)} m</p>
   <figure>${svgPerfil(r)}</figure>
+  ${figuraIsometrica(vista3dRemanso(r))}
   <h3>Tabla de tramos</h3>
   <table class="tramos"><thead><tr><th scope="col">Tramo</th>${COLUMNAS.map(([k, u]) => `<th scope="col">${k}<br>(${u})</th>`).join('')}</tr></thead>
   <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${num(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>

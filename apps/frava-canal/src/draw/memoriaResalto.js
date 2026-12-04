@@ -1,4 +1,5 @@
 /* Esquema longitudinal SVG y memoria A4 para expo-print. */
+const { vista3dResalto, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
 
 const {
@@ -98,6 +99,7 @@ function memoriaResaltoHtml(r, meta = {}) {
       `<tr><th scope="row">${nombre}</th><td>${num(a)}</td><td>${num(b)}</td></tr>`).join('')}</tbody></table>
     <table>${resultados.map(([nombre, valor, u]) => fila(nombre, num(valor), u)).join('')}</table>
     <figure>${svgResalto(r)}</figure>
+    ${figuraIsometrica(vista3dResalto(r))}
     <h2>4. Verificaciones</h2>
     <p>Fr₁ &gt; 1 · Fr₂ &lt; 1 · ΔE &gt; 0 · |M₁ − M₂|/M₁ &lt; 1e-9</p>
     ${r.fuenteL ? `<p>${esc(r.estadoL)} · ${esc(r.fuenteL)} · verificar</p>` : ''}

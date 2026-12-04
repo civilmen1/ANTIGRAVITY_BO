@@ -1,4 +1,5 @@
 /* Memoria de aforo A4 (HTML para expo-print). */
+const { vista3dAforo, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 
 const {
@@ -80,7 +81,8 @@ function memoriaAforoHtml(r, meta = {}) {
     ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
     <h2>3. Resultados</h2>
     <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila('Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
-    <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>` : '';
+    <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>
+    ${figuraIsometrica(vista3dAforo(r))}` : '';
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de aforo</title><style>
     ${CSS_BASE}
