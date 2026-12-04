@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Share, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import Svg, { Path, SvgXml } from 'react-native-svg';
-import * as Sharing from 'expo-sharing';
+import Svg, { Path } from 'react-native-svg';
 import { useFonts } from 'expo-font';
 // Solo los pesos que usamos (importar el paquete entero mete ~40 fuentes al APK).
 const ArchivoBlack_400Regular = require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf');
@@ -15,17 +14,18 @@ const JetBrainsMono_700Bold = require('@expo-google-fonts/jetbrains-mono/700Bold
 import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
 import { REVESTIMIENTOS, SECCIONES, SUELOS } from './src/calc/revestimientos';
 import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
+import { vista3dCanal } from './src/draw/vista3d';
 import { memoriaHtml } from './src/draw/memoria';
 import { REGIONES, DEPARTAMENTOS, regionDe } from './src/data/region';
-import { leer, guardar, escribirTexto } from './src/data/almacen';
+import { leer, guardar } from './src/data/almacen';
 import { registrar, vaciarCola } from './src/data/leads';
 import { APP_VERSION, ENLACE_DESCARGA } from './src/config';
 import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
-import { abrirDocumento } from './src/ui/documento';
+import { abrirDocumento, compartirDxf } from './src/ui/documento';
 import { HERRAMIENTAS } from './src/ui/herramientas';
-import Resalto from './src/ui/pantallas/Resalto';
+import Resalto, { Esquema } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import {
@@ -58,6 +58,7 @@ const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
 function Pantalla() {
   const [herramienta, setHerramienta] = useState('canal');
+  const [vista, setVista] = useState('3d');
   const [listo, setListo] = useState(false);
   const [depto, setDepto] = useState(null);
   const [d, setD] = useState(INICIAL);
@@ -128,9 +129,7 @@ function Pantalla() {
       diseno: resumen(),
       async abrir(m, previa) {
         if (accion === 'dxf' && !previa) {
-          const uri = escribirTexto(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
-          await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
-          return;
+          return compartirDxf(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
         }
         const memoria = accion === 'memoria';
         await abrirDocumento(memoria ? memoriaHtml(r, m) : laminaHtml(r, m).html, {
@@ -249,9 +248,8 @@ function Pantalla() {
                 </View>
               ))}
             </View>
-            <View style={s.figura}>
-              <SvgXml xml={svgSeccion(r, { ancho: 360, alto: 200 })} width="100%" height="100%" />
-            </View>
+            <Esquema acento={region.color} etiqueta="Sección" vista={vista} setVista={setVista}
+              xml={vista === '3d' ? vista3dCanal(r) : svgSeccion(r, { ancho: 360, alto: 200 })} />
             {r.verificaciones.map((v) => (
               <View key={v.id} style={s.ver}>
                 <Text style={[s.verMarca, { backgroundColor: v.ok ? C.ok : v.id === 'talud' ? C.aviso : C.mal }]}>
@@ -366,7 +364,6 @@ const s = StyleSheet.create({
   celdaEt: { fontFamily: F.textoB, fontSize: 11, color: C.gris, letterSpacing: 0.6 },
   celdaV: { fontFamily: F.monoB, fontSize: 26, color: C.tinta, marginTop: 2 },
   celdaU: { fontFamily: F.mono, fontSize: 13, color: C.gris },
-  figura: { height: 200, marginVertical: 12, borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
   ver: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   verMarca: { fontFamily: F.monoB, fontSize: 11, color: C.blanco, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
   verTxt: { fontFamily: F.texto, fontSize: 14, color: C.tinta, flex: 1 },

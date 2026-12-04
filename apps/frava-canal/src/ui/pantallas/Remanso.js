@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
-import { BotonesMemoria } from '../documento';
+import { laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
+import { vista3dRemanso } from '../../draw/vista3d';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { cambiarUnidadPendiente } from '../formulario';
 import { calcularRemansoUI, camposRemanso, INICIAL_REMANSO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
@@ -39,6 +41,7 @@ function TablaTramos({ filas }) {
 
 export default function Remanso(props) {
   const { acento } = props;
+  const [vista, setVista] = useState('3d');
   const { d, r, set, setD } = useHerramienta(INICIAL_REMANSO, calcularRemansoUI);
   const campos = camposRemanso(d);
   const cambiarUnidad = (unidad) => setD((prev) => ({
@@ -66,12 +69,16 @@ export default function Remanso(props) {
             ['Tirante crítico yc', formato(r.yc), 'm'], ['Longitud L', formato(r.L, 2), 'm'],
           ]} />
           {r.aviso && <Mensajes mensajes={[r.aviso]} />}
-          <Esquema xml={svgPerfil(r)} />
+          <Esquema acento={acento} etiqueta="Perfil" vista={vista} setVista={setVista}
+            xml={vista === '3d' ? vista3dRemanso(r) : svgPerfil(r)} />
           <TablaTramos filas={r.filas} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-remanso" titulo="Memoria de remanso"
         deshabilitado={!r.ok} generar={(meta) => memoriaRemansoHtml(r, meta)} />
+      <BotonesPlano {...props} accion="remanso" titulo="Plano de remanso"
+        deshabilitado={!r.ok} generarHtml={(meta) => laminaRemansoHtml(r, meta).html}
+        generarDxf={(meta) => dxfRemanso(r, meta)} nombreDxf={() => nombreDxf('remanso', 'RM-01', new Date())} />
     </>
   );
 }

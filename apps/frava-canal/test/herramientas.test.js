@@ -8,6 +8,11 @@ const {
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   camposResalto, camposRemanso, camposAforo,
 } = require('../src/ui/herramientas');
+const { calcularCanal } = require('../src/calc/canal');
+const { INICIAL, entradaMotor } = require('../src/ui/formulario');
+const { nombreDxf } = require('../src/ui/nombres');
+const planos = require('../src/draw/planos');
+const vistas = require('../src/draw/vista3d');
 
 test('los valores iniciales producen un resultado válido en las tres herramientas', () => {
   assert.equal(calcularResaltoUI(INICIAL_RESALTO).ok, true);
@@ -82,3 +87,33 @@ test('los campos visibles corresponden a la sección, método y estructura', () 
     ['forma', 'ancho', 'alto', 'Cd', 'h']);
   assert.deepEqual(camposAforo({ ...INICIAL_AFORO, tipo: 'parshall', modo: 'inverso' }), ['W', 'Hb', 'Q']);
 });
+
+test('el nombre DXF incluye módulo, lámina y fecha local', () => {
+  assert.equal(nombreDxf('resalto', 'RH-01', new Date(2026, 11, 4)), 'resalto_RH-01_2026-12-04.dxf');
+});
+
+const herramientas = [
+  ['Resalto', calcularResaltoUI(INICIAL_RESALTO)],
+  ['Remanso', calcularRemansoUI(INICIAL_REMANSO)],
+  ['Aforo', calcularAforoUI(INICIAL_AFORO)],
+];
+
+for (const [modulo, resultado] of herramientas) {
+  test(`${modulo} genera un plano HTML y DXF con los datos iniciales`, () => {
+    const { html } = planos[`lamina${modulo}Html`](resultado);
+    const dxf = planos[`dxf${modulo}`](resultado);
+    assert.match(html, /<html\b/);
+    assert.match(dxf, /^  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1024\n/);
+    assert.doesNotMatch(html, /undefined|NaN/);
+    assert.doesNotMatch(dxf, /undefined|NaN/);
+  });
+}
+
+for (const [modulo, resultado] of [['Canal', calcularCanal(entradaMotor(INICIAL))], ...herramientas]) {
+  test(`${modulo} genera una vista 3D con los datos iniciales`, () => {
+    assert.equal(resultado.ok, true);
+    const svg = vistas[`vista3d${modulo}`](resultado);
+    assert.match(svg, /^<svg\b[\s\S]*<\/svg>$/);
+    assert.doesNotMatch(svg, /undefined|NaN/);
+  });
+}

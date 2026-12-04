@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
-import { BotonesMemoria } from '../documento';
+import { laminaAforoHtml, dxfAforo } from '../../draw/planos';
+import { vista3dAforo } from '../../draw/vista3d';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularAforoUI, camposAforo, GARGANTAS, INICIAL_AFORO, TIPOS_AFORO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { C, F } from '../tema';
@@ -25,11 +27,12 @@ const ETIQUETAS = {
 
 export default function Caudales(props) {
   const { acento, meta } = props;
+  const [vista, setVista] = useState('3d');
   const { d, r, set } = useHerramienta(INICIAL_AFORO, calcularAforoUI);
   const inverso = d.tipo === 'compuerta' ? 'Abertura a' : d.tipo === 'parshall' ? 'Carga Ha' : 'Carga h';
   const generar = (datos) => memoriaAforoHtml(r, datos);
   // La memoria contiene el esquema de aforo, cuyo generador es privado.
-  const esquema = r.ok ? generar(meta).match(/<svg\b[\s\S]*?<\/svg>/)?.[0] : null;
+  const esquema = r.ok && vista === 'seccion' ? generar(meta).match(/<svg\b[\s\S]*?<\/svg>/)?.[0] : null;
   return (
     <>
       <Titulo n="01">Datos de aforo</Titulo>
@@ -66,11 +69,15 @@ export default function Caudales(props) {
             <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
           ))}
           <Mensajes mensajes={r.avisos} />
-          {esquema && <Esquema xml={esquema} />}
+          <Esquema acento={acento} etiqueta="Esquema" vista={vista} setVista={setVista}
+            xml={vista === '3d' ? vista3dAforo(r) : esquema} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-aforo" titulo="Memoria de aforo"
         deshabilitado={!r.ok} generar={generar} />
+      <BotonesPlano {...props} accion="aforo" titulo="Plano de aforo"
+        deshabilitado={!r.ok} generarHtml={(meta) => laminaAforoHtml(r, meta).html}
+        generarDxf={(meta) => dxfAforo(r, meta)} nombreDxf={() => nombreDxf('aforo', 'AF-01', new Date())} />
     </>
   );
 }
