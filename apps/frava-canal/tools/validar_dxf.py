@@ -61,6 +61,23 @@ def validar(caso, escala, lamina):
                     if isinstance(escala, dict) else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
+    if caso in {"Creager", "CrestaAncha", "Lateral"}:
+        filas = {
+            texto.dxf.insert.y for texto in layout.query('TEXT[layer=="C-ANNO-TEXT"]')
+            if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251 and texto.dxf.text
+        }
+        separadores = {
+            linea.dxf.start.y for linea in layout.query('LINE[layer=="C-ANNO-TTLB"]')
+            if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
+        }
+        assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
+        if caso == "Creager":
+            ecuacion, = [
+                texto.dxf.text for texto in layout.query("TEXT") if "Perfil WES:" in texto.dxf.text
+            ]
+            assert ecuacion.isascii()
+            assert "x^ 1.85 = 2*Hd^ 0.85*y" in ecuacion
+
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
