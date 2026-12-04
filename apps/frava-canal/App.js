@@ -80,7 +80,7 @@ function Pantalla() {
         const { uri } = await Print.printToFileAsync({ html, width: 1191, height: 842 });
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Plano tipo A3' });
       } else if (accion === 'dxf') {
-        const uri = escribirTexto(`canal_${Date.now()}.dxf`, dxfSeccion(r));
+        const uri = escribirTexto(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
         await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
       }
     } catch (e) {

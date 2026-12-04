@@ -47,6 +47,10 @@ def txt(psp, s, x, y, h, capa="C-ANNO-TEXT", align=TextEntityAlignment.LEFT):
 
 def construir():
     doc = ezdxf.new("R2010", setup=True)
+    # Las descripciones ISO de ezdxf usan guiones bajos para ilustrar el patrón.
+    # Reserva __ para las marcas que rellena la app.
+    for tipo in doc.linetypes:
+        tipo.dxf.description = tipo.dxf.description.replace("_", "-")
     doc.units = 6  # metros en el espacio modelo
     doc.header["$MEASUREMENT"] = 1
     for n, (c, lt) in CAPAS.items():
