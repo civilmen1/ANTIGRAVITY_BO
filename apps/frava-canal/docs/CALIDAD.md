@@ -26,7 +26,7 @@ Estado: ✅ cumple con evidencia · 🟡 parcial · ⬜ brecha abierta.
 | 8.3.5 | Salidas del diseño con criterios de aceptación | Las verificaciones CUMPLE / NO CUMPLE (velocidad, Froude, y/D) van en la memoria | sección 4 de la memoria | ✅ |
 | 8.3.6 | Cambios del diseño | Un cambio de criterio pide fuente; si no la hay, se anota y no se cambia (AGENTS.md) | AGENTS.md, `ROLES.md` | ✅ |
 | 8.5.2 | Identificación y trazabilidad de las salidas | El mismo cálculo debe dar el mismo código | Tarea 015 | ✅ (015) |
-| 8.7 | Salidas no conformes | Si un resultado no cumple, sale NO CUMPLE en rojo y el aviso; la memoria lleva el sello PRELIMINAR | memorias | ✅ |
+| 8.7 | Salidas no conformes | Si un resultado no cumple, sale NO CUMPLE en rojo y el aviso; la validez para construcción la da la firma del cuadro de control (sello PRELIMINAR retirado por decisión del responsable, tarea 019) | memorias | ✅ |
 | 10.2 | No conformidad y acción correctiva | Una revisión con CAMBIOS vuelve al mismo agente; el error queda registrado | `codex/revisiones/NNN.md` | ✅ |
 
 ## 2. ISO/IEC 25010:2023: características del producto
@@ -46,7 +46,7 @@ Estado: ✅ cumple con evidencia · 🟡 parcial · ⬜ brecha abierta.
 | Mantenibilidad | Modularidad y reusabilidad | `calc/`, `draw/` y `ui/` separados; regla de oro | Utilidades HTML repetidas en 4 memorias | ✅ (015) |
 | | Capacidad de prueba | Motores puros, 13 archivos de prueba | — | ✅ |
 | Flexibilidad (portabilidad) | Instalabilidad | APK firmado por Actions | Ficha en Play Store | 🟡 |
-| Protección (safety) | Advertencia de riesgo | Nota: no reemplaza la firma de un ingeniero habilitado | Sello PRELIMINAR (015) | ✅ (015) |
+| Protección (safety) | Advertencia de riesgo | Nota: no reemplaza la firma de un ingeniero habilitado | Cuadro de firmas elaboró/revisó/aprobó y nota del pie (015); sello PRELIMINAR retirado por decisión del responsable (019) | ✅ (015) |
 
 ## 3. Plan de evaluación (ISO/IEC 25001)
 

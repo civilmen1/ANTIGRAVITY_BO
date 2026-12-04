@@ -28,6 +28,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 016 | [Vistas 3D isométricas de las 4 herramientas y en las memorias](016-vistas-3d.md) | codex | `src/draw/vista3d.js`, las 4 memorias, `test/vista3d.test.js` | EN CURSO (ciclo) |
 | 017 | [Planos A3 y DXF para Resalto, Remanso y Caudales con lámina común](017-planos-todos-los-modulos.md) | codex | `src/draw/laminaA3.js`, `planos.js`, `seccion.js`, `dxfLamina.js`, plantilla y `tools/`, `test/planos.test.js`, `test/dxf.test.js` | EN CURSO (ciclo) |
 | 018 | Pantallas: vista 3D en la previsualización y botones de plano (PDF y DXF) en todos los módulos | codex | `App.js`, `src/ui/` | ESPERA 016 y 017 |
+| 019 | [Quitar el sello PRELIMINAR de las memorias](019-quitar-sello-preliminar.md) | codex | `src/draw/controlDocumento.js`, `test/controlDocumento.test.js` | EN CURSO (ciclo) |
 
 ## Ciclo automático
 
