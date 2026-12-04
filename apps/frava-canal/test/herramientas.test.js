@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { metodoDirecto } = require('../src/calc/remanso');
 const { calcularAforo, resolverAbertura } = require('../src/calc/aforos');
 const {
-  INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, GARGANTAS,
+  INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
   entradaResalto, entradaRemanso, entradaAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   camposResalto, camposRemanso, camposAforo,
@@ -61,6 +61,64 @@ test('el modo inverso de Francis obtiene la carga', () => {
   assert.equal(r.ok, true);
   assert.equal(r.variableResuelta, 'h');
   assert.ok(Math.abs(r.h - 0.2) < 1e-3);
+});
+
+test('los valores iniciales de Creager, cresta ancha y lateral dan un aforo válido', () => {
+  for (const tipo of ['creager', 'crestaAncha', 'lateral']) {
+    const r = calcularAforoUI(INICIAL_POR_TIPO[tipo]);
+    assert.equal(r.ok, true, tipo);
+    assert.equal(r.tipo, tipo);
+  }
+});
+
+test('Creager omite Hd en blanco y admite coma decimal', () => {
+  const datos = INICIAL_POR_TIPO.creager;
+  assert.equal(Object.hasOwn(entradaAforo(datos), 'Hd'), false);
+  assert.equal(entradaAforo({ ...datos, Hd: '1,5' }).Hd, 1.5);
+});
+
+test('el modo inverso de Creager y cresta ancha obtiene la carga', () => {
+  for (const tipo of ['creager', 'crestaAncha']) {
+    const datos = INICIAL_POR_TIPO[tipo];
+    const { Q } = calcularAforoUI(datos);
+    const r = calcularAforoUI({ ...datos, modo: 'inverso', Q: String(Q) });
+    assert.equal(r.ok, true, tipo);
+    assert.equal(r.variableResuelta, 'h');
+    assert.ok(Math.abs(r.h - Number(datos.h)) < 1e-9);
+  }
+});
+
+test('cresta ancha omite h2 y Cd vacíos y avisa si hay sumergencia', () => {
+  const datos = INICIAL_POR_TIPO.crestaAncha;
+  const entrada = entradaAforo(datos);
+  assert.equal(Object.hasOwn(entrada, 'h2'), false);
+  assert.equal(Object.hasOwn(entrada, 'Cd'), false);
+  const r = calcularAforoUI({ ...datos, h: '0.30', h2: '0.25' });
+  assert.equal(r.ok, true);
+  assert.ok(r.avisos.some((aviso) => /sumergido/i.test(aviso)));
+});
+
+test('el modo inverso del vertedero lateral obtiene la longitud', () => {
+  const datos = { ...INICIAL_POR_TIPO.lateral, modo: 'L', Q: '0.65615', Cm: '0.6' };
+  assert.deepEqual(camposAforo(datos), ['B', 'P', 'Q1', 'y1', 'Cm', 'Q']);
+  const r = calcularAforoUI(datos);
+  assert.equal(r.ok, true);
+  assert.equal(r.variableResuelta, 'L');
+  assert.ok(Math.abs(r.L - 1) < 1e-3);
+});
+
+test('lateral requiere la altura del paramento P', () => {
+  const datos = { ...INICIAL_POR_TIPO.lateral, P: '' };
+  assert.equal(entradaAforo(datos).P, NaN);
+  assert.equal(calcularAforoUI(datos).ok, false);
+});
+
+test('el orificio conserva su Cd explícito de 0.61', () => {
+  const datos = { ...INICIAL_AFORO, tipo: 'orificio' };
+  assert.equal(entradaAforo(datos).Cd, 0.61);
+  const r = calcularAforoUI(datos);
+  assert.equal(r.ok, true);
+  assert.equal(r.Cd, 0.61);
 });
 
 test('el modo inverso de compuerta obtiene la abertura', () => {

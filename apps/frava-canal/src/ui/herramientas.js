@@ -1,7 +1,7 @@
 const { pendienteAmm } = require('../calc/canal');
 const { calcularResalto } = require('../calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../calc/remanso');
-const { calcularAforo, resolverCarga, resolverAbertura } = require('../calc/aforos');
+const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud } = require('../calc/aforos');
 const { camposVisibles } = require('./formulario');
 
 const HERRAMIENTAS = [['canal', 'Canal'], ['resalto', 'Resalto'], ['remanso', 'Remanso'], ['caudales', 'Caudales']];
@@ -18,16 +18,29 @@ const INICIAL_AFORO = {
   tipo: 'francis', modo: 'Q', L: '1', N: '0', h: '0.20', Q: '0.16457',
   forma: 'circular', diametro: '0.20', ancho: '0.20', alto: '0.20', Cd: '0.61',
   b: '1', y1: '1', a: '0.20', Cc: '0.61', W: "1'", Ha: '0.20', Hb: '',
+  Lc: '1', B: '2', Q1: '2', P: '', Hd: '', h2: '', C: '', Kp: '', Ka: '', Cm: '',
+};
+const INICIAL_POR_TIPO = {
+  creager: { ...INICIAL_AFORO, tipo: 'creager', L: '10', h: '1' },
+  crestaAncha: { ...INICIAL_AFORO, tipo: 'crestaAncha', b: '2', h: '0.30', Cd: '' },
+  lateral: { ...INICIAL_AFORO, tipo: 'lateral', P: '0.5' },
 };
 
 const GARGANTAS = ['3"', '6"', '9"', "1'", "1.5'", "2'", "3'", "4'", "5'", "6'", "7'", "8'"];
 const TIPOS_AFORO = [
   ['orificio', 'Orificio'], ['compuerta', 'Compuerta'], ['francis', 'Vertedero Francis'],
   ['thomson', 'Vertedero triangular Thomson'], ['parshall', 'Parshall'],
+  ['creager', 'Vertedero Creager'], ['crestaAncha', 'Vertedero de cresta ancha'],
+  ['lateral', 'Vertedero lateral'],
 ];
 const CAMPOS_AFORO = {
   orificio: ['Cd'], compuerta: ['b', 'y1', 'Cc'], francis: ['L', 'N'], thomson: [], parshall: ['W', 'Hb'],
+  creager: ['L', 'P', 'Hd', 'N', 'Kp', 'Ka', 'C'],
+  crestaAncha: ['b', 'Lc', 'P', 'h2', 'Cd'],
+  lateral: ['B', 'P', 'Q1', 'y1', 'Cm'],
 };
+const OPCIONALES_AFORO = ['Hb', 'P', 'Hd', 'h2', 'Cd', 'Cm', 'C', 'Kp', 'Ka'];
+const VARIABLES_AFORO = { compuerta: 'a', parshall: 'Ha', lateral: 'L' };
 const num = (texto) => String(texto ?? '').trim() === '' ? NaN : Number(String(texto).replace(',', '.'));
 const numeros = (datos, claves) => Object.fromEntries(claves.map((clave) => [clave, num(datos[clave])]));
 const dimensiones = (seccion) => camposVisibles({ seccion, modo: 'fijo', revestimiento: 'geomembrana' });
@@ -46,7 +59,7 @@ function camposAforo(d) {
   const forma = d.tipo === 'orificio'
     ? ['forma', ...(d.forma === 'circular' ? ['diametro'] : ['ancho', 'alto'])]
     : [];
-  const variable = d.tipo === 'compuerta' ? 'a' : d.tipo === 'parshall' ? 'Ha' : 'h';
+  const variable = VARIABLES_AFORO[d.tipo] ?? 'h';
   return [...forma, ...CAMPOS_AFORO[d.tipo], d.modo === 'Q' ? variable : 'Q'];
 }
 
@@ -68,13 +81,15 @@ function entradaRemanso(d) {
 function entradaAforo(d) {
   const entrada = { tipo: d.tipo };
   for (const campo of camposAforo(d)) {
+    const opcional = OPCIONALES_AFORO.includes(campo) && !(d.tipo === 'lateral' && campo === 'P');
+    if (opcional && !String(d[campo] ?? '').trim()) continue;
     if (campo === 'forma') entrada.forma = d.forma;
     else if (campo === 'W') {
       const rotulo = String(d.W);
       entrada.W = GARGANTAS.includes(rotulo)
         ? num(rotulo.slice(0, -1)) * 0.3048 / (rotulo.endsWith('"') ? 12 : 1)
         : NaN;
-    } else if (campo !== 'Hb' || String(d.Hb ?? '').trim()) {
+    } else {
       entrada[campo] = num(d[campo]);
     }
   }
@@ -101,12 +116,13 @@ function calcularRemansoUI(d) {
 function calcularAforoUI(d) {
   const entrada = entradaAforo(d);
   if (d.modo === 'Q') return calcularAforo(entrada);
+  if (d.tipo === 'lateral' && d.modo === 'L') return resolverLongitud(entrada);
   if (d.tipo === 'compuerta') return resolverAbertura(entrada);
   return resolverCarga(entrada);
 }
 
 module.exports = {
-  HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, GARGANTAS, TIPOS_AFORO,
+  HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
 };
