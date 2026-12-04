@@ -27,8 +27,7 @@ jobs:
           distribution: zulu
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
+      # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
       - name: Dependencias
         run: npm ci
 
