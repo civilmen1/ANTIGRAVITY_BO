@@ -1,12 +1,16 @@
 export const C = {
-  papel: '#F4F1E8',
-  papel2: '#EAE5D6',
-  tinta: '#14130F',
-  gris: '#6E6A5F',
-  linea: '#D3CDBC',
-  ok: '#0B6B3A',
-  mal: '#B3261E',
-  agua: '#1C6FB0',
+  papel: '#F6F8F7',
+  papel2: '#E7EEEC',
+  tinta: '#0E1B26',
+  gris: '#4F5D68',
+  linea: '#C5D1CF',
+  ok: '#14773F',
+  mal: '#B42318',
+  agua: '#0B6AA8',
+  aguaClara: '#D8EAF6',
+  obra: '#A8571B',
+  aviso: '#9A6700',
+  blanco: '#FFFFFF',
 };
 
 export const F = {
