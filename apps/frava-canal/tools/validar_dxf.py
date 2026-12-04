@@ -37,7 +37,15 @@ def validar(caso, escala):
         ["PROYECTO", "CONTENIDO", "ELABORADO", "ESCALA", "LAMINA", "FECHA"]
     )
 
-    limites = bbox.extents(doc.modelspace())
+    modelo = doc.modelspace()
+    hay_junta = bool(layout.query('TEXT[layer=="C-CANL-JNTA"]'))
+    assert hay_junta == (caso != "B")
+    if caso == "B":
+        assert not layout.query('*[layer=="C-CANL-JNTA"]')
+        assert not modelo.query('*[layer=="C-CANL-REVS"]')
+        assert not modelo.query('*[layer=="C-CANL-HTCH"]')
+        assert len(modelo.query('LWPOLYLINE[layer=="C-TOPO-EXST"]')) == 3
+    limites = bbox.extents(modelo)
     centro = ventana.dxf.view_center_point
     semialto = ventana.dxf.view_height / 2
     semiancho = semialto * ventana.dxf.width / ventana.dxf.height

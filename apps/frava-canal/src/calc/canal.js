@@ -77,7 +77,7 @@ function calcularCanal(entrada) {
     b: Number(entrada.b),
     modo: entrada.modo === 'eficiente' ? 'eficiente' : 'fijo',
     revestimiento: entrada.revestimiento || 'concreto',
-    espesor: Number(entrada.espesor ?? 0.075),
+    espesor: entrada.revestimiento === 'tierra' ? 0 : Number(entrada.espesor ?? 0.075),
     longitud: Number(entrada.longitud ?? 100),
     criterioBL: entrada.criterioBL === 'practico' ? 'practico' : 'usbr',
   };

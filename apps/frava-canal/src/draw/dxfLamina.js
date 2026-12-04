@@ -1,5 +1,5 @@
 const plantilla = require('./plantillaLamina');
-const { anotarSeccion, escalaNormalizada, extension, geometria } = require('./seccion');
+const { anotarSeccion, escalaNormalizada, extension, geometria, notasLamina } = require('./seccion');
 
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 const alturaModelo = (mm, s) => mm * s / 1000;
@@ -16,17 +16,9 @@ function textosPapel(r, meta, s) {
     `${fmt(r.BL)} m`, `${fmt(r.H)} m`, `${fmt(r.V)} m/s`, fmt(r.Fr), r.regimen,
   ];
   const espesor = fmt(r.entrada.espesor * 100, 1);
-  const notas = [
-    'Cotas y niveles en metros, salvo indicación.',
-    `Revestimiento: ${r.revestimiento.nombre.toLowerCase()}, espesor ${espesor} cm.`,
-    'Juntas de contracción cada 3.00 m con sello elastomérico (ver detalle).',
-    'Subrasante compactada al 95 % del Proctor modificado.',
-    'Ajustar a topografía y estudio de suelos del tramo.',
-    'Plano tipo referencial: requiere revisión y firma de ingeniero civil habilitado.',
-  ];
   return {
     ...Object.fromEntries(filas.map((valor, i) => [`F${i}`, valor])),
-    ...Object.fromEntries(notas.map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
+    ...Object.fromEntries(notasLamina(r).map((nota, i) => [`N${i}`, `${i + 1}. ${nota}`])),
     SUBTITULO: `Canal trapezoidal · flujo uniforme · Manning · Esc. 1:${s}`,
     JUNTA: `losa e = ${espesor} cm · junta c/3.00 m`,
     PROYECTO: (limpiar(meta.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60).trimEnd(),
@@ -55,9 +47,13 @@ function entidadesModelo(r, s, ex, vp, emitir) {
 
   const agua = 'C-CANL-AGUA';
   const cotas = 'C-ANNO-DIMS';
-  const anillo = [...g.exterior, ...g.interior.slice().reverse()];
-  hatch('C-CANL-HTCH', anillo, 9);
-  polilinea('C-CANL-REVS', anillo, true);
+  if (g.e === 0) {
+    polilinea('C-TOPO-EXST', g.interior);
+  } else {
+    const anillo = [...g.exterior, ...g.interior.slice().reverse()];
+    hatch('C-CANL-HTCH', anillo, 9);
+    polilinea('C-CANL-REVS', anillo, true);
+  }
   hatch(agua, [g.agua[0], g.interior[1], g.interior[2], g.agua[1]], 151);
   linea(agua, ...g.agua);
   const nx = g.xi(g.y) * 0.45;
@@ -110,11 +106,17 @@ function entidadesModelo(r, s, ex, vp, emitir) {
 }
 
 function dxfLamina(r, meta = {}) {
-  const { vp, msp, handseed, centinelas } = plantilla.meta;
+  const { vp, msp, handseed, centinelas, capaJunta } = plantilla.meta;
   const escala = escalaNormalizada(r, vp.w - 30, vp.h - 45);
   const ex = extension(r);
   const valores = textosPapel(r, meta, escala);
-  let dxf = plantilla.dxf.replace(centinelas.vh, alturaModelo(vp.h, escala))
+  let base = plantilla.dxf;
+  if (r.entrada.revestimiento === 'tierra') {
+    // Omite las entidades de la junta, incluso si se abre el plano con todas las capas visibles.
+    const marcaCapa = '\n' + grupos(8, capaJunta);
+    base = base.split(/(?=^  0\n)/m).filter((registro) => !registro.includes(marcaCapa)).join('');
+  }
+  let dxf = base.replace(centinelas.vh, alturaModelo(vp.h, escala))
     .replace(centinelas.vcx, ex.xmin + ex.w / 2)
     .replace(centinelas.vcy, ex.ymin + ex.h / 2)
     .replace(/__([^\r\n]+?)__/g, (token, clave) => {

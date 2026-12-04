@@ -45,6 +45,7 @@ function Pantalla() {
     })();
   }, []);
 
+  const esTierra = d.revestimiento === 'tierra';
   const region = REGIONES[regionDe(depto)];
   const r = useMemo(() => calcularCanal({
     Q: num(d.Q), S: num(d.S), z: num(d.z), b: num(d.b), modo: d.modo,
@@ -124,8 +125,12 @@ function Pantalla() {
           opciones={Object.entries(REVESTIMIENTOS).map(([k, v]) => [k, `${v.nombre} · n ${v.n}`])} />
         <View style={s.fila}>
           <Campo etiqueta="Talud z" unidad="H:1V" valor={d.z} onChange={set('z')} ayuda="0 = rectangular" />
-          <View style={{ width: 10 }} />
-          <Campo etiqueta="Espesor" unidad="cm" valor={d.espesor} onChange={set('espesor')} />
+          {!esTierra && (
+            <>
+              <View style={{ width: 10 }} />
+              <Campo etiqueta="Espesor" unidad="cm" valor={d.espesor} onChange={set('espesor')} />
+            </>
+          )}
         </View>
         <Text style={s.etq}>Ancho de fondo</Text>
         <Opciones acento={region.color} valor={d.modo} onChange={set('modo')}
@@ -134,7 +139,7 @@ function Pantalla() {
         <Text style={s.etq}>Bordo libre</Text>
         <Opciones acento={region.color} valor={d.criterioBL} onChange={set('criterioBL')}
           opciones={[['usbr', 'USBR (conservador)'], ['practico', 'Práctico y/3']]} />
-        <Campo etiqueta="Longitud del tramo" unidad="m" valor={d.longitud} onChange={set('longitud')} ayuda="Para el cómputo de concreto y excavación" />
+        <Campo etiqueta="Longitud del tramo" unidad="m" valor={d.longitud} onChange={set('longitud')} ayuda={esTierra ? 'Para el cómputo de excavación' : 'Para el cómputo de concreto y excavación'} />
 
         <Titulo n="02">Resultado</Titulo>
         {r.ok ? (
@@ -158,7 +163,8 @@ function Pantalla() {
               </View>
             ))}
             <Text style={s.computo}>
-              Concreto ≈ <Text style={s.mono}>{f(r.concretoTotal, 1)} m³</Text> · Excavación ≈ <Text style={s.mono}>{f(r.excavacionTotal, 1)} m³</Text> en {d.longitud} m
+              {!esTierra && <Text>Concreto ≈ <Text style={s.mono}>{f(r.concretoTotal, 1)} m³</Text> · </Text>}
+              Excavación ≈ <Text style={s.mono}>{f(r.excavacionTotal, 1)} m³</Text> en {d.longitud} m
             </Text>
             {!r.cumple ? <Text style={s.aviso}>Algo no cierra. Cambia el ancho, la pendiente o el revestimiento antes de construir.</Text> : null}
           </>
