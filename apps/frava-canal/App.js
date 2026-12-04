@@ -19,7 +19,7 @@ import { memoriaHtml } from './src/draw/memoria';
 import { REGIONES, DEPARTAMENTOS, regionDe } from './src/data/region';
 import { leer, guardar, escribirTexto } from './src/data/almacen';
 import { registrar, vaciarCola } from './src/data/leads';
-import { ENLACE_DESCARGA } from './src/config';
+import { APP_VERSION, ENLACE_DESCARGA } from './src/config';
 import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
@@ -92,6 +92,8 @@ function Pantalla() {
     usuario: p?.nombre || '',
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '),
     fecha: new Date().toLocaleDateString('es-BO'),
+    version: APP_VERSION,
+    revision: 0,
   });
 
   const resumen = () => ({
