@@ -33,7 +33,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 021 | [Pulir planos RH-01, RM-01 y AF-01](021-pulir-planos.md) | codex | `src/draw/planos.js`, `test/planos.test.js`, `tools/validar_dxf.py` | ACEPTADA · integrada (2 rondas) |
 | 022 | [Vertederos Creager (WES), cresta ancha y lateral (De Marchi): motor y memoria](022-vertederos-creager-cresta-ancha-lateral.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
 | 023 | [Plano AF-01 y vista 3D de los vertederos nuevos](023-dibujo-vertederos-nuevos.md) | codex | `src/draw/planos.js`, `vista3d.js`, `tools/validar_dxf.py`, `test/planos.test.js`, `test/vista3d.test.js` | EN CURSO |
-| 024 | [Pantalla Caudales: vertederos nuevos](024-pantalla-vertederos-nuevos.md) | codex | `src/ui/herramientas.js`, `src/ui/pantallas/Caudales.js`, `test/herramientas.test.js` | EN CURSO |
+| 024 | [Pantalla Caudales: vertederos nuevos](024-pantalla-vertederos-nuevos.md) | codex | `src/ui/herramientas.js`, `src/ui/pantallas/Caudales.js`, `test/herramientas.test.js` | ACEPTADA · integrada (2 rondas) |
 
 ## Ciclo automático
 
