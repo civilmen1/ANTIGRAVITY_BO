@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 function memoriaHtml(r, meta = {}) {
   const e = r.entrada;
+  const esTierra = e.revestimiento === 'tierra';
   const fecha = meta.fecha || new Date().toLocaleDateString('es-BO');
   const codigo = meta.codigo || `FC-${Date.now().toString(36).toUpperCase()}`;
   const fila = (a, b, c = '') => `<tr><td>${a}</td><td class="n">${b}</td><td class="u">${c}</td></tr>`;
@@ -45,7 +46,8 @@ function memoriaHtml(r, meta = {}) {
     ${fila(`Revestimiento (${esc(r.revestimiento.nombre)}) · n de Manning`, f(e.n, 3), '')}
     ${fila('Talud z (horizontal : vertical = z : 1)', f(e.z, 2), '')}
     ${fila(e.modo === 'eficiente' ? 'Ancho de fondo b (máxima eficiencia, redondeado a 5 cm)' : 'Ancho de fondo b (dato)', f(r.b, 2), 'm')}
-    ${fila('Espesor de revestimiento e', f(e.espesor * 100, 1), 'cm')}
+    ${esTierra ? fila('Espesor de revestimiento e', 'sin revestimiento')
+      : fila('Espesor de revestimiento e', f(e.espesor * 100, 1), 'cm')}
     ${fila('Longitud del tramo (para cómputos)', f(e.longitud, 1), 'm')}
   </table>
 
@@ -78,8 +80,8 @@ function memoriaHtml(r, meta = {}) {
 
   <h2>5. Cómputos aproximados</h2>
   <table>
-    ${fila('Revestimiento por metro lineal', f(r.concretoPorM), 'm³/m')}
-    ${fila(`Revestimiento en ${f(e.longitud, 0)} m`, f(r.concretoTotal, 2), 'm³')}
+    ${esTierra ? '' : fila('Revestimiento por metro lineal', f(r.concretoPorM), 'm³/m')
+      + fila(`Revestimiento en ${f(e.longitud, 0)} m`, f(r.concretoTotal, 2), 'm³')}
     ${fila('Excavación por metro lineal (sección teórica)', f(r.excavacionPorM), 'm³/m')}
     ${fila(`Excavación en ${f(e.longitud, 0)} m`, f(r.excavacionTotal, 2), 'm³')}
   </table>

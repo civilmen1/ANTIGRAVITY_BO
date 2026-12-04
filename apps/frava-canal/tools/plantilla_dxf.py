@@ -24,7 +24,10 @@ VP = {"cx": 18 + 131, "cy": 40 + 75, "w": 262, "h": 150}  # centro de la zona de
 VH_CENTINELA = 987654.25          # view_height a reemplazar
 VCX_CENTINELA, VCY_CENTINELA = 876543.125, 765432.0625
 
+CAPA_JUNTA = "C-CANL-JNTA"
+
 CAPAS = {  # nombre NCS: (color ACI, linetype)
+    CAPA_JUNTA: (7, "CONTINUOUS"),
     "C-CANL-REVS": (7, "CONTINUOUS"),
     "C-CANL-HTCH": (8, "CONTINUOUS"),
     "C-CANL-AGUA": (5, "CONTINUOUS"),
@@ -42,7 +45,7 @@ N_NOTAS = 6
 
 
 def txt(psp, s, x, y, h, capa="C-ANNO-TEXT", align=TextEntityAlignment.LEFT):
-    psp.add_text(s, height=h, dxfattribs={"layer": capa, "style": "FRAVA"}).set_placement((x, y), align=align)
+    return psp.add_text(s, height=h, dxfattribs={"layer": capa, "style": "FRAVA"}).set_placement((x, y), align=align)
 
 
 def construir():
@@ -97,16 +100,16 @@ def construir():
         psp.add_line((X(290), yy - 1.8), (X(406), yy - 1.8), dxfattribs={"layer": "C-ANNO-TTLB"})
     # detalle de junta (sin escala)
     jx, jy = X(292), Y(128)
-    txt(psp, "DETALLE DE JUNTA", jx, jy + 6, 3)
-    txt(psp, "S/E", jx + 62, jy + 6, 2.3)
+    txt(psp, "DETALLE DE JUNTA", jx, jy + 6, 3, CAPA_JUNTA)
+    txt(psp, "S/E", jx + 62, jy + 6, 2.3, CAPA_JUNTA)
     for x0 in (0, 52):
         psp.add_lwpolyline([(jx + x0, jy), (jx + x0 + 50, jy), (jx + x0 + 50, jy - 12), (jx + x0, jy - 12)],
-                           close=True, dxfattribs={"layer": "C-CANL-REVS"})
-    sello = psp.add_hatch(color=7, dxfattribs={"layer": "C-CANL-REVS"})
+                           close=True, dxfattribs={"layer": CAPA_JUNTA})
+    sello = psp.add_hatch(color=7, dxfattribs={"layer": CAPA_JUNTA})
     sello.paths.add_polyline_path([(jx + 50, jy), (jx + 52, jy), (jx + 52, jy - 4), (jx + 50, jy - 4)], is_closed=True)
-    psp.add_line((jx + 51, jy - 2), (jx + 70, jy + 2), dxfattribs={"layer": "C-ANNO-DIMS"})
-    txt(psp, "sello elastomérico 1 cm", jx + 71, jy + 1.5, 2.3, "C-ANNO-DIMS")
-    txt(psp, "__JUNTA__", jx, jy - 17, 2.3)
+    psp.add_line((jx + 51, jy - 2), (jx + 70, jy + 2), dxfattribs={"layer": CAPA_JUNTA, "color": 1})
+    txt(psp, "sello elastomérico 1 cm", jx + 71, jy + 1.5, 2.3, CAPA_JUNTA).dxf.color = 1
+    txt(psp, "__JUNTA__", jx, jy - 17, 2.3, CAPA_JUNTA)
     # notas
     txt(psp, "NOTAS", X(16), Y(HOJA[1] - MARGEN - 46), 3)
     for i in range(N_NOTAS):
@@ -138,7 +141,7 @@ def main():
     seed = doc.header["$HANDSEED"]
     salida = Path(__file__).resolve().parents[1] / "src" / "draw" / "plantillaLamina.js"
     meta = {
-        "vp": VP, "hoja": HOJA, "msp": msp_handle, "handseed": seed,
+        "vp": VP, "hoja": HOJA, "msp": msp_handle, "handseed": seed, "capaJunta": CAPA_JUNTA,
         "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA)},
     }
     salida.write_text(

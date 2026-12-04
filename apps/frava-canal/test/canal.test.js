@@ -56,3 +56,22 @@ test('criterio práctico de bordo libre da BL menor o igual que USBR en canal pe
   assert.ok(p.H <= u.H);
   assert.ok(p.BL >= 0.15);
 });
+
+test('canal en tierra ignora el espesor y calcula la excavación sin sobreancho', () => {
+  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, revestimiento: 'tierra', espesor: 0.075 });
+  assert.equal(r.ok, true);
+  assert.equal(r.entrada.espesor, 0);
+  assert.equal(r.concretoPorM, 0);
+  assert.equal(r.concretoTotal, 0);
+  assert.equal(r.excavacionPorM, r.H * (r.b + r.entrada.z * r.H));
+  assert.equal(r.excavacionTotal, r.excavacionPorM * r.entrada.longitud);
+});
+
+test('canal de concreto conserva los cómputos del caso de referencia', () => {
+  const r = calcularCanal({ Q: 0.5, S: 0.001, z: 1, b: 0.6, revestimiento: 'concreto' });
+  assert.equal(r.entrada.espesor, 0.075);
+  assert.ok(Math.abs(r.concretoPorM - 0.25713203435596427) < 1e-9);
+  assert.ok(Math.abs(r.concretoTotal - 25.713203435596427) < 1e-9);
+  assert.ok(Math.abs(r.excavacionPorM - 1.961875) < 1e-9);
+  assert.ok(Math.abs(r.excavacionTotal - 196.1875) < 1e-9);
+});

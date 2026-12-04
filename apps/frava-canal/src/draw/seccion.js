@@ -43,15 +43,18 @@ function dibujo(r, P, th, opts = {}) {
   const tinta = `fill="none" stroke="#14130F" stroke-width="${fmt(lw * 2.2)}" stroke-linejoin="round"`;
 
   // relleno del revestimiento (polígono cerrado entre interior y exterior)
-  const anillo = [...g.exterior, ...[...g.interior].reverse()];
-  out.push(`<polygon points="${anillo.map((p) => P(...p).map((v) => fmt(v)).join(',')).join(' ')}" fill="#BDB8AA" stroke="none"/>`);
+  if (g.e !== 0) {
+    const anillo = [...g.exterior, ...[...g.interior].reverse()];
+    out.push(`<polygon points="${anillo.map((p) => P(...p).map((v) => fmt(v)).join(',')).join(' ')}" fill="#BDB8AA" stroke="none"/>`);
+  }
   // agua
   const aguaPoly = [[-g.xi(g.y), g.y], [-g.b / 2, 0], [g.b / 2, 0], [g.xi(g.y), g.y]];
   out.push(`<polygon points="${aguaPoly.map((p) => P(...p).map((v) => fmt(v)).join(',')).join(' ')}" fill="${opts.colorAgua || '#9CC9E8'}" fill-opacity="0.55" stroke="none"/>`);
-  pl(g.interior, tinta);
-  pl(g.exterior, tinta);
-  pl(g.terrenoIzq, `fill="none" stroke="#6B5B3E" stroke-width="${fmt(lw * 1.6)}"`);
-  pl(g.terrenoDer, `fill="none" stroke="#6B5B3E" stroke-width="${fmt(lw * 1.6)}"`);
+  const tintaTerreno = `fill="none" stroke="#6B5B3E" stroke-width="${fmt(lw * 1.6)}"`;
+  pl(g.interior, g.e === 0 ? tintaTerreno : tinta);
+  if (g.e !== 0) pl(g.exterior, tinta);
+  pl(g.terrenoIzq, tintaTerreno);
+  pl(g.terrenoDer, tintaTerreno);
   ln(g.agua[0], g.agua[1], `stroke="#1C6FB0" stroke-width="${fmt(lw * 1.4)}"`);
 
   // símbolo de nivel de agua (triángulo invertido)
@@ -95,7 +98,7 @@ function anotarSeccion(g, u, cota, tx, compacto) {
   const tm = [-(g.xi(g.H * 0.55)) - 6 * u, g.H * 0.55];
   tx(tm, g.z > 0 ? `1 : ${fmt(g.z, 2)}` : 'vertical', { anchor: 'end', factor: 0.85 });
   // espesor
-  if (!compacto) tx([0, -g.e - 16 * u], `revestimiento e = ${fmt(g.e * 100, 1)} cm`, { factor: 0.8 });
+  if (!compacto && g.e !== 0) tx([0, -g.e - 16 * u], `revestimiento e = ${fmt(g.e * 100, 1)} cm`, { factor: 0.8 });
   if (!compacto) tx([g.xo(g.H) + g.camino / 2, g.H + 2.5 * u], `camino de servicio ${fmt(g.camino, 1)} m · 2%`, { factor: 0.75 });
   if (!compacto) tx([-g.xo(g.H) - g.banqueta / 2, g.H + 2.5 * u], `banqueta`, { factor: 0.75 });
 }
@@ -122,6 +125,20 @@ function svgSeccion(r, { ancho = 360, alto = 210, colorAgua } = {}) {
 function escalaNormalizada(r, anchoMm, altoMm) {
   const ex = extension(r);
   return ESCALAS.find((s) => (ex.w * 1000) / s <= anchoMm && ((ex.h * 1000) / s) <= altoMm) || ESCALAS[ESCALAS.length - 1];
+}
+
+function notasLamina(r) {
+  const esTierra = r.entrada.revestimiento === 'tierra';
+  return [
+    'Cotas y niveles en metros, salvo indicación.',
+    esTierra ? 'Canal en tierra sin revestimiento: perfilar y compactar taludes y fondo.'
+      : `Revestimiento: ${r.revestimiento.nombre.toLowerCase()}, espesor ${fmt(r.entrada.espesor * 100, 1)} cm.`,
+    esTierra ? 'Sin juntas de contracción.'
+      : 'Juntas de contracción cada 3.00 m con sello elastomérico (ver detalle).',
+    'Subrasante compactada al 95 % del Proctor modificado.',
+    'Ajustar a topografía y estudio de suelos del tramo.',
+    'Plano tipo referencial: requiere revisión y firma de ingeniero civil habilitado.',
+  ];
 }
 
 /* Lámina A3 horizontal (420 x 297 mm). Devuelve HTML listo para expo-print. */
@@ -155,18 +172,11 @@ function laminaHtml(r, meta = {}) {
     return `<text x="${W - m - 118}" y="${yy}" font-size="2.6">${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="2.6" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="#14130F" stroke-width="0.12"/>`;
   }).join('');
 
-  const notas = [
-    'Cotas y niveles en metros, salvo indicación.',
-    `Revestimiento: ${r.revestimiento.nombre.toLowerCase()}, espesor ${fmt(r.entrada.espesor * 100, 1)} cm.`,
-    'Juntas de contracción cada 3.00 m con sello elastomérico (ver detalle).',
-    'Subrasante compactada al 95 % del Proctor modificado.',
-    'Ajustar a topografía y estudio de suelos del tramo.',
-    'Plano tipo referencial: requiere revisión y firma de ingeniero civil habilitado.',
-  ].map((t, i) => `<text x="${m + 6}" y="${Hh - m - 40 + i * 5.2}" font-size="2.5">${i + 1}. ${esc(t)}</text>`).join('');
+  const notas = notasLamina(r).map((t, i) => `<text x="${m + 6}" y="${Hh - m - 40 + i * 5.2}" font-size="2.5">${i + 1}. ${esc(t)}</text>`).join('');
 
   // detalle de junta (sin escala)
   const jx = W - m - 118, jy = m + 118;
-  const junta = `
+  const junta = r.entrada.revestimiento === 'tierra' ? '' : `
     <text x="${jx}" y="${jy - 6}" font-size="3" font-weight="700">DETALLE DE JUNTA</text>
     <text x="${jx + 62}" y="${jy - 6}" font-size="2.3">S/E</text>
     <rect x="${jx}" y="${jy}" width="50" height="12" fill="#BDB8AA" stroke="#14130F" stroke-width="0.35"/>
@@ -227,5 +237,5 @@ function dxfSeccion(r, meta) {
 }
 
 module.exports = {
-  svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, ESCALAS,
+  svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, notasLamina, ESCALAS,
 };

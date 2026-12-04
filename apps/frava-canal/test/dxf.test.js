@@ -2,8 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
-const { dxfSeccion, escalaNormalizada } = require('../src/draw/seccion');
+const { dxfSeccion, escalaNormalizada, laminaHtml, svgSeccion } = require('../src/draw/seccion');
 const { meta: { centinelas } } = require('../src/draw/plantillaLamina');
+const { memoriaHtml } = require('../src/draw/memoria');
 const casos = require('./casosDxf');
 
 for (const [caso, entrada] of Object.entries(casos)) {
@@ -19,6 +20,23 @@ for (const [caso, entrada] of Object.entries(casos)) {
     for (const marca of ['__', ...Object.values(centinelas)]) assert.ok(!dxf.includes(marca));
     assert.match(dxf, /\nCANAL  DE PRUEBA\n/);
     assert.match(dxf, /\nEquipo CAD\n/);
+
+    const { html } = laminaHtml(r, meta);
+    for (const lamina of [dxf, html]) {
+      if (entrada.revestimiento === 'tierra') {
+        assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom|revestimiento e/);
+        assert.ok(lamina.includes('2. Canal en tierra sin revestimiento: perfilar y compactar taludes y fondo.'));
+        assert.ok(lamina.includes('3. Sin juntas de contracción.'));
+      } else {
+        assert.match(lamina, /DETALLE DE JUNTA/);
+      }
+    }
+    if (entrada.revestimiento === 'tierra') {
+      const memoria = memoriaHtml(r, meta);
+      assert.match(memoria, /sin revestimiento/);
+      assert.doesNotMatch(memoria, /Revestimiento por metro lineal|Revestimiento en .* m/);
+      assert.doesNotMatch(svgSeccion(r), /#BDB8AA/);
+    }
 
     const lineas = dxf.split('\n');
     const handles = new Set();
