@@ -17,11 +17,12 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 005 | [Dibujo de las 4 secciones y revestimientos](005-dibujo-secciones-revestimientos.md) | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js`, `casosDxf.js`, `memoria.test.js` | ACEPTADA · integrada (2 rondas) |
 | 006 | [Pantalla: sección primero, unidad de pendiente y vista previa](006-pantalla-secciones-pendiente-vista-previa.md) | codex | `App.js`, `src/ui/formulario.js`, `test/formulario.test.js` | ACEPTADA · integrada (1 ronda) |
 | 007 | [Criterios de Villón: taludes, solera sugerida, n de mampostería](007-criterios-villon.md) | codex | `src/calc/` (revestimientos, criterios, canal), `src/ui/formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
-| 008 | [Sección parabólica (tirante normal, dibujo, pantalla)](008-seccion-parabolica.md) | codex | `src/calc/secciones.js`, `canal.js`, `revestimientos.js`, `src/draw/`, `formulario.js`, `App.js`, pruebas | EN CURSO (ciclo) |
-| 009 | Resalto hidráulico en las 5 secciones (tirantes conjugados, longitud, pérdida) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, pruebas | ESPERA 008 |
+| 008 | [Sección parabólica (tirante normal, dibujo, pantalla)](008-seccion-parabolica.md) | codex | `src/calc/secciones.js`, `canal.js`, `revestimientos.js`, `src/draw/`, `formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 009 | [Resalto hidráulico en las 5 secciones](009-resalto-hidraulico.md) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, `test/resalto.test.js` | EN CURSO (ciclo) |
 | 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | ACEPTADA · integrada (3 rondas) |
 | 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
-| 012 | Pantallas y navegación de las herramientas (Canal · Resalto · Remanso · Caudales) | codex | `App.js`, `src/ui/pantallas/` | ESPERA 007–011 |
+| 012 | Pantallas y navegación de las herramientas (Canal · Resalto · Remanso · Caudales) | codex | `App.js`, `src/ui/pantallas/` | ESPERA 009 y 013 |
+| 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | EN CURSO (ciclo, en paralelo con 009) |
 
 ## Ciclo automático
 
