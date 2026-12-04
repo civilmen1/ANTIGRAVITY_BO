@@ -1,0 +1,84 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { metodoDirecto } = require('../src/calc/remanso');
+const { calcularAforo, resolverAbertura } = require('../src/calc/aforos');
+const {
+  INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, GARGANTAS,
+  entradaResalto, entradaRemanso, entradaAforo,
+  calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
+  camposResalto, camposRemanso, camposAforo,
+} = require('../src/ui/herramientas');
+
+test('los valores iniciales producen un resultado válido en las tres herramientas', () => {
+  assert.equal(calcularResaltoUI(INICIAL_RESALTO).ok, true);
+  assert.equal(calcularRemansoUI(INICIAL_REMANSO).ok, true);
+  assert.equal(calcularAforoUI(INICIAL_AFORO).ok, true);
+});
+
+test('resalto pasa solo las dimensiones activas y el tirante conocido', () => {
+  const datos = { ...INICIAL_RESALTO, seccion: 'trapezoidal', y1: '0,40' };
+  assert.deepEqual(entradaResalto(datos), {
+    seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5, y1: 0.4,
+  });
+  assert.deepEqual(entradaResalto({ ...datos, seccion: 'circular', conocido: 'y2' }), {
+    seccion: 'circular', dims: { D: 3 }, Q: 5, y2: 1.6,
+  });
+});
+
+test('remanso normaliza las unidades y selecciona el método por tramos fijos', () => {
+  for (const [S0, unidadPendiente] of [['0.001', 'm/m'], ['0,1', '%'], ['1', '‰']]) {
+    assert.equal(entradaRemanso({ ...INICIAL_REMANSO, S0, unidadPendiente }).S0, 0.001);
+  }
+  const datos = { ...INICIAL_REMANSO, metodo: 'tramosFijos', dx: '-25,5' };
+  const r = calcularRemansoUI(datos);
+  assert.equal(r.metodo, 'tramosFijos');
+  assert.equal(r.filas[1].x, -25.5);
+  assert.equal(Object.hasOwn(entradaRemanso(datos), 'y2'), false);
+});
+
+test('remanso devuelve el mensaje del motor al intentar cruzar yn', () => {
+  const datos = { ...INICIAL_REMANSO, y2: '0.5' };
+  assert.throws(() => metodoDirecto(entradaRemanso(datos)), (error) => {
+    assert.match(error.message, /tirante normal yn/);
+    assert.deepEqual(calcularRemansoUI(datos), { ok: false, errores: [error.message] });
+    return error instanceof RangeError;
+  });
+});
+
+test('Parshall convierte las gargantas admitidas y omite Hb cuando está en blanco', () => {
+  const datos = { ...INICIAL_AFORO, tipo: 'parshall' };
+  assert.deepEqual(entradaAforo({ ...datos, W: "1'" }), { tipo: 'parshall', W: 0.3048, Ha: 0.2 });
+  for (const W of GARGANTAS) assert.equal(calcularAforoUI({ ...datos, W }).ok, true, W);
+});
+
+test('el modo inverso de Francis obtiene la carga', () => {
+  const r = calcularAforoUI({ ...INICIAL_AFORO, modo: 'inverso', Q: '0,16457' });
+  assert.equal(r.ok, true);
+  assert.equal(r.variableResuelta, 'h');
+  assert.ok(Math.abs(r.h - 0.2) < 1e-3);
+});
+
+test('el modo inverso de compuerta obtiene la abertura', () => {
+  const datos = { ...INICIAL_AFORO, tipo: 'compuerta' };
+  const directo = calcularAforo(entradaAforo(datos));
+  const inverso = { ...datos, modo: 'inverso', Q: String(directo.Q) };
+  const r = calcularAforoUI(inverso);
+  assert.equal(r.ok, true);
+  assert.equal(r.variableResuelta, 'a');
+  assert.deepEqual(r, resolverAbertura(entradaAforo(inverso)));
+  assert.ok(Math.abs(r.a - 0.2) < 1e-9);
+});
+
+test('los campos visibles corresponden a la sección, método y estructura', () => {
+  for (const seccion of ['rectangular', 'trapezoidal', 'triangular', 'circular', 'parabolica']) {
+    const resalto = camposResalto({ ...INICIAL_RESALTO, seccion });
+    const remanso = camposRemanso({ ...INICIAL_REMANSO, seccion });
+    assert.equal(resalto.includes('p'), seccion === 'parabolica');
+    assert.equal(resalto.includes('D'), seccion === 'circular');
+    assert.equal(remanso.includes('D'), seccion === 'circular');
+    assert.equal(remanso.includes('p'), false);
+  }
+  assert.deepEqual(camposAforo({ ...INICIAL_AFORO, tipo: 'orificio', forma: 'rectangular' }),
+    ['forma', 'ancho', 'alto', 'Cd', 'h']);
+  assert.deepEqual(camposAforo({ ...INICIAL_AFORO, tipo: 'parshall', modo: 'inverso' }), ['W', 'Hb', 'Q']);
+});

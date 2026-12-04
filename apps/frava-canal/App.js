@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, Pressable, Share, Alert, ActivityIn
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path, SvgXml } from 'react-native-svg';
-import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useFonts } from 'expo-font';
 // Solo los pesos que usamos (importar el paquete entero mete ~40 fuentes al APK).
@@ -24,6 +23,11 @@ import { ENLACE_DESCARGA } from './src/config';
 import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
+import { abrirDocumento } from './src/ui/documento';
+import { HERRAMIENTAS } from './src/ui/herramientas';
+import Resalto from './src/ui/pantallas/Resalto';
+import Remanso from './src/ui/pantallas/Remanso';
+import Caudales from './src/ui/pantallas/Caudales';
 import {
   INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 } from './src/ui/formulario';
@@ -48,9 +52,12 @@ const DOCUMENTOS = [
   { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
 ];
 
+const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales };
+
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
 function Pantalla() {
+  const [herramienta, setHerramienta] = useState('canal');
   const [listo, setListo] = useState(false);
   const [depto, setDepto] = useState(null);
   const [d, setD] = useState(INICIAL);
@@ -92,31 +99,13 @@ function Pantalla() {
     H: r.H, revestimiento: r.entrada.revestimiento, cumple: r.cumple, seccion: r.seccion, suelo: r.suelo,
   });
 
-  async function ejecutar(accion, p = perfil, vistaPrevia = false) {
+  async function ejecutar({ accion, abrir, diseno }, p = perfil, vistaPrevia = false) {
     setOcupado(true);
     try {
-      const m = meta(p);
       if (!vistaPrevia) {
-        registrar('descarga', { telefono: p?.telefono, accion, departamento: depto, diseno: resumen() });
+        registrar('descarga', { telefono: p?.telefono, accion, departamento: depto, diseno });
       }
-      if (accion === 'dxf' && !vistaPrevia) {
-        const uri = escribirTexto(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
-        await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
-      } else {
-        const memoria = accion === 'memoria';
-        const opciones = memoria
-          ? { html: memoriaHtml(r, m), width: 595, height: 842 }
-          : { html: laminaHtml(r, m).html, width: 1191, height: 842 };
-        if (vistaPrevia) {
-          await Print.printAsync(memoria ? opciones : { ...opciones, orientation: Print.Orientation.landscape });
-        } else {
-          const { uri } = await Print.printToFileAsync(opciones);
-          await Sharing.shareAsync(uri, {
-            mimeType: 'application/pdf',
-            dialogTitle: memoria ? 'Memoria de cálculo' : 'Plano tipo A3',
-          });
-        }
-      }
+      await abrir(meta(p), vistaPrevia);
     } catch (e) {
       Alert.alert('No se pudo generar', String(e?.message || e));
     } finally {
@@ -124,11 +113,32 @@ function Pantalla() {
     }
   }
 
+  const pedirDocumento = (documento, vistaPrevia = false) => {
+    if (ocupado) return;
+    if (!vistaPrevia && !perfil) return setPedido(documento);
+    ejecutar(documento, perfil, vistaPrevia);
+  };
+
   const pedir = (accion, vistaPrevia = false) => {
     if (!r.ok) return Alert.alert('Revisa los datos', r.errores.join('\n'));
-    if (!vistaPrevia && !perfil) return setPedido(accion);
-    ejecutar(accion, perfil, vistaPrevia);
+    pedirDocumento({
+      accion,
+      diseno: resumen(),
+      async abrir(m, previa) {
+        if (accion === 'dxf' && !previa) {
+          const uri = escribirTexto(`canal_CR-01_${Date.now()}.dxf`, dxfSeccion(r, m));
+          await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
+          return;
+        }
+        const memoria = accion === 'memoria';
+        await abrirDocumento(memoria ? memoriaHtml(r, m) : laminaHtml(r, m).html, {
+          vistaPrevia: previa, titulo: memoria ? 'Memoria de cálculo' : 'Plano tipo A3', apaisado: !memoria,
+        });
+      },
+    }, vistaPrevia);
   };
+
+  const VistaHerramienta = PANTALLAS[herramienta];
 
   return (
     <SafeAreaView style={s.raiz} edges={['top', 'bottom']}>
@@ -142,6 +152,16 @@ function Pantalla() {
         <Text style={s.bajada}>{region.bajada}</Text>
         <View style={[s.franja, { backgroundColor: region.color }]} />
 
+        <View style={s.herramientas}>
+          <Opciones acento={region.color} opciones={HERRAMIENTAS} valor={herramienta} onChange={setHerramienta} />
+        </View>
+
+        {VistaHerramienta ? (
+          <VistaHerramienta acento={region.color} meta={meta(perfil)} ocupado={ocupado}
+            pedirDescarga={(abrir, accion) => pedirDocumento({ accion, abrir })}
+            verMemoria={(abrir) => pedirDocumento({ abrir }, true)} />
+        ) : (
+          <>
         <Titulo n="01">Tipo de sección</Titulo>
         <Opciones acento={region.color} valor={d.seccion} onChange={set('seccion')}
           opciones={SECCIONES.map((tipo) => [
@@ -271,6 +291,8 @@ function Pantalla() {
           Cálculo de flujo uniforme (Manning) en tramo recto. No reemplaza la firma de un ingeniero civil.
           FRAVA regala 10 apps de ingeniería: esta es la primera.
         </Text>
+          </>
+        )}
       </ScrollView>
 
       <Registro
@@ -281,7 +303,7 @@ function Pantalla() {
         onListo={async (p) => {
           guardar('perfil.json', p);
           setPerfil(p);
-          registrar('registro', { ...p, departamento: depto, region: regionDe(depto), diseno: resumen() });
+          registrar('registro', { ...p, departamento: depto, region: regionDe(depto), diseno: pedido.diseno });
           const a = pedido;
           setPedido(null);
           ejecutar(a, p);
@@ -330,6 +352,7 @@ const s = StyleSheet.create({
   bajada: { fontFamily: F.texto, fontSize: 17, color: C.tinta, marginTop: 4 },
   hola: { fontFamily: F.display, fontSize: 34, lineHeight: 37, color: C.tinta, marginTop: 28, marginBottom: 6, letterSpacing: -1 },
   franja: { height: 6, marginTop: 14, width: 64 },
+  herramientas: { marginTop: 16 },
   fila: { flexDirection: 'row', gap: 10 },
   unidades: { marginTop: 1 },
   descarga: { flex: 1 },
