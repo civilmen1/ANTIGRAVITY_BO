@@ -96,7 +96,13 @@ function geometria(r, extra = {}) {
   const rotulo = membrana ? 'geomembrana HDPE 1.5 mm' : material.relleno
     ? `${r.revestimiento.nombre.toLowerCase()} e = ${fmt(e * 100, 1)} cm` : '';
   return { b, H, y, p: r.p, z, e, xi, interior, exterior, corona, anillo, mojada, agua, terrenoIzq, terrenoDer,
-    banqueta, camino, circular, material, perfilMembrana, rotulo, borde, T: circular || parabolica ? r.T : r.Tcorona };
+    banqueta, camino, circular, material, perfilMembrana, rotulo, borde, T: r.T, Tcorona: r.Tcorona };
+}
+
+function posicionNivelAgua(g, ladoSimbolo, alturaTexto) {
+  const [izquierda, derecha] = g.agua.map(([x]) => x);
+  const espacioRotulo = ladoSimbolo * 1.4 + alturaTexto * 2.6;
+  return Math.max(izquierda + ladoSimbolo, Math.min(derecha * 0.45, derecha - espacioRotulo));
 }
 
 /* Dibuja la sección en un sistema de papel (mm) dado por P(x,y) y alturas de texto th. */
@@ -137,10 +143,12 @@ function dibujo(r, P, th, opts = {}) {
   ln(...g.agua, `stroke="${AGUA}" stroke-width="${fmt(lw * 1.4)}"`);
 
   // símbolo de nivel de agua (triángulo invertido)
-  const [nx, ny] = P(g.agua[1][0] * 0.45, g.y);
   const s = th * 0.9;
+  const u = opts.metrosPorMm || 0.02;
+  const xNivel = posicionNivelAgua(g, s * u, th * 0.8 * u);
+  const [nx, ny] = P(xNivel, g.y);
   out.push(`<polygon points="${fmt(nx - s / 2)},${fmt(ny - s)} ${fmt(nx + s / 2)},${fmt(ny - s)} ${fmt(nx)},${fmt(ny)}" fill="none" stroke="${AGUA}" stroke-width="${fmt(lw * 1.4)}"/>`);
-  tx([g.agua[1][0] * 0.45, g.y], `N.A.`, { h: th * 0.8, anchor: "start", color: AGUA, dx: s * 0.9, dy: -s * 0.2 });
+  tx([xNivel, g.y], `N.A.`, { h: th * 0.8, anchor: "start", color: AGUA, dx: s * 0.9, dy: -s * 0.2 });
 
   if (opts.cotas !== false) {
     const dcol = TINTA;
@@ -161,7 +169,7 @@ function dibujo(r, P, th, opts = {}) {
       else if (vertical) tx(m, texto, { rot: -90, color: dcol, h: th * 0.85, dx: -th * 0.45 });
       else tx(m, texto, { color: dcol, h: th * 0.85, dy: -th * 0.45 });
     };
-    anotarSeccion(g, opts.metrosPorMm || 0.02, cota, (p, texto, { factor, ...estilo }) =>
+    anotarSeccion(g, u, cota, (p, texto, { factor, ...estilo }) =>
       tx(p, texto, { ...estilo, h: th * factor }), opts.compacto);
   }
   return { svg: out.join('\n'), g };
@@ -170,12 +178,14 @@ function dibujo(r, P, th, opts = {}) {
 function anotarSeccion(g, u, cota, tx, compacto) {
   const { xmin: izq, xmax: der, ymin, ymax } = extensionGeometria(g);
   if (g.b > 0) cota([-g.b / 2, -g.e], [g.b / 2, -g.e], -6 * u, `b = ${fmt(g.b)}`, false, 'abajo');
+  // Deja la línea de cota por encima del símbolo N.A., también en pantalla.
+  if (g.circular || !compacto) {
+    cota(...g.agua, (compacto ? 12 : 4) * u, `T = ${fmt(g.T)}`);
+  }
   if (g.circular) {
-    cota(...g.agua, ymax - g.y + 6 * u, `T = ${fmt(g.T)}`);
     cota([izq, 0], [izq, g.H], -6 * u, `Ø D = ${fmt(g.H)} m`, true);
   } else {
-    const puntosT = g.p ? g.agua : g.corona;
-    cota(...puntosT, ymax - puntosT[0][1] + 6 * u, `T = ${fmt(g.T)}`);
+    cota(...g.corona, Math.max(ymax + 6 * u, g.y + 10 * u) - g.H, `Tc = ${fmt(g.Tcorona)}`);
     cota([izq, 0], [izq, g.H], -6 * u, `H = ${fmt(g.H)}`, true);
   }
   cota([der, 0], [der, g.y], 8 * u, `y = ${fmt(g.y)}`, true, 'der');
@@ -356,4 +366,5 @@ function dxfSeccion(r, meta) {
 
 module.exports = {
   svgSeccion, laminaHtml, dxfSeccion, escalaNormalizada, geometria, extension, anotarSeccion, notasLamina, filasLamina, contenidoLamina, NOMBRES_SECCION, nombreCanal, ESCALAS,
+  posicionNivelAgua,
 };
