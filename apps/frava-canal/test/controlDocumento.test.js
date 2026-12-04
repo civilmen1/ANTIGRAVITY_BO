@@ -57,7 +57,7 @@ for (const [tipo, , generar, calcular] of memorias) {
     for (const texto of [
       'Rev. 0', 'Elaboró', 'Revisó', 'Aprobó', 'Registro profesional (SIB)', 'Firma',
       'Cálculo: FRAVA Canal v1.2.3', '04/12/2026',
-      'PRELIMINAR · NO VÁLIDO PARA CONSTRUCCIÓN SIN FIRMA', 'Página generada automáticamente',
+      'Página generada automáticamente',
     ]) {
       assert.ok(html.includes(texto), texto);
     }
@@ -66,6 +66,7 @@ for (const [tipo, , generar, calcular] of memorias) {
     assert.equal(titulos.length, secciones.length);
     secciones.forEach((nombre, i) => assert.ok(titulos[i].startsWith(`${i + 1}. ${nombre}`), titulos[i]));
     assert.doesNotMatch(html, /undefined|NaN|null/);
+    assert.doesNotMatch(html, /PRELIMINAR/);
 
     const personalizada = generar(resultado, { codigo: 'OBRA<&>', revision: 2, usuario: '<Autor>' });
     assert.equal(personalizada.match(/OBRA&lt;&amp;&gt;/g)?.length, 2);
