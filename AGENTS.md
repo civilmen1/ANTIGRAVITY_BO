@@ -1,3 +1,19 @@
 # Expo HAS CHANGED
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
+
+# Trabajo con Codex
+
+En este repositorio **Codex escribe el código y Claude lo revisa**.
+
+- Las tareas están en `codex/tareas/NNN-*.md`. Ejecuta solo la tarea que te indiquen, completa.
+- Lee todos los archivos que la tarea pide leer antes de escribir código.
+- Trabaja en la rama `codex/NNN-nombre-corto` y abre un pull request en borrador hacia
+  `cl_lfg/exciting-allen-0yl9w5`. No hagas push a otras ramas.
+- Antes de entregar, corre los comandos de la sección "Pruebas de aceptación" y pega su salida en la
+  descripción del PR. Si una prueba falla, dilo; no la desactives ni la ajustes para que pase.
+- No toques lo que la tarea pone "Fuera de alcance". No agregues dependencias sin que la tarea lo diga.
+- Nunca escribas claves, tokens ni datos personales en el código, las pruebas o los commits.
+- Unidades SI. Los cálculos de ingeniería no se cambian sin fuente: si crees que un criterio está
+  mal, anótalo en el PR en lugar de cambiarlo.
+- Claude revisará el PR y dejará el resultado en `codex/revisiones/NNN.md`.
