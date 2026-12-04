@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularCanal } = require('../src/calc/canal');
 const { memoriaHtml } = require('../src/draw/memoria');
-const casos = require('./casosDxf');
+const { todos: casos } = require('./casosDxf');
 
 const textos = {
   A: [/Máxima eficiencia/],

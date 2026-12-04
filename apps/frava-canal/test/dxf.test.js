@@ -5,7 +5,7 @@ const { dxfLamina } = require('../src/draw/dxfLamina');
 const { dxfSeccion, escalaNormalizada, geometria, laminaHtml, svgSeccion } = require('../src/draw/seccion');
 const { meta: { centinelas } } = require('../src/draw/plantillaLamina');
 const { memoriaHtml } = require('../src/draw/memoria');
-const casos = require('./casosDxf');
+const { todos: casos } = require('./casosDxf');
 
 for (const [caso, entrada] of Object.entries(casos)) {
   test(`lámina DXF R2010 CR-01 · caso ${caso}`, () => {

@@ -148,10 +148,10 @@ function dibujo(r, P, th, opts = {}) {
 }
 
 function anotarSeccion(g, u, cota, tx, compacto) {
-  const { xmin: izq, xmax: der, ymin } = extensionGeometria(g);
+  const { xmin: izq, xmax: der, ymin, ymax } = extensionGeometria(g);
   if (g.b > 0) cota([-g.b / 2, -g.e], [g.b / 2, -g.e], -6 * u, `b = ${fmt(g.b)}`, false, 'abajo');
   if (g.circular) {
-    cota(...g.agua, 12 * u, `T = ${fmt(g.T)}`);
+    cota(...g.agua, ymax - g.y + 6 * u, `T = ${fmt(g.T)}`);
     cota([izq, 0], [izq, g.H], -6 * u, `Ø D = ${fmt(g.H)} m`, true);
   } else {
     cota(...g.corona, 6 * u, `T = ${fmt(g.T)}`);
@@ -160,8 +160,12 @@ function anotarSeccion(g, u, cota, tx, compacto) {
   cota([der, 0], [der, g.y], 8 * u, `y = ${fmt(g.y)}`, true, 'der');
   cota([der, g.y], [der, g.H], 8 * u, `BL = ${fmt(g.H - g.y)}`, true, 'der');
   if (g.z > 0) {
-    const tm = [-g.xi(g.H * 0.55) - 6 * u, g.H * 0.55];
-    tx(tm, `1 : ${fmt(g.z)}`, { anchor: 'end', factor: 0.85 });
+    const altura = g.H * 0.55;
+    const factor = 0.85;
+    const alturaTexto = (compacto ? 10 : 3) * factor * u;
+    // Deja el extremo derecho del texto fuera del revestimiento hasta la parte alta del rótulo.
+    const x = -g.xi(altura + alturaTexto) - g.e * Math.hypot(1, g.z) - 3 * u;
+    tx([x, altura], `1 : ${fmt(g.z)}`, { anchor: 'end', factor });
   }
   if (g.rotulo) tx([0, ymin - 16 * u], g.rotulo, { factor: 0.8 });
   if (!compacto && !g.circular) {

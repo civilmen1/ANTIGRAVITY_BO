@@ -14,7 +14,7 @@ SALIDA = APP / "tools" / "salida"
 GENERAR = """
 const { calcularCanal } = require('./src/calc/canal');
 const { dxfLamina } = require('./src/draw/dxfLamina');
-const casos = require('./test/casosDxf');
+const { todos: casos } = require('./test/casosDxf');
 console.log(JSON.stringify(Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, dxfLamina(calcularCanal(entrada))]))));
 """
