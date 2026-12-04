@@ -95,6 +95,8 @@ const VALIDACION = {
   RES: 'Tirantes conjugados en sección rectangular idénticos a la ecuación de Bélanger (1e-6) y pérdida igual a (y2−y1)³/(4·y1·y2); conservación de la fuerza específica |M1−M2|/M1 < 1e-9 en las 5 secciones.',
   REM: 'Métodos directo y de tramos fijos consistentes entre sí (< 1 mm) y residuo de energía < 1e-6 por tramo; longitud contrastada con integración de Simpson + Manning (< 0.1 %).',
   AFO: 'Ecuaciones y coeficientes con fuente indicada en la tabla; Parshall con la ecuación USBR (Water Measurement Manual, 3.ª ed.) y comprobación de la tabla métrica usual.',
+  TOM: 'Toma lateral reproduce el Ejemplo 5.1 de Krochin (b = 2.81 m, α = 77.4°) y el colchón del Ejemplo 5.5 (d1 y d2 al 1 %); rejilla de fondo reproduce la planilla de la Bocatoma Cargachi (c, k y Q de captación al 0.1 %); prueba automática test/tomas.test.js.',
+  RAP: 'Perfil de la rápida reproduce la planilla de Carabuco (Anexo 9) al cm; la rápida escalonada reproduce el Anexo 3 (Chanson) al 0.2 %; conjugados con la ecuación de Bélanger; prueba automática test/rapidas.test.js.',
 };
 
 function seccionValidacion(tipo) {
