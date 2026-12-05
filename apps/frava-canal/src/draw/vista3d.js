@@ -997,6 +997,50 @@ function vista3dDesarenador(r, opciones = {}) {
   return vistaEscena(caras, { ...opciones, agua, lineas, desdeAguasAbajo: true });
 }
 
+// Geometría esquemática compartida por el perfil y la vista 3D.
+function pilasPuenteCanal(r) {
+  const [, inicio, fin] = r.secciones;
+  const L = fin.x - inicio.x;
+  const ancho = Math.min(r.b / 2, L / 10);
+  const base = fin.fondo - r.muros[0].altura;
+  return [1 / 3, 2 / 3].map((fraccion) => {
+    const eje = inicio.x + L * fraccion;
+    const izq = eje - ancho / 2;
+    const der = eje + ancho / 2;
+    const piso = (x) => r.entrada.cota1 - r.entrada.S * x;
+    return [[izq, base], [izq, piso(izq)], [der, piso(der)], [der, base]];
+  });
+}
+
+function vista3dPuenteCanal(r, opciones = {}) {
+  const { b, T1, entrada: { b_canal, Z, S, cota1 }, secciones, muros, BLcanal } = r;
+  const [pared, transicion] = muros;
+  const [s1, s2, s3, s4] = secciones;
+  const estaciones = [
+    { ...s1, x: -T1, ancho: b_canal, talud: Z, altura: transicion.altura },
+    { ...s1, ancho: b_canal, talud: Z, altura: transicion.altura },
+    { ...s2, ancho: b, talud: 0, altura: pared.altura },
+    { ...s3, ancho: b, talud: 0, altura: pared.altura },
+    { ...s4, ancho: b_canal, talud: Z, altura: s4.y + BLcanal },
+    { ...s4, x: s4.x + T1, ancho: b_canal, talud: Z, altura: s4.y + BLcanal },
+  ].map(({ x, ancho, talud, altura, y, T }) => {
+    const fondo = -S * x;
+    const pie = ancho / 2;
+    const corona = pie + talud * altura;
+    return {
+      canal: seccionEn(x, [[-corona, fondo + altura], [-pie, fondo], [pie, fondo], [corona, fondo + altura]]),
+      agua: espejo(x, T, fondo + y),
+    };
+  });
+  const caras = estaciones.slice(1).flatMap((fin, i) => laterales(estaciones[i].canal, fin.canal, CONCRETO));
+  for (const pila of pilasPuenteCanal(r)) {
+    caras.push(...extruirTransversal(pila.map(([x, z]) => [x, z - cota1]), -b / 3, b / 3, CONCRETO));
+  }
+  const agua = estaciones.map((s) => s.agua);
+  caras.push(...superficie(agua));
+  return vistaEscena(caras, { ...opciones, agua, desdeAguasAbajo: true });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
@@ -1004,5 +1048,6 @@ function figuraIsometrica(svg) {
 module.exports = {
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
+  vista3dPuenteCanal, pilasPuenteCanal,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };
