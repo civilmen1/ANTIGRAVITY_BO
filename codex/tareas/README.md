@@ -74,7 +74,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 062 | [Rápida trapezoidal](062-rapida-trapezoidal.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 063 | [Esquema fijo y 3D girable](063-esquema-fijo-3d-girable.md) | codex | `App.js`, `panelEsquema.js`, pantallas, `vista3d.js`, `encuadre.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 064 | [Planta en el panel, todas las estructuras](064-planta-en-panel-todas.md) | codex | `planos.js`, `vista3d.js`, pantallas, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
-| 065 | [Rótulos de planta en el panel](065-rotulos-planta-panel.md) | codex | `planos.js` (svgPlanta), pruebas | EN CURSO |
+| 065 | [Rótulos de planta en el panel](065-rotulos-planta-panel.md) | codex | `planos.js` (svgPlanta), pruebas | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
