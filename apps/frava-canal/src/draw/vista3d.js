@@ -1041,11 +1041,55 @@ function vista3dPuenteCanal(r, opciones = {}) {
   return vistaEscena(caras, { ...opciones, agua, desdeAguasAbajo: true });
 }
 
+function vista3dSifon(r, opciones = {}) {
+  const { D, d, T, perfilBarril, secciones, muros, entrada: { b, Z } } = r;
+  const [s1, s2, , , s5, s6] = secciones;
+  // Acortar el eje longitudinal en la isometría esquemática para mostrar las bocas.
+  const kx = Math.min(1, 12 * Math.max(T, D) / s1.x);
+  const z0 = r.recubrimiento.fondo;
+  const caras = [];
+  for (const [canal, muro, datosMuro, sentido] of [[s6, s5, muros[2], -1], [s1, s2, muros[3], 1]]) {
+    const estaciones = [
+      [canal.x + sentido * T, canal.fondo, b, Z, canal.y],
+      [canal.x, canal.fondo, b, Z, canal.y],
+      [muro.x, muro.fondo, D, 0, muro.y],
+    ].map(([x, cotaFondo, ancho, talud, y]) => {
+      const fondo = cotaFondo - z0;
+      const corona = ancho / 2 + talud * datosMuro.altura;
+      return {
+        canal: seccionEn(x * kx, [[-corona, fondo + datosMuro.altura], [-ancho / 2, fondo],
+          [ancho / 2, fondo], [corona, fondo + datosMuro.altura]]),
+        agua: espejo(x * kx, ancho + 2 * talud * y, fondo + y),
+      };
+    });
+    caras.push(...estaciones.slice(1).flatMap((fin, i) => laterales(estaciones[i].canal, fin.canal, CONCRETO)));
+    caras.push(...superficie(estaciones.map((estacion) => estacion.agua)));
+  }
+  const anillos = perfilBarril.map(([x, cotaFondo], i) => {
+    const alto = i === 0 || i === perfilBarril.length - 1 ? d : D;
+    return seccionEn(x * kx, Array.from({ length: 25 }, (_, j) => {
+      const angulo = j * Math.PI / 12;
+      return [D / 2 * Math.cos(angulo), cotaFondo - z0 + alto / 2 * (1 + Math.sin(angulo))];
+    }));
+  });
+  const barril = { relleno: LINEA, trazo: '#637774' };
+  caras.push(...anillos.slice(1).flatMap((fin, i) => laterales(anillos[i], fin, barril)));
+  for (const [muro, datosMuro] of [[s5, muros[0]], [s2, muros[1]]]) {
+    const fondo = muro.fondo - z0;
+    const x = muro.x * kx;
+    caras.push(cara(plano(x, -D / 2, D / 2, fondo + d, fondo + datosMuro.altura), CONCRETO));
+  }
+  const centro = (perfilBarril[1][0] + perfilBarril[2][0]) / 2 * kx;
+  const nivel = (r.entrada.cotaCauce ?? z0 + D + 1.5) - z0;
+  const lineas = [{ puntos3d: [[centro, 0, D], [centro, 0, Math.max(nivel, D)]], trazo: OBRA }];
+  return vistaEscena(caras, { ...opciones, lineas, desdeAguasAbajo: true });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = {
+module.exports = { vista3dSifon,
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,

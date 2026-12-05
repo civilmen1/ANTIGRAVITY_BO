@@ -62,6 +62,13 @@ const OBRAS = [
     grupo: 'Obras de arte',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'sifon',
+    titulo: 'Sifón invertido',
+    descripcion: 'Diseña sifones invertidos con barril circular',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';

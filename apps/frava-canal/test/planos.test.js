@@ -784,3 +784,20 @@ test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', (
     }
   }
 });
+
+test('SI-01 presenta planta, perfil H/V, tres cortes y altura del muro en HTML y DXF', () => {
+  const { calcularSifon } = require('../src/calc/sifon');
+  const r = calcularSifon({ Q: 1, b: 1, Z: 1, n: 0.025, S: 0.0005, Z6: 81.3, Z5: 80.8,
+    Z2: 80.1, Z1: 80.6, L: 80, cotaTerreno: 81.2, cotaCauce: 81.0, fondoBarril: 78.6 });
+  assert.ok(r.ok);
+  const { html, escala } = planos.laminaSifonHtml(r);
+  const dxf = planos.dxfSifon(r);
+  assert.equal(escala, 'Indicadas');
+  for (const documento of [html, dxf]) {
+    for (const rotulo of [/SI-01/, /Indicadas/, /PLANTA/, /PERFIL LONGITUDINAL/, /CORTE B–B/,
+      /CORTE C–C/, /CORTE D–D/, /ISOMÉTRICA/, /H muro =/, /Registro y válvula de purga/, /H 1:\d+.*V 1:\d+/]) {
+      assert.match(documento, rotulo);
+    }
+    assert.doesNotMatch(documento, /NaN|Infinity|undefined/);
+  }
+});
