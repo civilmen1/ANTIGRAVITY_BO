@@ -338,10 +338,10 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert escalas_por_vista[titulo] == "Sin escala", titulo
         if caso == "TomaGaleriaCepis":
             assert len([t for t in textos if t.startswith("H muro =")]) >= 1
-    if caso.startswith("TomaGaleria") or caso == "AlcantarillaVillon":
+    if caso.startswith("TomaGaleria") or caso in {"AlcantarillaVillon", "DesarenadorVillon"}:
         cruces = []
         for titulo, entidades in por_vista.items():
-            segmentos = list(segmentos_dibujo(entidades))
+            segmentos = [] if caso == "DesarenadorVillon" else list(segmentos_dibujo(entidades))
             rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
                        for e in entidades if e.dxftype() == "TEXT"]
             for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
