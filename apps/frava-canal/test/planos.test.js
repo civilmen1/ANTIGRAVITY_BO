@@ -70,6 +70,10 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
 }
 
 function comprobarVentanas(html, dxf) {
+  for (const salida of [html, dxf]) {
+    assert.doesNotMatch(salida, /app 01 de 10/);
+    assert.match(salida, /HOJA 1 DE 1/);
+  }
   assert.equal([...dxf.matchAll(/^  0\nVIEWPORT$/gm)].length,
     [...html.matchAll(/<g aria-label="/g)].length + 1);
   for (const [, escala] of html.matchAll(/(?:Esc\. (?:H )?| · V )1:(\d+)/g)) {
@@ -613,4 +617,24 @@ test('RA-01 muestra seis escalones y marca el final del tramo A–A en planta', 
   assert.match(planta, /stroke-dasharray="5 1.2"/);
   assert.match(planta, />A–A<\/text>/);
   assert.match(html, /El quiebre en planta indica la continuación/);
+});
+
+test('el cajetín HTML muestra la hoja, versión e historial reciente', () => {
+  const revisiones = ['Archivo anterior', 'Primera corrección', 'Ajuste <intermedio>', 'M'.repeat(61)]
+    .map((motivo, rev) => ({ rev, fecha: '04/12/2026', motivo }));
+  const { html } = planos.laminaResaltoHtml(resalto, {
+    revision: 2, hoja: 2, hojas: 3, version: '1.2.3', revisiones,
+  });
+  assert.match(html, /HOJA 2 DE 3/);
+  assert.match(html, /RE-01 · REV\. 2/);
+  assert.match(html, /FRAVA Canal v1\.2\.3/);
+  assert.match(html, /M{60}<\/text>[\s\S]*Ajuste &lt;intermedio&gt;[\s\S]*Primera corrección/);
+  assert.doesNotMatch(html, /Archivo anterior|M{61}/);
+});
+
+test('el cajetín HTML usa los valores por omisión ante metadatos inválidos', () => {
+  const { html } = planos.laminaResaltoHtml(resalto, { hoja: 5, hojas: 3, revision: -1 });
+  assert.match(html, /HOJA 1 DE 1/);
+  assert.match(html, /RE-01 · REV\. 0/);
+  assert.doesNotMatch(html, /NaN|undefined/);
 });

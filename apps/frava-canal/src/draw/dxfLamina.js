@@ -1,4 +1,4 @@
-const { textoEscala, lineasNotas, PASO_NOTAS, ALTURA_NOTAS, alturasFila, ORIGEN_VISTAS } = require('./laminaA3');
+const { textoEscala, lineasNotas, PASO_NOTAS, ALTURA_NOTAS, alturasFila, ORIGEN_VISTAS, cuadroRevisiones } = require('./laminaA3');
 const plantilla = require('./plantillaLamina');
 const limpiar = (valor) => String(valor ?? '').replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').trim();
 const grupos = (...pares) => pares.map((valor, i) =>
@@ -6,7 +6,7 @@ const grupos = (...pares) => pares.map((valor, i) =>
 const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
 const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
 
-function dibujoModelo(emitir, mm) {
+function dibujoDxf(emitir, mm) {
   const polilinea = (capa, puntos, cerrada = false, atributos = [], medida) => emitir('LWPOLYLINE', capa,
     ...atributos, 100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)),
     ...(medida === undefined ? [] : [1001, 'FRAVA', 1000, 'b', 1040, medida]));
@@ -30,12 +30,14 @@ function dxfLamina(r, meta = {}) {
 }
 
 function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grupos: vistas }) {
-  const { vp, hoja, margen, msp, handseed, centinelas } = plantilla.meta;
+  const { vp, hoja, margen, msp, psp, handseed, centinelas } = plantilla.meta;
   const valores = {
     TITULO: titulo, SUBTITULO: subtitulo,
     PROYECTO: (limpiar(cajetin.proyecto) || 'CANAL DE RIEGO').toUpperCase().slice(0, 60),
     CONTENIDO: cajetin.contenido, ELABORADO: limpiar(cajetin.elaborado).slice(0, 34),
     ESCALA: textoEscala(escala), LAMINA: cajetin.lamina,
+    HOJA: `HOJA ${cajetin.hoja} DE ${cajetin.hojas}`,
+    REV: cajetin.revision, VERSION: `FRAVA Canal v${cajetin.version}`,
     FECHA: limpiar(cajetin.fecha) || new Date().toLocaleDateString('es-BO'),
   };
   for (let i = 0; i < 14; i++) {
@@ -50,6 +52,13 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grup
   const [origenX, origenY] = ORIGEN_VISTAS;
   const papelX = (x) => x - margen;
   const papelY = (y) => hoja[1] - margen - y;
+  const puntoPapel = ([x, y]) => [papelX(x), papelY(y)];
+  const emitirPapel = (tipo, capa, ...datos) => registros.push(
+    grupos(0, tipo, 5, hex(handle++), 330, psp, 100, 'AcDbEntity', 67, 1, 8, capa, ...datos));
+  const papel = dibujoDxf(emitirPapel, (mm) => mm);
+  const cuadro = cuadroRevisiones(cajetin.revisiones, hoja[0] - margen - 180, hoja[1] - margen - 34);
+  for (const puntos of cuadro.lineas) papel.polilinea('C-ANNO-TTLB', puntos.map(puntoPapel));
+  for (const { p, valor } of cuadro.textos) papel.texto('C-ANNO-TEXT', puntoPapel(p), limpiar(valor), 2, 0);
   const nuevaVista = /^  0\nVIEWPORT\n[\s\S]*?(?=^  0\n)/gm;
   base = base.replace(nuevaVista, (registro) => {
     if (!registro.includes(centinelas.vh)) return registro;
@@ -60,7 +69,7 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grup
       posicion += anchoModelo * 1.2;
       const emitir = (tipo, capa, ...datos) => registros.push(
         grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', 8, capa, ...datos));
-      const { hatch, polilinea, texto } = dibujoModelo(emitir, (mm) => mm * factor);
+      const { hatch, polilinea, texto } = dibujoDxf(emitir, (mm) => mm * factor);
       for (const { puntos, capa, trazo, relleno, color, contorno, hueco, linetype, medida } of trazos) {
         if (relleno) {
           const material = capa === 'C-CANL-REVS' || capa === 'C-CANL-JNTA';
