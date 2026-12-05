@@ -1,5 +1,6 @@
 /* Vistas esquemáticas en SVG, compartidas por la vista previa y el PDF. */
 const { geometria } = require('./seccion');
+const { perfilCreager } = require('../calc/aforos');
 const { propiedades } = require('../calc/secciones');
 const { esc, num } = require('./controlDocumento');
 
@@ -429,9 +430,13 @@ function perfilLateral({ L, y1, y2 }) {
   return Array.from({ length: 11 }, (_, i) => [L * (i / 10), y1 + (y2 - y1) * (i / 10)]);
 }
 
-function aforoCresta(ancho, estacionesFondo, bloque, lamina, rotulos) {
-  const carasBloque = extruir(bloque, -ancho / 2, ancho / 2, PLACA).map((f) =>
+function extruirTransversal(perfil, y0, y1, material) {
+  return extruir(perfil, y0, y1, material).map((f) =>
     cara(f.puntos3d.map(([y, x, z]) => [x, y, z]), f));
+}
+
+function aforoCresta(ancho, estacionesFondo, bloque, lamina, rotulos) {
+  const carasBloque = extruirTransversal(bloque, -ancho / 2, ancho / 2, PLACA);
   const agua = lamina.map(([x, z]) => espejo(x, ancho, z));
   const [[inicio, nivel]] = lamina;
   const alto = 1.15 * Math.max(...lamina.map(([, z]) => z));
@@ -505,11 +510,287 @@ function vista3dAforo(r, opciones) {
   return escena(caras, { ...opciones, rotulos, agua });
 }
 
+const RAD = Math.PI / 180;
+const grados = (angulo) => `α = ${num(angulo, 2)}°`;
+const TERRENO = { relleno: OBRA, opacidad: 0.55 };
+
+function tomaLateral({ entrada, azud, B, b, barrotes, alfa = 90 }) {
+  const { H, barrote, anchoCanal = B } = entrada;
+  const anchoRio = azud?.L ?? 2 * B;
+  const orilla = anchoRio / 2;
+  const P = azud?.P ?? 0;
+  const nivel = P + (azud?.H0 ?? H);
+  const antepecho = Math.max(0, nivel - H);
+  const corona = nivel + H * 0.35;
+  const inicio = -B - Math.max(B, P);
+  const perfil = azud && perfilCimacio({ entrada: { P }, perfil: perfilCreager(azud.h) });
+  const cresta = perfil?.cresta ?? [];
+  const pie = perfil?.pie ?? [0, 0];
+  const aguasArriba = [espejo(inicio, anchoRio, nivel), espejo(0, anchoRio, nivel)];
+  const lamina = [...aguasArriba, ...cresta.slice(1).map(([x, z]) => espejo(x, anchoRio, z + azud.H0 * 0.12))];
+  if (perfil?.talud) lamina.push(espejo(pie[0], anchoRio, azud.H0 * 0.12));
+  const caras = [
+    ...lecho([[inicio, anchoRio], [-B, anchoRio], [0, anchoRio], [pie[0] + B, anchoRio]], corona, false),
+    ...superficie(lamina),
+    ...barrer([[orilla, 0], [orilla, corona]], inicio, -B, CONCRETO),
+    ...barrer([[orilla, 0], [orilla, antepecho]], -B, 0, CONCRETO),
+    ...barrer([[orilla, nivel], [orilla, corona]], -B, 0, CONCRETO),
+    ...barrer([[orilla, 0], [orilla, corona]], 0, pie[0] + B, CONCRETO),
+  ];
+  if (azud) caras.push(...extruirTransversal([[0, 0], ...cresta, ...(perfil.talud ? [pie] : [])],
+    -orilla, orilla, PLACA));
+
+  const cantidad = Math.min(barrotes, 20);
+  const espesor = barrotes > 20 ? B / 70 : barrote;
+  const paso = barrotes > 20 ? B / (cantidad + 1) : b / (barrotes + 1) + barrote;
+  for (let i = 1; i <= cantidad; i++) {
+    const x = -B + i * paso - (barrotes > 20 ? espesor / 2 : barrote);
+    caras.push(...barrer([[orilla, antepecho], [orilla, nivel]], x, x + espesor, PLACA));
+  }
+
+  const seno = Math.sin(alfa * RAD);
+  const coseno = Math.cos(alfa * RAD);
+  const largo = 1.5 * Math.max(B, anchoCanal);
+  const salida = (lado, z) => [
+    -B / 2 + largo * coseno + lado * anchoCanal / 2 * seno,
+    orilla + largo * seno + anchoCanal / 2 * coseno - lado * anchoCanal / 2 * coseno, z,
+  ];
+  const canal = (z, alto) => [
+    [[-B, orilla, z + alto], [-B, orilla, z], [0, orilla, z], [0, orilla, z + 0.15 * alto]],
+    [salida(-1, z + alto), salida(-1, z), salida(1, z), salida(1, z + 0.15 * alto)],
+  ];
+  caras.push(...laterales(...canal(antepecho, corona - antepecho), CONCRETO),
+    ...superficie([[[-B, orilla, nivel], [0, orilla, nivel]], [salida(-1, nivel), salida(1, nivel)]]));
+  return {
+    caras, agua: aguasArriba,
+    rotulos: [
+      rotulo(cota('Ventana B', B), cota('H', H), grados(alfa)),
+      rotulo(azud ? rotulo(cota('Azud P', P), cota('H₀', azud.H0)) : 'Toma lateral',
+        barrotes > 20 ? `${barrotes} barrotes (esquema)` : `${barrotes} barrotes`),
+    ],
+  };
+}
+
+function tomaTirolesa({ entrada, h, galeria }) {
+  const { b, L, alfa, a, t, Brio, anchoGaleria } = entrada;
+  const largo = L * Math.cos(alfa * RAD);
+  const desnivel = L * Math.sin(alfa * RAD);
+  const ancho = Math.max(b, Brio);
+  const fondo = -desnivel - Math.max(h, 1.4 * galeria.at(-1).d);
+  const inicio = -Math.max(b / 8, 3 * L);
+  const agua = [espejo(inicio, ancho, h), espejo(0, ancho, h)];
+  const estribo = [[inicio, fondo], [inicio, 0], [0, 0], [largo, -desnivel],
+    [largo + L, fondo]];
+  const canalColector = galeria.map(({ x, d }) => [[0, x - b / 2, fondo + d],
+    [anchoGaleria, x - b / 2, fondo + d]]);
+  const salida = ancho / 2 + Math.max(L, b / 3);
+  canalColector.push(canalColector.at(-1).map(([x, , z]) => [x, salida, z]));
+  const caras = [
+    ...(ancho > b ? [
+      ...extruirTransversal(estribo, -ancho / 2, -b / 2, CONCRETO),
+      ...extruirTransversal(estribo, b / 2, ancho / 2, CONCRETO),
+    ] : []),
+    ...extruirTransversal([[inicio, fondo], [inicio, 0], [0, 0], [0, fondo]],
+      -b / 2, b / 2, CONCRETO),
+    ...extruirTransversal([[largo, fondo], [largo, -desnivel], [largo + L, fondo]],
+      -b / 2, b / 2, CONCRETO),
+    ...barrer([[-b / 2, fondo], [salida, fondo]], 0, anchoGaleria, CONCRETO),
+    ...barrer([[-b / 2, fondo], [-b / 2, 0]], 0, anchoGaleria, CONCRETO),
+    cara(plano(anchoGaleria, -b / 2, salida, fondo, fondo + 0.2 * galeria.at(-1).d), CONCRETO),
+    ...superficie(agua), ...superficie(canalColector),
+  ];
+  const cantidad = Math.min(20, Math.max(2, Math.floor(b / (a + t))));
+  const paso = b / cantidad;
+  const espesor = paso * (t / (a + t));
+  for (let i = 0; i < cantidad; i++) {
+    const y = -b / 2 + i * paso;
+    caras.push(cara([[0, y, 0], [largo, y, -desnivel],
+      [largo, y + espesor, -desnivel], [0, y + espesor, 0]], PLACA));
+  }
+  for (let i = 0; i < cantidad; i++) {
+    const y = -b / 2 + i * paso + espesor;
+    const luz = paso - espesor;
+    const x = largo * (0.35 + (i % 3) * 0.2);
+    const z = -desnivel * x / largo;
+    caras.push(cara(plano(x, y + luz * 0.2, y + luz * 0.8, fondo + galeria.at(-1).d, z + h / 2), LAMINA));
+  }
+  return { caras, agua, rotulos: [
+    rotulo(cota('Rejilla L', L), cota('b', b), grados(alfa)),
+    rotulo(cota('h', h), cota('Galería', anchoGaleria)),
+  ] };
+}
+
+function tomaGaleria({ entrada: { H, h, R, Lgaleria } }) {
+  // Se acorta el alcance dibujado del acuífero para mantener visible el dren.
+  const alcance = Math.min(R, 3 * H);
+  const semidren = h / 2;
+  const largo = Math.min(Lgaleria, 5 * H);
+  const techo = 1.15 * h;
+  const caja = [[-semidren, 0], [semidren, 0], [semidren, techo], [-semidren, techo], [-semidren, 0]];
+  const boca = [[-0.8 * semidren, 0.1 * h], [0.8 * semidren, 0.1 * h],
+    [0.8 * semidren, 1.05 * h], [-0.8 * semidren, 1.05 * h], [-0.8 * semidren, 0.1 * h]];
+  const caras = [
+    ...barrer(caja, 0, largo, CONCRETO),
+    ...laterales(seccionEn(0, caja), seccionEn(0, boca), CONCRETO),
+    cara(plano(0, -0.8 * semidren, 0.8 * semidren, 0.1 * h, h), CORTE_AGUA),
+  ];
+  for (const lado of [-1, 1]) {
+    // Para aporte estacionario de Dupuit, el cuadrado de la altura varía linealmente.
+    const freatica = Array.from({ length: 13 }, (_, i) => {
+      const fraccion = i / 12;
+      return [lado * (semidren + fraccion * alcance), Math.hypot(h * Math.sqrt(1 - fraccion), H * Math.sqrt(fraccion))];
+    });
+    const [borde] = freatica.at(-1);
+    const suelo = [[lado * semidren, 1.1 * H], [borde, 1.1 * H]];
+    const base = [[lado * semidren, 0], [borde, 0]];
+    caras.push(cara(seccionEn(0, [...base, ...freatica.slice().reverse()]), CORTE_AGUA),
+      cara(seccionEn(0, [...freatica, ...suelo.slice().reverse()]), TERRENO),
+      ...barrer(freatica, 0, largo, LAMINA),
+      ...barrer([[borde, 0], [borde, H]], 0, largo, TERRENO),
+      ...barrer([[borde, H], [borde, 1.1 * H]], 0, largo, TERRENO),
+      ...barrer(base, 0, largo, TERRENO));
+  }
+  const agua = [espejo(0, 2 * semidren, techo), espejo(largo, 2 * semidren, techo)];
+  return { caras, agua, rotulos: [
+    rotulo(cota('H', H), cota('h', h), cota('R', R)),
+    rotulo('Superficie de Dupuit', cota('L galería', Lgaleria)),
+  ] };
+}
+
+const TOMAS = { lateral: tomaLateral, tirolesa: tomaTirolesa, galeria: tomaGaleria };
+
+function vista3dToma(r, opciones) {
+  const { caras, rotulos, agua } = TOMAS[r.tipo](r);
+  return escena(caras, { ...opciones, rotulos, agua });
+}
+
+// Secciones de un canal rectangular con un corte en la pared cercana.
+function canalInclinado(estaciones, b) {
+  const paredes = estaciones.map(({ x, z, muro }) => seccionEn(x,
+    [[-b / 2, z + muro], [-b / 2, z], [b / 2, z], [b / 2, z + 0.15 * muro]]));
+  return paredes.slice(1).flatMap((fin, i) => laterales(paredes[i], fin, CONCRETO));
+}
+
+function bloquesPoza(bloque, b, x, z, horizontal) {
+  const { ancho, altura, separacion, retiroPared = 0 } = bloque;
+  const cantidad = bloque.cantidad ?? Math.floor((b - 2 * retiroPared + separacion) / (ancho + separacion));
+  if (cantidad <= 0) return [];
+  const paso = ancho + separacion;
+  const borde = -(ancho + (cantidad - 1) * paso) / 2;
+  // En filas muy densas se muestra una muestra repartida por todo el ancho.
+  const visibles = Math.min(cantidad, 80);
+  return Array.from({ length: visibles }, (_, i) => {
+    const y = borde + Math.round(i * (cantidad - 1) / Math.max(1, visibles - 1)) * paso;
+    const perfil = [[y, z], [y + ancho, z], [y + ancho, z + altura], [y, z + altura]];
+    return extruir(perfil, x, x + ancho * horizontal, PLACA);
+  }).flat();
+}
+
+function rapidaLisa({ entrada: { b, longitud, S0 }, caida, perfil, poza, deltaZ, y1, y2 }) {
+  const horizontal = Math.min(1, 4 * Math.max(b, caida, perfil[0].d) / longitud);
+  const estaciones = perfil.map(({ x, d, muro }) => ({ x: x * horizontal, z: -S0 * x, d, muro }));
+  const agua = estaciones.map(({ x, z, d }) => espejo(x, b, z + d));
+  const caras = [
+    ...canalInclinado(estaciones, b), ...superficie(agua),
+    cara(plano(0, -b / 2, b / 2, 0, perfil[0].d), CORTE_AGUA),
+  ];
+  const rotulos = [rotulo(cota('b', b), cota('L', longitud), cota('Caída', caida))];
+  if (poza) {
+    const inicio = longitud * horizontal;
+    const largo = poza.LB * horizontal;
+    const fin = inicio + largo;
+    const z = -caida - (deltaZ ?? 0);
+    const tirante = Math.max(y2, poza.tiranteRequerido);
+    caras.push(...canalInclinado([
+      { x: inicio, z, muro: tirante + (poza.bordo ?? 0) },
+      { x: fin, z, muro: tirante + (poza.bordo ?? 0) },
+    ], b), cara(plano(inicio, -b / 2, b / 2, z, -caida), CONCRETO),
+    ...superficie([agua.at(-1), espejo(inicio + largo / 4, b, z + y1),
+      espejo(inicio + largo * 0.7, b, z + tirante), espejo(fin, b, z + tirante)]));
+    for (const fila of [poza.bloques, poza.dentellones].filter(Boolean)) {
+      caras.push(...bloquesPoza(fila, b, inicio + (fila.posicion ?? 0) * horizontal, z, horizontal));
+    }
+    const umbral = poza.umbral;
+    if (umbral?.ancho) {
+      caras.push(...bloquesPoza(umbral, b, fin - umbral.ancho * horizontal, z, horizontal));
+    } else if (umbral) {
+      caras.push(...extruirTransversal([[fin - umbral.altura * horizontal, z],
+        [fin, z], [fin, z + umbral.altura], [fin - umbral.altura * horizontal, z + umbral.altura]],
+      -b / 2, b / 2, PLACA));
+    }
+    rotulos.push(rotulo(poza.tipo, cota('LB', poza.LB), cota('y₂', y2)));
+  }
+  if (horizontal < 1) rotulos.push(`Esc. V = ${num(1 / horizontal, 2)} × H · Longitud comprimida`);
+  return { caras, agua, rotulos };
+}
+
+function rapidaEscalonada({ entrada: { b, h, l, alturaTotal }, y90 }) {
+  const total = alturaTotal ?? 5 * h;
+  const cantidad = Math.ceil(total / h);
+  const visibles = Math.min(cantidad, 12);
+  const peldaños = [];
+  const agua = [espejo(0, b, total + y90)];
+  for (let i = 0; i < visibles; i++) {
+    const altura = Math.min(h, total - i * h);
+    const x = i * l;
+    const z = total - i * h;
+    const nariz = x + l * altura / h;
+    peldaños.push([x, z], [nariz, z]);
+    agua.push(espejo(nariz, b, z + y90));
+  }
+  const [fin, nivel] = peldaños.at(-1);
+  const piso = Math.max(0, nivel - h);
+  agua.push(espejo(fin + l / 2, b, piso + y90));
+  const caras = [
+    ...extruirTransversal([[0, piso], ...peldaños, [fin, piso]], -b / 2, b / 2, CONCRETO),
+    ...barrer([[-b / 2, piso], [b / 2, piso]], fin, fin + l / 2, CONCRETO),
+    ...superficie(agua),
+  ];
+  return { caras, agua, rotulos: [
+    rotulo(cota('b', b), cota('h', h), cota('l', l), cota('y₉₀', y90)),
+    ...(alturaTotal == null ? ['Tramo esquemático'] : [
+      rotulo(cota('Altura total', alturaTotal), ...(cantidad > visibles ? ['Tramo inicial'] : [])),
+    ]),
+  ] };
+}
+
+function rapidaCaida({ entrada: { b, dz }, yc, y1, y2, Ld, Lj, escalonFinal }) {
+  const inicio = -Math.max(b, yc);
+  const fin = Ld + Lj;
+  const salida = fin + Math.max(b / 2, escalonFinal);
+  const agua = [espejo(inicio, b, dz + yc), espejo(0, b, dz + yc)];
+  const vertiente = Array.from({ length: 9 }, (_, i) => {
+    const t = (i + 1) / 9;
+    return espejo(t * Ld, b, dz + yc + (y1 - dz - yc) * t ** 2);
+  });
+  return {
+    caras: [
+      ...extruirTransversal([[inicio, 0], [inicio, dz], [0, dz], [0, 0]], -b / 2, b / 2, CONCRETO),
+      ...lecho([[0, b], [fin, b], [salida, b]], y2),
+      ...extruirTransversal([[fin, 0], [fin, escalonFinal], [salida, escalonFinal], [salida, 0]],
+        -b / 2, b / 2, PLACA),
+      ...superficie([...agua, ...vertiente, espejo(Ld + Lj / 2, b, y2), espejo(salida, b, y2)]),
+    ],
+    agua, rotulos: [
+      rotulo(cota('b', b), cota('Desnivel', dz), cota('Ld', Ld)),
+      rotulo(cota('Lj', Lj), cota('y₂', y2), cota('Escalón final', escalonFinal)),
+    ],
+  };
+}
+
+const RAPIDAS = { rapida: rapidaLisa, escalonada: rapidaEscalonada, caida: rapidaCaida };
+
+function vista3dRapida(r, opciones) {
+  const { caras, rotulos, agua } = RAPIDAS[r.tipo](r);
+  return escena(caras, { ...opciones, rotulos, agua });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
 module.exports = {
-  isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, figuraIsometrica,
+  isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  vista3dToma, vista3dRapida, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral,
 };

@@ -1,4 +1,5 @@
 /* Memoria A4 de obras de toma (HTML para expo-print). */
+const { vista3dToma, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 const {
   esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
@@ -122,7 +123,8 @@ function contenido(r, estructura) {
     <h2>3. Resultados</h2>${resultados}
     <figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
       role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
-      <figcaption>Esquema sin escala</figcaption></figure>`;
+      <figcaption>Esquema sin escala</figcaption></figure>
+    ${figuraIsometrica(vista3dToma(r))}`;
 }
 
 function memoriaTomaHtml(r, meta = {}) {

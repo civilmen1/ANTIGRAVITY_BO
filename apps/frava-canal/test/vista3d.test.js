@@ -4,12 +4,17 @@ const { calcularCanal } = require('../src/calc/canal');
 const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
 const { calcularAforo } = require('../src/calc/aforos');
+const { calcularToma } = require('../src/calc/tomas');
+const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
 const { memoriaHtml } = require('../src/draw/memoria');
 const { memoriaResaltoHtml } = require('../src/draw/memoriaResalto');
 const { memoriaRemansoHtml } = require('../src/draw/perfilRemanso');
 const { memoriaAforoHtml } = require('../src/draw/memoriaAforo');
+const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
+const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 const {
   isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  vista3dToma, vista3dRapida,
 } = require('../src/draw/vista3d');
 const { todos } = require('./casosDxf');
 
@@ -145,3 +150,50 @@ for (const entrada of [
     comprobarSvg(vista3dAforo(r));
   });
 }
+
+
+const lateral = { tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037, K: 0.85, Vr: 0.218, Vc: 1 };
+const azud = { L: 40, P: 3, Qcrecida: 400, dn: 2.5 };
+const carabuco = { Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164 };
+
+for (const entrada of [
+  { ...lateral, azud },
+  { tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 },
+  { tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 },
+]) {
+  test(`vista y memoria de toma ${entrada.tipo}`, () => {
+    const r = calcularToma(entrada);
+    assert.ok(r.ok, r.errores.join(' '));
+    comprobarSvg(vista3dToma(r));
+    comprobarMemoria(memoriaTomaHtml(r));
+  });
+}
+
+for (const r of [
+  calcularRapida(carabuco),
+  calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 }),
+  calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }),
+]) {
+  test(`vista y memoria de ${r.tipo}`, () => {
+    assert.ok(r.ok, r.errores.join(' '));
+    comprobarSvg(vista3dRapida(r));
+    comprobarMemoria(memoriaRapidaHtml(r));
+  });
+}
+
+test('vista de toma lateral sin azud y con más de 20 barrotes', () => {
+  const r = calcularToma({ ...lateral, separacion: 0.05 });
+  assert.ok(r.ok);
+  const svg = vista3dToma(r);
+  comprobarSvg(svg);
+  assert.match(svg, new RegExp(`${r.barrotes} barrotes \\(esquema\\)`));
+});
+
+test('rápida larga sin poza muestra la escala vertical relativa', () => {
+  const r = calcularRapida({ Q: carabuco.Q, b: carabuco.b, n: carabuco.n, S0: 0.01, longitud: 100 });
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.equal(r.poza, null);
+  const svg = vista3dRapida(r);
+  comprobarSvg(svg);
+  assert.match(svg, /Esc\. V = [\d.,]+ × H/);
+});
