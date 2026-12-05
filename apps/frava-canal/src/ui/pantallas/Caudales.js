@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
 import { laminaAforoHtml, dxfAforo } from '../../draw/planos';
 import { vista3dAforo } from '../../draw/vista3d';
@@ -45,6 +45,57 @@ const ETIQUETAS_LATERAL = {
   L: ['Longitud del vertedero L', 'm'],
   Q: ['Caudal vertido Q', 'm³/s'],
 };
+const ETIQUETAS_DISENO = {
+  ...CAMPOS_CANAL,
+  Q: ['Caudal máximo Q', 'm³/s'],
+  Qmin: ['Caudal mínimo Qmin (opcional)', 'm³/s'],
+  S: ['Pendiente S', 'm/m'],
+  n: ['Rugosidad de Manning n'],
+  H: ['Altura total del canal H', 'm'],
+  St: ['Relación Hb/Ha (opcional)'],
+  E1: ['Cota de fondo E1 (100 m por defecto)', 'm', { teclado: 'numbers-and-punctuation' }],
+};
+
+function TablaDiseno({ columnas, filas }) {
+  return (
+    <ScrollView horizontal>
+      <View>
+        {[columnas, ...filas].map((fila, i) => (
+          <View key={i} style={s.fila}>
+            {fila.map((valor, j) => (
+              <Text key={j} style={[s.celda, columnas[j] === 'Estado' && s.estado, !i && s.encabezado]}>{valor}</Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function DisenoParshall({ r }) {
+  return (
+    <>
+      <Resultados valores={[[ 'Tirante normal yn', formato(r.yn), 'm' ]]} />
+      <Text style={s.etiqueta}>Gargantas candidatas</Text>
+      <TablaDiseno columnas={['W (m)', 'Ha (m)', 'Hb (m)', 'X (m)', 'y_arriba (m)', 'p (m)', 'BL (m)', 'Estado']}
+        filas={r.candidatas.map((c) => [
+          ...[c.W, c.Ha, c.Hb, c.X, c.y_arriba, c.p, c.BL].map((valor) => formato(valor, 4)),
+          c === r.recomendada ? 'Recomendada' : c.motivo ?? 'Admitida',
+        ])} />
+      {r.cotas && <>
+        <Resultados valores={[
+          ['Fondo E1', formato(r.cotas.E1), 'm'],
+          ['Cresta E2', formato(r.cotas.E2), 'm'],
+          ['Nivel de agua aguas arriba', formato(r.cotas.nivelAgua), 'm'],
+        ]} />
+        <Text style={s.etiqueta}>Regla Ha–Q</Text>
+        <TablaDiseno columnas={['Q (m³/s)', 'Ha (m)']}
+          filas={r.regla.map(({ Q, Ha }) => [formato(Q, 5), formato(Ha, 4)])} />
+      </>}
+    </>
+  );
+}
+
 const MODOS_INVERSOS = {
   compuerta: ['inverso', 'Abertura a'],
   parshall: ['inverso', 'Carga Ha'],
@@ -61,15 +112,17 @@ export default function Caudales(props) {
   const { acento, meta } = props;
   const [vista, setVista] = useState('3d');
   const { d, r, set, setD } = useHerramienta(INICIAL_AFORO, calcularAforoUI);
+  const diseno = d.tipo === 'parshall' && d.modo === 'diseno';
   const modoInverso = MODOS_INVERSOS[d.tipo] ?? ['inverso', 'Carga h'];
   const caudal = d.tipo === 'lateral' ? 'Caudal vertido Q' : 'Caudal Q';
-  const etiquetas = d.tipo === 'crestaAncha' ? ETIQUETAS_CRESTA_ANCHA
+  const etiquetas = diseno ? ETIQUETAS_DISENO : d.tipo === 'crestaAncha' ? ETIQUETAS_CRESTA_ANCHA
     : d.tipo === 'lateral' ? ETIQUETAS_LATERAL : ETIQUETAS;
   const cambiarTipo = (tipo) => setD((prev) => {
     if (tipo === prev.tipo) return prev;
     const inicial = INICIAL_POR_TIPO[tipo];
     if (inicial) return inicial;
-    return { ...(INICIAL_POR_TIPO[prev.tipo] ? INICIAL_AFORO : prev), tipo };
+    const datos = INICIAL_POR_TIPO[prev.tipo] ? INICIAL_AFORO : prev;
+    return { ...datos, tipo, modo: datos.modo === 'diseno' ? 'Q' : datos.modo };
   });
   const generar = (datos) => memoriaAforoHtml(r, datos);
   let isometrico;
@@ -89,9 +142,15 @@ export default function Caudales(props) {
     <>
       <Titulo n="01">Datos de aforo</Titulo>
       <Opciones acento={acento} valor={d.tipo} onChange={cambiarTipo} opciones={TIPOS_AFORO} />
-      <Text style={s.etiqueta}>Qué calcular</Text>
-      <Opciones acento={acento} valor={d.modo} onChange={set('modo')}
-        opciones={[['Q', caudal], modoInverso]} />
+      {d.tipo === 'parshall' && (
+        <Opciones acento={acento} valor={diseno ? 'diseno' : 'Q'} onChange={set('modo')}
+          opciones={[[ 'Q', 'Calcular Q o Ha' ], [ 'diseno', 'Diseñar en un canal' ]]} />
+      )}
+      {!diseno && <>
+        <Text style={s.etiqueta}>Qué calcular</Text>
+        <Opciones acento={acento} valor={d.modo} onChange={set('modo')}
+          opciones={[[ 'Q', caudal ], modoInverso]} />
+      </>}
       {camposAforo(d).map((clave) => {
         if (clave === 'forma') return (
           <React.Fragment key={clave}>
@@ -111,6 +170,7 @@ export default function Caudales(props) {
       })}
 
       <Titulo n="02">Resultados</Titulo>
+      {diseno && r.candidatas && <DisenoParshall r={r} />}
       {r.ok ? (
         <>
           <Resultados valores={[
@@ -139,5 +199,9 @@ export default function Caudales(props) {
 
 const s = StyleSheet.create({
   etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 },
+  fila: { flexDirection: 'row' },
+  celda: { width: 78, padding: 6, color: C.tinta, fontFamily: F.texto },
+  estado: { width: 310 },
+  encabezado: { fontFamily: F.textoB },
   coeficiente: { fontFamily: F.texto, color: C.tinta, marginTop: 8 },
 });

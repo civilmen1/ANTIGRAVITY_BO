@@ -1,7 +1,7 @@
 const { pendienteAmm } = require('../calc/canal');
 const { calcularResalto } = require('../calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../calc/remanso');
-const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud } = require('../calc/aforos');
+const { calcularAforo, disenarParshall, resolverCarga, resolverAbertura, resolverLongitud } = require('../calc/aforos');
 const { calcularToma } = require('../calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../calc/rapidas');
 const { camposVisibles } = require('./formulario');
@@ -23,6 +23,7 @@ const INICIAL_AFORO = {
   tipo: 'francis', modo: 'Q', L: '1', N: '0', h: '0.20', Q: '0.16457',
   forma: 'circular', diametro: '0.20', ancho: '0.20', alto: '0.20', Cd: '0.61',
   b: '1', y1: '1', a: '0.20', Cc: '0.61', W: "1'", Ha: '0.20', Hb: '',
+  Qmin: '', z: '1.5', S: '0.0005', n: '0.013', H: '1.20', St: '', E1: '100.00',
   Lc: '1', B: '2', Q1: '2', P: '', Hd: '', h2: '', C: '', Kp: '', Ka: '', Cm: '',
 };
 const INICIAL_POR_TIPO = {
@@ -83,7 +84,7 @@ const CAMPOS_AFORO = {
   crestaAncha: ['b', 'Lc', 'P', 'h2', 'Cd'],
   lateral: ['B', 'P', 'Q1', 'y1', 'Cm'],
 };
-const OPCIONALES_AFORO = ['Hb', 'P', 'Hd', 'h2', 'Cd', 'Cm', 'C', 'Kp', 'Ka'];
+const OPCIONALES_AFORO = ['Qmin', 'St', 'E1', 'Hb', 'P', 'Hd', 'h2', 'Cd', 'Cm', 'C', 'Kp', 'Ka'];
 const VARIABLES_AFORO = { compuerta: 'a', parshall: 'Ha', lateral: 'L' };
 const num = (texto) => String(texto ?? '').trim() === '' ? NaN : Number(String(texto).replace(',', '.'));
 const numeros = (datos, claves) => Object.fromEntries(claves.map((clave) => [clave, num(datos[clave])]));
@@ -99,6 +100,7 @@ function camposRemanso(d) {
 }
 
 function camposAforo(d) {
+  if (d.tipo === 'parshall' && d.modo === 'diseno') return ['Q', 'Qmin', 'b', 'z', 'S', 'n', 'H', 'St', 'E1'];
   if (!Object.hasOwn(CAMPOS_AFORO, d.tipo)) return [];
   const forma = d.tipo === 'orificio'
     ? ['forma', ...(d.forma === 'circular' ? ['diametro'] : ['ancho', 'alto'])]
@@ -159,6 +161,7 @@ function calcularRemansoUI(d) {
 
 function calcularAforoUI(d) {
   const entrada = entradaAforo(d);
+  if (d.tipo === 'parshall' && d.modo === 'diseno') return disenarParshall(entrada);
   if (d.modo === 'Q') return calcularAforo(entrada);
   if (d.tipo === 'lateral' && d.modo === 'L') return resolverLongitud(entrada);
   if (d.tipo === 'compuerta') return resolverAbertura(entrada);

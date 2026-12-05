@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { metodoDirecto } = require('../src/calc/remanso');
-const { calcularAforo, resolverAbertura } = require('../src/calc/aforos');
+const { calcularAforo, disenarParshall, resolverAbertura } = require('../src/calc/aforos');
 const {
   HERRAMIENTAS, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI, TIPOS_POZA, CRITERIOS_BL_POZA,
@@ -252,4 +252,15 @@ test('la rápida admite USBR III y el criterio de bordo de presas', () => {
   assert.match(html, /alternativa conservadora/);
   assert.match(html, /Amortiguadores · Corona/);
   assert.match(html, /leído de figura, verificar/);
+});
+
+test('El formulario Parshall envía los datos SI del modo diseño al motor', () => {
+  const d = { ...INICIAL_AFORO, tipo: 'parshall', modo: 'diseno', Q: '0,7892874328707523',
+    b: '0,92', Qmin: '', St: '0,66', E1: '' };
+  const entrada = { tipo: 'parshall', Q: 0.7892874328707523, b: 0.92, z: 1.5,
+    S: 0.0005, n: 0.013, H: 1.20, St: 0.66 };
+  assert.deepEqual(camposAforo(d), ['Q', 'Qmin', 'b', 'z', 'S', 'n', 'H', 'St', 'E1']);
+  assert.deepEqual(entradaAforo(d), entrada);
+  assert.deepEqual(calcularAforoUI(d), disenarParshall(entrada));
+  assert.equal(calcularAforoUI(d).recomendada.W, 0.6096);
 });

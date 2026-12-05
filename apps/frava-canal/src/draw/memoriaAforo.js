@@ -1,6 +1,6 @@
 /* Memoria de aforo A4 (HTML para expo-print). */
 const { vista3dAforo, figuraIsometrica } = require('./vista3d');
-const { G } = require('../calc/canal');
+const { G, DATOS_MURO_USBR } = require('../calc/canal');
 
 const {
   esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
@@ -79,9 +79,48 @@ function esquema(r, estructura) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 130" role="img" aria-label="${esc(estructura.nombre)}"><title>${esc(estructura.nombre)}</title>${dibujo}</svg>`;
 }
 
+function memoriaDisenoParshall(r) {
+  const valor = (n) => Number.isFinite(n) ? num(n, 'significativos') : '—';
+  const datos = [
+    ['Q', 'Caudal máximo Q', 'm³/s'], ['Qmin', 'Caudal mínimo Qmin', 'm³/s'],
+    ['b', 'Ancho de fondo b', 'm'], ['z', 'Talud z'], ['S', 'Pendiente S', 'm/m'],
+    ['n', 'Rugosidad de Manning n'], ['H', 'Altura del canal H', 'm'],
+  ].filter(([clave]) => r.canal[clave] !== undefined)
+    .map(([clave, nombre, unidad]) => fila(nombre, valor(r.canal[clave]), unidad)).join('');
+  const encabezado = (columnas) => `<thead><tr>${columnas.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>`;
+  return {
+    datos: datos + fila('Relación de diseño St', valor(r.recomendada.St)),
+    metodo: `<ol>
+      <li>Calcular yn con Manning para el canal trapezoidal (motor de canales).</li>
+      <li>Filtrar las gargantas por caudal libre y revisar la altura útil de muro E − K (USBR, Fig. 8-9).</li>
+      <li>Advertir si W queda fuera de b/3 a 2b/3 (manual Apolinario, MINAG Perú, criterio sin verificar).</li>
+      <li>Obtener Ha con la ecuación de caudal libre y Hb = St · Ha. Usar St de entrada o el límite de sumergencia USBR (Water Measurement Manual, cap. 8).</li>
+      <li>Calcular X = máx(0, yn − Hb) y las cotas E2 = E1 + X y nivel de agua = E2 + Ha (procedimiento de la planilla de Ica, manual sin verificar).</li>
+      <li>Estimar y_arriba = X + Ha, p = y_arriba − yn y BL = H − y_arriba por diferencia de niveles, despreciando la carga de velocidad. Comparar BL con el criterio del canal (${esc(DATOS_MURO_USBR.fuente)}).</li>
+      <li>Elegir la garganta admisible más pequeña y tabular Ha = (Q/K)<sup>1/m</sup> en diez intervalos iguales de caudal (ecuación de flujo libre del aforador).</li>
+    </ol>`,
+    resultados: `<table><caption>Cotas y tirante normal</caption>
+      ${fila('Tirante normal yn', valor(r.yn), 'm')}
+      ${fila('Bordo libre de referencia USBR', valor(r.BLcriterio), 'm')}
+      ${fila('Fondo E1', valor(r.cotas.E1), 'm')}
+      ${fila('Cresta E2', valor(r.cotas.E2), 'm')}
+      ${fila('Nivel de agua aguas arriba', valor(r.cotas.nivelAgua), 'm')}
+    </table>
+    <table><caption>Gargantas candidatas</caption>
+    ${encabezado(['W (m)', 'Ha (m)', 'Hb (m)', 'X (m)', 'y_arriba (m)', 'p (m)', 'BL (m)', 'Estado'])}
+    <tbody>${r.candidatas.map((c) => `<tr>${[c.W, c.Ha, c.Hb, c.X, c.y_arriba, c.p, c.BL]
+      .map((n) => `<td>${valor(n)}</td>`).join('')}
+      <td>${esc(c === r.recomendada ? 'Recomendada' : c.motivo ?? 'Admitida')}</td></tr>`).join('')}</tbody></table>
+    <table><caption>Regla Ha–Q</caption>
+    ${encabezado(['Q (m³/s)', 'Ha (m)'])}
+    <tbody>${r.regla.map(({ Q, Ha }) => `<tr><td>${valor(Q)}</td><td>${valor(Ha)}</td></tr>`).join('')}</tbody></table>`,
+  };
+}
+
 function memoriaAforoHtml(r, meta = {}) {
+  const diseno = r.ok && r.recomendada ? memoriaDisenoParshall(r) : null;
   const codigo = meta.codigo || codigoDocumento('AFO', {
-    tipo: r.tipo, ...r.entrada, variableResuelta: r.variableResuelta, Qobjetivo: r.Qobjetivo,
+    tipo: r.tipo, ...r.entrada, ...r.canal, variableResuelta: r.variableResuelta, Qobjetivo: r.Qobjetivo,
   });
   const estructura = r.ok && ESTRUCTURAS[r.tipo];
   const dimension = estructura ? estructura.datos.find(([clave]) => clave === r.variableResuelta) : undefined;
@@ -109,12 +148,14 @@ function memoriaAforoHtml(r, meta = {}) {
         valor == null ? '' : 'mm')).join('')}</table>
     <p>${esc(r.muros[0].fuente)} · ${esc(r.muros[0].estado)}</p>` : '';
   const contenido = estructura ? `
-    <h2>1. Datos</h2><table>${datos}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
+    <h2>1. Datos</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
     <h2>2. Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
+    ${diseno?.metodo ?? ''}
     ${dimension ? '<p>La dimensión se obtiene por bisección.</p>' : ''}
     ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
     <h2>3. Resultados</h2>
     <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila('Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
+    ${diseno?.resultados ?? ''}
     ${perfil}
     ${dimensiones}
     <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>

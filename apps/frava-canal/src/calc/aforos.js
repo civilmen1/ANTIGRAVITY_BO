@@ -1,5 +1,5 @@
 // Aforos en SI: m, s y m³/s.
-const { G, alturaMuro, DATOS_MURO_USBR } = require('./canal');
+const { G, tiranteNormal, bordoLibreUSBR, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 
 const PIE = 0.3048;
 const PIE_CUBICO = 0.0283168;
@@ -11,6 +11,14 @@ const PARSHALL_PULGADAS = {
   0.5: { C: 2.06, m: 1.58, limiteSumergencia: 0.6 },
   0.75: { C: 3.07, m: 1.53, limiteSumergencia: 0.6 },
 };
+// Caudales de flujo libre de la Fig. 8-9, en ft³/s, por garganta en pies.
+const RANGOS_PARSHALL = {
+  0.25: [0.03, 1.13], 0.5: [0.05, 3.9], 0.75: [0.09, 8.9],
+  1: [0.11, 16.1], 1.5: [0.15, 24.6], 2: [0.42, 33.1],
+  3: [0.61, 50.4], 4: [1.3, 67.9], 5: [1.6, 85.6],
+  6: [2.6, 103.5], 7: [3.0, 121.4], 8: [3.5, 139.5],
+};
+const AVISO_MURO_PARSHALL = 'La carga Ha supera la altura útil de pared: elegir una garganta mayor';
 const FUENTE_PARSHALL = 'USBR, Water Measurement Manual, Fig. 8-9 (fracciones leídas de figura; verificar)';
 const LETRAS_PARSHALL = ['A', 'dosTerciosA', 'B', 'C', 'D', 'E', 'T', 'G', 'K', 'M', 'N', 'P', 'R', 'X', 'Y'];
 // Dimensiones de la Fig. 8-9 en pulgadas, indexadas por W en pies.
@@ -148,6 +156,7 @@ function parshall(e) {
     : USBR + ' (referencia); ecuación especificada en la tarea, convertida a SI';
   const estado = coincideTabla ? 'VERIFICADO' : 'SELECCIONADO';
   return {
+    cargaParaCaudal: (Q) => (Q / K) ** (1 / m),
     evaluar(Ha) {
       const resultado = {
         Q: K * Ha ** m, h: Ha, Ha, K, m, limiteSumergencia,
@@ -158,7 +167,7 @@ function parshall(e) {
       };
       if (pies === 0.25) resultado.avisos.push('E = 12 a 18 pulg. según USBR; se adopta 18');
       if (Ha >= E - desnivelSalida) {
-        resultado.avisos.push('La carga Ha supera la altura útil de pared: elegir una garganta mayor');
+        resultado.avisos.push(AVISO_MURO_PARSHALL);
       }
       if (Hb !== undefined) {
         resultado.entrada.Hb = Hb;
@@ -460,4 +469,74 @@ function resolverLongitud(entrada = {}) {
   return resultado.ok ? { ...resultado, variableResuelta: 'L', Qobjetivo: Q } : resultado;
 }
 
-module.exports = { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud, perfilCreager };
+function disenarParshall(entrada = {}) {
+  const tipo = 'parshall';
+  const { Q, b, z, S, n, H } = Object.fromEntries(
+    ['Q', 'b', 'z', 'S', 'n', 'H'].map((clave) => [clave, opcional(entrada[clave])]),
+  );
+  const Qmin = opcional(entrada.Qmin);
+  const StUsuario = opcional(entrada.St);
+  const E1 = opcional(entrada.E1) ?? 100;
+  if (![Q, S, n, H].every(positivo) || !noNegativo(b) || !noNegativo(z) || !(b > 0 || z > 0)) {
+    return error(tipo, 'Ingresa Q, S, n y H positivos y una sección trapezoidal válida.');
+  }
+  if (Qmin !== undefined && (!positivo(Qmin) || Qmin > Q)) {
+    return error(tipo, 'Qmin debe ser positivo y menor o igual a Q.');
+  }
+  if ((StUsuario !== undefined && !noNegativo(StUsuario)) || !Number.isFinite(E1)) {
+    return error(tipo, 'St debe ser finito y no negativo, y E1 debe ser finita.');
+  }
+
+  const canal = { Q, b, z, S, n, H, Qmin, St: StUsuario, E1 };
+  const yn = tiranteNormal(canal);
+  if (!positivo(yn)) return error(tipo, 'No se pudo calcular el tirante normal del canal.');
+  const BLcriterio = bordoLibreUSBR(Q, yn).BL;
+  const candidatas = GARGANTAS_PIES.map((pies) => {
+    const W = pies * PIE;
+    const [minimo, maximo] = RANGOS_PARSHALL[pies].map((q) => q * PIE_CUBICO);
+    if ((Qmin ?? Q) < minimo || Q > maximo) {
+      return { W, motivo: 'Q fuera del rango de la garganta (USBR Fig. 8-9)', descartada: true, avisos: [] };
+    }
+
+    const modelo = parshall({ W });
+    const Ha = modelo.cargaParaCaudal(Q);
+    const { limiteSumergencia, avisos } = modelo.evaluar(Ha);
+    const St = StUsuario ?? limiteSumergencia;
+    const Hb = St * Ha;
+    const X = Math.max(0, yn - Hb);
+    const y_arriba = X + Ha;
+    const p = y_arriba - yn;
+    const BL = H - y_arriba;
+    const motivo = BL <= 0 ? 'El remanso alcanza o supera la altura del canal'
+      : avisos.find((aviso) => aviso === AVISO_MURO_PARSHALL);
+    if (W < b / 3 || W > 2 * b / 3) {
+      avisos.push('W fuera de b/3 a 2b/3 (criterio del manual Apolinario, MINAG Perú; no verificado)');
+    }
+    if (St > limiteSumergencia) avisos.push('St mayor que el límite USBR: el aforador trabajaría sumergido');
+    if (yn < Hb) avisos.push('La cresta puede ir a nivel del fondo');
+    avisos.push('Aproximado: desprecia la carga de velocidad en la regla Ha');
+    if (BL < BLcriterio) avisos.push('El remanso del aforador reduce el bordo libre del canal por debajo del criterio USBR');
+    return { W, QminGarganta: minimo, Ha, Hb, St, X, y_arriba, p, BL, motivo, descartada: Boolean(motivo), avisos };
+  });
+
+  const recomendada = candidatas.find((candidata) => !candidata.descartada);
+  const diseno = { canal, candidatas, recomendada, yn, BLcriterio };
+  if (!recomendada) {
+    return { ...error(tipo, 'Ninguna garganta cumple las verificaciones de diseño.'), ...diseno, cotas: null, regla: [] };
+  }
+
+  const { W, Ha, Hb, X } = recomendada;
+  const E2 = E1 + X;
+  const cotas = { E1, E2, nivelAgua: E2 + Ha };
+  const calcularHa = parshall({ W }).cargaParaCaudal;
+  const inicio = Qmin ?? recomendada.QminGarganta;
+  const regla = Array.from({ length: 11 }, (_, i) => {
+    const caudal = i === 10 ? Q : inicio + (Q - inicio) * i / 10;
+    return { Q: caudal, Ha: calcularHa(caudal) };
+  });
+  return {
+    ...calcularAforo({ tipo, W, Ha, Hb }), Q, ...diseno, cotas, regla, avisos: recomendada.avisos,
+  };
+}
+
+module.exports = { calcularAforo, disenarParshall, resolverCarga, resolverAbertura, resolverLongitud, perfilCreager };

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
-const { calcularAforo, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
+const { calcularAforo, disenarParshall, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
 const planos = require('../src/draw/planos');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
@@ -663,4 +663,14 @@ test('RA-01 de USBR III muestra las cotas de longitud, posición y alturas', () 
     assert.doesNotMatch(dibujo, /NaN|undefined/);
     for (const cota of ['L_III =', '0.8·y₂ =', 'h3 =', 'h4 =']) assert.ok(dibujo.includes(cota), cota);
   }
+});
+
+test('La lámina Parshall de diseño dibuja las cotas del canal y la garganta recomendada', () => {
+  const r = disenarParshall({ Q: 0.7892874328707523, b: 0.92, z: 1.5, S: 0.0005, n: 0.013, H: 1.20 });
+  const { html } = planos.laminaAforoHtml(r);
+  for (const rotulo of ['X cresta = 0.073 m', 'Fondo E1 = 100.000 m', 'Cresta E2 = 100.073 m',
+    'y_arriba = 0.755 m', 'H canal = 1.200 m', 'BL = 0.445 m', 'W = 0.610 m']) {
+    assert.ok(html.includes(rotulo), rotulo);
+  }
+  assert.doesNotMatch(html, /NaN|undefined/);
 });
