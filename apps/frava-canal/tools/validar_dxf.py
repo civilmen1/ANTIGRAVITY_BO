@@ -19,7 +19,7 @@ CAPAS_OBRA = {"C-CANL-REVS", "C-CANL-SECT", "C-TOPO-EXST", "C-CANL-AGUA"}
 APP = Path(__file__).resolve().parents[1]
 SALIDA = APP / "tools" / "salida"
 GENERAR = """
-const { calcularCanal } = require('./src/calc/canal');
+const { calcularCanal, tiranteNormal } = require('./src/calc/canal');
 const { dxfLamina } = require('./src/draw/dxfLamina');
 const { todos: casos } = require('./test/casosDxf');
 const { calcularResalto } = require('./src/calc/resalto');
@@ -38,6 +38,8 @@ const { ESCALAS } = require('./src/draw/laminaA3');
 const { laminaHtml } = require('./src/draw/seccion');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), html: laminaHtml(calcularCanal(entrada)).html, lamina: 'CR-01' }]));
+const canalSupercritico = { b: 2, z: 0, n: 0.014, S: 0.02, Q: 3 };
+const crestaSupercritica = 0.6 * tiranteNormal(canalSupercritico);
 const caidaVillon = { Q: 0.5, dz: 0.80, b: 0.5798, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 } };
 const notaCanal = 'Canal del ejemplo p. 74, supuesto de Claude: b = 0.5 m, z = 1, n = 0.025, S = 0.001.';
 for (const [caso, modulo, resultado, lamina, meta] of [
@@ -59,6 +61,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
   ['LateralVillon', 'Aforo', calcularAforo({ tipo: 'lateralVillon', b: 2, z: 1,
     n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05 }), 'AF-01'],
+  ['LateralVillonSupercritico', 'Aforo', calcularAforo({ tipo: 'lateralVillon', regimen: 'supercritico',
+    ...canalSupercritico, Q0: canalSupercritico.Q, a: crestaSupercritica, L: 6 }), 'AF-01'],
   ['TomaLateral', 'Toma', calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037,
     K: 0.85, Vr: 0.218, Vc: 1, anchoCanal: 1.30, azud: { L: 40, P: 3, Qcrecida: 400, dn: 2.5 } }), 'TO-01'],
   ['TomaTirolesa', 'Toma', calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,

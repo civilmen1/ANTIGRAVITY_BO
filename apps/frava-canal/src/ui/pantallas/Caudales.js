@@ -52,6 +52,8 @@ const ETIQUETAS_LATERAL_VILLON = {
   S: ['Pendiente S', 'm/m'],
   a: ['Altura de cresta a (opcional)', 'm'],
   Qv: ['Caudal vertido Qv', 'm³/s'],
+  Q0: ['Caudal aguas arriba Q0', 'm³/s'],
+  y0: ['Tirante aguas arriba y0 (opcional)', 'm'],
   y1: ['Tirante aguas abajo y1 (opcional)', 'm'],
   Q1: ['Caudal aguas abajo Q1 (opcional)', 'm³/s'],
   mUsuario: ['Coeficiente m del usuario'],
@@ -174,6 +176,13 @@ export default function Caudales(props) {
             <Text style={s.etiqueta}>Forma del orificio</Text>
             <Opciones acento={acento} valor={d.forma} onChange={set('forma')}
               opciones={[['circular', 'Circular'], ['rectangular', 'Rectangular']]} />
+          </React.Fragment>
+        );
+        if (clave === 'regimen') return (
+          <React.Fragment key={clave}>
+            <Text style={s.etiqueta}>Régimen</Text>
+            <Opciones acento={acento} valor={d.regimen ?? 'subcritico'} onChange={set('regimen')}
+              opciones={[[ 'subcritico', 'Subcrítico' ], [ 'supercritico', 'Supercrítico' ]]} />
           </React.Fragment>
         );
         if (clave === 'coeficienteM') return (

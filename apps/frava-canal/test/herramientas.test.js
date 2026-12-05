@@ -291,7 +291,7 @@ test('Villón convierte entradas, omite opcionales en blanco y resuelve ambos mo
   assert.ok(directo.ok);
   assert.ok(Math.abs(directo.Qv - 0.7554) <= 1e-4, directo.Qv);
   assert.deepEqual(entradaAforo({ ...d, Q1: ' ', taludCresta: '  ' }), {
-    tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, y1: 1.05,
+    tipo: 'lateralVillon', regimen: 'subcritico', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, y1: 1.05,
     coeficienteM: 'teorica', L: 6,
   });
   const usuario = { ...d, coeficienteM: 'usuario', mUsuario: '0,44' };
@@ -302,6 +302,26 @@ test('Villón convierte entradas, omite opcionales en blanco y resuelve ambos mo
   const inverso = calcularAforoUI({ ...d, modo: 'L' });
   assert.equal(inverso.ok, true);
   assert.equal(inverso.L, 6);
+});
+
+test('Villón supercrítico lee Q0 y y0 desde el formulario', () => {
+  const d = {
+    ...INICIAL_POR_TIPO.lateralVillon, regimen: 'supercritico', z: '0', n: '0,014',
+    S: '0,02', Q0: '3', y0: ' ', a: '0,216075', Qv: '0,435164',
+  };
+  const campos = camposAforo(d);
+  for (const campo of ['regimen', 'Q0', 'y0']) assert.ok(campos.includes(campo));
+  for (const campo of ['Q1', 'y1']) assert.ok(!campos.includes(campo));
+  assert.deepEqual(entradaAforo({ ...d, Q1: '10' }), {
+    tipo: 'lateralVillon', regimen: 'supercritico', b: 2, z: 0, n: 0.014, S: 0.02,
+    Q0: 3, a: 0.216075, coeficienteM: 'teorica', L: 6,
+  });
+  assert.equal(entradaAforo({ ...d, y0: '0,36' }).y0, 0.36);
+  assert.equal(calcularAforoUI({ ...d, Q0: '' }).ok, false);
+  assert.equal(calcularAforoUI(d).ok, true);
+  const inverso = calcularAforoUI({ ...d, modo: 'L' });
+  assert.equal(inverso.ok, true);
+  assert.ok(Math.abs(inverso.L - 6) < 6e-4);
 });
 
 test('Caída vertical: datos opcionales del canal, obstáculos y memoria', () => {
