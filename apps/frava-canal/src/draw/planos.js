@@ -1,6 +1,6 @@
 const { perfilCreager } = require('../calc/aforos');
 const { perfilCimacio, perfilCrestaAncha, perfilLateral } = require('./vista3d');
-const { esc, num } = require('./controlDocumento');
+const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida } = require('./vista3d');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
@@ -178,7 +178,7 @@ function datosLamina({ titulo, lamina, vistas, filas, notas, cajetin, conJunta, 
     notas: ['Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm)',
       ...exageradas.map(({ exageracion }) => `Ordenadas exageradas ×${Number(exageracion.toFixed(3))} en el modelo`), ...notas],
     cajetin: { proyecto: meta.proyecto || 'OBRA HIDRÁULICA', contenido: titulo,
-      elaborado: meta.usuario, lamina, fecha: meta.fecha, ...cajetin },
+      elaborado: meta.usuario, lamina, fecha: meta.fecha, ...cajetin, ...datosRevision(meta) },
     figura: (P) => grupos.map((grupo) =>
       `<g aria-label="${esc(grupo.titulo)}">${figuraSvg(grupo, P)}</g>`).join(''),
   };
@@ -1706,11 +1706,10 @@ const RAPIDAS = { rapida: rapidaLisa, escalonada: rapidaEscalonada, caida: rapid
 function datosObra(r, meta, modelos, lamina) {
   if (!r?.ok || !Object.hasOwn(modelos, r.tipo)) throw new RangeError('Se requiere una obra calculada.');
   const obra = modelos[r.tipo](r);
-  // Desde la tercera línea, las notas comparten ancho con el cajetín.
   const notas = [...obra.notas];
   for (const aviso of r.avisos) {
     const anterior = notas.at(-1);
-    const ancho = notas.length <= 2 ? 210 : 125;
+    const ancho = 125;
     if (notas.length > obra.notas.length && anterior.length + aviso.length + 3 <= ancho) {
       notas[notas.length - 1] = `${anterior} · ${aviso}`;
     } else {

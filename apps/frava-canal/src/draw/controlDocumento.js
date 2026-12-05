@@ -69,8 +69,25 @@ function codigoDocumento(tipo, entrada) {
   return `FC-${tipo}-${hex}`;
 }
 
-const revision = (meta) => `Rev. ${esc(meta.revision ?? 0)}`;
-const version = (meta) => `FRAVA Canal v${esc(meta.version ?? 's/v')}`;
+function datosRevision(meta = {}) {
+  const entero = (valor, minimo) => Number.isInteger(valor) && valor >= minimo ? valor : minimo;
+  const revision = entero(meta.revision, 0);
+  const hojas = entero(meta.hojas, 1);
+  const hoja = entero(meta.hoja, 1);
+  const numeracion = hoja > hojas ? { hoja: 1, hojas: 1 } : { hoja, hojas };
+  const revisiones = Array.isArray(meta.revisiones) ? meta.revisiones.filter((entrada) => entrada && typeof entrada === 'object')
+    .map(({ rev, fecha, motivo }) => ({
+      rev: entero(rev, 0), fecha, motivo: typeof motivo === 'string' ? motivo : '',
+    })) : [];
+  return {
+    ...numeracion, revision,
+    version: typeof meta.version === 'string' && meta.version.trim() ? meta.version.trim() : 's/v',
+    revisiones: revisiones.length ? revisiones : [{ rev: revision, fecha: meta.fecha, motivo: 'Emisión inicial' }],
+  };
+}
+
+const revision = (meta) => `Rev. ${datosRevision(meta).revision}`;
+const version = (meta) => `FRAVA Canal v${esc(datosRevision(meta).version)}`;
 
 function cabecera({ titulo, subtitulo, codigo, meta }) {
   return `<header><div><h1>${esc(titulo)}</h1><div>${esc(subtitulo)}</div></div><div class="marca">FRAVA</div></header>
@@ -104,6 +121,8 @@ function seccionValidacion(tipo) {
 }
 
 function cuadroFirmas(meta) {
+  const historial = datosRevision(meta).revisiones.map(({ rev, fecha, motivo }) =>
+    `<tr><td>${rev}</td><td>${esc(fecha || '—')}</td><td>${esc(motivo)}</td></tr>`).join('');
   return `<h2>8. Control del documento</h2>
   <table class="firmas">
     <thead><tr><td></td><th scope="col">Elaboró</th><th scope="col">Revisó</th><th scope="col">Aprobó</th></tr></thead>
@@ -113,7 +132,10 @@ function cuadroFirmas(meta) {
       <tr><th scope="row">Firma</th><td></td><td></td><td></td></tr>
       <tr><th scope="row">Fecha</th><td></td><td></td><td></td></tr>
     </tbody>
-  </table>`;
+  </table>
+  <h3>Historial de revisiones</h3>
+  <table><thead><tr><th>Rev.</th><th>Fecha</th><th>Descripción</th></tr></thead>
+  <tbody>${historial}</tbody></table>`;
 }
 
 function pie(codigo, meta) {
@@ -122,5 +144,5 @@ function pie(codigo, meta) {
 }
 
 module.exports = {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, fila, datosRevision, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
 };

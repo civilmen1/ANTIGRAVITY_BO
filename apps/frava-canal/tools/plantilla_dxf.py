@@ -78,15 +78,21 @@ def construir():
     blk.add_line((140, 0), (140, 17), dxfattribs=cap)
     h = blk.add_hatch(color=250, dxfattribs=cap)
     h.paths.add_polyline_path([(0, 0), (38, 0), (38, 34), (0, 34)], is_closed=True)
-    for s, x, y, hh in [("FRAVA", 19, 15, 6.5), ("app 01 de 10", 19, 8, 2.2)]:
-        blk.add_text(s, height=hh, dxfattribs={**cap, "style": "FRAVA", "color": 255}).set_placement(
-            (x, y), align=TextEntityAlignment.CENTER)
+    marca = {"layer": "C-ANNO-TEXT", "style": "FRAVA", "color": 255}
+    blk.add_text("FRAVA", height=6.5, dxfattribs=marca).set_placement((19, 18), align=TextEntityAlignment.CENTER)
+    txt(blk, "· REV.", 156, 7.5, 2.5)
     for s, x, y in [("PROYECTO", 41, 29), ("ELABORADO", 41, 13), ("ESCALA", 103, 13), ("LÁMINA · FECHA", 143, 13)]:
         blk.add_text(s, height=2.0, dxfattribs={**cap, "style": "FRAVA"}).set_placement((x, y))
     atributos = [("PROYECTO", 41, 23.5, 3.2), ("CONTENIDO", 41, 19.2, 2.3), ("ELABORADO", 41, 5.5, 2.6),
-                 ("ESCALA", 103, 5, 4.0), ("LAMINA", 143, 8.5, 3.4), ("FECHA", 143, 3.5, 2.3)]
+                 ("ESCALA", 103, 5, 4.0), ("LAMINA", 143, 7.5, 2.8), ("FECHA", 143, 3.5, 2.3)]
     for tag, x, y, hh in atributos:
         blk.add_attdef(tag, (x, y), height=hh, dxfattribs={**cap, "style": "FRAVA"})
+
+    atributos_marca = [("HOJA", 11, 2.3), ("VERSION", 4, 2.0)]
+    for tag, y, alto in atributos_marca:
+        blk.add_attdef(tag, (19, y), height=alto, dxfattribs=marca).set_placement(
+            (19, y), align=TextEntityAlignment.CENTER)
+    blk.add_attdef("REV", (167, 7.5), height=2.5, dxfattribs={"layer": "C-ANNO-TEXT", "style": "FRAVA"})
 
     psp = doc.layouts.new("__LAMINA__")
     psp.page_setup(size=HOJA, margins=(MARGEN,) * 4, units="mm")
@@ -119,7 +125,7 @@ def construir():
 
     ins = psp.add_blockref("CAJETIN_FRAVA", (X(HOJA[0] - MARGEN - 180), Y(HOJA[1] - MARGEN)),
                            dxfattribs={"layer": "C-ANNO-TTLB"})
-    ins.add_auto_attribs({t: f"__{t}__" for t, *_ in atributos})
+    ins.add_auto_attribs({a.dxf.tag: f"__{a.dxf.tag}__" for a in blk.attdefs()})
 
     ins.get_attrib("ESCALA").dxf.height = ALTURA_ESCALA_CENTINELA
 
@@ -140,7 +146,7 @@ def main():
     seed = doc.header["$HANDSEED"]
     salida = Path(__file__).resolve().parents[1] / "src" / "draw" / "plantillaLamina.js"
     meta = {
-        "vp": VP, "hoja": HOJA, "margen": MARGEN, "msp": msp_handle, "handseed": seed,
+        "vp": VP, "hoja": HOJA, "margen": MARGEN, "msp": msp_handle, "psp": doc.active_layout().block_record_handle, "handseed": seed,
         "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA), "alturaEscala": repr(ALTURA_ESCALA_CENTINELA)},
     }
     salida.write_text(

@@ -81,3 +81,16 @@ test('las memorias comparten la única implementación de escape', () => {
     assert.doesNotMatch(fuente, /\b(?:const|function)\s+esc\b/, archivo);
   }
 });
+
+test('la memoria conserva el historial completo en orden cronológico', () => {
+  const revisiones = ['Primera emisión', 'Ajuste <intermedio>', 'M'.repeat(61)]
+    .map((motivo, rev) => ({ rev, fecha: `0${rev + 1}/12/2026`, motivo }));
+  const html = memoriaHtml(calcularCanal(A), { revision: 2, revisiones });
+  assert.match(html, /class="firmas"[\s\S]*Historial de revisiones/);
+  assert.match(html, /Historial de revisiones[\s\S]*0<\/td><td>01\/12\/2026<\/td><td>Primera emisión[\s\S]*Ajuste &lt;intermedio&gt;[\s\S]*M{61}/);
+  assert.equal([...html.matchAll(/Rev\. 2/g)].length, 2);
+
+  const inicial = memoriaHtml(calcularCanal(A), { revision: -1, fecha: '04/12/2026' });
+  assert.equal([...inicial.matchAll(/Rev\. 0/g)].length, 2);
+  assert.match(inicial, /<td>0<\/td><td>04\/12\/2026<\/td><td>Emisión inicial/);
+});

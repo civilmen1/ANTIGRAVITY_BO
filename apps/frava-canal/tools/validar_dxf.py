@@ -27,7 +27,7 @@ const { ESCALAS } = require('./src/draw/laminaA3');
 const { laminaHtml } = require('./src/draw/seccion');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), html: laminaHtml(calcularCanal(entrada)).html, lamina: 'CR-01' }]));
-for (const [caso, modulo, resultado, lamina] of [
+for (const [caso, modulo, resultado, lamina, meta] of [
   ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
   ['Aforo', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
@@ -52,9 +52,13 @@ for (const [caso, modulo, resultado, lamina] of [
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
   ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
+  ['Revision2', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01',
+    { revision: 2, hoja: 2, hojas: 3, version: '1.2.3', fecha: '03/12/2026',
+      revisiones: ['Emisión inicial', 'Ajuste del perfil', 'Revisión final'].map((motivo, rev) =>
+        ({ rev, fecha: `0${rev + 1}/12/2026`, motivo })) }],
 ]) {
-  const { escala, html } = planos[`lamina${modulo}Html`](resultado);
-  salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), html, lamina };
+  const { escala, html } = planos[`lamina${modulo}Html`](resultado, meta);
+  salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado, meta), html, lamina };
 }
 console.log(JSON.stringify({ casos: salidas, escalas: ESCALAS, zonaIsometrica: planos.ZONA_ISOMETRICA }));
 """
@@ -84,9 +88,12 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     escala_h = escala["escalaH"] if isinstance(escala, dict) else escala
     cajetin, = layout.query('INSERT[name=="CAJETIN_FRAVA"]')
     assert sorted(a.dxf.tag for a in cajetin.attribs) == sorted(
-        ["PROYECTO", "CONTENIDO", "ELABORADO", "ESCALA", "LAMINA", "FECHA"]
+        ["PROYECTO", "CONTENIDO", "ELABORADO", "ESCALA", "LAMINA", "FECHA", "HOJA", "REV", "VERSION"]
     )
 
+    assert cajetin.get_attrib_text("HOJA") == ("HOJA 2 DE 3" if caso == "Revision2" else "HOJA 1 DE 1")
+    assert cajetin.get_attrib_text("REV") == ("2" if caso == "Revision2" else "0")
+    assert cajetin.get_attrib_text("VERSION") == ("FRAVA Canal v1.2.3" if caso == "Revision2" else "FRAVA Canal vs/v")
     assert cajetin.get_attrib_text("LAMINA") == lamina
     escala_texto = (f"H 1:{escala_h} · V 1:{escala['escalaV']}"
                     if isinstance(escala, dict) else "S/E" if escala == "S/E" else f"1:{escala}")
@@ -127,6 +134,27 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
     bloque = doc.blocks.get("CAJETIN_FRAVA")
+    assert {"HOJA", "REV", "VERSION"} <= {e.dxf.tag for e in bloque.attdefs()}
+    for entidad in doc.entitydb.values():
+        if entidad.is_alive and entidad.dxftype() in {"TEXT", "MTEXT", "ATTRIB", "ATTDEF"}:
+            texto = entidad.text if entidad.dxftype() == "MTEXT" else entidad.dxf.text
+            assert "app 01 de 10" not in texto
+    marco, = [e for e in layout.query('LWPOLYLINE[layer=="C-ANNO-TTLB"]') if len(e) == 4]
+    caja_revisiones = bbox.extents([marco])
+    x1, y1, _ = caja_revisiones.extmin
+    x2, y2, _ = caja_revisiones.extmax
+    assert math.isclose(x2 - x1, 180)
+    if caso == "Revision2":
+        motivos = {"Emisión inicial", "Ajuste del perfil", "Revisión final"}
+        filas = sorted((e for e in layout.query('TEXT[layer=="C-ANNO-TEXT"]') if e.dxf.text in motivos),
+                       key=lambda e: e.dxf.insert.y, reverse=True)
+        assert [e.dxf.text for e in filas] == ["Revisión final", "Ajuste del perfil", "Emisión inicial"]
+    for texto in layout.query("TEXT"):
+        caja = bbox.extents([texto])
+        if not caja.has_data:
+            continue
+        if texto.dxf.insert.x == 6 or texto.dxf.insert.y > y2:
+            assert caja.extmax.x <= x1 or caja.extmin.x >= x2 or caja.extmax.y <= y1 or caja.extmin.y >= y2, texto.dxf.text
     entidades = [*modelo, *layout, *bloque, *cajetin.attribs]
     for entidad in entidades:
         capa = entidad.dxf.layer
@@ -137,7 +165,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     for nota in (e for e in layout.query("TEXT") if e.dxf.insert.x == 6):
         caja = bbox.extents([nota])
         assert caja.extmin.y >= 1
-        assert caja.extmax.x < 220 or caja.extmin.y >= 34
+        assert caja.extmax.x < 220
     assert any(e.dxf.linetype in {"CENTER", "DASHED"} for e in modelo)
 
     caja_modelo = {e: bbox.extents([e]) for e in modelo}
@@ -189,6 +217,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert math.isclose(math.dist(a, z), b.value, rel_tol=0, abs_tol=0.001), (caso, titulo, b.value)
         px, py, _ = ventana.dxf.center
         w, h = ventana.dxf.width / 2, ventana.dxf.height / 2
+        assert px + w <= x1 or x2 <= px - w or py + h <= y1 or y2 <= py - h, (caso, titulo)
         cajas_papel.append((px - w, px + w, py - h, py + h))
     assert asignados == set(modelo)
     if caso not in {"E", "F", "I", "TomaGaleria", "Parshall"}:

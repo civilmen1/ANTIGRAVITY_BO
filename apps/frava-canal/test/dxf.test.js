@@ -37,6 +37,8 @@ for (const [caso, entrada] of Object.entries(casos)) {
     }
     const contenido = `SECCIÓN TÍPICA DE CANAL ${caso === 'I' ? 'parabólico' : r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
     for (const lamina of [dxf, html]) {
+      assert.doesNotMatch(lamina, /app 01 de 10/);
+      assert.match(lamina, /HOJA 1 DE 1/);
       assert.ok(lamina.includes(contenido));
       for (const rotulo of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
         assert.ok(lamina.includes(rotulo), rotulo);
@@ -141,4 +143,27 @@ test('la sección usa el escape HTML compartido', () => {
   const fuente = readFileSync(require.resolve('../src/draw/seccion'), 'utf8');
   assert.match(fuente, /\{ esc \} = require\('\.\/controlDocumento'\)/);
   assert.doesNotMatch(fuente, /\b(?:function|const|let|var)\s+esc\b/);
+});
+
+test('el cajetín DXF guarda hoja, revisión y versión como atributos', () => {
+  const revisiones = ['Emisión inicial', 'Ajuste intermedio', 'M'.repeat(61)]
+    .map((motivo, rev) => ({ rev, fecha: '04/12/2026', motivo }));
+  const r = calcularCanal(casos.A);
+  for (const [meta, hoja, revision, version] of [
+    [{ revision: 2, revisiones, hoja: 2, hojas: 3, version: '1.2.3' }, 'HOJA 2 DE 3', '2', 'FRAVA Canal v1.2.3'],
+    [{ hoja: 5, hojas: 3, revision: -1 }, 'HOJA 1 DE 1', '0', 'FRAVA Canal vs/v'],
+    [{ hoja: NaN, hojas: NaN, revision: NaN }, 'HOJA 1 DE 1', '0', 'FRAVA Canal vs/v'],
+  ]) {
+    const { dxf } = dxfLamina(r, meta);
+    const atributos = new Map([...dxf.matchAll(/^  0\nATTRIB\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
+      .map(([, datos]) => [datos.match(/^  2\n([^\n]+)/m)[1], datos.match(/^  1\n([^\n]*)/m)[1]]));
+    assert.equal(atributos.get('HOJA'), hoja);
+    assert.equal(atributos.get('REV'), revision);
+    assert.equal(atributos.get('VERSION'), version);
+    assert.doesNotMatch(dxf, /NaN|undefined|app 01 de 10/);
+    if (meta.revisiones) {
+      assert.match(dxf, /M{60}\n[\s\S]*Ajuste intermedio[\s\S]*Emisión inicial/);
+      assert.doesNotMatch(dxf, /M{61}/);
+    }
+  }
 });

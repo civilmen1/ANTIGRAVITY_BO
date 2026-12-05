@@ -4,7 +4,7 @@ const TINTA = '#0E1B26';
 const PAPEL = '#F6F8F7';
 const ZONA = { x: 18, y: 40, w: 262, h: 150 };
 const ORIGEN_VISTAS = [ZONA.x + ZONA.w / 2, ZONA.y + (ZONA.h + 36) / 2];
-const PASO_NOTAS = 4.1;
+const PASO_NOTAS = 3.5;
 const ALTURA_NOTAS = 2.0;
 const ESCALAS = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 750, 1000, 1250, 2000, 2500, 5000, 10000, 20000];
 
@@ -21,6 +21,24 @@ function textoEscala(escala) {
 function alturasFila([nombre, valor, destacado]) {
   const ajustar = (texto, ancho) => Math.max(2, Math.min(2.6, ancho / (0.9 * String(texto).length)));
   return [ajustar(nombre, 62), ajustar(valor, nombre === 'Motivo' ? 91 : destacado ? 45 : 47)];
+}
+
+function cuadroRevisiones(revisiones, x, base) {
+  const filas = [['REV.', 'FECHA', 'DESCRIPCIÓN'], ...revisiones.slice(-3).reverse()
+    .map(({ rev, fecha, motivo }) => [rev, fecha || '—', Array.from(motivo).slice(0, 60).join('')])];
+  const paso = 3.8;
+  const y = base - filas.length * paso;
+  const derecha = x + 180;
+  const columnas = [x, x + 16, x + 47];
+  const lineas = [
+    [[x, base], [x, y], [derecha, y], [derecha, base]],
+    ...columnas.slice(1).map((columna) => [[columna, y], [columna, base]]),
+    ...filas.slice(1).map((_, i) => [[x, y + (i + 1) * paso], [derecha, y + (i + 1) * paso]]),
+  ];
+  const textos = filas.flatMap((fila, i) => fila.map((valor, j) => ({
+    p: [columnas[j] + 3, y + i * paso + 2.8], valor,
+  })));
+  return { lineas, textos };
 }
 
 function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala }) {
@@ -40,11 +58,17 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala
 
   const fecha = cajetin.fecha || new Date().toLocaleDateString('es-BO');
   const cx = W - m - 180, cy = Hh - m - 34;
+  const cuadro = cuadroRevisiones(cajetin.revisiones, cx, cy);
+  const revisionesSvg = cuadro.lineas.map((puntos) =>
+    `<polyline points="${puntos.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${TINTA}" stroke-width="0.35"/>`).join('')
+    + cuadro.textos.map(({ p: [x, y], valor }) =>
+      `<text x="${x}" y="${y}" font-size="2">${esc(valor)}</text>`).join('');
   const bloque = `
     <rect x="${cx}" y="${cy}" width="180" height="34" fill="#fff" stroke="${TINTA}" stroke-width="0.35"/>
     <rect x="${cx}" y="${cy}" width="38" height="34" fill="${TINTA}"/>
     <text x="${cx + 19}" y="${cy + 16}" font-size="8" fill="${PAPEL}" text-anchor="middle" font-weight="900">FRAVA</text>
-    <text x="${cx + 19}" y="${cy + 23}" font-size="2.3" fill="${PAPEL}" text-anchor="middle">app 01 de 10</text>
+    <text x="${cx + 19}" y="${cy + 23}" font-size="2.3" fill="${PAPEL}" text-anchor="middle">HOJA ${cajetin.hoja} DE ${cajetin.hojas}</text>
+    <text x="${cx + 19}" y="${cy + 30}" font-size="2" fill="${PAPEL}" text-anchor="middle">FRAVA Canal v${esc(cajetin.version)}</text>
     <line x1="${cx + 38}" y1="${cy + 17}" x2="${cx + 180}" y2="${cy + 17}" stroke="${TINTA}" stroke-width="0.35"/>
     <line x1="${cx + 100}" y1="${cy + 17}" x2="${cx + 100}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.35"/>
     <line x1="${cx + 140}" y1="${cy + 17}" x2="${cx + 140}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.35"/>
@@ -56,7 +80,7 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala
     <text x="${cx + 103}" y="${cy + 21.5}" font-size="2.2">ESCALA</text>
     <text x="${cx + 103}" y="${cy + 29}" font-size="${typeof escala === 'object' ? Math.max(2, Math.min(2.6, 55 / textoEscala(escala).length)) : 4.2}" font-weight="700">${esc(textoEscala(escala))}</text>
     <text x="${cx + 143}" y="${cy + 21.5}" font-size="2.2">LÁMINA · FECHA</text>
-    <text x="${cx + 143}" y="${cy + 26.5}" font-size="3.6" font-weight="700">${esc(cajetin.lamina)}</text>
+    <text x="${cx + 143}" y="${cy + 26.5}" font-size="3.6" font-weight="700">${esc(cajetin.lamina)} · REV. ${cajetin.revision}</text>
     <text x="${cx + 143}" y="${cy + 31.5}" font-size="2.4">${esc(fecha)}</text>`;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}" font-family="Liberation Sans, Arial, sans-serif">
@@ -69,6 +93,7 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala
     <text x="${m + 6}" y="${Hh - m - 46}" font-size="3" font-weight="700">NOTAS</text>
     ${notasSvg}
     ${bloque}
+    ${revisionesSvg}
   </svg>`;
   return {
     escala,
@@ -88,4 +113,4 @@ function lineasNotas(notas) {
   });
 }
 
-module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila };
+module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };
