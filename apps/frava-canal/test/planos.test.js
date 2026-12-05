@@ -751,3 +751,21 @@ test('TR-01 muestra ambas plantas, perfil, tres cortes y sus cotas de muro', () 
     assert.equal((salida.match(/BL = /g) ?? []).length, 3);
   }
 });
+
+test('DS-01 incluye planta, dos cortes, detalle, isometría y alturas de muro', () => {
+  const { calcularDesarenador } = require('../src/calc/desarenador');
+  const r = calcularDesarenador({ Q: 1, rhoS: 2.43, llegada: { b: 1.1, z: 0.5, n: 0.025, S: 0.002 } });
+  assert.ok(r.ok);
+  const { html, escala } = planos.laminaDesarenadorHtml(r);
+  const dxf = planos.dxfDesarenador(r);
+  assert.equal(escala, 'Indicadas');
+  for (const salida of [html, dxf]) {
+    for (const texto of ['DS-01', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'DETALLE DE COMPUERTA',
+      'VISTA ISOMÉTRICA', 'Indicadas', 'canal directo (opcional con 2 cámaras)']) {
+      assert.ok(salida.includes(texto), texto);
+    }
+    assert.equal((salida.match(/H muro = /g) ?? []).length, 2);
+  }
+  assert.match(html, /vertedero-curvo/);
+  assert.match(dxf, /DASHED/);
+});

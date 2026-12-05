@@ -32,6 +32,7 @@ import { OBRAS, estadoInicial, abrir, volver, recientes } from './src/ui/menu';
 import Resalto, { Esquema, Mensajes } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
+import Desarenador from './src/ui/pantallas/Desarenador';
 import Tomas from './src/ui/pantallas/Tomas';
 import Rapidas from './src/ui/pantallas/Rapidas';
 import Transiciones from './src/ui/pantallas/Transiciones';
@@ -59,7 +60,7 @@ const DOCUMENTOS = [
   { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
 ];
 
-const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones };
+const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador };
 
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 

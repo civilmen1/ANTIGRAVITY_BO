@@ -956,12 +956,53 @@ function vista3dTransicion({ secciones, tipo }, opciones = {}) {
   return vistaEscena(caras, { ...opciones, agua, desdeAguasAbajo: true });
 }
 
+function arcoDesarenador({ Lt, L, b, vertedero: { R, alfa } }) {
+  return Array.from({ length: 41 }, (_, i) => {
+    const angulo = alfa * RAD * i / 40;
+    return [Lt + L + R * Math.sin(angulo), -b / 2 + 2 * R * Math.sin(angulo / 2) ** 2];
+  });
+}
+
+function fondoDesarenador({ h, b, entrada: { taludFondo } }, semiancho = b / 2) {
+  return [[-semiancho, -h + semiancho / taludFondo], [0, -h], [semiancho, -h + semiancho / taludFondo]];
+}
+
+function vista3dDesarenador(r, opciones = {}) {
+  const { b, T2, Lt, LT, BL, H, h, l, deltaZ, vertedero, entrada: { S } } = r;
+  const llegada = -Math.max(b, T2);
+  const salida = LT + b;
+  const coronacion = (x, ancho, caida) => seccionEn(x, [
+    [-ancho / 2, BL], ...fondoDesarenador(r, ancho / 2).map(([y, z]) => [y, z - caida]),
+    [ancho / 2, BL],
+  ]);
+  const estaciones = [[llegada, T2, 0], [0, T2, 0], [Lt, b, 0], [LT, b, deltaZ]];
+  const secciones = estaciones.map(([x, ancho, caida]) => coronacion(x, ancho, caida));
+  const caras = secciones.slice(1).flatMap((fin, i) => laterales(secciones[i], fin, CONCRETO));
+  const arco = arcoDesarenador(r);
+  for (let i = 1; i < arco.length; i++) {
+    const [x0, y0] = arco[i - 1];
+    const [x1, y1] = arco[i];
+    caras.push(cara([[x0, y0, -h - S * (x0 - Lt)], [x0, y0, -vertedero.carga],
+      [x1, y1, -vertedero.carga], [x1, y1, -h - S * (x1 - Lt)]], CONCRETO));
+  }
+  const porton = [[-l / 2, -H], [-l / 2, -H + l], [l / 2, -H + l], [l / 2, -H]];
+  caras.push(cara(seccionEn(LT, porton), { relleno: OBRA }));
+  caras.push(...laterales(seccionEn(LT, porton), seccionEn(salida, porton), CONCRETO).filter((_, i) => i !== 1));
+  caras.push(...laterales(seccionEn(LT, [[-b / 2, -vertedero.carga], [b / 2, -vertedero.carga]]),
+    seccionEn(salida, [[-b / 2, -vertedero.carga], [b / 2, -vertedero.carga]]), CORTE_AGUA));
+  const agua = estaciones.map(([x, ancho]) => espejo(x, ancho, 0));
+  // La transparencia deja ver el fondo y el vertedero bajo la lámina.
+  caras.push(...superficie(agua, { ...LAMINA, relleno: AGUA_CLARA, opacidad: 0.36 }).map((f) => ({ ...f, orden: 1 })));
+  const lineas = [{ puntos3d: arco.map(([x, y]) => [x, y, -vertedero.carga]), trazo: OBRA, orden: 2 }];
+  return vistaEscena(caras, { ...opciones, agua, lineas, desdeAguasAbajo: true });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
 module.exports = {
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
-  vista3dToma, vista3dRapida, vista3dTransicion, figuraIsometrica,
+  vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };
