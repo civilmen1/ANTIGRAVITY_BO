@@ -53,7 +53,7 @@ const MODELOS = {
   },
   caida: {
     nombre: 'Caída vertical',
-    entradas: [['dz', 'Desnivel dz', 'm']],
+    entradas: [['dz', 'Desnivel dz', 'm'], ['tiranteAbajo', 'Tirante aguas abajo', 'm']],
     ecuaciones: [
       'D = q²/(g·dz³) = (y꜀/dz)³',
       'y₁ = 0.54·dz·D^0.425, y₂ = 1.66·dz·D^0.27',
@@ -63,7 +63,7 @@ const MODELOS = {
       ['D', 'Número de caída D'], ['y1', 'Tirante antes del resalto y₁', 'm'],
       ['y2', 'Tirante conjugado y₂', 'm'], ['Ld', 'Longitud de caída Ld', 'm'],
       ['yp', 'Tirante del colchón bajo la lámina yp', 'm'], ['Lj', 'Longitud del resalto Lj', 'm'],
-      ['Lt', 'Longitud total de la poza Lt', 'm'], ['escalonFinal', 'Altura del escalón final', 'm'],
+      ['Lt', 'Longitud total de la poza Lt', 'm'], ['escalonFinal', 'Altura del escalón final (opcional según Villón, fig. 4.2)', 'm'],
     ],
     dibujo: '<path d="M18 42H104V108H268V99H304" stroke="#14130F"/><path d="M18 27H104Q153 27 188 98Q206 76 239 76H304" stroke="#19769A"/>',
   },
@@ -111,17 +111,23 @@ function tablaNumerica(titulo, datos, columnas) {
     <thead><tr>${encabezados}</tr></thead><tbody>${cuerpo}</tbody></table>`;
 }
 
-function seccionVillon(r) {
-  const { canalNormal, transiciones, colchon } = r;
-  const canal = canalNormal ? `<table><caption>Canal aguas arriba y aguas abajo</caption>
+function tablaTransiciones(r) {
+  const { canalNormal, transiciones } = r;
+  if (!canalNormal || !transiciones) return '';
+  const paginas = r.tipo === 'caida' ? 'p. 68' : 'pp. 45 y 56';
+  return `<table><caption>Canal aguas arriba y aguas abajo</caption>
     ${filas(r.entrada.canal, [['b', 'Ancho de solera', 'm'], ['z', 'Talud'], ['n', 'Manning n'], ['S', 'Pendiente', 'm/m']])}
     ${filas(canalNormal, [['yn', 'Tirante normal', 'm'], ['vn', 'Velocidad normal', 'm/s'],
     ['En', 'Energía específica', 'm'], ['Tn', 'Ancho del espejo', 'm']])}
     </table>
-    <p>L = (Tn − b)/(2·tan 22.5°), Villón, pp. 45 y 56.</p>
+    <p>L = (Tn − b)/(2·tan 22.5°), Villón, ${paginas}.</p>
     <table><caption>Transiciones rectas</caption>
     ${filas({ entrada: transiciones.entrada.L, salida: transiciones.salida.L },
-    [['entrada', 'Longitud de entrada', 'm'], ['salida', 'Longitud de salida', 'm']])}</table>` : '';
+    [['entrada', 'Longitud de entrada', 'm'], ['salida', 'Longitud de salida', 'm']])}</table>`;
+}
+
+function seccionVillon(r) {
+  const { colchon } = r;
   const resultados = colchon ? `
     <p>E(y) = y + (q/y)²/(2g). Curva I: cota = EGL₀ − E(y₁).
       Curva II: cota = EGLn − E(y₂). La intersección fija la elevación del colchón.</p>
@@ -140,7 +146,7 @@ function seccionVillon(r) {
     [['y1', 'y₁ (m)'], ['y2', 'y₂ (m)'], ['elevI', 'Curva I (m)'], ['elevII', 'Curva II (m)']])}
     <p>y(x) = −[x·S₀ + g·x²·(1 + S₀²)/(4.5·v²)]. Se usa la velocidad al final de la rápida.</p>
     ${tablaNumerica('Trayectoria parabólica', colchon.trayectoria, [['x', 'x (m)'], ['y', 'y (m)'], ['cota', 'Cota (m)']])}` : '';
-  return `${canal}
+  return `${tablaTransiciones(r)}
     ${colchon ? '<h3>Colchón según Villón (curvas I y II)</h3>' : ''}
     ${resultados}
     <h3>Notas de Villón, capítulo 3</h3>
@@ -175,6 +181,20 @@ function tablaPoza(r) {
   return `<table><caption>Poza al pie</caption>${seleccion.join('')}</table>`;
 }
 
+function tablaObstaculos(obstaculos) {
+  if (!obstaculos) return '';
+  return `<table><caption>Caída con obstáculos (USBR, Villón, p. 72)</caption>
+    ${filas(obstaculos, [
+      ['Lmin', 'Longitud mínima de la poza (Ld + 2.55·yc)', 'm'],
+      ['Lob', 'Ubicación de los obstáculos (Ld + 0.8·yc)', 'm'],
+      ['y2min', 'Tirante aguas abajo mínimo (2.15·yc)', 'm'],
+      ['altura', 'Altura de los obstáculos (0.8·yc)', 'm'],
+      ['ancho', 'Ancho de los obstáculos (0.4·yc)', 'm'],
+      ['espaciamiento', 'Espaciamiento (0.4·yc)', 'm'],
+      ['umbralFinal', 'Altura del umbral final USBR (0.4·yc)', 'm'],
+    ])}</table>`;
+}
+
 function esquema(r, modelo) {
   const dibujo = r.tipo === 'rapida' && !r.poza
     ? '<path d="M18 37H62L195 101H304" stroke="#14130F"/><path d="M18 24H62Q110 53 195 92H304" stroke="#19769A"/>'
@@ -200,6 +220,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
     <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
+    ${r.tipo === 'caida' ? tablaTransiciones(r) + tablaObstaculos(r.obstaculos) : ''}
     ${esquema(r, modelo)}
     ${figuraIsometrica(vista3dRapida(r))}
     <h2>4. Verificaciones</h2>${mensajes ? `<ul>${mensajes}</ul>` : '<p>Cálculo completado.</p>'}
