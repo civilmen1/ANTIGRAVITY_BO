@@ -43,7 +43,7 @@ privada en otro archivo de `src/ui/`, anótalo en tu mensaje final en lugar de d
 - `entradaToma(d)`, `entradaRapida(d)`: textos → números con `num`; los opcionales vacíos **no** se mandan (el motor usa
   sus valores por defecto y su estado de coeficiente). La coma decimal se acepta.
 - `calcularTomaUI(d)` → `calcularToma(entradaToma(d))`; `calcularRapidaUI(d)` → según `d.tipo`, `calcularRapida`,
-  `calcularEscalonada` o `calcularCaidaVertical`, y el resultado lleva `tipo` (si el motor no lo pone, no lo agregues: anótalo).
+  `calcularEscalonada` o `calcularCaidaVertical` (los tres resultados ya traen `tipo`).
 - `tipoPoza`: selector con `Automática` (no se manda) y las aplicables del motor (`SAF`, `USBR II`, `USBR IV`).
 
 ### `src/ui/pantallas/Tomas.js` y `Rapidas.js`
