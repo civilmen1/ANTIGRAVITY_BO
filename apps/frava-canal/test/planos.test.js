@@ -1008,7 +1008,74 @@ for (const [nombre, resultados] of [
       assert.doesNotMatch(svg, /preliminar|NaN|Infinity|undefined|cajetín/i);
     }
   });
+  const cotasPanel = {
+    Sifon: [/b = 1\.000 m/, /Barril Ø [\d.]+ m · L = 80\.000 m/, /Escala transversal exagerada ×3/],
+    Desarenador: [/b = [\d.]+ m/, /L = [\d.]+ m/, /R = [\d.]+ m/],
+    Alcantarilla: [/b = [\d.]+ m/, /L1 = [\d.]+ m/, /L2 = [\d.]+ m/],
+  }[nombre];
+  if (cotasPanel) {
+    test(`la planta de ${nombre} conserva las cotas y separa los rótulos`, () => {
+      for (const r of resultados) {
+        const svg = planos[`svgPlanta${nombre}`](r);
+        for (const cota of cotasPanel) assert.match(svg, cota);
+        assert.match(svg, />Flujo<\/text>/);
+        comprobarRotulosSeparados(svg);
+        if (nombre === 'Sifon') {
+          const bordes = [...svg.matchAll(/<polyline points="([^,]+),([^ ]+) ([^,]+),[^"]+" id="barril-oculto"/g)];
+          assert.equal(bordes.length, 2);
+          const [, x1, y1, x2] = bordes[0].map(Number);
+          const longitud = r.secciones[1].x - r.secciones[4].x;
+          const separacion = Math.abs(y1 - Number(bordes[1][2]));
+          assert.ok(Math.abs(separacion / r.D - 3 * (x2 - x1) / longitud) < 1e-9);
+        }
+      }
+    });
+  }
+
 }
+
+function cajasDeTextosPanel(svg) {
+  return [...svg.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="([^"]+)" font-size="([^"]+)"([^>]*)>([^<]*)<\/text>/g)]
+    .map(([, x, y, ancla, altura, atributos, valor]) => {
+      const h = Number(altura);
+      const ancho = [...valor.replace(/&(?:amp|lt|gt|quot|#39);/g, ' ')].length * 0.6 * h;
+      const inicio = { start: 0, middle: -ancho / 2, end: -ancho }[ancla];
+      const rad = Number(atributos.match(/rotate\(([^ ]+)/)?.[1] ?? 0) * Math.PI / 180;
+      const esquinas = [inicio, inicio + ancho].flatMap((u) => [-h, 0].map((v) => [
+        Number(x) + u * Math.cos(rad) - v * Math.sin(rad),
+        Number(y) + u * Math.sin(rad) + v * Math.cos(rad),
+      ]));
+      const xs = esquinas.map(([x]) => x), ys = esquinas.map(([, y]) => y);
+      return { valor, izq: Math.min(...xs), der: Math.max(...xs), sup: Math.min(...ys), inf: Math.max(...ys) };
+    });
+}
+
+function comprobarRotulosSeparados(svg) {
+  const cajas = cajasDeTextosPanel(svg);
+  for (const [i, a] of cajas.entries()) {
+    for (const b of cajas.slice(i + 1)) {
+      assert.ok(a.der <= b.izq || b.der <= a.izq || a.inf <= b.sup || b.inf <= a.sup,
+        `«${a.valor}» se cruza con «${b.valor}»`);
+    }
+  }
+}
+
+test('la flecha de Bagatzi sigue el eje de la franja de agua', () => {
+  const svg = planos.svgPlantaInfiltracion(calcularInfiltracion(bagatzi));
+  const puntos = (elemento, atributo) => {
+    const etiqueta = svg.match(new RegExp(`<${elemento} points="([^"]+)"[^>]*${atributo}`));
+    assert.ok(etiqueta, atributo);
+    return etiqueta[1].split(' ').map((p) => p.split(',').map(Number));
+  };
+  const agua = puntos('polygon', 'fill="#D8EAF6"');
+  const flecha = puntos('polyline', 'id="flujo"');
+  const xs = agua.map(([x]) => x), ys = agua.map(([, y]) => y);
+  const eje = (Math.min(...ys) + Math.max(...ys)) / 2;
+  for (const [x, y] of flecha) {
+    assert.ok(x >= Math.min(...xs) && x <= Math.max(...xs));
+    assert.ok(Math.abs(y - eje) < 1e-9);
+  }
+});
 
 test('la planta de Bagatzi acota L y muestra el caudal al inicio y al final del tramo', () => {
   const r = calcularInfiltracion({ ...bagatzi, espesor: 0.10, kRevestimiento: 2e-6 });

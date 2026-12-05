@@ -3201,7 +3201,57 @@ function dxfAforo(r, meta = {}) {
   return dxfLaminaComun(entrada).dxf;
 }
 
-// Compone la planta con las mismas cotas y grosores ISO de la lámina.
+function svgPlantaCajaRotulo({ p: [x, y], valor, h, giro = 0, alineacion }) {
+  const ancho = [...valor].length * 0.6 * h;
+  const izquierda = alineacion === 0 ? 0 : alineacion === 2 ? -ancho : -ancho / 2;
+  const rad = giro * Math.PI / 180;
+  const cos = Math.cos(rad), sen = Math.sin(rad);
+  return limites([{ puntos: [izquierda, izquierda + ancho].flatMap((u) => [0, h].map((v) =>
+    [x + u * cos - v * sen, y + u * sen + v * cos])) }]);
+}
+
+function svgPlantaFiltrarRotulos(grupo, nota) {
+  const prioridad = ({ capa, valor, negrita }) => {
+    if (capa === COTA || (capa === MURO && negrita) || /^R = \d/.test(valor)) return 0;
+    if (/^Flujo\b/.test(valor)) return 1;
+    return /(?:\bb =|Ø|\bL =)/.test(valor) ? 2 : 3;
+  };
+  const cajas = [];
+  const cruza = ({ xmin, ymin, w, h }) => cajas.some((c) =>
+    xmin < c.xmin + c.w && xmin + w > c.xmin && ymin < c.ymin + c.h && ymin + h > c.ymin);
+  const rotulos = grupo.rotulos.sort((a, b) => prioridad(a) - prioridad(b));
+  if (nota) {
+    rotulos.push({ p: [grupo.centro[0], grupo.ventana.ymin + 0.5], valor: nota, h: 2 });
+  }
+  grupo.rotulos = rotulos.flatMap((rotulo) => {
+    let caja = svgPlantaCajaRotulo(rotulo);
+    if (cruza(caja)) {
+      if (prioridad(rotulo) !== 0 && rotulo.valor !== nota) return [];
+      // Separa las cotas que coinciden, manteniendo su abscisa y su valor.
+      const [x, y] = rotulo.p;
+      const paso = caja.h + 0.5;
+      for (let fila = 1; cruza(caja); fila++) {
+        const arriba = { ...rotulo, p: [x, y + fila * paso] };
+        const abajo = { ...rotulo, p: [x, y - fila * paso] };
+        const cajaArriba = svgPlantaCajaRotulo(arriba);
+        const cajaAbajo = svgPlantaCajaRotulo(abajo);
+        if (cajaArriba.ymin + cajaArriba.h <= grupo.ventana.ymax && !cruza(cajaArriba)) {
+          rotulo = arriba;
+          caja = cajaArriba;
+        } else if (cajaAbajo.ymin >= grupo.ventana.ymin && !cruza(cajaAbajo)) {
+          rotulo = abajo;
+          caja = cajaAbajo;
+        } else if (cajaArriba.ymin + cajaArriba.h > grupo.ventana.ymax && cajaAbajo.ymin < grupo.ventana.ymin) {
+          // Con muchas cotas, conserva el valor incluso si ya no queda espacio en su columna.
+          break;
+        }
+      }
+    }
+    cajas.push(caja);
+    return [rotulo];
+  });
+}
+
 function svgPlanta(planta, direccion = [1, 0]) {
   const ancho = 360, alto = 220;
   const pxPorMm = 3.6;
@@ -3210,21 +3260,49 @@ function svgPlanta(planta, direccion = [1, 0]) {
   delete planta.escalaFija;
   planta.factorPapel = Infinity;
 
+  const caja = limites(planta.trazos.filter(({ cota, marcaCorte }) => !cota && !marcaCorte));
+  const alargadaX = caja.h > 0 && caja.w > 12 * caja.h;
+  const alargadaY = caja.w > 0 && caja.h > 12 * caja.w;
+  const exagerada = alargadaX || alargadaY;
+  if (exagerada) {
+    const escala = escalaVentana(planta, { w: caja.w * (alargadaY ? 3 : 1), h: caja.h * (alargadaX ? 3 : 1) });
+    planta.sinEscala = false;
+    planta.escalaFija = { escalaH: escala.escalaH / (alargadaY ? 3 : 1),
+      escalaV: escala.escalaV / (alargadaX ? 3 : 1) };
+  }
+
   const anotar = planta.anotar;
   planta.anotar = (escala) => {
     anotar?.(escala);
-    if (!planta.trazoFlujo) {
-      const { xmin, ymin, w, h } = limites(planta.trazos);
-      const mm = planta.sinEscala ? 1 / planta.factorPapel : escala.escalaH / 1000;
-      const [dx, dy] = direccion.map((d) => d * 6 * mm);
-      const centro = xmin + w / 2;
-      const y = ymin + h / 2;
-      flecha(planta, [centro - dx, y - dy], [centro + dx, y + dy], 'Flujo',
-        [centro, y], dy ? 0 : 3, dy ? 9 : 0);
+    const indiceFlujo = planta.trazos.indexOf(planta.trazoFlujo);
+    const aguaYEje = planta.trazos.filter(({ capa, cota, marcaCorte }, i) =>
+      !cota && !marcaCorte && (capa === AGUA || /(?:^|-)EJE$/.test(capa))
+      && (indiceFlujo < 0 || (i !== indiceFlujo && i !== indiceFlujo + 1)));
+    if (!planta.trazoFlujo || aguaYEje.length) {
+      const { xmin, ymin, w, h } = aguaYEje.length ? limites(aguaYEje) : caja;
+      const centro = [xmin + w / 2, ymin + h / 2];
+      if (planta.trazoFlujo) {
+        const [a, b] = planta.trazoFlujo.puntos;
+        const dx = centro[0] - (a[0] + b[0]) / 2;
+        const dy = centro[1] - (a[1] + b[1]) / 2;
+        const mover = ([x, y]) => [x + dx, y + dy];
+        for (const trazo of planta.trazos.slice(indiceFlujo, indiceFlujo + 2)) {
+          trazo.puntos = trazo.puntos.map(mover);
+        }
+        const rotulo = planta.rotulos.find(({ valor }) => valor !== 'Flujo →' && /^(?:Flujo\b|Q₁$)/.test(valor));
+        if (rotulo) rotulo.p = mover(rotulo.p);
+      } else {
+        const escalas = planta.sinEscala ? direccion.map(() => 1 / planta.factorPapel)
+          : [escala.escalaH / 1000, escala.escalaV / 1000];
+        const [dx, dy] = direccion.map((d, i) => d * 6 * escalas[i]);
+        const [x, y] = centro;
+        flecha(planta, [x - dx, y - dy], [x + dx, y + dy], 'Flujo', centro, dy ? 0 : 3, dy ? 9 : 0);
+      }
     }
     planta.trazoFlujo.id = 'flujo';
   };
   const [grupo] = componer([planta], { panel: true });
+  svgPlantaFiltrarRotulos(grupo, exagerada ? 'Escala transversal exagerada ×3' : undefined);
   const figura = figuraSvg(grupo, () => [w / 2, h / 2]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}"><g transform="scale(${pxPorMm})" font-family="sans-serif">${figura}</g></svg>`;
 }
