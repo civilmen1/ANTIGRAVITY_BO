@@ -299,3 +299,26 @@ test('Villón convierte entradas, omite opcionales en blanco y resuelve ambos mo
   assert.equal(inverso.ok, true);
   assert.equal(inverso.L, 6);
 });
+
+test('Caída vertical: datos opcionales del canal, obstáculos y memoria', () => {
+  const datos = {
+    ...INICIAL_RAPIDA_POR_TIPO.caida, Q: '0,5', b: '0,5798', dz: '0,8',
+    bCanal: '0,75', zCanal: '0', nCanal: '0,025', SCanal: '0,001',
+    obstaculos: 'sí', tiranteAbajo: '0,8',
+  };
+  const entrada = entradaRapida(datos);
+  assert.deepEqual(entrada.canal, { b: 0.75, z: 0, n: 0.025, S: 0.001 });
+  assert.equal(entrada.obstaculos, true);
+  assert.equal(entrada.tiranteAbajo, 0.8);
+  assert.ok(camposRapida(datos).includes('bCanal'));
+  assert.ok(!camposRapida(datos).includes('criterioResalto'));
+  const r = calcularRapidaUI(datos);
+  assert.ok(r.ok, r.errores.join('; '));
+  const html = memoriaRapidaHtml(r);
+  for (const texto of ['Caída con obstáculos', 'Transiciones rectas', 'Ventilar la cámara de aire',
+    'tirante aguas abajo insuficiente', 'opcional según Villón, fig. 4.2']) {
+    assert.ok(html.includes(texto), texto);
+  }
+  assert.equal(entradaRapida({ ...datos, obstaculos: 'no', tiranteAbajo: '' }).obstaculos, false);
+  assert.equal(entradaRapida({ ...datos, tiranteAbajo: '' }).tiranteAbajo, undefined);
+});
