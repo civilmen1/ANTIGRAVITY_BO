@@ -55,6 +55,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
   ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
   ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
+  ['LateralVillon', 'Aforo', calcularAforo({ tipo: 'lateralVillon', b: 2, z: 1,
+    n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05 }), 'AF-01'],
   ['TomaLateral', 'Toma', calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037,
     K: 0.85, Vr: 0.218, Vc: 1, anchoCanal: 1.30, azud: { L: 40, P: 3, Qcrecida: 400, dn: 2.5 } }), 'TO-01'],
   ['TomaTirolesa', 'Toma', calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
