@@ -34,6 +34,8 @@ for (const [caso, modulo, resultado, lamina] of [
     alto: 0.15, h: 0.4 }), 'AF-01'],
   ['Parshall', 'Aforo', calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AF-01'],
   ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
+  ['FrancisConMuro', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }), 'AF-01'],
+  ['ThomsonConMuro', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }), 'AF-01'],
   ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
   ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
   ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
@@ -108,6 +110,11 @@ def validar(caso, escala, lamina):
         assert "C-ANNO-ISOM" in doc.layers
         rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
         assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
+        contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
+        proyeccion = bbox.extents(contornos)
+        assert proyeccion.has_data
+        ancho, alto, _ = proyeccion.size * (1000 / escala_h)
+        assert ancho >= 0.6 * 124 or alto >= 0.6 * 52, (caso, ancho, alto)
         textos = modelo.query("TEXT")
         rotulos = [t.dxf.text for t in textos]
         for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):

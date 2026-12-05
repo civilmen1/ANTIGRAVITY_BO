@@ -54,10 +54,57 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
     } else {
       assert.match(html, /Altura de muro: no aplica/);
     }
-    if (modulo === 'Remanso') assert.match(html, /CORTE D–D/);
-    assert.match(html, /CORTE C–C/);
+    if (modulo === 'Remanso') {
+      assert.match(html, /CORTE B–B · INICIO · MURO MÁXIMO/);
+      assert.match(html, /CORTE D–D/);
+      assert.doesNotMatch(html, /CORTE C–C/);
+    } else assert.match(html, /CORTE C–C/);
     assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
     assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
+  });
+}
+
+function polilineasDxf(dxf, capa) {
+  return [...dxf.matchAll(/^  0\nLWPOLYLINE\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
+    .map(([, datos]) => datos)
+    .filter((datos) => datos.includes(`  8\n${capa}\n`))
+    .map((datos) => ({
+      gruesa: datos.includes('370\n70\n'),
+      puntos: [...datos.matchAll(/^ 10\n([^\n]+)\n 20\n([^\n]+)/gm)]
+        .map(([, x, y]) => [Number(x), Number(y)]),
+    }));
+}
+
+for (const [modulo, r] of casos) {
+  test(`la geometría isométrica llena su zona · ${r.tipo ?? modulo}`, () => {
+    const { escala } = planos[`lamina${modulo}Html`](r);
+    const puntos = polilineasDxf(planos[`dxf${modulo}`](r), 'C-ANNO-ISOM').flatMap(({ puntos }) => puntos);
+    assert.ok(puntos.length);
+    const [ancho, alto] = [0, 1].map((eje) => {
+      const valores = puntos.map((p) => p[eje]);
+      return (Math.max(...valores) - Math.min(...valores)) * 1000 / escala.escalaH;
+    });
+    assert.ok(ancho >= 0.60 * 124 || alto >= 0.60 * 52, `${ancho} × ${alto} mm`);
+  });
+}
+
+for (const r of [
+  calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }),
+  calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }),
+  ...aforos.map(([r]) => r).filter((r) => r.muros.length),
+]) {
+  test(`la corona A–A parte de la solera de aproximación · ${r.tipo}`, () => {
+    const { escala: { escalaH, escalaV } } = planos.laminaAforoHtml(r);
+    const dxf = planos.dxfAforo(r);
+    const cerca = (a, b) => Math.abs(a - b) < 1e-8;
+    const soleras = polilineasDxf(dxf, 'C-TOPO-EXST');
+    const coronas = polilineasDxf(dxf, 'C-CANL-REVS').filter(({ gruesa, puntos }) =>
+      gruesa && puntos.length === 2 && cerca(puntos[0][1], puntos[1][1]));
+    const desnivel = r.muros[0].altura * escalaH / escalaV;
+    assert.ok(coronas.some(({ puntos: [[x, y], [fin]] }) =>
+      fin > x && soleras.some(({ puntos: [inicio, extremo] }) =>
+        cerca(inicio[0], x) && extremo[0] >= fin - 1e-8
+        && cerca(y, inicio[1] + desnivel) && cerca(inicio[1], extremo[1]))));
   });
 }
 
