@@ -41,7 +41,8 @@ dibujando igual que hoy.
    - escalas H y V exageradas, como en los otros perfiles.
 3. **Corte B-B** (rápida rectangular): b, tirante y altura de muro.
 4. **Corte C-C** (colchón): ancho, y₂, BL y altura de muro.
-5. **Gráfico pequeño de las curvas I y II** (elevación contra y₁), con el punto de cruce rotulado: y₁ y la
+5. **Gráfico pequeño de las curvas I y II**: dibuja solo el tramo de `colchon.tablaCurvas` con y₁ entre 0.5·y₁ y el
+   tirante al fin de la rápida; la tabla empieza en 0.01 m y ahí la curva I da cotas absurdas (−326). Muestra (elevación contra y₁), con el punto de cruce rotulado: y₁ y la
    elevación. Es opcional si no cabe; en ese caso, una tabla en el cuadro.
 6. **Cuadro de datos:** b sugerido y usado, y₁, y₂, elevación del colchón, h, L de Sieñchin, longitud de la
    trayectoria y altura de muro (DERIVADO).
