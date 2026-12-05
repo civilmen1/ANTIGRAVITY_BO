@@ -305,3 +305,56 @@ for (const [exportar, r] of [
     }
   });
 }
+
+test('TO-01 traza el arco de α entre la dirección del río y el eje de la toma', () => {
+  const { html } = planos.laminaTomaHtml(tomaLateral);
+  const puntos = (id) => html.match(new RegExp(`points="([^"]+)" id="${id}"`))[1]
+    .split(' ').map((p) => p.split(',').map(Number));
+  const [origen] = puntos('eje-toma');
+  const arco = puntos('arco-alfa');
+  const [inicioRio, finRio] = puntos('direccion-rio');
+  assert.deepEqual(inicioRio, origen);
+  assert.equal(arco.length, 11);
+  assert.equal(arco[0][0], origen[0]);
+  for (const [x, y] of arco) {
+    assert.ok(Math.abs(Math.hypot(x - origen[0], y - origen[1]) -
+      Math.hypot(arco[0][0] - origen[0], arco[0][1] - origen[1])) < 1e-9);
+  }
+  const [x, y] = arco.at(-1);
+  assert.ok(Math.abs((x - origen[0]) * (finRio[1] - origen[1]) -
+    (y - origen[1]) * (finRio[0] - origen[0])) < 1e-9);
+  assert.match(html, /α = 77\.41°/);
+});
+
+test('TO-01 acota los cuatro anchos posteriores a la ventana con marcas y extensiones', () => {
+  const { html } = planos.laminaTomaHtml(tomaLateral);
+  const cotas = [...html.matchAll(/<polyline points="([^"]+)"(?: id="([^"]+)")?[^>]*stroke-width="0\.18"/g)];
+  for (const [i, ancho] of ['3.861', '2.756', '1.651', '1.300'].entries()) {
+    const indice = cotas.findIndex(([, , id]) => id === `ancho-transicion-${i + 1}`);
+    assert.ok(indice >= 0, ancho);
+    const [, linea] = cotas[indice];
+    const [izq, der] = linea.split(' ');
+    const extensiones = [cotas[indice + 2][1], cotas[indice + 4][1]];
+    for (const [j, extremo] of [izq, der].entries()) {
+      const [origen, destino] = extensiones[j].split(' ');
+      assert.equal(destino, extremo);
+      assert.equal(origen.split(',')[0], destino.split(',')[0]);
+      assert.notEqual(origen, destino);
+      const diagonal = cotas[indice + 1 + j * 2][1].split(' ').map((p) => p.split(',').map(Number));
+      extremo.split(',').map(Number).forEach((coord, eje) => {
+        assert.ok(Math.abs((diagonal[0][eje] + diagonal[1][eje]) / 2 - coord) < 1e-9);
+      });
+    }
+    assert.ok(html.includes(`>${ancho} m</text>`));
+  }
+});
+
+test('TO-01 identifica la distribución sin escala a partir de 61 barrotes', () => {
+  const a = 0.03125, t = 0.03125;
+  for (const cantidad of [60, 61]) {
+    const r = calcularToma({ ...tirolesa.entrada, tipo: 'tirolesa', a, t, b: cantidad * (a + t) - a });
+    for (const salida of [planos.laminaTomaHtml(r).html, planos.dxfToma(r)]) {
+      assert.equal(salida.includes('Distribución de barrotes sin escala'), cantidad > 60);
+    }
+  }
+});
