@@ -202,6 +202,21 @@ for (const entrada of [
   });
 }
 
+test('La escena de galería incluye un prisma por cámara y uno para el pozo', () => {
+  const r = calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 120, NEestiaje: 1.5 });
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.ok(r.camaras.inspeccion.length > 1);
+  const { poligonos } = vista3dToma(r, { datos: true });
+  const prismas = new Map();
+  for (const { parte, puntos } of poligonos) {
+    assert.ok(puntos.flat().every(Number.isFinite));
+    if (parte) prismas.set(parte, (prismas.get(parte) ?? 0) + 1);
+  }
+  assert.equal(prismas.size, r.camaras.inspeccion.length + 1);
+  assert.equal(prismas.get('Pozo'), 6);
+  assert.ok([...prismas.values()].every((caras) => caras === 6));
+});
+
 for (const r of [
   calcularRapida(carabuco),
   calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 }),
@@ -311,7 +326,7 @@ const hashesSvg = {
   'aforo': '2d29cb08521d26248ba9159173f911e0b67ff359a245a1f8d3c34aabcaa6dc8c',
   'toma lateral': 'c43f7c24619a29b9ae549bcaa9031aaaab6cee945a816854778cd4462125c87d',
   'toma tirolesa': '558b7213fca22e863daf48ffd44ee5ce73730b55972fa247e9d34aae5be64b26',
-  'toma galería': 'b132fa0602ce0c4a4c75ca5d51a4991164f9437618eadcc7ec50a23c05f3d83b',
+  'toma galería': '34363c470d4f681fb8fa9b1acfcdcbc1a9988e67483c5a79a2ee29862b5f1c8a',
   'rápida lisa': '1c22346988e731c02a179bfbbc91eff4e58e59fd1ea7ced1dbe899eb684e93e1',
   'rápida escalonada': 'da42d400493b03c9261b5fd92188682785da3db28573565c2f67aa8efb77e030',
   'caída vertical': '9c698f7c2f712d69fb0c333b33033134a8406bf89730a9bc630288a5b68cf5a1',

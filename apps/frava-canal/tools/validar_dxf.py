@@ -54,6 +54,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['TomaTirolesa', 'Toma', calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
     mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 }), 'TO-01'],
   ['TomaGaleria', 'Toma', calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 }), 'TO-01'],
+  ['TomaGaleriaCepis', 'Toma', calcularToma({ tipo: 'galeria', caso: 'superior', K: 0.0005,
+    H: 15, s: 2, r: 0.1, i: 0.112, Lgaleria: 100, NEestiaje: 1.5 }), 'TO-01'],
   ['RapidaLisa', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
     y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1, tipoPoza: 'USBR II' }), 'RA-01'],
   ['RapidaUSBRIII', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
@@ -118,7 +120,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
         }
         assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
-        if lamina in {"TO-01", "RA-01"} and caso != "TomaGaleria":
+        if lamina in {"TO-01", "RA-01"} and not caso.startswith("TomaGaleria"):
             cuadro = {texto.dxf.text: texto for texto in layout.query("TEXT")
                       if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251}
             adicionales = {
@@ -229,9 +231,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert px + w <= x1 or x2 <= px - w or py + h <= y1 or y2 <= py - h, (caso, titulo)
         cajas_papel.append((px - w, px + w, py - h, py + h))
     assert asignados == set(modelo)
-    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie", "ParshallDisenoIca"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
-    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie", "ParshallDisenoIca"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
     if caso == "ParshallDisenoIca":
         perfil = por_vista["CORTE A–A · LONGITUDINAL"]
@@ -295,19 +297,25 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
 
     rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
     assert rellenos and all(e.dxf.solid_fill and e.rgb for e in rellenos)
-    contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
+    contornos = ([
+        e for e in por_vista["VISTA ISOMÉTRICA"] if e.dxftype() == "LWPOLYLINE"
+    ] if caso.startswith("TomaGaleria") else modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]'))
     proyeccion = bbox.extents(contornos)
     assert proyeccion.has_data
     ancho, alto, _ = proyeccion.size * (ventanas[0].dxf.height / ventanas[0].dxf.view_height)
     assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
-    if caso == "TomaGaleria":
-        curva, = [
-            list(linea.get_points("xy"))
-            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-AGUA"]')
-            if len(linea) == 21
-        ]
-        assert all(math.isclose(izq[1], der[1]) for izq, der in zip(curva, reversed(curva)))
-        assert curva[10][1] < curva[0][1]
+    if caso.startswith("TomaGaleria"):
+        textos = {e.dxf.text for e in modelo.query("TEXT")}
+        assert "Carga mín. = 0.30 m" in textos
+        assert "Arenero = 0.60 m" in textos
+        assert len(ventanas) == 6
+        for titulo, entidades in por_vista.items():
+            rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                       for e in entidades if e.dxftype() == "TEXT"]
+            for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
+                assert not caja_a.has_overlap(caja_b), (caso, titulo, a, b)
+        if caso == "TomaGaleriaCepis":
+            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil

@@ -280,13 +280,15 @@ const tomaLateral = calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.
 const tirolesa = calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
   mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 });
 const galeria = calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 });
+const galeriaCepis = calcularToma({ tipo: 'galeria', caso: 'superior', K: 0.0005,
+  H: 15, s: 2, r: 0.1, i: 0.112, Lgaleria: 100, NEestiaje: 1.5 });
 const rapida = calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69,
   dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 });
 const escalonada = calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 });
 const caida = calcularCaidaVertical({ Q: 1, b: 1, dz: 2 });
 
 const obras = [
-  ['Toma', tomaLateral, 'ABCD'], ['Toma', tirolesa, 'ABC'], ['Toma', galeria, 'AB'],
+  ['Toma', tomaLateral, 'ABCD'], ['Toma', tirolesa, 'ABC'],
   ['Rapida', rapida, 'ABCD'], ['Rapida', escalonada, 'AB'], ['Rapida', caida, 'ABC'],
 ];
 
@@ -393,8 +395,8 @@ for (const [modulo, r, titulo, valores, rotulos] of [
     [tirolesa.c, tirolesa.k, tirolesa.h, tirolesa.Lnec, tirolesa.Ldiseno, tirolesa.Qcap, tirolesa.L_FC,
       ...['Qdis', 'Qmax', 'L', 'mu', 'a', 't'].map((campo) => tirolesa.entrada[campo])],
     ['Barrotes esquemáticos', 'GTZ', 'French']],
-  ['Toma', galeria, 'GALERÍA FILTRANTE', [galeria.Q, galeria.entrada.H, galeria.entrada.h, galeria.entrada.R],
-    ['0.001 m/s', '0.0003 m³/s/m', 'Dupuit']],
+  ['Toma', galeria, 'GALERÍA FILTRANTE', [galeria.Q, galeria.Ldis, galeria.conducto.D, galeria.conducto.V, galeria.orificios.Ve],
+    ['0.0003 m³/s/m', 'Dupuit, dos caras']],
   ['Rapida', rapida, 'RÁPIDA Y POZA DISIPADORA',
     [rapida.entrada.Q, rapida.entrada.b, rapida.yc, rapida.y1, rapida.F1, rapida.y2, rapida.poza.LB,
       rapida.poza.tiranteRequerido, rapida.deltaZ, rapida.perfil.at(-1).muro, rapida.perfil.at(-1).muroAire],
@@ -429,16 +431,22 @@ for (const [modulo, r, titulo, valores, rotulos] of [
   });
 }
 
-test('TO-01 dibuja 21 puntos de Dupuit y conserva la simetría', () => {
-  const { html } = planos.laminaTomaHtml(galeria);
-  const [, puntos] = html.match(/<polyline points="([^"]+)" id="curva-dupuit"/);
-  const curva = puntos.split(' ').map((p) => p.split(',').map(Number));
-  assert.equal(curva.length, 21);
-  curva.forEach(([x, y], i) => {
-    assert.equal(y, curva[20 - i][1]);
-    assert.ok(Math.abs(x + curva[20 - i][0] - 2 * curva[10][0]) < 1e-8);
-  });
-  assert.ok(curva[10][1] > curva[0][1]);
+test('TO-01 de CEPIS acota la carga, el arenero y la altura de ambas paredes', () => {
+  const { html } = planos.laminaTomaHtml(galeriaCepis);
+  const dxf = planos.dxfToma(galeriaCepis);
+  comprobarVentanas(html, dxf);
+  for (const salida of [html, dxf]) {
+    for (const texto of ['PLANTA · ESQUEMA', 'CORTE A–A · PERFIL LONGITUDINAL', 'CORTE B–B · ZANJA Y FORRO',
+      'DETALLE DEL DREN', 'DETALLE DE CÁMARA Y POZO', 'VISTA ISOMÉTRICA', 'Carga mín. = 0.30 m', 'Arenero = 0.60 m',
+      'Ø 10 mm · Tresbolillo', 'Escalines', 'Válvula', 'Nivel de estiaje', 'Estrato impermeable',
+      ...galeriaCepis.muros.map(({ altura }) => `H muro = ${altura.toFixed(2)} m`)]) {
+      assert.ok(salida.includes(texto), texto);
+    }
+    assert.doesNotMatch(salida, /preliminar|\b(?:undefined|NaN|null)\b/i);
+  }
+  const sinEstiaje = planos.laminaTomaHtml(galeria).html;
+  assert.match(sinEstiaje, /H muro · sin dato/);
+  assert.doesNotMatch(sinEstiaje, /H muro =/);
 });
 
 test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
@@ -463,7 +471,8 @@ test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
 for (const [exportar, r, figuras] of [
   [planos.dxfToma, tomaLateral, [['C-CANL-REVS', 2, 'azud-en-planta'], ['C-CANL-AGUA', null, 'agua-azud']]],
   [planos.dxfToma, tirolesa, [['C-CANL-SECT', 3, 'contorno-azud'], ['C-CANL-SECT', 6, 'fondo-colector']]],
-  [planos.dxfToma, galeria, [['C-CANL-AGUA', 21, 'curva-dupuit']]],
+  [planos.dxfToma, galeria, [['C-CANL-AGUA', 2, 'nivel de estiaje'], ['C-CANL-SECT', null, 'tubo'],
+    ['C-TOPO-EXST', null, 'geomembrana'], ['C-ANNO-MURO', 2, 'pared']]],
   [planos.dxfRapida, rapida, [['C-CANL-REVS', 5, 'bloques-poza'], ['C-CANL-REVS', 5, 'umbral-poza']]],
   [planos.dxfRapida, escalonada, [['C-CANL-SECT', 6, 'escalones'], ['C-ANNO-DIMS', null, 'pseudo-solera']]],
   [planos.dxfRapida, caida, [['C-CANL-AGUA', 20, 'chorro y resalto']]],
@@ -528,7 +537,7 @@ for (const [caso, entrada] of Object.entries(canales)) {
 
 for (const [exportar, r] of [
   [planos.laminaTomaHtml, tomaLateral], [planos.laminaTomaHtml, tirolesa],
-  [planos.laminaTomaHtml, galeria], [planos.laminaRapidaHtml, rapida],
+  [planos.laminaTomaHtml, galeria], [planos.laminaTomaHtml, galeriaCepis], [planos.laminaRapidaHtml, rapida],
   [planos.laminaRapidaHtml, escalonada], [planos.laminaRapidaHtml, caida],
 ]) {
   test(`lámina de ${r.tipo} aprovecha el alto y separa los rótulos de las vistas`, () => {
