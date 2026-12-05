@@ -282,8 +282,11 @@ function motivoSinMuro(r) {
 }
 
 function filasMuros(r) {
-  return r.muros?.length ? r.muros.map(({ nombre, altura, estado }) =>
-    [`ALTURA DE MURO · ${nombre.replace(/^Muro (?:de la |del )?/i, '')}`, `${num(altura, 2)} m · ${estado}`, true])
+  return r.muros?.length ? r.muros.map(({ nombre, altura, estado }) => {
+    const etiqueta = nombre === 'Muro de encauzamiento aguas arriba'
+      ? 'aguas arriba' : nombre.replace(/^Muro (?:de la |del )?/i, '');
+    return [`ALTURA DE MURO · ${etiqueta}`, `${num(altura, 2)} m · ${estado}`, true];
+  })
     : [['ALTURA DE MURO', 'No aplica', true], ['Motivo', motivoSinMuro(r)]];
 }
 
@@ -361,9 +364,9 @@ function progresiva(x, decimales = 0) {
   return `${Math.floor(distancia / 1000)}+${tramo}`;
 }
 
-function coronaMuro(v, puntos, rotulo = puntos[0]) {
+function coronaMuro(v, puntos, rotulo = puntos[0], opciones = {}) {
   v.trazos.push({ capa: OBRA, puntos, grueso: true });
-  v.texto(rotulo, 'Corona de muro', { dy: 2.5, h: 2.2, negrita: true });
+  v.texto(rotulo, 'Corona de muro', { dy: 2.5, h: 2.2, negrita: true, ...opciones });
 }
 
 function plantaCanal(estaciones, cortes, espesor, { existente, circular, discontinuidad, decimales = 0 } = {}) {
@@ -456,15 +459,18 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
   const { ancho: anchoIso, alto: altoIso, centro, titulo } = ZONA_ISOMETRICA;
   ubicar(isometrica, anchoIso, altoIso, centro, titulo);
   const esObra = ['TO-01', 'RA-01'].includes(datos.lamina);
+  const esTirolesa = r.tipo === 'tirolesa';
   if (detalle) {
-    ubicar(planta, 60, 27, [26, 47], 77);
+    ubicar(planta, 66, esTirolesa ? 36 : 44, [22, esTirolesa ? 47 : 43], 77);
     ubicar(detalle, 54, 38, [93, 37], 77);
   } else {
-    ubicar(planta, 94, esObra ? 30 : 18, [58, esObra ? 49 : 43], esObra ? 77 : 70);
+    ubicar(planta, r.tipo === 'galeria' ? 104 : 94, r.tipo === 'galeria' ? 48 : esObra ? 30 : 18,
+      [58, esObra ? 49 : 43], esObra ? 77 : 70);
   }
   const esAforo = datos.lamina === 'AF-01';
   const esCreager = r.tipo === 'creager';
-  ubicar(longitudinal, 185, esCreager ? 34 : esAforo ? 42 : 30,
+  const altoLongitudinal = esCreager ? 34 : esTirolesa ? 44 : esAforo || r.tipo === 'escalonada' ? 42 : 30;
+  ubicar(longitudinal, esTirolesa ? 132 : 185, altoLongitudinal,
     [r.tipo === 'crestaAncha' ? 6 : 0, esCreager || esObra ? -25 : esAforo ? -23 : -20],
     esCreager ? 5 : esObra ? 7 : 9);
   longitudinal.referencia = true;
@@ -1091,8 +1097,10 @@ function plantaToma({ B, b, n, azud, transicion, alfa, entrada: { barrote } }) {
     espesorVentana + x * Math.sin(angulo) - ancho * Math.cos(angulo),
     x * Math.cos(angulo) + ancho * Math.sin(angulo),
   ];
-  const L = azud?.L ?? 2 * B;
-  const margen = Math.max(L / 7, B);
+  // Abrevia el vano transversal para conservar la escala local de la ventana.
+  const anchoRio = azud?.L ?? 2 * B;
+  const L = Math.min(anchoRio, 2 * B);
+  const margen = B;
   const aguasArriba = -margen - B;
   const aguasAbajo = margen + B;
   const semi = B / 2;
@@ -1107,7 +1115,11 @@ function plantaToma({ B, b, n, azud, transicion, alfa, entrada: { barrote } }) {
     planta.linea(OBRA, [[-L, azudY], [0, azudY]], undefined, 'azud-en-planta');
     planta.linea(OBRA, [[-L, azudY], [-L, azudY + margen / 9],
       [0, azudY + margen / 9], [0, azudY]]);
-    planta.cota([-L, azudY], [0, azudY], `L azud = ${metros(L)}`, { dy: 4 });
+    if (L < anchoRio) {
+      planta.titulo = 'PLANTA · RÍO ABREVIADO';
+      quiebre(planta, [-L / 2, azudY + margen / 18], margen / 6, margen / 12);
+    }
+    planta.cota([-L, azudY], [0, azudY], `L azud = ${metros(anchoRio)}`, { dy: 6, rotuloY: 8 });
   }
   planta.linea(OBRA, [[0, -semi], [espesorVentana, -semi], [espesorVentana, semi],
     [0, semi], [0, -semi]], undefined, 'ventana-en-planta');
@@ -1119,23 +1131,23 @@ function plantaToma({ B, b, n, azud, transicion, alfa, entrada: { barrote } }) {
   }
   barrotesVentana(planta, B, b, n, barrote, (ancho, avance) => [avance, ancho]);
   if (azud) {
-    lineaCorte(planta, [-L * 0.20, aguasArriba], [-L * 0.20, aguasAbajo], 'A',
-      { marcas: [true, false], rotuloX: 10 });
+    lineaCorte(planta, [-L * 0.20, aguasArriba], [-L * 0.20, azudY], 'A',
+      { marcas: [true, false], rotuloX: -5, rotuloY: -3 });
   } else {
     lineaCorte(planta, P(0, 0), P(0, puntos.at(-1).x), 'A', { marcas: [false, true], rotuloY: -4 });
   }
   lineaCorte(planta, [0, 0], [espesorVentana, 0], 'B',
-    { marcas: [true, false], rotuloX: 2, rotuloY: 4 });
+    { marcas: [true, false], rotuloX: -11, rotuloY: -2 });
   const salida = puntos.at(-1);
   lineaCorte(planta, P(-salida.ancho / 2, salida.x), P(salida.ancho / 2, salida.x), 'C',
-    { marcas: [false, true], rotuloY: 6 });
+    { marcas: [false, true], rotuloX: 4, rotuloY: 2 });
   if (azud?.colchon) {
     const y = azudY + margen / 2;
     planta.linea(OBRA, [[-L, azudY], [-L, y], [0, y], [0, azudY]], undefined, 'colchon-en-planta');
-    lineaCorte(planta, [-L, y], [0, y], 'D', { marcas: [true, false], rotuloY: 11 });
+    lineaCorte(planta, [-L, y], [0, y], 'D', { marcas: [true, false], rotuloX: 3, rotuloY: 6 });
   }
   planta.linea(COTA, [[espesorVentana, 0], P(0, puntos.at(-1).x)], [2, 1], 'eje-toma-general');
-  const guia = [espesorVentana * 0.8, -B * 1.45];
+  const guia = [espesorVentana * 0.8, -B * 1.25];
   planta.linea(COTA, [[espesorVentana / 2, -semi], guia], undefined, 'guia-ventana');
   planta.texto(guia, 'Ventana', { dy: -3 });
   return planta;
@@ -1227,12 +1239,13 @@ function corteAzud(azud, muroEntrada, muroColchon) {
   corte.nivelAgua([antes, P + h]);
   if (muroEntrada) {
     const { altura } = muroEntrada;
-    coronaMuro(corte, [[antes, altura], [0, altura]], [antes, altura]);
-    cotaMuro(corte, antes, 0, altura, -11);
+    coronaMuro(corte, [[antes, altura], [0, altura]], [antes, altura],
+      { dy: 9, alineacion: 0, dx: -8 });
+    cotaMuro(corte, antes, 0, altura, -30);
   }
   if (muroColchon) {
     const corona = fondo + muroColchon.altura;
-    coronaMuro(corte, [[x, corona], [fin, corona]], [(x + fin) / 2, corona]);
+    coronaMuro(corte, [[x, corona], [fin, corona]], [(x + fin) / 2, corona], { dx: 8, dy: 7 });
   }
   return corte;
 }
@@ -1261,7 +1274,7 @@ function tomaLateral(r) {
     corte.linea(COTA, [[x, nivel], guia], undefined, 'guia-nivel-ventana');
     corte.texto(guia, rotulo, { dy: -4, h: 2.2 });
   }
-  corte.texto([0, dintel], 'Dintel esquemático', { dy: 3, h: 2.2 });
+  corte.texto([0, dintel], 'Dintel esquemático', { dy: 5, h: 2.2 });
   corte.texto([0, 0], 'Umbral', { dy: -5 });
   cotaVertical(corte, izq, 0, H, 'H', -8);
   // Las referencias horizontales llevan los dos niveles hasta la misma vertical.
@@ -1297,11 +1310,12 @@ function tomaLateral(r) {
     titulo: 'TOMA LATERAL CON AZUD', planta: plantaToma(r), longitudinal, cortes, detalle: detalleToma(r),
     filas: [
       ['Caudal Q', caudal(r.Q)], ['Carga H / desnivel Z', `${metros(H)} / ${metros(Z)}`],
-      ['Sumergencia s', estado('s', r.s)], ['M / K', `${estado('M', M)} / ${estado('K por barrotes', K)}`],
+      ['Sumergencia s', estado('s', r.s)], ['Coeficiente M', estado('M', M)],
+      ['Coeficiente K', estado('K por barrotes', K)],
       ['Anchos b / B', `${metros(r.b)} / ${metros(r.B)}`],
-      ['Espacios n / ángulo α', `${r.n} / ${grados(r.alfa)}`], ['Longitud de transición', metros(r.transicion?.L)],
-      ['Anchos de transición (m)', r.transicion?.puntos.map(({ ancho }) => num(ancho)).join(' / ') ?? '—'],
       ['Carga H₀', metros(r.azud?.H0)], ['Tirantes d₁ / d₂', `${metros(d1)} / ${metros(d2)}`],
+      ...(r.azud ? [['C / Ka del azud', pareja('C del azud', 'Ka (longitud neta)')]] : []),
+      ...(muroColchon ? [['k contraído / Kc', pareja('k del tirante contraído', 'Kc')]] : []),
       ['Colchón Y / longitud', `${metros(Y)} / ${metros(longitud)}`],
     ],
     notas: ['Krochin, Diseño Hidráulico, ejemplos 5.1–5.5. Perfil WES según USBR y longitud del colchón según Rocha.',
@@ -1340,13 +1354,16 @@ function tomaTirolesa(r) {
   const espesorFondo = profundidad / 8;
   colector.linea(OBRA, [fondo[0], [0, -espesorFondo],
     ...fondo.slice(1).map(([x, y]) => [x, y - espesorFondo]), fondo.at(-1)]);
+  colector.agua([...fondo, [b, 0]]);
   colector.linea(OBRA, fondo, undefined, 'fondo-colector');
   colector.linea(AGUA, [[0, 0], [b, 0]]);
   const corona = fondo.map(([x, z]) => [x, z + muro.altura]);
   coronaMuro(colector, corona, corona[Math.floor(corona.length / 2)]);
-  cotaVertical(colector, b, -profundidad, profundidad, 'd salida', 5, 0, 4);
+  colector.linea(OBRA, [fondo.at(-1), corona.at(-1)]);
+  cotaVertical(colector, b, -profundidad, profundidad, 'd salida', 5, 7, 4);
 
   const planta = vista('PLANTA DE LA REJILLA');
+  planta.exagerarVertical = true;
   planta.linea(OBRA, [[0, 0], [b, 0], [b, x], [0, x], [0, 0]]);
   const cantidad = Math.max(0, Math.floor((b + a) / (a + t)));
   if (cantidad <= 60) {
@@ -1357,9 +1374,8 @@ function tomaTirolesa(r) {
   } else {
     for (let i = 1; i < 16; i++) planta.linea(OBRA, [[b * i / 16, 0], [b * i / 16, x]]);
   }
-  planta.cota([0, 0], [b, 0], `b = ${metros(b)}`, { dy: -7, rotuloY: -4 });
-  planta.texto([b / 2, x], cantidad > 60 ? `Barrotes esquemáticos (${cantidad} en total)` : 'Barrotes a escala', { dy: -6, h: 2.1 });
-  if (cantidad > 60) planta.texto([b / 2, 0], 'Distribución de barrotes sin escala', { dy: -16 });
+  planta.cota([0, 0], [b, 0], `b = ${metros(b)}`, { dy: -11, rotuloY: -4 });
+  planta.texto([b / 2, 0], cantidad > 60 ? `Barrotes esquemáticos (${cantidad} en total)` : 'Barrotes a escala', { dy: -5, h: 2.1 });
   planta.linea(OBRA, [[0, x], [0, x + anchoGaleria], [b, x + anchoGaleria], [b, x]]);
   planta.texto([b / 2, x + anchoGaleria], 'Galería', { dy: 3, h: 2.1 });
   const eje = x + anchoGaleria / 2;
@@ -1382,13 +1398,15 @@ function tomaTirolesa(r) {
       ['Longitud Ldiseño', metros(r.Ldiseno)], ['Longitud L adoptada', metros(L)],
       ['Captación Qcap', caudal(r.Qcap)], ['Longitud de contraste (French)', metros(r.L_FC)]],
     notas: ['Planilla Bocatoma Cargachi, GTZ (1989) y Krochin. Contraste según French, ec. 6.4.28.',
-      'Corte por la salida de la galería. Perfil del fondo referido a su lámina de agua. Contorno del azud esquemático.'],
+      'Corte por la salida de la galería. Perfil del fondo referido a su lámina de agua. Contorno del azud esquemático.',
+      ...(cantidad > 60 ? ['Distribución de barrotes sin escala.'] : [])],
   };
 }
 
 function tomaGaleria(r) {
   const { K, H, h, R, Lgaleria } = r.entrada;
   const corte = vista('CORTE B–B · ACUÍFERO');
+  corte.exagerarVertical = true;
   const curva = Array.from({ length: 21 }, (_, i) => {
     const x = R * (i - 10) / 10;
     return [x, Math.sqrt(h ** 2 + (H ** 2 - h ** 2) * Math.abs(x) / R)];
@@ -1400,12 +1418,12 @@ function tomaGaleria(r) {
   corte.linea(OBRA, [[-semidren, h], [-semidren, 0], [semidren, 0], [semidren, h]]);
   corte.linea(AGUA, [[-semidren, h], [semidren, h]]);
   corte.texto([0, h], 'Dren esquemático', { dy: 19 });
-  corte.texto([-R / 2, 0], 'Fondo impermeable', { dy: 4 });
+  corte.texto([-R / 2, 0], 'Fondo impermeable', { dy: -6 });
   const [xNivel, yNivel] = curva[16];
   const guia = [xNivel - R / 12, yNivel + H / 8];
   corte.linea(COTA, [curva[16], guia]);
   corte.texto(guia, 'Nivel freático', { dy: 2 });
-  corte.cota([semidren, 0], [semidren, h], `h = ${metros(h)}`, { dx: 8, rotuloX: 11, rotuloY: 0 });
+  corte.cota([semidren, 0], [semidren, h], `h = ${metros(h)}`, { dx: 8, rotuloX: 11, rotuloY: -1 });
   cotaVertical(corte, -R, 0, H, 'H', -6);
   for (const lado of [-1, 1]) corte.cota([0, 0], [lado * R, 0], `R = ${metros(R)}`, { dy: -8, rotuloY: -4 });
 
@@ -1419,11 +1437,11 @@ function tomaGaleria(r) {
   cotaVertical(perfil, Lgaleria, 0, h, 'h', 7, 0, 4);
   perfil.cota([0, 0], [Lgaleria, 0], `L = ${metros(Lgaleria)}`, { dy: -2, rotuloY: -3.5 });
   const planta = vista('PLANTA · ÁREA DE CAPTACIÓN');
-  planta.agua([[0, -R], [Lgaleria, -R], [Lgaleria, R], [0, R]]);
-  planta.linea(OBRA, [[0, -semidren], [Lgaleria, -semidren], [Lgaleria, semidren], [0, semidren], [0, -semidren]]);
-  lineaCorte(planta, [0, 0], [Lgaleria, 0], 'A');
-  lineaCorte(planta, [Lgaleria / 2, -R], [Lgaleria / 2, R], 'B', { marcas: [true, false] });
-  planta.cota([0, -R], [Lgaleria, -R], `L = ${metros(Lgaleria)}`, { dy: -8, rotuloY: -4 });
+  planta.agua([[-R, 0], [R, 0], [R, Lgaleria], [-R, Lgaleria]]);
+  planta.linea(OBRA, [[-semidren, 0], [-semidren, Lgaleria], [semidren, Lgaleria], [semidren, 0], [-semidren, 0]]);
+  lineaCorte(planta, [0, 0], [0, Lgaleria], 'A', { marcas: [false, true] });
+  lineaCorte(planta, [-R, Lgaleria / 2], [R, Lgaleria / 2], 'B', { marcas: [true, false], rotuloX: 22 });
+  planta.cota([-R, 0], [-R, Lgaleria], `L = ${metros(Lgaleria)}`, { dx: -8, giro: 90, rotuloY: 0, rotuloX: -2 });
   return {
     titulo: 'GALERÍA FILTRANTE', planta, longitudinal: perfil, cortes: [corte],
     filas: [['Conductividad K', `${Number(K.toPrecision(7))} m/s`], ['Nivel freático H', metros(H)],
@@ -1465,7 +1483,7 @@ function pozaEnPerfil(v, r, pie) {
   v.linea(OBRA, [[fin, coronacion], [fin, z], salidaDelFondo]);
   v.linea(AGUA, resalto, [3, 2]);
   const corona = fondo + r.muros.at(-1).altura;
-  coronaMuro(v, [[x, corona], [fin, corona]], [fin, corona]);
+  coronaMuro(v, [[x, corona], [fin, corona]], [fin, corona], { dy: 7, dx: 8 });
   // El espesor longitudinal de las piezas se representa esquemáticamente.
   for (const [pieza, inicio, nombre, id, avance, desnivel] of [
     [bloques, x + (bloques?.retiroPared ?? 0), 'Bloques', 'bloques-poza', 2 * espesor, 7 * y1],
@@ -1510,9 +1528,9 @@ function rapidaLisa(r) {
   perfil.linea(OBRA, puntos('muroAire'));
   const [xPie, zPie] = fondo.at(-1);
   pozaEnPerfil(perfil, r, [xPie, zPie]);
-  coronaMuro(perfil, puntos('muro'));
+  coronaMuro(perfil, puntos('muro'), puntos('muro')[0], { dy: 6, dx: 7, alineacion: 0 });
   perfil.cota([xPie, zPie], [xPie, zPie + salida.muro], `Muro claro = ${metros(salida.muro)}`,
-    { id: 'altura-muro-claro', dx: -6, rotuloX: -17, rotuloY: 9 });
+    { id: 'altura-muro-claro', dx: -6, rotuloX: -18, rotuloY: -9 });
   perfil.anotar = ({ escalaH, escalaV }) => {
     let anterior = -Infinity;
     for (const [i, f] of filas.entries()) {
@@ -1524,7 +1542,7 @@ function rapidaLisa(r) {
       perfil.texto(p, num(f.x, 2), { dx: i === filas.length - 1 ? -7 : 0, dy: -6, h: 2.1 });
     }
   };
-  perfil.texto([0, filas[0].muroAire], `S₀ = ${num(S0)} m/m`, { dy: 5, alineacion: 0 });
+  perfil.texto([0, filas[0].muroAire], `S₀ = ${num(S0)} m/m`, { dy: 12, alineacion: 0 });
 
   const [muroInicio, muroPie, muroPoza] = r.muros;
   const { muro, muroAire, da } = salida;
@@ -1589,7 +1607,9 @@ function rapidaEscalonada(r) {
   const pseudo = (x) => altura * (1 - x / largo);
   perfil.linea(COTA, [[0, altura], [largo, 0]], [3, 1.5], 'pseudo-solera');
   const xPseudo = largo / 3;
-  perfil.texto([xPseudo, pseudo(xPseudo)], 'Pseudo-solera', { dx: 5, dy: 8 });
+  const guiaPseudo = [xPseudo - l / 3, pseudo(xPseudo) - h];
+  perfil.linea(COTA, [[xPseudo, pseudo(xPseudo)], guiaPseudo]);
+  perfil.texto(guiaPseudo, 'Pseudo-solera', { dx: -7, dy: -4, alineacion: 2 });
   const inicioAire = LI * Math.cos(theta);
   const enVista = inicioAire <= largo;
   const normal = (x, tirante) => [x + tirante * Math.sin(theta), pseudo(x) + tirante * Math.cos(theta)];
@@ -1612,11 +1632,6 @@ function rapidaEscalonada(r) {
   perfil.cota([largo, 0], normal(largo, y90), `y90 = ${metros(y90)}`,
     { id: 'tirante-aireado', rotuloX: 20, rotuloY: 13 });
   if (recortado) quiebre(perfil, [largo, 0], h / 2, l / 8);
-  if (!enVista) {
-    const finTramo = [largo + l / 10, -h / 7];
-    perfil.linea(COTA, [[largo, 0], finTramo], undefined, 'fin-tramo');
-    perfil.texto(finTramo, 'Fin del tramo dibujado', { dx: 8, dy: -9, alineacion: 0 });
-  }
   if (altura >= h) {
     cotaVertical(perfil, 0, altura - h, h, 'h', -6);
     perfil.cota(escalones[1], escalones[2], `l = ${metros(l)}`, { dy: -9, rotuloY: -4 });
@@ -1629,7 +1644,8 @@ function rapidaEscalonada(r) {
   if (recortado) quiebre(planta, [largo, 0], b / 2, l / 8);
   const corte = corteRectangular(b, 'B', 'SECCIÓN TÍPICA', muro);
   corte.texto([0, y90], `y90 = ${metros(y90)}`, { dy: -5, h: 2.2 });
-  coronaMuro(perfil, [[0, altura + muro.altura], [largo, muro.altura]], [largo, muro.altura]);
+  coronaMuro(perfil, [[0, altura + muro.altura], [largo, muro.altura]], [largo / 2, altura / 2 + muro.altura],
+    { dx: 9, dy: 7, alineacion: 0 });
   return {
     titulo: 'RÁPIDA ESCALONADA', planta, longitudinal: perfil, cortes: [corte],
     filas: [['Caudal unitario q', `${num(r.q)} m³/s/m`], ['Tirante crítico yc', metros(r.yc)],

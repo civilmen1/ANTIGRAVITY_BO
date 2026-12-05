@@ -97,6 +97,17 @@ def validar(caso, escala, lamina, zona_isometrica):
             if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
         }
         assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
+        if caso == "TomaLateral":
+            cuadro = {texto.dxf.text: texto for texto in layout.query("TEXT")
+                      if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251}
+            assert {"Coeficiente M", "Coeficiente K", "C / Ka del azud", "k contraído / Kc"} <= cuadro.keys()
+            por_ordenada = {texto.dxf.insert.y: texto for texto in layout.query("TEXT")
+                            if texto.dxf.insert.x == 394}
+            destacados = [texto for nombre, texto in cuadro.items() if nombre.startswith("ALTURA DE MURO")]
+            assert len(destacados) == 3
+            for texto in [*destacados, cuadro["Coeficiente M"], cuadro["Coeficiente K"]]:
+                valor = por_ordenada[texto.dxf.insert.y]
+                assert min(texto.dxf.height, valor.dxf.height) >= 2.2, (texto.dxf.text, valor.dxf.text)
         if caso == "Creager":
             ecuacion, = [
                 texto.dxf.text for texto in layout.query("TEXT") if "Perfil WES:" in texto.dxf.text
