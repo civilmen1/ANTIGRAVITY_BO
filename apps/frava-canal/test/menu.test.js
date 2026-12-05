@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 const { OBRAS, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
 const { HERRAMIENTAS } = require('../src/ui/herramientas');
 
-test('el catálogo agrupa las once obras en el orden del menú', () => {
+test('el catálogo agrupa las doce obras en el orden del menú', () => {
   assert.deepEqual(OBRAS.map(({ id, grupo }) => [id, grupo]), [
     ['canal', 'Conducción'],
     ['remanso', 'Conducción'],
+    ['infiltracion', 'Conducción'],
     ['tomas', 'Captación'],
     ['rapidas', 'Caídas y disipación'],
     ['resalto', 'Caídas y disipación'],
@@ -43,4 +44,10 @@ test('Continuar adelanta la última obra y conserva hasta tres ids únicos', () 
   assert.deepEqual(recientes(lista, 'remanso'), ['remanso', 'canal', 'tomas']);
   assert.deepEqual(recientes([], 'rapidas'), ['rapidas']);
   assert.deepEqual(lista, ['canal', 'tomas', 'tomas', 'resalto']);
+});
+
+test('Pérdidas por infiltración entrega solo la memoria', () => {
+  const obra = OBRAS.find(({ id }) => id === 'infiltracion');
+  assert.equal(obra.titulo, 'Pérdidas por infiltración');
+  assert.deepEqual(obra.entregables, ['Memoria']);
 });
