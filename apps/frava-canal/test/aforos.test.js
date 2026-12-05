@@ -342,6 +342,7 @@ test('Villón reproduce las referencias derivadas del ejemplo de la p. 95', () =
     for (const [clave, esperado] of Object.entries({ Q1, Q0, y0, Qv })) {
       cerca(r[clave], esperado, esperado * 1e-4);
     }
+    assert.equal(r.perfilDesde, 'aguas abajo');
     assert.equal(r.k, cambios.taludCresta ? 1.12 : 1);
     assert.deepEqual(r.perfil.map(({ x }) => x), Array.from({ length: 13 }, (_, i) => i / 2));
   }
@@ -369,10 +370,10 @@ test('Villón resuelve longitud, interpola k y valida el régimen en ambas secci
   assert.equal(resolverLongitud({ ...entrada, Qv: 10 }).ok, false);
   assert.equal(calcularAforo({ ...entrada, taludCresta: 4.1 }).ok, false);
   assert.deepEqual(resolverLongitud({ ...entrada, Q1: 20, Qv: 0.5 }).errores,
-    ['Régimen supercrítico: no cubierto por esta versión']);
+    ['Régimen supercrítico: elige regimen = supercrítico']);
   for (const cambio of [{ Q1: 20 }, { Q1: 5, dL: 6, coeficienteM: 2 }]) {
     assert.deepEqual(calcularAforo({ ...datosVillon, ...cambio }).errores,
-      ['Régimen supercrítico: no cubierto por esta versión']);
+      ['Régimen supercrítico: elige regimen = supercrítico']);
   }
 });
 
@@ -391,4 +392,57 @@ test('Villón aplica los valores seleccionados y documenta ambos pasos de cálcu
     'Perfil cada 0.5 m', 'Rehbock', 'p. 86', 'p. 90', 'Qpasa = 1.2–1.3']) {
     assert.ok(html.includes(texto), texto);
   }
+});
+
+
+const datosSupercriticos = {
+  tipo: 'lateralVillon', regimen: 'supercritico', b: 2, z: 0, n: 0.014, S: 0.02,
+  Q0: 3, a: 0.216075, L: 6,
+};
+
+test('Villón supercrítico reproduce las referencias rectangulares y trapezoidales', () => {
+  for (const [z, a, referencia] of [
+    [0, 0.216075, { y0: 0.360126, F0: 2.2160, Q1: 2.564836, y1: 0.297534, Qv: 0.435164 }],
+    [1, 0.191245, { y0: 0.318742, F0: 2.4482, Q1: 2.595814, y1: 0.274020, Qv: 0.404186 }],
+  ]) {
+    const r = calcularAforo({ ...datosSupercriticos, z, a });
+    assert.equal(r.ok, true);
+    for (const [clave, esperado] of Object.entries(referencia)) cerca(r[clave], esperado, esperado * 1e-4);
+    assert.equal(r.yn, r.y0);
+    cerca(r.entrada.a, 0.6 * r.yn, a * 1e-4);
+    assert.equal(r.k, 1);
+    assert.equal(r.perfilDesde, 'aguas arriba');
+    assert.deepEqual(r.perfil.map(({ x }) => x), Array.from({ length: 13 }, (_, i) => i / 2));
+    assert.deepEqual(r.perfil[0], { x: 0, y: r.y0, Q: r.Q0 });
+    assert.deepEqual(r.perfil.at(-1), { x: 6, y: r.y1, Q: r.Q1 });
+    assert.ok(r.perfil.slice(1).every((p, i) => p.y < r.perfil[i].y && p.Q < r.perfil[i].Q));
+  }
+  const r = calcularAforo(datosSupercriticos);
+  cerca(r.comparacionPhi.phi0, 0.699201, 0.699201e-4);
+  cerca(r.comparacionPhi.m, 0.458691, 0.458691e-4);
+  cerca(r.comparacionPhi.Qv, 0.466009, 0.466009e-4);
+  cerca(r.comparacionPhi.diferenciaPorcentual, 7.1, 0.05);
+  cerca(calcularAforo({ ...datosSupercriticos, dL: 0.001 }).Qv, 0.434990, 0.434990e-4);
+  const html = memoriaAforoHtml(r);
+  for (const texto of ['Régimen supercrítico', 'Perfil cada 0.5 m desde el extremo aguas arriba',
+    'Procedimiento I con φ₀', 'lámina lineal', 'Diferencia respecto a la integración']) assert.ok(html.includes(texto), texto);
+});
+
+test('Villón supercrítico valida el control, detecta el cambio de régimen y resuelve L', () => {
+  assert.match(calcularAforo({ ...datosSupercriticos, Q0: undefined }).errores[0], /Q0 aguas arriba es obligatorio/);
+  assert.match(calcularAforo({ ...datosSupercriticos, y0: 1 }).errores[0], /control aguas arriba debe ser supercrítico/);
+  assert.deepEqual(calcularAforo({
+    ...datosSupercriticos, b: 0, z: 1, y0: 0.3, a: 0, dL: 1, coeficienteM: 3,
+  }).errores, ['El flujo pasa a subcrítico dentro del vertedero (resalto); fuera de alcance']);
+  const inverso = resolverLongitud({ ...datosSupercriticos, Qv: 0.435164 });
+  assert.equal(inverso.ok, true);
+  cerca(inverso.L, 6, 6e-4);
+  cerca(inverso.Qv, 0.435164, 1e-6);
+  const parcial = calcularAforo({ ...datosSupercriticos, L: 0.105 });
+  assert.deepEqual(parcial.perfil.at(-1), { x: 0.105, y: parcial.y1, Q: parcial.Q1 });
+  const seco = calcularAforo({ ...datosSupercriticos, a: undefined });
+  assert.equal(seco.entrada.a, seco.yn);
+  assert.equal(seco.Qv, 0);
+  assert.ok(seco.avisos.some((aviso) => aviso.includes('deja de verter')));
+  assert.deepEqual(seco.perfil.at(-1), { x: 6, y: seco.y0, Q: seco.Q0 });
 });

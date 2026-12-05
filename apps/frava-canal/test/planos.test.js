@@ -817,6 +817,24 @@ test('AF-01 de Villón incluye escalas locales, perfil de la cresta y corte trap
   }
 });
 
+test('AF-01 de Villón supercrítico dibuja una lámina descendente en el corte A–A', () => {
+  const r = calcularAforo({ tipo: 'lateralVillon', regimen: 'supercritico', b: 2, z: 0,
+    n: 0.014, S: 0.02, Q0: 3, a: 0.216075, L: 6 });
+  assert.ok(r.ok);
+  const { html } = planos.laminaAforoHtml(r);
+  const dxf = planos.dxfAforo(r);
+  for (const salida of [html, dxf]) {
+    assert.match(salida, /Régimen/);
+    assert.match(salida, /supercrítico/);
+  }
+  const linea = html.match(/<polyline [^>]*id="perfil-lateral-villon"[^>]*>/)?.[0];
+  assert.ok(linea);
+  const puntos = linea.match(/points="([^"]+)"/)[1].split(' ').map((p) => p.split(',').map(Number));
+  assert.equal(puntos.length, 13);
+  // En SVG la coordenada vertical crece hacia abajo.
+  assert.ok(puntos.slice(1).every(([x, y], i) => x > puntos[i][0] && y > puntos[i][1]));
+});
+
 test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', () => {
   const { calcularPuenteCanal } = require('../src/calc/puenteCanal');
   const r = calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5, S: 0.0005, n: 0.025, L_conducto: 25 });

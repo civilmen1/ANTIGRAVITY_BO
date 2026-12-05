@@ -997,14 +997,15 @@ function lateralVillon(r) {
   if (b > 0) planta.cota([-H, -b / 2], [-H, b / 2], `b = ${metros(b)}`,
     { dx: -8, giro: 90, rotuloX: -3, rotuloY: 0 });
   planta.cota([0, -corona], [L, -corona], `L = ${metros(L)}`, { dy: -7, rotuloY: -3 });
-  lineaCorte(planta, [-H / 2, cresta], [L + H / 2, cresta], 'A', { rotuloY: 13 });
+  lineaCorte(planta, [-H / 2, cresta], [L + H / 2, cresta], 'A', { rotuloY: 13, extremosRotulo: [true, false] });
   lineaCorte(planta, [L, -corona], [L, corona], 'B', { rotuloX: 7 });
   flecha(planta, [L * 0.2, 0], [L * 0.7, 0], 'Flujo', [L * 0.44, 0], -4);
   planta.texto([L / 2, cresta], 'Cresta', { dy: 3 });
 
   const perfil = vista('PERFIL DE LA CRESTA');
-  // El cálculo mide x desde aguas abajo. El dibujo sigue el sentido del flujo.
-  const superficie = r.perfil.map(({ x, y }) => [L - x, y]).reverse();
+  const supercritico = r.regimen === 'supercritico';
+  const superficie = supercritico ? r.perfil.map(({ x, y }) => [x, y])
+    : r.perfil.map(({ x, y }) => [L - x, y]).reverse();
   const inicioPerfil = superficie[0][0];
   if (superficie.length > 1) perfil.agua([[inicioPerfil, 0], ...superficie, [L, 0]]);
   perfil.linea(FONDO, [[Math.min(0, inicioPerfil), 0], [L, 0]]);
@@ -1030,7 +1031,8 @@ function lateralVillon(r) {
 
   const datos = laminaCompleta({ ...r, muros: [muro] }, {
     titulo: TITULOS_AFORO.lateralVillon, lamina: 'AF-01', subtitulo: 'Escalas por vista',
-    filas: [['Caudal Q0', caudal(Q0)], ['Caudal Q1', caudal(Q1)], ['Caudal vertido Qv', caudal(Qv)],
+    filas: [['Régimen', supercritico ? 'supercrítico' : 'subcrítico'],
+      ['Caudal Q0', caudal(Q0)], ['Caudal Q1', caudal(Q1)], ['Caudal vertido Qv', caudal(Qv)],
       ['Longitud L', metros(L)], ['Altura de cresta a', metros(a)], ['m promedio', m === null ? '—' : num(m)],
       ['Factor k', num(k)]],
     notas: ['Villón, Diseño de Estructuras Hidráulicas, cap. 5. Perfil de la lámina de agua con puntos cada 0.5 m.',

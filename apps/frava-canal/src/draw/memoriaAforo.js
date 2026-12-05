@@ -6,6 +6,9 @@ const {
   esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
 } = require('./controlDocumento');
 
+const EXTREMO_ARRIBA_VILLON = [['Q0', 'Caudal aguas arriba Q₀', 'm³/s'], ['y0', 'Tirante aguas arriba y₀', 'm']];
+const EXTREMO_ABAJO_VILLON = [['y1', 'Tirante aguas abajo y₁', 'm'], ['Q1', 'Caudal aguas abajo Q₁', 'm³/s']];
+
 const ESTRUCTURAS = {
   orificio: {
     nombre: 'Orificio de pared delgada',
@@ -68,20 +71,22 @@ const ESTRUCTURAS = {
   },
   lateralVillon: {
     nombre: 'Vertedero lateral (Villón)',
-    ecuacion: 'Δy = Q·ΔQ/(Q²·T/A − g·A²) (5.8, p. 88)<br>ΔQ = k·m·h·√(2g·h)·ΔL (5.9, pp. 88–89)',
+    ecuacion: 'Δy = Q·ΔQ/(Q²·T/A − g·A²) (5.8, p. 88)<br>|ΔQ| = k·m·h·√(2g·h)·ΔL (5.9, pp. 88–89)',
     dibujo: '<path d="M36 42H284 M36 108H284" stroke="#14130F"/><path d="M36 70H284" stroke="#19769A" stroke-dasharray="5 3"/><path d="M36 62Q160 58 284 48" fill="none" stroke="#19769A"/><text x="40" y="31">Q₀</text><text x="255" y="31">Q₁</text><text x="145" y="93">Cresta</text>',
     datos: [['b', 'Ancho de fondo b', 'm'], ['z', 'Talud del canal z'], ['n', 'Rugosidad de Manning n'],
-      ['S', 'Pendiente S', 'm/m'], ['a', 'Altura de la cresta a', 'm'], ['y1', 'Tirante aguas abajo y₁', 'm'],
-      ['Q1', 'Caudal aguas abajo Q₁', 'm³/s'], ['L', 'Longitud del vertedero L', 'm'],
+      ['S', 'Pendiente S', 'm/m'], ['a', 'Altura de la cresta a', 'm'], ...EXTREMO_ABAJO_VILLON,
+      ['L', 'Longitud del vertedero L', 'm'],
       ['taludCresta', 'Talud de la cresta Z'], ['dL', 'Paso de integración ΔL', 'm']],
-    derivados: [['Q0', 'Caudal aguas arriba Q₀', 'm³/s'], ['y0', 'Tirante aguas arriba y₀', 'm'],
-      ['yn', 'Tirante normal yn', 'm'], ['m', 'Coeficiente medio m'], ['k', 'Factor de cresta k']],
-    alcance: 'Régimen subcrítico. La p. 86 pide m de Bazin para el Procedimiento I y la p. 90 pide m teórica para el Procedimiento II. Rehbock queda pendiente de verificar porque el exponente de la p. 78 es ilegible.',
+    derivados: [...EXTREMO_ARRIBA_VILLON, ['yn', 'Tirante normal yn', 'm'], ['m', 'Coeficiente medio m'], ['k', 'Factor de cresta k']],
+    alcance: 'La p. 86 pide m de Bazin para el Procedimiento I y la p. 90 pide m teórica para el Procedimiento II. Rehbock queda pendiente de verificar porque el exponente de la p. 78 es ilegible.',
   },
 };
 
 function esquema(r, estructura) {
   let dibujo = estructura.dibujo;
+  if (r.tipo === 'lateralVillon' && r.regimen === 'supercritico') {
+    dibujo = dibujo.replace('M36 62Q160 58 284 48', 'M36 48L284 62');
+  }
   if (r.tipo === 'orificio') {
     dibujo += r.entrada.forma === 'circular'
       ? '<circle cx="160" cy="77" r="20" fill="#DBF0F6" stroke="#14130F"/>'
@@ -136,19 +141,33 @@ function memoriaLateralVillon(r) {
     bazin: 'Bazin, m = (0.405 + 0.003/h)·(1 + 0.55·h²/(h + a)²)',
   }[r.coeficienteM] ?? 'Valor introducido, m = ' + valor(r.coeficienteM);
   const c = r.comparacion;
+  const supercritico = r.regimen === 'supercritico';
+  const regimen = supercritico ? 'supercrítico' : 'subcrítico';
+  const hacia = supercritico ? 'aguas abajo' : 'aguas arriba';
+  const phi = r.comparacionPhi;
   return {
-    metodo: `<p>Procedimiento II, pp. 87–92. Se avanza desde el control aguas abajo hacia aguas arriba con h = y − a, A igual al área mojada y T igual al ancho superficial.</p>
+    metodo: `<p>Procedimiento II, pp. 87–92. Régimen ${regimen}. Se avanza desde el control ${r.perfilDesde} hacia ${hacia} con h = y − a, A igual al área mojada y T igual al ancho superficial. ΔQ es ${supercritico ? 'negativo' : 'positivo'}.</p>
       <p>${esc(formula)} (Villón, p. 78). Factor k interpolado según el talud de la cresta en la tabla 5.1 (pp. 78–79).</p>`,
-    resultados: `<table><caption>Perfil cada 0.5 m desde el extremo aguas abajo</caption>
+    resultados: `<table><caption>Perfil cada 0.5 m desde el extremo ${r.perfilDesde}</caption>
       <thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th><th scope="col">Q (m³/s)</th></tr></thead>
       <tbody>${r.perfil.map(({ x, y, Q }) =>
         `<tr><td>${valor(x)}</td><td>${valor(y)}</td><td>${valor(Q)}</td></tr>`).join('')}</tbody></table>
       <h3>Comparación con dL = 0.5 m (tabla 5.2)</h3>
       ${c.error ? `<p>${esc(c.error)}</p>` : `<table>
         ${fila('Caudal vertido Qv', valor(c.Qv), 'm³/s')}
-        ${fila('Caudal aguas arriba Q₀', valor(c.Q0), 'm³/s')}
-        ${fila('Tirante aguas arriba y₀', valor(c.y0), 'm')}
-      </table>`}`,
+        ${fila(supercritico ? 'Caudal aguas abajo Q₁' : 'Caudal aguas arriba Q₀', valor(supercritico ? c.Q1 : c.Q0), 'm³/s')}
+        ${fila(supercritico ? 'Tirante aguas abajo y₁' : 'Tirante aguas arriba y₀', valor(supercritico ? c.y1 : c.y0), 'm')}
+      </table>`}
+      ${supercritico ? `<h3>Procedimiento I con φ₀ (p. 86)</h3>
+        <p>Comparación aproximada con lámina lineal. K₀ = h₀/h₁ y Qv_φ = m·√(2g)·L·φ₀·h₀^(3/2).
+        Se evalúa m con la carga y el tirante medios de los extremos.</p>
+        ${phi ? `<table>
+          ${fila('K₀', Number.isFinite(phi.K0) ? valor(phi.K0) : '∞')}
+          ${fila('φ₀', valor(phi.phi0))}
+          ${fila('m en el punto medio', valor(phi.m))}
+          ${fila('Caudal aproximado Qv_φ', valor(phi.Qv), 'm³/s')}
+          ${fila('Diferencia respecto a la integración', valor(phi.diferenciaPorcentual), '%')}
+        </table>` : '<p>Comparación no disponible cuando el caudal vertido es cero o la lámina termina bajo la cresta.</p>'}` : ''}`,
   };
 }
 
@@ -158,7 +177,15 @@ function memoriaAforoHtml(r, meta = {}) {
   const codigo = meta.codigo || codigoDocumento('AFO', {
     tipo: r.tipo, ...r.entrada, ...r.canal, variableResuelta: r.variableResuelta, Qobjetivo: r.Qobjetivo,
   });
-  const estructura = r.ok && ESTRUCTURAS[r.tipo];
+  let estructura = r.ok && ESTRUCTURAS[r.tipo];
+  if (villon && r.regimen === 'supercritico') {
+    estructura = {
+      ...estructura,
+      datos: [...estructura.datos.filter((campo) => !EXTREMO_ABAJO_VILLON.includes(campo)), ...EXTREMO_ARRIBA_VILLON],
+      derivados: [...EXTREMO_ABAJO_VILLON, ['F0', 'Número de Froude aguas arriba F₀'],
+        ...estructura.derivados.filter((campo) => !EXTREMO_ARRIBA_VILLON.includes(campo))],
+    };
+  }
   const dimension = estructura ? estructura.datos.find(([clave]) => clave === r.variableResuelta) : undefined;
   const datos = estructura ? estructura.datos
     .filter(([clave]) => clave !== r.variableResuelta && r.entrada[clave] != null)
