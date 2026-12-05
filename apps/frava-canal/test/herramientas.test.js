@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const { metodoDirecto } = require('../src/calc/remanso');
 const { calcularAforo, resolverAbertura } = require('../src/calc/aforos');
 const {
+  HERRAMIENTAS, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
+  entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
   INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
   entradaResalto, entradaRemanso, entradaAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
@@ -13,6 +15,8 @@ const { INICIAL, entradaMotor } = require('../src/ui/formulario');
 const { nombreDxf } = require('../src/ui/nombres');
 const planos = require('../src/draw/planos');
 const vistas = require('../src/draw/vista3d');
+const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
+const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 
 test('los valores iniciales producen un resultado válido en las tres herramientas', () => {
   assert.equal(calcularResaltoUI(INICIAL_RESALTO).ok, true);
@@ -173,5 +177,64 @@ for (const [modulo, resultado] of [['Canal', calcularCanal(entradaMotor(INICIAL)
     const svg = vistas[`vista3d${modulo}`](resultado);
     assert.match(svg, /^<svg\b[\s\S]*<\/svg>$/);
     assert.doesNotMatch(svg, /undefined|NaN/);
+  });
+}
+
+test('el selector incluye las herramientas Tomas y Rápidas al final', () => {
+  assert.deepEqual(HERRAMIENTAS.slice(-2), [['tomas', 'Tomas'], ['rapidas', 'Rápidas']]);
+});
+
+test('la toma lateral convierte la coma decimal y omite los opcionales vacíos', () => {
+  const datos = INICIAL_TOMA_POR_TIPO.lateral;
+  assert.deepEqual(entradaToma({
+    ...datos, Q: '2,8', K: '', Vr: '', Vc: ' ', anchoCanal: '', dn: '',
+  }), { tipo: 'lateral', Q: 2.8, H: 1, Z: 0.1, M: 2.037, azud: { L: 40, P: 3, Qcrecida: 400 } });
+  assert.equal(Object.hasOwn(entradaToma({ ...datos, L: ' ' }), 'azud'), false);
+  assert.equal(Object.hasOwn(entradaToma({ ...INICIAL_TOMA_POR_TIPO.tirolesa, mu: '' }), 'mu'), false);
+});
+
+test('la rápida omite los opcionales vacíos y conserva la poza seleccionada', () => {
+  const datos = INICIAL_RAPIDA_POR_TIPO.rapida;
+  assert.deepEqual(entradaRapida({ ...datos, y0: '', dx: ' ', dn: '' }), {
+    Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, longitud: 15.7608,
+  });
+  assert.equal(Object.hasOwn(entradaRapida(INICIAL_RAPIDA_POR_TIPO.escalonada), 'alturaTotal'), false);
+  const r = calcularRapidaUI({ ...datos, tipoPoza: 'SAF', dn: '1,5' });
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.equal(r.entrada.dn, 1.5);
+  assert.equal(r.poza.tipo, 'SAF');
+});
+
+const casosObra = [
+  ['Toma', INICIAL_TOMA_POR_TIPO.lateral, calcularTomaUI, memoriaTomaHtml, 'b', 2.8124, 1e-3],
+  ['Toma', INICIAL_TOMA_POR_TIPO.tirolesa, calcularTomaUI, memoriaTomaHtml, 'Qcap', 0.12782, 1e-4],
+  ['Toma', INICIAL_TOMA_POR_TIPO.galeria, calcularTomaUI, memoriaTomaHtml, 'Q', 0.006, 1e-12],
+  ['Rapida', INICIAL_RAPIDA_POR_TIPO.rapida, calcularRapidaUI, memoriaRapidaHtml, 'y1', 0.210, 0.005],
+  ['Rapida', INICIAL_RAPIDA_POR_TIPO.escalonada, calcularRapidaUI, memoriaRapidaHtml, 'y90', 0.22268, 0.22268 * 0.002],
+  ['Rapida', INICIAL_RAPIDA_POR_TIPO.caida, calcularRapidaUI, memoriaRapidaHtml, 'y1', 0.1691, 0.00005],
+];
+
+for (const [modulo, datos, calcular, memoria, clave, referencia, tolerancia] of casosObra) {
+  test(`${datos.tipo}: el caso inicial reproduce la referencia de ${clave}`, () => {
+    const r = calcular(datos);
+    assert.ok(r.ok, r.errores.join(' '));
+    assert.equal(r.tipo, datos.tipo);
+    assert.ok(Math.abs(r[clave] - referencia) <= tolerancia, `${r[clave]} fuera de ${referencia} ± ${tolerancia}`);
+  });
+
+  test(`${datos.tipo}: el caso inicial genera plano, DXF, vista 3D y memoria`, () => {
+    const r = calcular(datos);
+    assert.ok(r.ok, r.errores.join(' '));
+    const { html } = planos[`lamina${modulo}Html`](r);
+    const dxf = planos[`dxf${modulo}`](r);
+    const svg = vistas[`vista3d${modulo}`](r);
+    const memoriaHtml = memoria(r, { proyecto: 'Obra de prueba' });
+    assert.match(html, /<html\b/);
+    assert.match(dxf, /^  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1024\n/);
+    assert.match(svg, /^<svg\b[\s\S]*<\/svg>$/);
+    assert.match(memoriaHtml, /<svg\b[\s\S]*?<\/svg>/);
+    for (const contenido of [html, dxf, svg, memoriaHtml]) {
+      assert.doesNotMatch(contenido, /undefined|NaN|null/);
+    }
   });
 }
