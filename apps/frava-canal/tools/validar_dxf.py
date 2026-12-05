@@ -229,10 +229,13 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     if caso == "AforoParshall1pie":
         for titulo, cotas in {
             "PLANTA": ("A", "2/3A", "B", "T", "G", "D", "W", "C"),
-            "CORTE A–A · LONGITUDINAL": ("E", "N", "K", "Ha"),
+            "CORTE A–A · LONGITUDINAL": ("E", "N", "K", "Ha", "X", "Y", "M"),
             "CORTE C–C · GARGANTA": ("W", "H muro", "y ref."),
         }.items():
-            textos = [e.dxf.text for e in por_vista[titulo] if e.dxftype() == "TEXT"]
+            rotulos = [e for e in por_vista[titulo] if e.dxftype() == "TEXT"]
+            textos = [e.dxf.text for e in rotulos]
+            for a, b in combinations(rotulos, 2):
+                assert not caja_modelo[a].has_overlap(caja_modelo[b]), (titulo, a.dxf.text, b.dxf.text)
             assert any(t.startswith("Esc. ") and " · V " not in t for t in textos), titulo
             for cota in cotas:
                 assert any(t.startswith(f"{cota} = ") for t in textos), (titulo, cota)

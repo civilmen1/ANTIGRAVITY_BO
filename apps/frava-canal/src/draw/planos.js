@@ -691,11 +691,12 @@ function parshall(r) {
   const planta = vista('PLANTA');
   for (const lado of [-1, 1]) planta.linea(OBRA, estaciones.map(([x, w]) => [x, lado * w / 2]));
   lineaCorte(planta, [inicio, 0], [fin, 0], 'A', { rotuloY: -8 });
-  lineaCorte(planta, [xHb, -W / 2], [xHb, W / 2], 'C', { extremosRotulo: [true, false], rotuloY: -9 });
+  lineaCorte(planta, [xHb, -W / 2], [xHb, W / 2], 'C', { extremosRotulo: [true, false], rotuloX: -5, rotuloY: -4 });
   planta.linea(AGUA, [[xHa, -wHa / 2], [xHa, wHa / 2]], [2, 1]);
-  planta.texto([xHa, 0], 'Ha', { dx: -4, dy: -4 });
-  planta.texto([xHb, W / 2], 'Hb', { dy: 3 });
-  flecha(planta, [T + G * 0.22, 0], [T + G * 0.75, 0], 'Flujo', [T + G / 2, 0], 3);
+  planta.texto([xHa, -wHa / 2], 'Ha', { dy: -5 });
+  planta.texto([xHb, W / 2], 'Hb', { dx: 19, dy: 7 });
+  flecha(planta, [T + G * 0.22, -W / 4], [T + G * 0.75, -W / 4],
+    'Flujo', [T + G / 2, -Math.max(C, W) / 2], -5, 3);
 
   const baseCotas = -Math.max(D, C, W) / 2;
   for (const [x0, x1, nombre, medida, rotuloX] of [[-B, 0, 'B', B, -5], [0, T, 'T', T, 0], [T, fin, 'G', G, 5]]) {
@@ -705,12 +706,13 @@ function parshall(r) {
   // A y 2/3A se miden sobre la pared convergente.
   const cresta = [0, W / 2];
   const giro = Math.atan2(W - D, 2 * B) * 180 / Math.PI;
-  planta.cota([-B, D / 2], cresta, `A = ${metros(A)}`, { dy: 18, giro, rotuloY: 2 });
+  planta.cota([-B, D / 2], cresta, `A = ${metros(A)}`, { dy: 20, giro, rotuloY: 3 });
   planta.cota([xHa, wHa / 2], cresta, `2/3A = ${metros(dosTerciosA)}`, { dy: 9, giro, rotuloY: 2 });
   for (const [x, ancho, nombre, dx] of [[-B, D, 'D', -9], [fin, C, 'C', 9]]) {
     cotaVertical(planta, x, -ancho / 2, ancho, nombre, dx, 0, dx < 0 ? -2 : 4);
   }
-  cotaVertical(planta, T / 2, -W / 2, W, 'W', 0, 0, -3);
+  planta.cota([T / 4, -W / 2], [T / 4, W / 2]);
+  planta.texto([T / 4, W / 2], `W = ${metros(W)}`, { dx: 10, dy: 7, capa: COTA });
 
   const longitudinal = perfilParshall(r, estaciones, xHa, xHb, zHb);
   const corte = vista('CORTE C–C · GARGANTA');
@@ -720,9 +722,9 @@ function parshall(r) {
   corte.linea(OBRA, [[-mitad, E], [-mitad, 0], [mitad, 0], [mitad, E]]);
   corte.linea(AGUA, [[-mitad, tirante], [mitad, tirante]], [2, 1]);
   corte.nivelAgua([0, tirante]);
-  corte.cota([-mitad, 0], [mitad, 0], `W = ${metros(W)}`, { dy: -5, rotuloY: -3 });
+  corte.cota([-mitad, 0], [mitad, 0], `W = ${metros(W)}`, { dy: -6, rotuloY: -4 });
   cotaMuro(corte, -mitad, 0, E, -10);
-  cotaVertical(corte, mitad, 0, tirante, Hb === undefined ? 'y ref.' : 'y', 10, 0, 4);
+  cotaVertical(corte, mitad, 0, tirante, Hb === undefined ? 'y ref.' : 'y', 13, 0, 5);
   return { planta, longitudinal, corte };
 }
 
@@ -734,17 +736,18 @@ function perfilParshall(r, estaciones, xHa, xHb, zHb) {
   const corona = piso.map(([x, z]) => [x, z + E]);
   v.linea(OBRA, [[inicio, zInicio + E], ...piso, [T + G, K + E]]);
   v.linea(FONDO, piso);
-  coronaMuro(v, corona, [T + G / 2, (K - N) / 2 + E]);
+  coronaMuro(v, corona, [0, E], { dy: 5 });
   v.linea(COTA, [[0, 0], [T + G, 0]], [3, 2], undefined, 'DASHED');
   v.linea(AGUA, [[inicio, Ha], [xHa, Ha], [0, Ha]]);
   v.nivelAgua([xHa, Ha]);
   if (Hb !== undefined) v.nivelAgua([xHb, zHb + Y + Hb]);
-  cotaVertical(v, xHa, 0, Ha, 'Ha', -5);
+  v.cota([xHa, 0], [xHa, Ha], `Ha = ${metros(Ha)}`,
+    { dx: -6, rotuloY: 10 });
   cotaVertical(v, inicio, zInicio, E, 'E', -9);
-  cotaVertical(v, T, -N, N, 'N', 5, 0, -2);
+  v.cota([T, -N], [T, 0], `N = ${metros(N)}`, { dx: 10, rotuloX: 9, rotuloY: -11 });
   cotaVertical(v, T + G, 0, K, 'K', 8, 0, 4);
-  cotaVertical(v, xHb, zHb, Y, 'Y', -8, 0, -2);
-  v.cota([xHb, -N], [T, -N], `X = ${metros(X)}`, { dy: -5, rotuloY: -3 });
+  v.cota([xHb, zHb], [xHb, zHb + Y], `Y = ${metros(Y)}`, { dx: -8, rotuloX: -9, rotuloY: -11 });
+  v.cota([xHb, -N], [T, -N], `X = ${metros(X)}`, { dy: -7, rotuloY: -4 });
   if (M) v.cota([inicio, zInicio], [inicio + M, zInicio], `M = ${metros(M)} · 1/4`,
     { dy: -4, rotuloY: -3 });
   return v;
