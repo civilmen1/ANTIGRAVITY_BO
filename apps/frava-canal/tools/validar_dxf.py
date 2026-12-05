@@ -83,6 +83,18 @@ PESOS = {
 }
 
 
+def segmentos_dibujo(entidades):
+    for entidad in entidades:
+        if entidad.dxftype() == "LINE":
+            yield entidad.dxf.layer, Vec2(entidad.dxf.start), Vec2(entidad.dxf.end)
+        elif entidad.dxftype() == "LWPOLYLINE":
+            vertices = list(map(Vec2, entidad.vertices_in_wcs()))
+            if entidad.closed:
+                vertices.append(vertices[0])
+            for a, b in zip(vertices, vertices[1:]):
+                yield entidad.dxf.layer, a, b
+
+
 def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
@@ -238,12 +250,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     if caso == "ParshallDisenoIca":
         perfil = por_vista["CORTE A–A · LONGITUDINAL"]
         rotulos = [e for e in perfil if e.dxftype() == "TEXT"]
-        segmentos = []
-        for polilinea in (e for e in perfil if e.dxftype() == "LWPOLYLINE"):
-            vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
-            if polilinea.closed:
-                vertices.append(vertices[0])
-            segmentos.extend(zip(vertices, vertices[1:]))
+        segmentos = [(a, b) for _, a, b in segmentos_dibujo(
+            e for e in perfil if e.dxftype() == "LWPOLYLINE"
+        )]
         for cota in ("Fondo E1", "Cresta E2", "X cresta", "y_arriba", "H canal", "BL"):
             assert any(e.dxf.text.startswith(f"{cota} = ") for e in rotulos), cota
         for rotulo in rotulos:
@@ -270,17 +279,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             for cota in cotas:
                 assert any(t.startswith(f"{cota} = ") for t in textos), (titulo, cota)
             # Las líneas auxiliares de acotación están en capas de anotación.
-            segmentos = [
-                (linea.dxf.layer, Vec2(linea.dxf.start), Vec2(linea.dxf.end))
-                for linea in por_vista[titulo]
-                if linea.dxftype() == "LINE" and linea.dxf.layer in CAPAS_OBRA
-            ]
-            for polilinea in por_vista[titulo]:
-                if polilinea.dxftype() == "LWPOLYLINE" and polilinea.dxf.layer in CAPAS_OBRA:
-                    vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
-                    if polilinea.closed:
-                        vertices.append(vertices[0])
-                    segmentos.extend((polilinea.dxf.layer, a, b) for a, b in zip(vertices, vertices[1:]))
+            segmentos = list(segmentos_dibujo(
+                e for e in por_vista[titulo] if e.dxf.layer in CAPAS_OBRA
+            ))
             for rotulo in rotulos:
                 if not any(rotulo.dxf.text.startswith(f"{cota} = ") for cota in cotas):
                     continue
@@ -309,11 +310,21 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert "Carga mín. = 0.30 m" in textos
         assert "Arenero = 0.60 m" in textos
         assert len(ventanas) == 6
+        cruces = []
         for titulo, entidades in por_vista.items():
+            segmentos = list(segmentos_dibujo(entidades))
             rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
                        for e in entidades if e.dxftype() == "TEXT"]
             for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
                 assert not caja_a.has_overlap(caja_b), (caso, titulo, a, b)
+            # Las llamadas y las cotas también pueden atravesar un rótulo.
+            for rotulo, caja in rotulos:
+                assert caja.has_data, (caso, titulo, rotulo)
+                recorte = ClippingRect2d(Vec2(caja.extmin), Vec2(caja.extmax))
+                capas = sorted({capa for capa, a, b in segmentos if recorte.clip_line(a, b)})
+                if capas:
+                    cruces.append((titulo, rotulo, capas))
+        assert not cruces, (caso, cruces)
         if caso == "TomaGaleriaCepis":
             assert len([t for t in textos if t.startswith("H muro =")]) >= 1
     if caso == "RapidaLisa":
