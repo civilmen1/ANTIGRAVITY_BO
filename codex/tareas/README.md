@@ -45,7 +45,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 033 | [Láminas completas: tomas y rápidas](033-laminas-completas-tomas-rapidas.md) | codex | `planos.js`, `validar_dxf.py`, `test/planos.test.js` | ACEPTADA · integrada (4 rondas) |
 | 034 | [DXF de calidad entregable: viewports, escalas normalizadas, grosores ISO 128 y tipos de línea](034-dxf-calidad-entregable.md) | codex | `dxfLamina.js`, `planos.js`, `laminaA3.js`, `seccion.js`, `plantilla_dxf.py`, `plantillaLamina.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 035 | [Cajetín: número de hoja, revisión e historial de revisiones](035-cajetin-hoja-y-revision.md) | codex | `laminaA3.js`, `planos.js`, `dxfLamina.js`, `plantilla_dxf.py`, `plantillaLamina.js`, `controlDocumento.js`, `validar_dxf.py`, pruebas | EN CURSO |
-| 036 | [Revisión del documento en el teléfono](036-revision-en-pantalla.md) | codex | `App.js`, `src/ui/Revision.js`, `src/ui/revisiones.js`, `test/revision.test.js` | EN CURSO |
+| 036 | [Revisión del documento en el teléfono](036-revision-en-pantalla.md) | codex | `App.js`, `src/ui/Revision.js`, `src/ui/revisiones.js`, `test/revision.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
