@@ -38,6 +38,7 @@ const TIPOS_RAPIDA = [
   ['rapida', 'Rápida lisa'], ['escalonada', 'Escalonada'], ['caida', 'Caída vertical'],
 ];
 const CRITERIOS_BL_POZA = [['canal', 'Criterio de canal'], ['presa', 'USBR presas (1.5 m)']];
+const CRITERIOS_RESALTO = [['sienchin', 'Sieñchin 5(y₂ − y₁)'], ['rocha', 'Rocha 6.9(y₂ − y₁)']];
 const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'], ['USBR III', 'USBR III'], ['USBR IV', 'USBR IV']];
 const INICIAL_TOMA_POR_TIPO = {
   lateral: {
@@ -56,7 +57,7 @@ const INICIAL_RAPIDA_POR_TIPO = {
     dx: '0.7164', longitud: '15.7608', tipoPoza: '', criterioBLPoza: 'canal', dn: '',
   },
   escalonada: { tipo: 'escalonada', Q: '0.20583255', b: '0.6', h: '0.5', l: '0.6667', alturaTotal: '' },
-  caida: { tipo: 'caida', Q: '1', b: '1', dz: '2' },
+  caida: { tipo: 'caida', Q: '1', b: '1', dz: '2', criterioResalto: 'sienchin' },
 };
 const CAMPOS_AZUD = ['L', 'P', 'Qcrecida', 'dn'];
 const OPCIONALES_TOMA = {
@@ -170,7 +171,7 @@ function calcularAforoUI(d) {
 const camposPorTipo = (d, iniciales) => Object.hasOwn(iniciales, d.tipo)
   ? Object.keys(iniciales[d.tipo]).filter((clave) => clave !== 'tipo') : [];
 const camposToma = (d) => camposPorTipo(d, INICIAL_TOMA_POR_TIPO);
-const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO);
+const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO).filter((clave) => clave !== 'criterioResalto');
 const tieneDato = (texto) => String(texto ?? '').trim() !== '';
 
 function numerosConOpcionales(d, campos, opcionales) {
@@ -192,6 +193,7 @@ function entradaRapida(d) {
   const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
   if (d.tipo === 'rapida' && tieneDato(d.tipoPoza)) entrada.tipoPoza = d.tipoPoza.trim();
   if (d.tipo === 'rapida' && tieneDato(d.criterioBLPoza)) entrada.criterioBLPoza = d.criterioBLPoza;
+  if (d.tipo === 'caida') entrada.criterioResalto = d.criterioResalto;
   return entrada;
 }
 
@@ -211,5 +213,6 @@ module.exports = {
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
+  CRITERIOS_RESALTO,
   camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
 };

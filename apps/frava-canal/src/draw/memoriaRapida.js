@@ -54,13 +54,15 @@ const MODELOS = {
     nombre: 'Caída vertical',
     entradas: [['dz', 'Desnivel dz', 'm']],
     ecuaciones: [
-      'D = y꜀/dz, y₁ = dz·0.54·D^1.275, y₂ = dz·1.66·D^0.81',
-      'Ld = dz·4.30·D^0.09, Lj = 6.9·(y₂ − y₁), escalón final = y₂/6',
+      'D = q²/(g·dz³) = (y꜀/dz)³',
+      'y₁ = 0.54·dz·D^0.425, y₂ = 1.66·dz·D^0.27',
+      'Ld = 4.30·dz·D^0.27, yp = dz·D^0.22',
     ],
     salidas: [
       ['D', 'Número de caída D'], ['y1', 'Tirante antes del resalto y₁', 'm'],
       ['y2', 'Tirante conjugado y₂', 'm'], ['Ld', 'Longitud de caída Ld', 'm'],
-      ['Lj', 'Longitud del resalto Lj', 'm'], ['escalonFinal', 'Altura del escalón final', 'm'],
+      ['yp', 'Tirante del colchón bajo la lámina yp', 'm'], ['Lj', 'Longitud del resalto Lj', 'm'],
+      ['Lt', 'Longitud total de la poza Lt', 'm'], ['escalonFinal', 'Altura del escalón final', 'm'],
     ],
     dibujo: '<path d="M18 42H104V108H268V99H304" stroke="#14130F"/><path d="M18 27H104Q153 27 188 98Q206 76 239 76H304" stroke="#19769A"/>',
   },
@@ -137,6 +139,7 @@ function esquema(r, modelo) {
 
 function memoriaRapidaHtml(r, meta = {}) {
   const modelo = MODELOS[r.tipo];
+  const ecuacionResalto = r.criterioResalto === 'rocha' ? '6.9·(y₂ − y₁) (Rocha)' : '5·(y₂ − y₁) (Sieñchin)';
   const codigo = meta.codigo || codigoDocumento('RAP', { tipo: r.tipo, ...r.entrada });
   const mensajes = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
   const trazabilidad = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
@@ -146,6 +149,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     <h2>1. Datos</h2><table>${filas(r.entrada, [...ENTRADAS, ...modelo.entradas])}</table>
     <h2>2. Método y ecuaciones</h2>
     <div class="eq">q = Q/b, y꜀ = (q²/g)^(1/3), g = ${num(G, 2)} m/s²<br>${modelo.ecuaciones.join('<br>')}
+    ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
     <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) : ''}

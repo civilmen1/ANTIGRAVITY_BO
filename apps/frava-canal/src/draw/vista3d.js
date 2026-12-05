@@ -868,11 +868,11 @@ function rapidaEscalonada({ entrada: { b, h, l, alturaTotal }, y90 }) {
   ] };
 }
 
-function rapidaCaida({ entrada: { b, dz }, yc, y1, y2, Ld, Lj, escalonFinal }) {
-  const horizontal = Math.min(1, 4 * Math.max(b, dz, y2) / (Ld + Lj));
+function rapidaCaida({ entrada: { b, dz }, yc, y1, y2, Ld, Lj, Lt = Ld + Lj, escalonFinal }) {
+  const horizontal = Math.min(1, 4 * Math.max(b, dz, y2) / Lt);
   const inicio = -Math.max(3 * b, dz);
   const impacto = Ld * horizontal;
-  const fin = (Ld + Lj) * horizontal;
+  const fin = Lt * horizontal;
   const salida = fin + Math.max(b / 2, escalonFinal);
   const agua = [espejo(inicio, b, dz + yc), espejo(0, b, dz + yc)];
   const vertiente = Array.from({ length: 10 }, (_, i) => {
