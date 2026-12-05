@@ -159,11 +159,28 @@ function calcularCanal(entrada) {
   const legado = entrada.seccion == null && (modoSolicitado === 'fijo' || modoSolicitado === 'eficiente');
   const suelo = esTierra ? (entrada.suelo ?? 'franco_firme') : null;
   const datosSuelo = Object.hasOwn(SUELOS, suelo) ? SUELOS[suelo] : null;
-  const rev = datosSuelo && !(legado && entrada.suelo == null)
+  let rev = datosSuelo && !(legado && entrada.suelo == null)
     ? { ...material, n: datosSuelo.n, vMax: datosSuelo.vMax } : material;
   const nUsuario = Number(entrada.n);
   const n = nUsuario > 0 ? nUsuario : rev.n;
   const espesorDefecto = legado && revestimiento === 'mamposteria' ? 0.075 : rev.espesor;
+
+  const avisos = [];
+  const parabolaFija = parabolica && modo === 'fijo';
+  const tieneEspejo = parabolaFija && (entrada.T != null || entrada.H != null);
+  const usaEspejo = tieneEspejo && entrada.p == null;
+  const Tdiseno = parabolaFija && entrada.T != null ? Number(entrada.T) : undefined;
+  const Hdiseno = parabolaFija && entrada.H != null ? Number(entrada.H) : undefined;
+  const dimensionesDiseno = {
+    ...(Tdiseno !== undefined ? { Tdiseno } : {}),
+    ...(Hdiseno !== undefined ? { Hdiseno } : {}),
+  };
+  if (parabolaFija && entrada.p != null && entrada.T != null) {
+    avisos.push('Se usó p; T y H se ignoraron');
+  }
+  const aguaConLimos = esTierra && entrada.aguaConLimos === true;
+  const sinuoso = esTierra && entrada.sinuoso === true;
+  const abrasivo = esTierra && entrada.abrasivo === true;
 
   const e = {
     Q: Number(entrada.Q),
@@ -172,7 +189,8 @@ function calcularCanal(entrada) {
     b: circular || triangular || parabolica ? 0 : Number(entrada.b),
     seccion, modo, revestimiento, suelo,
     diametro: circular && modo === 'fijo' ? Number(entrada.diametro) : null,
-    ...(parabolica ? { p: modo === 'fijo' ? Number(entrada.p) : null } : {}),
+    ...(parabolica ? { p: parabolaFija ? Number(entrada.p) : null } : {}),
+    ...(esTierra ? { aguaConLimos, sinuoso, abrasivo } : {}),
     espesor: esTierra ? 0 : Number(entrada.espesor ?? espesorDefecto),
     longitud: Number(entrada.longitud ?? 100),
     criterioBL: entrada.criterioBL === 'practico' ? 'practico' : 'usbr',
@@ -199,7 +217,12 @@ function calcularCanal(entrada) {
   if (circular && modo === 'fijo' && !(e.diametro > 0 && Number.isFinite(e.diametro))) {
     errores.push('El diámetro debe ser mayor que cero y finito.');
   }
-  if (parabolica && modo === 'fijo' && !(e.p > 0 && Number.isFinite(e.p))) {
+  if (usaEspejo) {
+    if (!(Tdiseno > 0 && Number.isFinite(Tdiseno))) errores.push('El espejo T debe ser mayor que cero y finito.');
+    if (!(Hdiseno > 0 && Number.isFinite(Hdiseno))) errores.push('La altura H debe ser mayor que cero y finita.');
+    e.p = Tdiseno ** 2 / (8 * Hdiseno);
+  }
+  if (parabolaFija && (!usaEspejo || errores.length === 0) && !(e.p > 0 && Number.isFinite(e.p))) {
     errores.push('El parámetro p debe ser mayor que cero y finito.');
   }
   if (errores.length) return { ok: false, errores };
@@ -269,19 +292,45 @@ function calcularCanal(entrada) {
   // Aproximar la curva exterior con el radio de curvatura p + e en el vértice.
   if (parabolica) excavacionPorM = propiedades(seccion, { p: p + espesorExc }, Hexc).A;
 
-  const decimalesVMax = esTierra && rev !== material ? 2 : 1;
+  const ajustesVMax = [esTierra && (rev !== material || aguaConLimos) ? datosSuelo.nombre.toLowerCase() : rev.nombre.toLowerCase()];
+  if (esTierra) {
+    // Tabla según el tipo de agua, luego tirante, abrasión y sinuosidad, en ese orden.
+    let vMax = rev.vMax;
+    if (aguaConLimos) {
+      vMax = datosSuelo.vMaxLimos;
+      ajustesVMax.push('agua con limos');
+    }
+    if (y > 0.91) {
+      vMax += 0.15;
+      ajustesVMax.push('tirante > 0.91 m (+0.15 m/s)');
+    }
+    if (abrasivo) {
+      vMax -= 0.15;
+      ajustesVMax.push('material abrasivo (−0.15 m/s)');
+    }
+    if (sinuoso) {
+      vMax *= 0.75;
+      ajustesVMax.push('sinuoso (×0.75)');
+    }
+    rev = { ...rev, vMax };
+    if (V < 0.76) avisos.push('V < 0.76 m/s: puede crecer vegetación (French, cap. 7)');
+  }
+  const decimalesVMax = esTierra ? 2 : 1;
   const verificaciones = [
     {
-      id: 'vmax', texto: `Velocidad ≤ ${rev.vMax.toFixed(decimalesVMax)} m/s (${rev.nombre.toLowerCase()})`,
+      id: 'vmax', texto: `Velocidad ≤ ${rev.vMax.toFixed(decimalesVMax)} m/s (${ajustesVMax.join(' · ')})`,
       ok: V <= rev.vMax, valor: V,
     },
     {
-      id: 'vmin', texto: `Velocidad ≥ ${rev.vMin.toFixed(1)} m/s (evita sedimentación)`,
+      id: 'vmin', texto: `Velocidad ≥ ${rev.vMin} m/s (${rev.fuenteVMin})`,
       ok: V >= rev.vMin, valor: V,
     },
     { id: 'fr', texto: 'Froude < 0.8 (flujo subcrítico estable)', ok: Fr < 0.8, valor: Fr },
   ];
 
+  if (usaEspejo && y + BL > Hdiseno) {
+    verificaciones.push({ id: 'espejo', texto: 'Tirante + bordo libre ≤ H de la canaleta', ok: false });
+  }
   if (datosSuelo && e.z < datosSuelo.zMin) {
     verificaciones.push({
       id: 'talud', ok: false, valor: e.z,
@@ -300,6 +349,7 @@ function calcularCanal(entrada) {
     ok: true,
     entrada: { ...e, n, b, diametro, ...(parabolica ? { p } : {}) },
     ...(parabolica ? { p } : {}),
+    ...dimensionesDiseno,
     seccion, criterio: CRITERIOS[modo], suelo, diametro,
     revestimiento: rev,
     y, b, H, BL: BLadoptado, BLusbr: blUsbr, BLpractico: blPractico, C_usbr: C,
@@ -310,7 +360,7 @@ function calcularCanal(entrada) {
     concretoPorM, excavacionPorM,
     concretoTotal: concretoPorM * e.longitud,
     excavacionTotal: excavacionPorM * e.longitud,
-    muros, verificaciones,
+    muros, verificaciones, avisos,
     cumple: verificaciones.every((v) => v.ok),
   };
 }
