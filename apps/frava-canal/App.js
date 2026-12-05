@@ -34,6 +34,7 @@ import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import Desarenador from './src/ui/pantallas/Desarenador';
 import Sifon from './src/ui/pantallas/Sifon';
+import Alcantarilla from './src/ui/pantallas/Alcantarilla';
 import PuenteCanal from './src/ui/pantallas/PuenteCanal';
 import Tomas from './src/ui/pantallas/Tomas';
 import Rapidas from './src/ui/pantallas/Rapidas';
@@ -62,7 +63,7 @@ const DOCUMENTOS = [
   { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
 ];
 
-const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon };
+const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon, alcantarilla: Alcantarilla };
 
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 

@@ -1085,11 +1085,62 @@ function vista3dSifon(r, opciones = {}) {
   return vistaEscena(caras, { ...opciones, lineas, desdeAguasAbajo: true });
 }
 
+function rasanteAlcantarilla({ L, LsinRedondear, cotaE, cotaF, entrada: { anchoCamino } }) {
+  return [
+    [(L - LsinRedondear) / 2, cotaE], [(L - anchoCamino) / 2, cotaF],
+    [(L + anchoCamino) / 2, cotaF], [(L + LsinRedondear) / 2, cotaE],
+  ];
+}
+
+function vista3dAlcantarilla(r, opciones = {}) {
+  const { L, L1, L2, D, H, T, cotaA, cotaB, cotaC, cotaD, cotaF, NAEA, NASA,
+    entrada: { b, zCanal, transicion } } = r;
+  const z0 = cotaC;
+  const anchoCorona = b + 2 * zCanal * H;
+  const extension = Math.max(T, D);
+  const material = transicion === 'concreto' ? CONCRETO : { relleno: '#C6AD91', trazo: '#806C59' };
+  const caras = [];
+  for (const [x, extremo, fondo, boca, nivel, sentido] of [
+    [-L1, 0, cotaA, cotaB, NAEA, -1], [L + L2, L, cotaD, cotaC, NASA, 1],
+  ]) {
+    const perfil = [[-anchoCorona / 2, fondo + H - z0], [-b / 2, fondo - z0],
+      [b / 2, fondo - z0], [anchoCorona / 2, fondo + H - z0]];
+    const alero = seccionEn(extremo, [[-D / 2, cotaF - z0], [-D / 2, boca - z0],
+      [D / 2, boca - z0], [D / 2, cotaF - z0]]);
+    caras.push(...barrer(perfil, x + sentido * extension, x, material));
+    caras.push(...laterales(seccionEn(x, perfil), alero, material));
+    caras.push(...superficie([espejo(x + sentido * extension, T, nivel - z0),
+      espejo(x, T, nivel - z0), espejo(extremo, D, boca + D - z0)]));
+    caras.push(cara(plano(extremo, -D / 2, D / 2, boca + D - z0, cotaF - z0), CONCRETO));
+  }
+  const anillo = (x, fondo) => seccionEn(x, Array.from({ length: 25 }, (_, i) => {
+    const a = i * Math.PI / 12;
+    return [D / 2 * Math.cos(a), fondo - z0 + D / 2 * (1 + Math.sin(a))];
+  }));
+  caras.push(...laterales(anillo(0, cotaB), anillo(L, cotaC), { relleno: '#758994', trazo: '#41535D' }));
+  // Superficie del terraplén con el frente abierto para mostrar el conducto.
+  const camino = rasanteAlcantarilla(r).map(([x, cota]) => [x, cota - z0]);
+  const bordeCercano = 0;
+  const bordeLejano = -anchoCorona;
+  for (let i = 1; i < camino.length; i++) {
+    const [[x0, zInicio], [x1, zFin]] = camino.slice(i - 1, i + 1);
+    caras.push(cara([[x0, bordeCercano, zInicio], [x1, bordeCercano, zFin],
+      [x1, bordeLejano, zFin], [x0, bordeLejano, zInicio]], { relleno: '#C6BAAA', trazo: '#806C59' }));
+  }
+  const xCentro = L / 2;
+  const zCentro = cotaF - z0;
+  const lineas = [{
+    puntos3d: [[xCentro, bordeCercano, zCentro], [xCentro, bordeLejano, zCentro]],
+    trazo: '#FFFFFF', guiones: '4 3',
+  }];
+  return vistaEscena(caras, { ...opciones, lineas, desdeAguasAbajo: true });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { vista3dSifon,
+module.exports = { vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,
