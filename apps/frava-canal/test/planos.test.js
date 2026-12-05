@@ -229,6 +229,38 @@ for (const [exportar, r, figuras] of [
   });
 }
 
+test('TO-01 solo esquematiza la rejilla cuando supera los 60 barrotes', () => {
+  const a = 0.03125, t = 0.03125;
+  for (const cantidad of [15, 60, 61]) {
+    const r = calcularToma({ ...tirolesa.entrada, tipo: 'tirolesa', a, t, b: cantidad * (a + t) - a });
+    for (const salida of [planos.laminaTomaHtml(r).html, planos.dxfToma(r)]) {
+      if (cantidad <= 60) {
+        assert.match(salida, /Barrotes a escala/);
+        assert.doesNotMatch(salida, /Barrotes esquemáticos/);
+      } else {
+        assert.match(salida, /Barrotes esquemáticos \(61 en total\)/);
+      }
+    }
+  }
+});
+
+function cruzaInterior([a, b], { x1, x2, y1, y2 }) {
+  // Recorta el segmento a la caja de tinta. Los bordes quedan fuera
+  // para que un extremo de guía junto al texto no cuente como cruce.
+  let desde = 0, hasta = 1;
+  for (const [i, min, max] of [[0, x1, x2], [1, y1, y2]]) {
+    const cambio = b[i] - a[i];
+    if (cambio === 0) {
+      if (a[i] <= min || a[i] >= max) return false;
+      continue;
+    }
+    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde < hasta;
+}
+
 for (const [exportar, r] of [
   [planos.laminaTomaHtml, tomaLateral], [planos.laminaTomaHtml, tirolesa],
   [planos.laminaTomaHtml, galeria], [planos.laminaRapidaHtml, rapida],
@@ -252,6 +284,18 @@ for (const [exportar, r] of [
         const x1 = ancla === 'middle' ? izquierda - ancho / 2 : izquierda;
         return { valor, x1, x2: x1 + ancho, y1: base - altura, y2: base };
       });
+    const lineas = [...figura.matchAll(/<polyline points="([^"]+)"(?: id="([^"]+)")?[^>]*stroke-width="0\.18"/g)]
+      .map(([, puntos, id]) => ({
+        id,
+        puntos: puntos.split(' ').map((p) => p.split(',').map(Number)),
+      }));
+    for (const caja of cajas) {
+      const tinta = { x1: caja.x1 + 0.3, x2: caja.x2 - 0.3, y1: caja.y1 + 0.3, y2: caja.y2 - 0.3 };
+      for (const { id, puntos } of lineas) {
+        const cruza = puntos.slice(1).some((p, i) => cruzaInterior([puntos[i], p], tinta));
+        assert.ok(!cruza, `${caja.valor} / ${id ?? 'línea de cota'} ${JSON.stringify({ puntos, tinta })}`);
+      }
+    }
     assert.ok(cajas.length > 4);
     for (const [i, a] of cajas.entries()) {
       for (const b of cajas.slice(i + 1)) {
