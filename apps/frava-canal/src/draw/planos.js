@@ -2054,7 +2054,15 @@ function datosTransicion(r, meta) {
       'En planta: línea continua = solera, línea discontinua = espejo de agua.',
     ],
   };
-  return datosLamina(laminaCompleta(r, datos, vista3dTransicion, planta, perfil, cortes, undefined, plantaRecta), meta);
+  const lamina = laminaCompleta(r, datos, vista3dTransicion, planta, perfil, cortes, undefined, plantaRecta);
+  // Aprovecha la altura de las ventanas y reserva espacio para títulos y cotas.
+  const plantas = [planta, plantaRecta];
+  for (const v of plantas) v.altoVentana = 54;
+  for (const vistas of [plantas, cortes]) {
+    const escala = Math.max(...vistas.map((v) => escalaVentana(v, limites(v.trazos)).escalaH));
+    for (const v of vistas) v.escalaFija = { escalaH: escala, escalaV: escala };
+  }
+  return datosLamina(lamina, meta);
 }
 
 function laminaTransicionHtml(r, meta = {}) { return laminaA3Html(datosTransicion(r, meta)); }

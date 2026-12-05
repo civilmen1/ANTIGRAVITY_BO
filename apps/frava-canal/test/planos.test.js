@@ -734,6 +734,14 @@ test('TR-01 muestra ambas plantas, perfil, tres cortes y sus cotas de muro', () 
   const { html } = planos.laminaTransicionHtml(r);
   const dxf = planos.dxfTransicion(r);
   comprobarVentanas(html, dxf);
+  const vistas = [...html.matchAll(/<g aria-label="([^"]+)">([\s\S]*?)<\/g>/g)];
+  for (const [prefijo, cantidad, escalaEsperada] of [
+    ['PLANTA ·', 2, '200'], ['CORTE ', 3, '250'],
+  ]) {
+    const escalas = vistas.filter(([, titulo]) => titulo.startsWith(prefijo) && !titulo.startsWith('CORTE A'))
+      .map(([, , contenido]) => contenido.match(/Esc\. 1:(\d+)/)?.[1]);
+    assert.deepEqual(escalas, Array(cantidad).fill(escalaEsperada), prefijo);
+  }
   for (const salida of [html, dxf]) {
     for (const etiqueta of [
       'TR-01', 'PLANTA · ALABEADA', 'PLANTA · RECTA', 'PERFIL LONGITUDINAL', 'VISTA ISOMÉTRICA',
