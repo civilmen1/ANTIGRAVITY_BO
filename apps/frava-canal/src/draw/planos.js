@@ -1,5 +1,5 @@
 const { perfilCreager } = require('../calc/aforos');
-const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall } = require('./vista3d');
+const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida } = require('./vista3d');
@@ -1451,51 +1451,240 @@ function tomaTirolesa(r) {
   };
 }
 
-function tomaGaleria(r) {
-  const { K, H, h, R, Lgaleria } = r.entrada;
-  const corte = vista('CORTE B–B · ACUÍFERO');
-  const curva = Array.from({ length: 21 }, (_, i) => {
-    const x = R * (i - 10) / 10;
-    return [x, Math.sqrt(h ** 2 + (H ** 2 - h ** 2) * Math.abs(x) / R)];
-  });
-  corte.agua([[-R, 0], ...curva, [R, 0]]);
-  corte.linea(AGUA, curva, undefined, 'curva-dupuit');
-  corte.linea(FONDO, [[-R, 0], [R, 0]]);
-  const semidren = R * 0.035;
-  corte.linea(OBRA, [[-semidren, h], [-semidren, 0], [semidren, 0], [semidren, h]]);
-  corte.linea(AGUA, [[-semidren, h], [semidren, h]]);
-  corte.texto([0, h], 'Dren esquemático', { dy: 19 });
-  corte.texto([-R / 2, 0], 'Fondo impermeable', { dy: -6 });
-  const [xNivel, yNivel] = curva[16];
-  const guia = [xNivel - R / 12, yNivel + H / 8];
-  corte.linea(COTA, [curva[16], guia]);
-  corte.texto(guia, 'Nivel freático', { dy: 2 });
-  corte.cota([semidren, 0], [semidren, h], `h = ${metros(h)}`, { dx: 8, rotuloX: 11, rotuloY: 4 });
-  cotaVertical(corte, -R, 0, H, 'H', -6);
-  for (const lado of [-1, 1]) corte.cota([0, 0], [lado * R, 0], `R = ${metros(R)}`, { dy: -8, rotuloY: -4 });
+const metrosGaleria = (valor) => `${num(valor, 2)} m`;
+const rectanguloGaleria = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+const circuloGaleria = (x, y, radio) => Array.from({ length: 25 }, (_, i) => {
+  const angulo = 2 * Math.PI * i / 24;
+  return [x + radio * Math.cos(angulo), y + radio * Math.sin(angulo)];
+});
 
-  const perfil = vista('PERFIL ESQUEMÁTICO DEL DREN');
-  perfil.agua([[0, 0], [Lgaleria, 0], [Lgaleria, h], [0, h]]);
-  perfil.linea(OBRA, [[0, h], [0, 0], [Lgaleria, 0], [Lgaleria, h]]);
-  perfil.linea(AGUA, [[0, h], [Lgaleria, h]]);
-  perfil.linea(COTA, [[0, h / 2], [Lgaleria, h / 2]], [3, 2], undefined, 'CENTER');
-  perfil.texto([Lgaleria / 2, h / 2], 'Eje del dren', { dy: 3 });
-  perfil.texto([Lgaleria / 2, h], 'Lámina de agua', { dy: 3 });
-  cotaVertical(perfil, Lgaleria, 0, h, 'h', 7, 0, 4);
-  perfil.cota([0, 0], [Lgaleria, 0], `L = ${metros(Lgaleria)}`, { dy: -2, rotuloY: -3.5 });
-  const planta = vista('PLANTA · ÁREA DE CAPTACIÓN');
-  planta.agua([[-R, 0], [R, 0], [R, Lgaleria], [-R, Lgaleria]]);
-  planta.linea(OBRA, [[-semidren, 0], [-semidren, Lgaleria], [semidren, Lgaleria], [semidren, 0], [-semidren, 0]]);
-  lineaCorte(planta, [0, 0], [0, Lgaleria], 'A', { marcas: [false, true] });
-  lineaCorte(planta, [-R, Lgaleria / 2], [R, Lgaleria / 2], 'B', { marcas: [true, false], rotuloX: 22 });
-  planta.cota([-R, 0], [-R, Lgaleria], `L = ${metros(Lgaleria)}`, { dx: -8, giro: 90, rotuloY: 0, rotuloX: -2 });
+function plantaGaleria({ Ldis, zanja, conducto, camaras }, estructuras) {
+  const v = vista('PLANTA · ESQUEMA');
+  const x = (progresiva) => 46 * (2 * progresiva / Ldis - 1);
+  v.linea(FONDO, rectanguloGaleria(-46, -8, 46, 8), [2, 1], 'geomembrana-en-planta', 'DASHED');
+  v.linea(OBRA, rectanguloGaleria(-46, -4, 46, 4), undefined, 'zanja-en-planta');
+  lineaCorte(v, [-51, 0], [51, 0], 'A', { rotuloY: -4 });
+  // B–B se toma entre la primera cámara y la siguiente estructura.
+  const corte = x(((estructuras.at(-2)?.progresiva ?? 0) + Ldis) / 2);
+  lineaCorte(v, [corte, 12], [corte, -12], 'B', { rotuloX: 7 });
+  flecha(v, [-24, 16], [-24, 8], 'Flujo subterráneo', [-24, 16], 3);
+  flecha(v, [-17, 0], [-4, 0], `S = ${conducto.S} m/m`, [-10, 0], -15);
+  const semilado = 3.5;
+  const paso = Math.max(1, Math.ceil(estructuras.length / 5));
+  for (const [i, { progresiva: estacion, nombre }] of estructuras.entries()) {
+    const centro = x(estacion);
+    v.linea(OBRA, rectanguloGaleria(centro - semilado, -semilado, centro + semilado, semilado));
+    if (nombre === 'Pozo' || (i % paso === 0 && centro < 35)) {
+      v.texto([centro, 8], `${nombre} · ${progresiva(estacion, 1)}`);
+    }
+  }
+  v.cota([-46, -8], [46, -8], `Eje del dren · Ldis = ${metrosGaleria(Ldis)}`, { dy: -15, rotuloY: -3 });
+  v.texto([0, 25], `Zanja ${metrosGaleria(zanja.anchoZanja)} · Geomembrana ${metrosGaleria(zanja.anchoGeomembranaMin)}`, { dy: 0 });
+  v.texto([-29, -32], 'Distancia ≥ 15 m a fuentes de contaminación', { dy: 0 });
+  v.texto([33, -32], `Cámaras cuadradas de ${metrosGaleria(camaras.dimensionInterior)}`, { dy: 0 });
+  return v;
+}
+
+function perfilGaleria(r, { fondoDren, estructuras }) {
+  const { entrada, Ldis, camaras, conducto, forro, pozo } = r;
+  const v = vista('CORTE A–A · PERFIL LONGITUDINAL');
+  const x = (estacion) => -94 + 145 * estacion / Ldis;
+  const profundidad = -fondoDren(Ldis) + Math.max(forro.espesorTotalMin, camaras.bajoDren);
+  const y = (z) => 12 + z * 22 / profundidad;
+  const extremos = (z0, z1 = z0) => [[x(0), y(z0)], [x(Ldis), y(z1)]];
+  const clave = (estacion) => fondoDren(estacion) + conducto.D;
+  const estiaje = entrada.NEestiaje;
+  const nivelEstiaje = estiaje == null ? clave(0) + pozo.cargaMinima : -estiaje;
+  const estatico = (nivelEstiaje + Math.max(nivelEstiaje, -0.15)) / 2;
+  const dinamico = (nivelEstiaje + clave(0)) / 2;
+  v.linea(FONDO, [[-100, y(0)], [57, y(0)]]);
+  v.texto([-82, y(0)], 'Terreno', { alineacion: 0, dy: 4 });
+  const guias = [];
+  const guia = (nombre, extremos, capa, trazo, linetype) => {
+    const fin = extremos.at(-1);
+    v.linea(capa, extremos, trazo, nombre, linetype);
+    guias.push({ nombre, fin, capa });
+  };
+  guia('Nivel estático (ref.)', extremos(estatico), AGUA, [5, 1], 'DASHED');
+  guia(`Nivel de estiaje${estiaje == null ? ' (ref.)' : ''}`, extremos(nivelEstiaje), AGUA, [2, 1], 'DASHED2');
+  guia('Nivel dinámico (ref.)', extremos(dinamico), AGUA, [1, 1], 'DOT');
+  guia('Clave del dren', extremos(clave(0), clave(Ldis)), SECCION);
+  guia('Fondo del dren', extremos(fondoDren(0), fondoDren(Ldis)), SECCION);
+  guia('Fondo de la zanja', extremos(fondoDren(0) - forro.espesorTotalMin,
+    fondoDren(Ldis) - forro.espesorTotalMin), FONDO, [2, 1], 'DASHED2');
+  // Las llamadas se abren fuera del pozo y conservan el orden de sus extremos.
+  guias.sort((a, b) => b.fin[1] - a.fin[1]);
+  for (const [i, { nombre, fin, capa }] of guias.entries()) {
+    const altura = 15 - 5.5 * i;
+    v.linea(capa, [fin, [58, fin[1]], [72, altura], [75, altura]]);
+    v.texto([78, altura], nombre, { alineacion: 0, dy: 0 });
+  }
+  if (entrada.H != null) {
+    // Referencia hidrogeológica separada del detalle constructivo.
+    v.linea(FONDO, [[-100, -16], [57, -16]], [4, 2], 'estrato-impermeable', 'DASHED');
+    v.texto([78, -20], 'Estrato impermeable', { alineacion: 0, dy: 0 });
+  }
+  const paso = Math.max(1, Math.ceil(estructuras.length / 7));
+  for (const [i, estructura] of estructuras.entries()) {
+    const { progresiva: estacion, fondo, nombre, profundidad: h } = estructura;
+    const centro = x(estacion);
+    v.linea(SECCION, rectanguloGaleria(centro - 2, y(fondo), centro + 2, y(camaras.fuste)));
+    if (nombre === 'Pozo' || (i % paso === 0 && centro < 39)) {
+      v.texto([centro, y(camaras.fuste)], nombre, { dy: 3 });
+      v.cota([centro + 2, y(fondo)], [centro + 2, y(0)], null, { dx: 2 });
+      v.texto([centro, -22], h == null ? 'Sin dato' : metrosGaleria(h), { dy: 0, capa: COTA });
+    }
+  }
+  for (const [nombre, valor, base, techo, dx] of [
+    ['H', entrada.H, -16, y(estatico), -20],
+    ['Hd', r.Hd, -16, y(dinamico), -11],
+    ['s', entrada.s, y(dinamico), y(estatico), -5],
+  ]) {
+    if (valor == null) continue;
+    v.cota([-100, base], [-100, techo], null, { dx });
+    // La magnitud proviene del motor. La separación gráfica de los niveles es esquemática.
+    v.texto([-100, (base + techo) / 2], nombre, { dx: dx - 2, dy: -1, alineacion: 2, capa: COTA });
+  }
+  const parametros = [['s', entrada.s], ['Hd', r.Hd], ['H', entrada.H]]
+    .filter(([, valor]) => valor != null)
+    .map(([nombre, valor]) => `${nombre} = ${metrosGaleria(valor)}`);
+  v.texto([-20, -29], ['Profundidades desde terreno', `S = ${conducto.S} m/m`, ...parametros].join(' · '), { dy: 0 });
+  if (estructuras.length > 8 && pozo.profundidad != null) {
+    v.texto([-20, -34], `Profundidad en cada progresiva x: ${metrosGaleria(-fondoDren(0) + camaras.bajoDren)} + S × x`, { dy: 0 });
+  }
+  return v;
+}
+
+function corteGaleria({ conducto: { D }, forro, zanja, pozo }) {
+  const v = vista('CORTE B–B · ZANJA Y FORRO');
+  const ancho = 15;
+  const tubo = -9;
+  const radio = 4;
+  const fondo = tubo - radio - 9;
+  v.linea(FONDO, [[-35, 14], [35, 14]]);
+  v.linea(SECCION, [[-ancho, 14], [-ancho, fondo], [ancho, fondo], [ancho, 14]]);
+  v.linea(OBRA, [[-30, 14], [-ancho, 17], [0, 18], [ancho, 17], [30, 14]], undefined, 'camellon');
+  v.linea(FONDO, [[-30, 13], [30, 13]], [2, 1], 'geomembrana', 'DASHED');
+  v.linea(OBRA, [[-ancho, 9], [ancho, 9]]);
+  v.linea(AGUA, [[-ancho, 2], [ancho, 2]], [3, 1]);
+  v.linea(AGUA, [[-ancho, 2], [-28, 2], [-31, 6]]);
+  v.texto([-33, 6], 'Nivel estático (ref.)', { alineacion: 2, dy: 0 });
+  v.cota([-ancho, 2], [-ancho, tubo + radio], `Carga mín. = ${metrosGaleria(pozo.cargaMinima)}`,
+    { dx: -6, rotuloX: -15, rotuloY: -8 });
+  v.linea(SECCION, circuloGaleria(0, tubo, radio), undefined, 'tubo-en-zanja');
+  v.texto([0, 5], `Ø ${num(D, 2)} m`, { dy: 0 });
+  for (const [i, capa] of forro.capas.entries()) {
+    const semiancho = ancho - i * 3;
+    v.linea(OBRA, [[-semiancho, -4], [-semiancho, fondo + i * 3], [semiancho, fondo + i * 3], [semiancho, -4]]);
+    const altura = -19 + i * 6;
+    v.linea(COTA, [[semiancho, fondo + i * 3], [21, altura], [24, altura]]);
+    v.texto([27, altura], `${i + 1}. ${metrosGaleria(capa.espesorMin)}  ${capa.minimo.join('–')}/${capa.maximo.join('–')} mm`,
+      { alineacion: 0, dy: 0 });
+  }
+  v.texto([21, 8], `Arcilla · ${metrosGaleria(zanja.selloArcilla)}`, { alineacion: 0, dy: 0 });
+  v.texto([21, 3], 'Material seleccionado', { alineacion: 0, dy: 0 });
+  v.texto([21, -2], `Relleno hasta −${metrosGaleria(zanja.rellenoHasta)}`, { alineacion: 0, dy: 0 });
+  v.cota([-30, 13], [30, 13], `Geomembrana · ${metrosGaleria(zanja.anchoGeomembranaMin)}`, { dy: 5, rotuloY: 4 });
+  v.texto([-32, 17], `Camellón · ${metrosGaleria(zanja.camellonMin)}`, { alineacion: 2, dy: 0 });
+  const anchoReal = metrosGaleria(zanja.anchoZanja);
+  const anchoMin = zanja.anchoMin === zanja.anchoZanja ? ' mín.' : '';
+  v.cota([-ancho, fondo], [ancho, fondo], `Zanja${anchoMin} · ${anchoReal}`, { dy: -4, rotuloY: -5 });
+  return v;
+}
+
+function detalleDrenGaleria({ orificios }) {
+  const v = vista('DETALLE DEL DREN');
+  v.linea(OBRA, rectanguloGaleria(-21, -8, 21, 8), undefined, 'tubo-perforado');
+  for (const fila of [-1, 0, 1]) {
+    for (let i = 0; i < 6; i++) {
+      v.linea(OBRA, circuloGaleria(-17 + i * 6 + Math.abs(fila) * 3, fila * 4, 0.8));
+    }
+  }
+  v.texto([0, 8], `Ø ${num(orificios.diametroAgujero * 1000, 0)} mm · Tresbolillo`, { dy: 7 });
+  v.texto([0, -8], `${num(orificios.porcentaje, 2)} % de área abierta`, { dy: -8 });
+  v.texto([0, -8], `${orificios.nPorMetro} agujeros por metro`, { dy: -13 });
+  return v;
+}
+
+function detalleEstructurasGaleria(r, estructuras) {
+  const { camaras, pozo, conducto } = r;
+  const v = vista('DETALLE DE CÁMARA Y POZO');
+  const camara = estructuras.at(-2);
+  for (const [i, estructura] of [camara, estructuras.at(-1)].entries()) {
+    const x = i === 0 ? -30 : 17;
+    if (!estructura) {
+      v.texto([x, 0], 'Tapón inicial previsto');
+      continue;
+    }
+    const base = -15;
+    const techo = 7;
+    const pared = 9;
+    v.linea(SECCION, [[x - 3, techo], [x - pared, techo], [x - pared, base],
+      [x + pared, base], [x + pared, techo], [x + 3, techo]]);
+    v.cota([x - 3, techo], [x + 3, techo], `Tapa Ø ${metrosGaleria(camaras.abertura)}`, { dy: 1, rotuloY: 2 });
+    v.texto([x, techo], i === 0 ? `Cámara ${estructura.nombre.slice(1)}` : 'Pozo colector', { dy: 10 });
+    v.linea(FONDO, [[x - 15, 3], [x - pared, 3]]);
+    v.linea(OBRA, [[x - 17, -8], [x - 4, -8]]);
+    v.linea(OBRA, [[x - 17, -8 + 8 * conducto.D], [x - 4, -8 + 8 * conducto.D]]);
+    if (estructura.escalines) {
+      for (const y of [2, 0, -2, -4]) v.linea(OBRA, [[x + 5, y], [x + pared, y]]);
+      v.linea(COTA, [[x + 7, 2], [x + 14, 13], [x + 17, 13]]);
+      v.texto([x + 17, 13], 'Escalines', { alineacion: 0, dy: 3 });
+    }
+    if (i === 1) {
+      v.linea(OBRA, [[x + 2, techo], [x + 2, -12]]);
+      v.linea(OBRA, [[x, -10], [x + 4, -14], [x + 4, -10], [x, -14], [x, -10]], undefined, 'valvula');
+      v.linea(COTA, [[x, -12], [x - 12, -12], [x - 21, -15]]);
+      v.texto([x - 21, -15], 'Válvula', { dy: -4 });
+    }
+    const h = estructura.profundidad;
+    v.cota([x + pared, base], [x + pared, techo],
+      h == null ? 'H muro · sin dato' : `H muro = ${metrosGaleria(h + camaras.fuste)}`,
+      { dx: 6, giro: 90, rotuloX: 5, rotuloY: 0, negrita: true });
+    v.cota([x - pared, base], [x - pared, -8], null, { dx: -3 });
+    v.texto([x, base], `Arenero = ${metrosGaleria(pozo.bajoDren)}`, { dy: -3, capa: COTA });
+  }
+  v.texto([0, -25], `Fuste sobre terreno = ${metrosGaleria(camaras.fuste)}`, { dy: 0, capa: COTA });
+  return v;
+}
+
+function tomaGaleria(r) {
+  const geometria = geometriaGaleria(r);
+  const { estructuras } = geometria;
+  const planta = plantaGaleria(r, estructuras);
+  const perfil = perfilGaleria(r, geometria);
+  const corte = corteGaleria(r);
+  const dren = detalleDrenGaleria(r);
+  const estructurasDetalle = detalleEstructurasGaleria(r, estructuras);
+  const isometrica = vistaIsometrica(vista3dToma(r, { datos: true, ancho: 440, alto: 240 }), 112, 54);
+  for (const trazo of isometrica.trazos) {
+    if (!trazo.relleno) trazo.capa = FONDO;
+  }
+  for (const rotulo of isometrica.rotulos) rotulo.capa = TEXTO;
+  perfil.referencia = true;
+  for (const v of [planta, perfil, corte, dren, estructurasDetalle]) v.sinEscala = true;
   return {
-    titulo: 'GALERÍA FILTRANTE', planta, longitudinal: perfil, cortes: [corte],
-    filas: [['Conductividad K', `${Number(K.toPrecision(7))} m/s`], ['Nivel freático H', metros(H)],
-      ['Tirante h', metros(h)], ['Radio R', metros(R)], ['Aporte unitario q', `${Number(r.q.toPrecision(7))} m³/s/m`],
-      ['Caudal Q', caudal(r.Q)], ['Longitud de galería', metros(Lgaleria)]],
-    notas: ['Dupuit (1863), y(x) = √(h² + (H² − h²)·x/R), con x medido desde el dren hacia cada lado.',
-      'Perfil longitudinal esquemático con el tirante h de cálculo.'],
+    titulo: 'GALERÍA FILTRANTE',
+    vistas: [
+      ubicar(isometrica, 119, 78, [-71.5, 58], 112, 54),
+      ubicar(planta, 140, 78, [61, 58], 120, 54),
+      ubicar(perfil, 259, 63, [0, -13], 245, 48),
+      ubicar(corte, 109, 55, [-75.5, -73], 104, 26),
+      ubicar(dren, 49, 55, [4.5, -73], 44, 40),
+      ubicar(estructurasDetalle, 100, 55, [79.5, -73], 94, 32),
+    ],
+    filas: [
+      ['Tipo de captación', r.metodo.nombre], ['Aporte q', `${Number(r.q.toPrecision(7))} m³/s/m`],
+      ['Caudal Q', caudal(r.Q)], ['Longitud Ldis', metros(r.Ldis)], ['Diámetro D', metros(r.conducto.D)],
+      ['Velocidad V', `${num(r.conducto.V)} m/s`], ['Velocidad de entrada Ve', `${num(r.orificios.Ve)} m/s`],
+      ['Área abierta A', `${Number(r.orificios.A.toPrecision(5))} m²/m`],
+      ...r.forro.capas.map(({ nombre, espesorMin }) => [`Forro · ${nombre}`, metros(espesorMin)]),
+      ['Cámaras de inspección', String(r.camaras.inspeccion.length)],
+      ['Altura de muro del pozo', r.pozo.profundidad == null ? 'Sin dato' : metrosGaleria(r.pozo.profundidad + r.pozo.fuste)],
+      ['Profundidad del pozo', r.pozo.profundidad == null ? 'Sin dato' : metros(r.pozo.profundidad)],
+    ],
+    notas: ['OPS/CEPIS/02.61, figs. 9.1–9.8; espesores mínimos del cuadro 9.1.',
+      'Niveles estático y dinámico referenciales. Las vistas son esquemáticas.'],
   };
 }
 
@@ -1814,6 +2003,7 @@ function datosObra(r, meta, modelos, lamina) {
       notas.push(aviso);
     }
   }
+  if (r.tipo === 'galeria') return datosLamina({ ...obra, lamina, notas }, meta);
   const { planta, longitudinal, cortes, detalle } = obra;
   const escena = lamina === 'TO-01' ? vista3dToma : vista3dRapida;
   return datosLamina(laminaCompleta(r, { ...obra, lamina, notas }, escena, planta, longitudinal, cortes,

@@ -54,6 +54,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['TomaTirolesa', 'Toma', calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
     mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 }), 'TO-01'],
   ['TomaGaleria', 'Toma', calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 }), 'TO-01'],
+  ['TomaGaleriaCepis', 'Toma', calcularToma({ tipo: 'galeria', caso: 'superior', K: 0.0005,
+    H: 15, s: 2, r: 0.1, i: 0.112, Lgaleria: 100, NEestiaje: 1.5 }), 'TO-01'],
   ['RapidaLisa', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
     y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1, tipoPoza: 'USBR II' }), 'RA-01'],
   ['RapidaUSBRIII', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
@@ -79,6 +81,18 @@ PESOS = {
     "C-ANNO-TTLB": 35, "C-CANL-HTCH": 13, "C-CANL-JNTA": 13,
     "C-ANNO-ISOM": 13, "VIEWPORTS": 13,
 }
+
+
+def segmentos_dibujo(entidades):
+    for entidad in entidades:
+        if entidad.dxftype() == "LINE":
+            yield entidad.dxf.layer, Vec2(entidad.dxf.start), Vec2(entidad.dxf.end)
+        elif entidad.dxftype() == "LWPOLYLINE":
+            vertices = list(map(Vec2, entidad.vertices_in_wcs()))
+            if entidad.closed:
+                vertices.append(vertices[0])
+            for a, b in zip(vertices, vertices[1:]):
+                yield entidad.dxf.layer, a, b
 
 
 def validar(caso, escala, lamina, html, escalas, zona_isometrica):
@@ -118,7 +132,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
         }
         assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
-        if lamina in {"TO-01", "RA-01"} and caso != "TomaGaleria":
+        if lamina in {"TO-01", "RA-01"} and not caso.startswith("TomaGaleria"):
             cuadro = {texto.dxf.text: texto for texto in layout.query("TEXT")
                       if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251}
             adicionales = {
@@ -229,19 +243,16 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert px + w <= x1 or x2 <= px - w or py + h <= y1 or y2 <= py - h, (caso, titulo)
         cajas_papel.append((px - w, px + w, py - h, py + h))
     assert asignados == set(modelo)
-    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie", "ParshallDisenoIca"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
-    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie", "ParshallDisenoIca"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
     if caso == "ParshallDisenoIca":
         perfil = por_vista["CORTE A–A · LONGITUDINAL"]
         rotulos = [e for e in perfil if e.dxftype() == "TEXT"]
-        segmentos = []
-        for polilinea in (e for e in perfil if e.dxftype() == "LWPOLYLINE"):
-            vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
-            if polilinea.closed:
-                vertices.append(vertices[0])
-            segmentos.extend(zip(vertices, vertices[1:]))
+        segmentos = [(a, b) for _, a, b in segmentos_dibujo(
+            e for e in perfil if e.dxftype() == "LWPOLYLINE"
+        )]
         for cota in ("Fondo E1", "Cresta E2", "X cresta", "y_arriba", "H canal", "BL"):
             assert any(e.dxf.text.startswith(f"{cota} = ") for e in rotulos), cota
         for rotulo in rotulos:
@@ -268,17 +279,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             for cota in cotas:
                 assert any(t.startswith(f"{cota} = ") for t in textos), (titulo, cota)
             # Las líneas auxiliares de acotación están en capas de anotación.
-            segmentos = [
-                (linea.dxf.layer, Vec2(linea.dxf.start), Vec2(linea.dxf.end))
-                for linea in por_vista[titulo]
-                if linea.dxftype() == "LINE" and linea.dxf.layer in CAPAS_OBRA
-            ]
-            for polilinea in por_vista[titulo]:
-                if polilinea.dxftype() == "LWPOLYLINE" and polilinea.dxf.layer in CAPAS_OBRA:
-                    vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
-                    if polilinea.closed:
-                        vertices.append(vertices[0])
-                    segmentos.extend((polilinea.dxf.layer, a, b) for a, b in zip(vertices, vertices[1:]))
+            segmentos = list(segmentos_dibujo(
+                e for e in por_vista[titulo] if e.dxf.layer in CAPAS_OBRA
+            ))
             for rotulo in rotulos:
                 if not any(rotulo.dxf.text.startswith(f"{cota} = ") for cota in cotas):
                     continue
@@ -295,19 +298,35 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
 
     rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
     assert rellenos and all(e.dxf.solid_fill and e.rgb for e in rellenos)
-    contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
+    contornos = ([
+        e for e in por_vista["VISTA ISOMÉTRICA"] if e.dxftype() == "LWPOLYLINE"
+    ] if caso.startswith("TomaGaleria") else modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]'))
     proyeccion = bbox.extents(contornos)
     assert proyeccion.has_data
     ancho, alto, _ = proyeccion.size * (ventanas[0].dxf.height / ventanas[0].dxf.view_height)
     assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
-    if caso == "TomaGaleria":
-        curva, = [
-            list(linea.get_points("xy"))
-            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-AGUA"]')
-            if len(linea) == 21
-        ]
-        assert all(math.isclose(izq[1], der[1]) for izq, der in zip(curva, reversed(curva)))
-        assert curva[10][1] < curva[0][1]
+    if caso.startswith("TomaGaleria"):
+        textos = {e.dxf.text for e in modelo.query("TEXT")}
+        assert "Carga mín. = 0.30 m" in textos
+        assert "Arenero = 0.60 m" in textos
+        assert len(ventanas) == 6
+        cruces = []
+        for titulo, entidades in por_vista.items():
+            segmentos = list(segmentos_dibujo(entidades))
+            rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                       for e in entidades if e.dxftype() == "TEXT"]
+            for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
+                assert not caja_a.has_overlap(caja_b), (caso, titulo, a, b)
+            # Las llamadas y las cotas también pueden atravesar un rótulo.
+            for rotulo, caja in rotulos:
+                assert caja.has_data, (caso, titulo, rotulo)
+                recorte = ClippingRect2d(Vec2(caja.extmin), Vec2(caja.extmax))
+                capas = sorted({capa for capa, a, b in segmentos if recorte.clip_line(a, b)})
+                if capas:
+                    cruces.append((titulo, rotulo, capas))
+        assert not cruces, (caso, cruces)
+        if caso == "TomaGaleriaCepis":
+            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil

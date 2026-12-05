@@ -692,40 +692,69 @@ function tomaTirolesa({ entrada, h, galeria }) {
   ] };
 }
 
-function tomaGaleria({ entrada: { H, h, R, Lgaleria } }) {
-  // Se acorta el alcance dibujado del acuífero para mantener visible el dren.
-  const alcance = Math.min(R, 3 * H);
-  const semidren = h / 2;
-  const largo = Math.min(Lgaleria, 5 * H);
-  const techo = 1.15 * h;
-  const caja = [[-semidren, 0], [semidren, 0], [semidren, techo], [-semidren, techo], [-semidren, 0]];
-  const boca = [[-0.8 * semidren, 0.1 * h], [0.8 * semidren, 0.1 * h],
-    [0.8 * semidren, 1.05 * h], [-0.8 * semidren, 1.05 * h], [-0.8 * semidren, 0.1 * h]];
-  const caras = [
-    ...barrer(caja, 0, largo, CONCRETO),
-    ...laterales(seccionEn(0, caja), seccionEn(0, boca), CONCRETO),
-    cara(plano(0, -0.8 * semidren, 0.8 * semidren, 0.1 * h, h), CORTE_AGUA),
+// Referencia de dibujo cuando falta NEestiaje. Las profundidades calculadas
+// conservan su valor nulo y se rotulan como indeterminadas en la lámina.
+function geometriaGaleria({ Ldis, conducto: { D, S }, zanja, camaras, pozo }) {
+  const clave = zanja.claveInicio ?? zanja.selloArcilla + pozo.cargaMinima;
+  const fondoDren = (x) => -clave - D - S * x;
+  const estructuras = [
+    ...camaras.inspeccion.map((camara, i) => ({ ...camara, nombre: `C${i + 1}` })),
+    { ...pozo, progresiva: Ldis, nombre: 'Pozo', escalines: pozo.profundidad > 1.50 },
+  ].map((estructura) => ({
+    ...estructura,
+    fondo: fondoDren(estructura.progresiva) - camaras.bajoDren,
+  }));
+  return { fondoDren, estructuras };
+}
+
+function tomaGaleria(r) {
+  const { Ldis, conducto: { D, S, y }, zanja, forro, camaras } = r;
+  const { fondoDren, estructuras } = geometriaGaleria(r);
+  const ancho = zanja.anchoZanja / 2;
+  // Acorta el eje para que el corte del terreno siga siendo legible.
+  const largo = Math.min(Ldis, 10 * Math.max(ancho, Math.abs(fondoDren(Ldis))));
+  const seccion = (perfil, material) => [
+    cara(seccionEn(0, perfil), material),
+    ...laterales(seccionEn(0, [...perfil, perfil[0]]),
+      seccionEn(largo, [...perfil, perfil[0]].map(([y, z]) => [y, z - S * Ldis])), material),
   ];
-  for (const lado of [-1, 1]) {
-    // Para aporte estacionario de Dupuit, el cuadrado de la altura varía linealmente.
-    const freatica = Array.from({ length: 13 }, (_, i) => {
-      const fraccion = i / 12;
-      return [lado * (semidren + fraccion * alcance), Math.hypot(h * Math.sqrt(1 - fraccion), H * Math.sqrt(fraccion))];
-    });
-    const [borde] = freatica.at(-1);
-    const suelo = [[lado * semidren, 1.1 * H], [borde, 1.1 * H]];
-    const base = [[lado * semidren, 0], [borde, 0]];
-    caras.push(cara(seccionEn(0, [...base, ...freatica.slice().reverse()]), CORTE_AGUA),
-      cara(seccionEn(0, [...freatica, ...suelo.slice().reverse()]), TERRENO),
-      ...barrer(freatica, 0, largo, LAMINA),
-      ...barrer([[borde, 0], [borde, H]], 0, largo, TERRENO),
-      ...barrer([[borde, H], [borde, 1.1 * H]], 0, largo, TERRENO),
-      ...barrer(base, 0, largo, TERRENO));
+  const base = fondoDren(0);
+  const fondo = base - forro.espesorTotalMin;
+  const caras = [
+    ...barrer([[ancho, fondo], [ancho, 0], [3 * ancho, 0], [3 * ancho, fondo]], 0, largo, TERRENO),
+    cara(seccionEn(0, [[ancho, fondo], [ancho, 0], [3 * ancho, 0], [3 * ancho, fondo]]), TERRENO),
+  ];
+  // El corte del lado cercano expone el tubo. El lado opuesto conserva
+  // el forro escalonado, con el espesor inferior de cada capa.
+  const radio = D / 2;
+  let nivel = fondo;
+  let borde = ancho;
+  const espacioLateral = Math.max(0, ancho - radio);
+  for (const [i, capa] of forro.capas.entries()) {
+    const superior = nivel + capa.espesorMin;
+    const interior = borde - espacioLateral * capa.espesorMin / forro.espesorTotalMin;
+    caras.push(...seccion([[-ancho, nivel], [borde, nivel], [borde, base + D],
+      [interior, base + D], [interior, superior], [-ancho, superior]],
+    { relleno: ['#C4AA80', '#AE9675', '#89775F'][i] }));
+    nivel = superior;
+    borde = interior;
   }
-  const agua = [espejo(0, 2 * semidren, techo), espejo(largo, 2 * semidren, techo)];
+  const tubo = Array.from({ length: 20 }, (_, i) => {
+    const a = 2 * Math.PI * i / 20;
+    return [radio * Math.cos(a), base + radio * (1 + Math.sin(a))];
+  });
+  caras.push(...seccion(tubo, CONCRETO));
+  for (const { progresiva, fondo, nombre } of estructuras) {
+    const x = progresiva / Ldis * largo;
+    const semilado = camaras.dimensionInterior / 2;
+    const perfil = [[-semilado, fondo], [semilado, fondo], [semilado, camaras.fuste], [-semilado, camaras.fuste]];
+    caras.push(...extruir(perfil, x - semilado, x + semilado, CONCRETO)
+      .map((cara) => ({ ...cara, parte: nombre })));
+  }
+  const agua = [espejo(0, D, base + y), espejo(largo, D, fondoDren(Ldis) + y)];
   return { caras, agua, rotulos: [
-    rotulo(cota('H', H), cota('h', h), cota('R', R)),
-    rotulo('Superficie de Dupuit', cota('L galería', Lgaleria)),
+    rotulo('Zanja y forro cortados', cota('D', D)),
+    rotulo(cota('Ldis', Ldis), `${camaras.inspeccion.length} ${camaras.inspeccion.length === 1 ? 'cámara' : 'cámaras'} + pozo`),
   ] };
 }
 
@@ -913,7 +942,7 @@ function figuraIsometrica(svg) {
 }
 
 module.exports = {
-  GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };
