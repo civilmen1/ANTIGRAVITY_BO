@@ -26,7 +26,7 @@ El usuario pidió auditar todos los planos DXF con la skill `mejora-planos-dxf`.
    `add_viewport()`.
 2. **Escalas no normalizadas.** Aparecen viewports a 1:132, 1:66, 1:458, 1:6922, 1:13622, y vistas a 1:41, 1:97 o 1:134. La
    regla confirmada dice: la escala resultante cae en una escala normalizada.
-3. **Sin control de plumillas.** Todas las capas tienen `lineweight` por defecto (−3) y no hay CTB. Al plotear, la obra, el
+3. **Sin control de grosores.** Todas las capas tienen `lineweight` por defecto (−3) y no hay CTB. Al plotear, la obra, el
    agua, las cotas y el texto salen todos del mismo espesor.
 4. **Tipos de línea simulados.** Los ejes, las líneas ocultas, la línea de energía y la superficie aireada se dibujan como
    polilíneas partidas a mano (`segmentosTrazo`). La plantilla ya trae `CENTER`, `DASHED` y `HIDDEN`, pero no se usan. En CAD
@@ -54,34 +54,42 @@ El usuario pidió auditar todos los planos DXF con la skill `mejora-planos-dxf`.
    - Se toma la menor que haga entrar la vista en su zona.
    - Usa `ESCALAS` y `elegirEscala` de `laminaA3.js`: si les falta algún valor, agrégalo ahí y no dupliques la lista.
    - El HTML y el DXF muestran la misma escala.
-3. **Plumillas por `lineweight` de capa**, en la plantilla (`tools/plantilla_dxf.py`, regenerando `plantillaLamina.js`) y
-   en las capas nuevas:
+3. **Grosores de línea diferenciados según la normativa de dibujo técnico** (pedido expreso del usuario). Se usa la serie
+   ISO 128 (0.13 · 0.18 · 0.25 · 0.35 · 0.50 · 0.70 · 1.0 mm). Para dibujo de construcción se usan tres grosores en proporción
+   **fina : gruesa : extragruesa = 1 : 2 : 4** (ISO 128-23, citado de fuentes secundarias). Grupo adoptado para A3:
+   **0.18 / 0.35 / 0.70 mm**. El texto se rige por ISO 3098, con trazo = h/10.
 
-   | Capa | lineweight |
-   |---|---|
-   | `C-CANL-REVS` (obra) | 0.50 mm |
-   | `C-CANL-AGUA` | 0.25 mm |
-   | `C-TOPO-EXST` | 0.18 mm |
-   | `C-ANNO-DIMS` | 0.18 mm |
-   | `C-ANNO-TEXT` | 0.25 mm |
-   | `C-ANNO-TTLB` | 0.35 mm |
-   | `C-ANNO-ISOM` | 0.18 mm |
-   | `C-CANL-HTCH`, `C-CANL-JNTA` | 0.13 mm |
-   | `VIEWPORTS` | 0.13 mm, sin plotear |
+   | Grosor | mm | Qué se dibuja | Capa DXF |
+   |---|---|---|---|
+   | Extragruesa | 0.70 | contorno de la obra **cortada** por el plano de corte (muros, solera, losa, azud y pozas en los cortes A–A, B–B…); borde de la lámina | `C-CANL-SECT` (nueva) |
+   | Gruesa | 0.35 | contorno de la obra **vista** no cortada (planta, elevaciones, aristas detrás del corte); **corona de muro**; divisiones del cajetín | `C-CANL-REVS`, `C-ANNO-MURO` (nueva) |
+   | Fina | 0.18 | superficie del agua y niveles; terreno; cotas y líneas de cota; líneas de referencia; ejes (`CENTER`); ocultas (`HIDDEN`); línea de energía y de tirante crítico (`DASHED`); líneas de corte en planta | `C-CANL-AGUA`, `C-TOPO-EXST`, `C-ANNO-DIMS` |
+   | Muy fina | 0.13 | achurados y rellenos; juntas; marcos de viewport (sin plotear) | `C-CANL-HTCH`, `C-CANL-JNTA`, `C-ANNO-ISOM`, `VIEWPORTS` |
+   | Texto | h/10 | 2.0 mm → 0.18; 2.5 mm → 0.25; 3.5 mm → 0.35 | `C-ANNO-TEXT`, `C-ANNO-TTLB` |
 
-   - Para que el espesor se vea, el layout debe imprimir con espesores (`plot_flags`).
-   - Agrega una capa **`C-ANNO-MURO`** a 0.50 mm para la corona de muro y la cota `H muro`, que es el dato principal pedido
-     por el usuario.
-   - Estos espesores son un **criterio de trabajo** (US National CAD Standard, sin verificación adversarial): ponlo en una
-     nota de la memoria técnica del repositorio (`apps/frava-canal/tools/README` o un comentario en
-     `plantilla_dxf.py`), no en la lámina.
+   Hay que aplicarlo en dos lugares:
+   - **DXF:** `lineweight` por capa en la plantilla (`tools/plantilla_dxf.py`, regenerando `plantillaLamina.js`). Las
+     entidades quedan en `BYLAYER`. El layout imprime con espesores (`plot_flags`).
+   - **HTML/PDF:** los mismos grosores, con `stroke-width` en mm de papel, para que el PDF y el DXF impriman igual.
+
+   Para eso, `planos.js` distingue en cada vista lo **cortado** de lo **visto**: cada trazo de obra lleva `corte: true` o
+   `false`, y el corte va en `C-CANL-SECT`. En la planta nada es cortado, salvo los muros si se dibujan en corte horizontal.
+   En los cortes transversales y longitudinales, los muros, la solera y la obra que toca el plano de corte son cortados.
+
+   Las alturas de muro son el dato principal del plano, así que:
+   - la corona de muro va en gruesa, en `C-ANNO-MURO`;
+   - el muro cortado va en extragruesa;
+   - la cota `H muro` va en `C-ANNO-MURO`, con texto en negrita.
+
+   Pon en una nota de la lámina: `Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm)`. Las fuentes de esta
+   tabla son secundarias: no cites la cláusula de ISO 128-23 en la lámina.
 4. **Tipos de línea reales.** Reemplaza `segmentosTrazo` en el DXF por entidades con `linetype`:
    - `CENTER` para los ejes;
    - `DASHED` para la línea de energía, la superficie aireada, el tirante crítico y las líneas de corte;
    - `HIDDEN` para lo oculto.
    - Fija `$LTSCALE` y `$PSLTSCALE = 1` para que se vean bien en cada viewport.
    - En el HTML/PDF sigue siendo `stroke-dasharray`.
-5. **Texto:** escalera fija de alturas en el papel:
+5. **Texto (ISO 3098, trazo h/10):** escalera fija de alturas en el papel:
    - 2.0 mm para el texto normal y las cotas;
    - 2.5 mm para los títulos de vista;
    - 3.5 mm para el título de la lámina;
@@ -93,7 +101,10 @@ Agrega comprobaciones automáticas para los 28 casos:
 - Hay un viewport por vista, y cada escala `height/view_height` cae en la lista normalizada (tolerancia 1e-6), salvo los
   marcados como `Sin escala`.
 - Ninguna altura de texto en el papel es menor que 2.0 mm.
-- Todas las capas usadas tienen `lineweight` mayor que 0, y `VIEWPORTS` no se plotea.
+- Todas las capas usadas tienen el `lineweight` de la tabla del punto 3, y `VIEWPORTS` no se plotea.
+- En cada corte hay entidades en `C-CANL-SECT` (0.70), y en cada planta no hay ninguna salvo los muros en corte.
+- La corona de muro y la cota `H muro` están en `C-ANNO-MURO`.
+- Hay al menos tres grosores distintos en cada lámina, y su proporción es 1:2:4.
 - Hay al menos una entidad con `linetype` `CENTER` o `DASHED` en las láminas que tienen ejes o línea de energía.
 - **Medición real:** en la planta y en un corte transversal de cada lámina, la distancia en el modelo entre los extremos de
   la cota `b` es igual a `b` (tolerancia 1 mm).
