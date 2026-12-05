@@ -197,3 +197,32 @@ test('rápida larga sin poza muestra la escala vertical relativa', () => {
   comprobarSvg(svg);
   assert.match(svg, /Esc\. V = [\d.,]+ × H/);
 });
+
+// En la vista desde aguas abajo, u = (x - y)·cos(30°) y v = (x + y)/2 - z.
+// Promediar las dos orillas cancela y. Al restar u/√3 de v queda -z,
+// salvo la traslación y la escala uniforme que se aplican a todo el SVG.
+function cotasProyectadas(svg, parte) {
+  const tramos = [...svg.matchAll(new RegExp(`data-parte="${parte}" points="([^"]+)"`, 'g'))];
+  assert.ok(tramos.length > 0);
+  const seccion = ([u1, v1], [u2, v2]) => {
+    const avance = (u1 + u2) / 2;
+    return { avance, cota: avance / Math.sqrt(3) - (v1 + v2) / 2 };
+  };
+  return tramos.flatMap(([, puntos]) => {
+    const [a, b, c, d] = puntos.split(' ').map((par) => par.split(',').map(Number));
+    return [seccion(a, b), seccion(c, d)];
+  }).sort((a, b) => a.avance - b.avance);
+}
+
+test('la solera de la rápida pierde cota hacia el pie', () => {
+  const cotas = cotasProyectadas(vista3dRapida(calcularRapida(carabuco)), 'solera-rapida');
+  assert.ok(cotas[0].cota > cotas.at(-1).cota);
+  assert.ok(cotas.every(({ cota }, i) => i === 0 || cota <= cotas[i - 1].cota + 0.02));
+});
+
+test('la lámina de la caída pierde cota hacia el impacto', () => {
+  const svg = vista3dRapida(calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }));
+  const cotas = cotasProyectadas(svg, 'lamina-vertiente');
+  assert.ok(cotas[0].cota > cotas.at(-1).cota);
+  assert.ok(cotas.every(({ cota }, i) => i === 0 || cota <= cotas[i - 1].cota + 0.02));
+});
