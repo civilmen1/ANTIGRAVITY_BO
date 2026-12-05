@@ -226,3 +226,27 @@ test('la lámina de la caída pierde cota hacia el impacto', () => {
   assert.ok(cotas[0].cota > cotas.at(-1).cota);
   assert.ok(cotas.every(({ cota }, i) => i === 0 || cota <= cotas[i - 1].cota + 0.02));
 });
+
+test('la lámina escalonada va de la primera a la última nariz a un tirante y₉₀', () => {
+  const r = calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1.5 });
+  const svg = vista3dRapida(r);
+  const puntos = (pares) => pares.split(' ').map((par) => par.split(',').map(Number));
+  const tramos = [...svg.matchAll(/data-parte="lamina-escalonada" points="([^"]+)"/g)]
+    .map(([, pares]) => puntos(pares));
+  assert.equal(tramos.length, 2);
+  const [a, b] = tramos[0];
+  const coseno = Math.cos(Math.PI / 6);
+  const escala = Math.abs(b[0] - a[0]) / (coseno * r.entrada.b);
+  const vertices = [...svg.matchAll(/<polygon points="([^"]+)"[^>]*stroke="#0E1B26"/g)]
+    .flatMap(([, pares]) => puntos(pares));
+  const secciones = tramos.flatMap(([a, b, c, d]) => [[a, b], [d, c]])
+    .sort(([a], [b]) => a[0] - b[0]);
+  for (const seccion of secciones) {
+    for (const [u, v] of seccion) {
+      assert.ok(vertices.some(([x, y]) => x === u && Math.abs(y - v - escala * r.y90) < 0.02));
+    }
+  }
+  const [primera] = secciones[0];
+  const [ultima] = secciones.at(-1);
+  assert.ok(Math.abs(ultima[0] - primera[0] - 2 * r.entrada.l * escala * coseno) < 0.03);
+});

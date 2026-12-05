@@ -759,22 +759,29 @@ function rapidaEscalonada({ entrada: { b, h, l, alturaTotal }, y90 }) {
   const cantidad = Math.ceil(total / h);
   const visibles = Math.min(cantidad, 12);
   const peldaños = [];
-  const agua = [espejo(0, b, total + y90)];
+  const narices = [];
   for (let i = 0; i < visibles; i++) {
     const altura = Math.min(h, total - i * h);
     const x = i * l;
     const z = total - i * h;
     const nariz = x + l * altura / h;
     peldaños.push([x, z], [nariz, z]);
-    agua.push(espejo(nariz, b, z + y90));
+    narices.push([nariz, z]);
   }
+  // Un solo peldaño necesita sus dos extremos para mostrar la lámina.
+  if (visibles === 1) narices.unshift(peldaños[0]);
+  const agua = narices.map(([x, z]) => espejo(x, b, z + y90));
+  const fondoAgua = peldaños.slice(visibles === 1 ? 0 : 1);
+  const perfilAgua = [...fondoAgua, ...narices.slice().reverse().map(([x, z]) => [x, z + y90])];
   const [fin, nivel] = peldaños.at(-1);
   const piso = Math.max(0, nivel - h);
-  agua.push(espejo(fin + l / 2, b, piso + y90));
   const caras = [
     ...extruirTransversal([[0, piso], ...peldaños, [fin, piso]], -b / 2, b / 2, CONCRETO),
     ...barrer([[-b / 2, piso], [b / 2, piso]], fin, fin + l / 2, CONCRETO),
-    ...superficie(agua),
+    cara(perfilAgua.map(([x, z]) => [x, -b / 2, z]), { ...CORTE_AGUA, opacidad: 0.65 }),
+    cara(perfilAgua.map(([x, z]) => [x, b / 2, z]), { ...CORTE_AGUA, opacidad: 0.65 }),
+    ...superficie(agua).map((f) => ({ ...f, parte: 'lamina-escalonada' })),
+    cara(plano(fin, -b / 2, b / 2, nivel, nivel + y90), { ...CORTE_AGUA, opacidad: 0.65 }),
   ];
   return { caras, agua, rotulos: [
     rotulo(cota('b', b), cota('h', h), cota('l', l), cota('y₉₀', y90)),
@@ -821,7 +828,7 @@ const RAPIDAS = { rapida: rapidaLisa, escalonada: rapidaEscalonada, caida: rapid
 
 function vista3dRapida(r, opciones) {
   const { caras, rotulos, agua } = RAPIDAS[r.tipo](r);
-  return escena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: r.tipo !== 'escalonada' });
+  return escena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: true });
 }
 
 function figuraIsometrica(svg) {
