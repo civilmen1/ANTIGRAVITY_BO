@@ -30,6 +30,11 @@ function segmentosEscala(x, y, largo, alto) {
 }
 
 /* Lámina A3 horizontal. La figura recibe P(x,y) y los mm por metro horizontal. */
+function alturasFila([nombre, valor, destacado]) {
+  const ajustar = (texto, ancho) => Math.min(2.6, ancho / (0.9 * String(texto).length));
+  return [ajustar(nombre, 62), ajustar(valor, nombre === 'Motivo' ? 91 : destacado ? 45 : 47)];
+}
+
 function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, extras = '',
   extension: ex, escala, longitudBarra = 1, laminaCompleta = false }) {
   const W = 420, Hh = 297, m = 10;
@@ -42,8 +47,7 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, extras
 
   const tabla = filas.slice(0, 14).map(([a, v, destacado], i) => {
     const yy = m + 26 + i * 6.2;
-    const h = destacado ? Math.min(2.6, 96 / a.length) : 2.6;
-    const valor = laminaCompleta ? Math.min(2.6, (a === 'Motivo' ? 140 : 70) / String(v).length) : 2.6;
+    const [h, valor] = laminaCompleta ? alturasFila([a, v, destacado]) : [2.6, 2.6];
     return `<text x="${W - m - 118}" y="${yy}" font-size="${h}"${destacado ? ' font-weight="700"' : ''}>${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="${valor}" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="${destacado ? 0.38 : 0.12}"/>`;
   }).join('');
 
@@ -110,4 +114,4 @@ function lineasNotas(notas) {
   });
 }
 
-module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS };
+module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS, alturasFila };

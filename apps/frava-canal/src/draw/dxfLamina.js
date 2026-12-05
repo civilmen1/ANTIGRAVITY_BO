@@ -1,4 +1,4 @@
-const { textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS } = require('./laminaA3');
+const { textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS, alturasFila } = require('./laminaA3');
 const plantilla = require('./plantillaLamina');
 const alturaModelo = (mm, s) => mm * s / 1000;
 const limpiar = (valor) => String(valor ?? '').replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').trim();
@@ -85,10 +85,9 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, extension: e
       const [, columna, indice] = campo;
       const fila = filas[indice];
       if (!fila) return registro;
-      const [nombre, valor, destacado] = fila;
+      const [, , destacado] = fila;
       if (destacado) registro = registro.replace(grupos(7, 'FRAVA'), grupos(7, 'LiberationSans-Bold'));
-      const alto = columna === 'L' && destacado ? Math.min(2.6, 96 / nombre.length)
-        : columna === 'F' ? Math.min(2.6, (nombre === 'Motivo' ? 140 : 70) / String(valor).length) : 2.6;
+      const alto = alturasFila(fila)[columna === 'L' ? 0 : 1];
       return registro.replace(grupos(40, 2.6), grupos(40, alto));
     });
     base = base.replace(/^  0\nLINE\n[\s\S]*?(?=^  0\n)/gm, (registro) => {

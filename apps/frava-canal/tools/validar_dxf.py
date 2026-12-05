@@ -1,4 +1,5 @@
 """Genera y verifica las láminas A3 de los casos de prueba."""
+from itertools import combinations
 import json
 import math
 from pathlib import Path
@@ -54,6 +55,13 @@ console.log(JSON.stringify(salidas));
 """
 
 
+def comprobar_rotulos_separados(entidades):
+    cajas = [(entidad.dxf.text, bbox.extents([entidad])) for entidad in entidades]
+    for (a, caja_a), (b, caja_b) in combinations(cajas, 2):
+        assert any(caja_a.extmax[eje] <= caja_b.extmin[eje]
+                   or caja_b.extmax[eje] <= caja_a.extmin[eje] for eje in (0, 1)), (a, b)
+
+
 def validar(caso, escala, lamina):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
@@ -100,9 +108,17 @@ def validar(caso, escala, lamina):
         assert "C-ANNO-ISOM" in doc.layers
         rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
         assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
-        rotulos = [t.dxf.text for t in modelo.query("TEXT")]
+        textos = modelo.query("TEXT")
+        rotulos = [t.dxf.text for t in textos]
         for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):
             assert any(texto.startswith(titulo) for texto in rotulos), titulo
+        comprobar_rotulos_separados([
+            t for t in textos if t.dxf.layer != "C-ANNO-ISOM"
+            and (t.dxf.text.startswith(("A–A", "B–B", "C–C", "D–D", "Tc =")) or t.dxf.text == "Flujo")
+        ])
+        comprobar_rotulos_separados([
+            t for t in textos if t.dxf.text.startswith(("H muro =", "BL =", "1 :"))
+        ])
     if caso == "TomaGaleria":
         curva, = [
             list(linea.get_points("xy"))
