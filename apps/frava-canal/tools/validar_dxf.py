@@ -275,6 +275,13 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
     if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
+    if caso in {"CaidaVillon", "CaidaVillonObstaculos"}:
+        assert escalas_por_vista["PLANTA"] == "Esc. 1:75"
+        for titulo in ("PLANTA", "CORTE A–A · PERFIL DE LA CAÍDA"):
+            rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                       for e in por_vista[titulo] if e.dxftype() == "TEXT"]
+            for (texto_a, caja_a), (texto_b, caja_b) in combinations(rotulos, 2):
+                assert not caja_a.has_overlap(caja_b), (caso, titulo, texto_a, texto_b)
     if caso == "ParshallDisenoIca":
         perfil = por_vista["CORTE A–A · LONGITUDINAL"]
         rotulos = [e for e in perfil if e.dxftype() == "TEXT"]
