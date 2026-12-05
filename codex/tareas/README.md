@@ -63,6 +63,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 051 | [Módulo Alcantarilla (Villón cap. 9)](051-alcantarilla-villon.md) | codex | `alcantarilla.js`, `memoriaAlcantarilla.js`, `Alcantarilla.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (3 rondas) |
 | 052 | [Pulido de láminas de obras de arte](052-pulido-laminas-obras-de-arte.md) | codex | planos.js, planos.test.js, validar_dxf.py | ACEPTADA · integrada (1 ronda) |
 | 053 | [Pérdidas por infiltración (Villón cap. 2)](053-perdidas-infiltracion-villon.md) | codex | `infiltracion.js`, `memoriaInfiltracion.js`, `Infiltracion.js`, `menu.js`, `iconos.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 054 | [Toma de canal a canal (Villón cap. 10)](054-toma-canal-a-canal-villon.md) | codex | `tomaCanal.js`, `memoriaTomaCanal.js`, `TomaCanal.js`, `sifon.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
