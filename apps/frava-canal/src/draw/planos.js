@@ -312,7 +312,7 @@ function geometriaCorte(seccion, dims, y, altura) {
     entrada: { z: dims.z ?? 0, revestimiento: 'tierra' } });
 }
 
-function corteCanal(g, letra, lugar, muro, completo = false) {
+function corteCanal(g, letra, lugar, muro, completo = false, desplazamientoTirante = [0, 0]) {
   const v = vista(`CORTE ${letra}–${letra} · ${lugar}`);
   if (g.e) {
     const contorno = g.circular ? g.exterior : g.anillo;
@@ -350,9 +350,10 @@ function corteCanal(g, letra, lugar, muro, completo = false) {
     }
     v.linea(COTA, [[pie, 0], [bx, 0]]);
     v.linea(COTA, [g.agua[1], [bx, y]]);
-    const cotarDerecha = (base, h, nombre, dx, rotuloY = 0) => v.cota([bx, base], [bx, base + h],
-      `${nombre} = ${num(h, 2)} m`, { dx, giro: 90, rotuloX: completo ? 6 : 4, rotuloY });
-    cotarDerecha(0, y, 'y', 0, Math.min(0, y / ky / 2 - 7));
+    const cotarDerecha = (base, h, nombre, dx, rotuloY = 0, extraX = 0) => v.cota([bx, base], [bx, base + h],
+      `${nombre} = ${num(h, 2)} m`, { dx, giro: 90, rotuloX: (completo ? 6 : 4) + extraX, rotuloY });
+    const [dxTirante, dyTirante] = desplazamientoTirante;
+    cotarDerecha(0, y, 'y', 0, Math.min(0, y / ky / 2 - 7) + dyTirante, dxTirante);
     const altura = muro?.altura ?? g.H;
     if ((muro || g.circular) && altura > y) {
       const referencia = g.circular ? [0, altura] : der;
@@ -1117,7 +1118,7 @@ function plantaToma({ B, b, n, azud, transicion, alfa, entrada: { barrote } }) {
   const aguasAbajo = margen + B;
   const semi = B / 2;
   const azudY = semi + margen / 4;
-  planta.agua([[-L, aguasArriba], [0, aguasArriba], [0, aguasAbajo], [-L, aguasAbajo]]);
+  planta.agua([[-L, aguasArriba], [0, aguasArriba], [0, aguasAbajo], [-L, aguasAbajo]], 'franja-rio');
   planta.linea(FONDO, [[-L, aguasArriba], [-L, aguasAbajo]]);
   planta.linea(FONDO, [[0, aguasArriba], [0, -semi]]);
   planta.linea(FONDO, [[0, semi], [0, aguasAbajo]]);
@@ -1131,7 +1132,9 @@ function plantaToma({ B, b, n, azud, transicion, alfa, entrada: { barrote } }) {
       planta.titulo = 'PLANTA · RÍO ABREVIADO';
       quiebre(planta, [-L / 2, azudY + margen / 18], margen / 6, margen / 12);
     }
-    planta.cota([-L, azudY], [0, azudY], `L azud = ${metros(anchoRio)}`, { dy: 4, rotuloY: 4 });
+    planta.cota([-L, azudY], [0, azudY], null, { dy: 4 });
+    planta.texto([-L, azudY], `L azud = ${metros(anchoRio)}`,
+      { dx: -4, dy: 13, alineacion: 2, capa: COTA });
   }
   planta.linea(OBRA, [[0, -semi], [espesorVentana, -semi], [espesorVentana, semi],
     [0, semi], [0, -semi]], undefined, 'ventana-en-planta');
@@ -1230,13 +1233,13 @@ function corteAzud(azud, muroEntrada, muroColchon) {
     corte.agua([...superficie, [aguasAbajo, 0], [fin, 0], [fin, fondo],
       [x, fondo], ...[...cara].reverse(), [0, 0], [antes, 0]]);
     corte.cota([entrada, fondo], [entrada, fondo + d1], `d₁ = ${metros(d1)}`,
-      { rotuloX: 13, rotuloY: 1 });
+      { rotuloX: 10, rotuloY: 7 });
     const nivelD2 = fondo + d2;
     corte.cota([resalto, fondo], [resalto, nivelD2], `d₂ = ${metros(d2)}`,
-      { giro: 90, rotuloX: -3 });
+      { giro: 90, rotuloX: 31, rotuloY: 2 });
     corte.linea(COTA, [[fin - longitud / 7, 0], [fin, 0]], [1, 2], 'nivel-cauce');
     if (Y !== 0) corte.cota([fin, fondo], [fin, 0], `Y = ${metros(Y)}`,
-      { dx: 5, rotuloX: 16, rotuloY: 0 });
+      { dx: 5, rotuloX: 20, rotuloY: -9 });
     corte.cota([x, fondo], [fin, fondo], `L = ${metros(longitud)}`, { dy: -8, rotuloY: -4 });
   } else {
     superficie.push([0, P + h], ...cresta.map(([a, y]) => [a, y + h * 0.15]));
@@ -1264,8 +1267,8 @@ function corteAzud(azud, muroEntrada, muroColchon) {
   return corte;
 }
 
-function corteRectangular(b, letra, lugar, muro, tirante = muro.tirante) {
-  return corteCanal(geometriaCorte('rectangular', { b }, tirante, muro.altura), letra, lugar, muro);
+function corteRectangular(b, letra, lugar, muro, { tirante = muro.tirante, desplazamientoTirante } = {}) {
+  return corteCanal(geometriaCorte('rectangular', { b }, tirante, muro.altura), letra, lugar, muro, false, desplazamientoTirante);
 }
 
 function tomaLateral(r) {
@@ -1309,7 +1312,7 @@ function tomaLateral(r) {
   const ancho = r.entrada.anchoCanal ?? r.B;
   const canal = corteRectangular(ancho, 'C', 'CANAL DE TOMA', muroToma);
   const cortes = [corte, canal];
-  if (muroColchon) cortes.push(corteRectangular(r.azud.L, 'D', 'COLCHÓN', muroColchon));
+  if (muroColchon) cortes.push(corteRectangular(r.azud.L, 'D', 'COLCHÓN', muroColchon, { desplazamientoTirante: [3, -6] }));
   const longitudinal = r.azud ? corteAzud(r.azud, muroEntrada, muroColchon) : vista('CANAL DE TOMA');
   if (!r.azud) {
     // Sin azud se muestra el perfil esquemático de la conducción lateral.
@@ -1405,7 +1408,7 @@ function tomaTirolesa(r) {
   return {
     titulo: 'TOMA TIROLESA (REJILLA DE FONDO)', planta, longitudinal: colector, detalle,
     cortes: [corte,
-      corteRectangular(anchoGaleria, 'C', 'SALIDA DE GALERÍA', muro, profundidad)],
+      corteRectangular(anchoGaleria, 'C', 'SALIDA DE GALERÍA', muro, { tirante: profundidad })],
     filas: [['Caudal Qdis', caudal(Qdis)], ['Caudal Qmax', caudal(Qmax)], ['Coeficiente c', num(r.c)],
       ['Coeficiente k', num(r.k)], ['Coeficiente μ', num(mu)], ['Tirante h', metros(r.h)],
       ['Luz a / barrote t', `${metros(a)} / ${metros(t)}`], ['Longitud Lnec', metros(r.Lnec)],
@@ -1638,7 +1641,7 @@ function rapidaEscalonada(r) {
   if (enVista) {
     const marca = [inicioAire, pseudo(inicioAire)];
     const guia = normal(inicioAire, Math.max(r.di, y90) + h * 0.6);
-    flecha(perfil, guia, marca, `LI = ${metros(LI)}`, guia);
+    flecha(perfil, guia, marca, `LI = ${metros(LI)}`, guia, 9);
   }
   const seccionDo = enVista && inicioAire >= seccionClara ? largo : seccionClara;
   const baseDo = [seccionDo, pseudo(seccionDo)];

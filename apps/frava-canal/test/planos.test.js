@@ -300,6 +300,24 @@ function cajaVista(svg) {
   });
 }
 
+for (const [titulo, generar, vista, primero, segundo] of [
+  ['LI y Corona de muro', () => planos.laminaRapidaHtml(calcularEscalonada({
+    ...escalonada.entrada, alturaTotal: 5,
+  })).html, /<g aria-label="CORTE A–A[^"]*">([^]*?)<\/g>/,
+  /<text [^>]*>LI = [^<]+<\/text>/, /<text [^>]*>Corona de muro<\/text>/],
+  ['L azud y franja del río', () => planos.laminaTomaHtml(tomaLateral).html,
+  /<g aria-label="PLANTA[^"]*">([^]*?)<\/g>/,
+  /<text [^>]*>L azud = [^<]+<\/text>/, /<polygon [^>]*id="franja-rio"[^>]*>/],
+]) {
+  test(`${titulo} tienen cajas separadas por al menos 1 mm`, () => {
+    const [, svg] = generar().match(vista);
+    const a = cajaVista(svg.match(primero)[0]);
+    const b = cajaVista(svg.match(segundo)[0]);
+    assert.ok(a.some(([min, max], eje) => max + 1 <= b[eje][0] || min - 1 >= b[eje][1]),
+      JSON.stringify({ a, b }));
+  });
+}
+
 for (const [titulo, generar] of [
   ...Object.entries(canales).map(([caso, entrada]) => [`Canal ${caso}`, () => planos.datosCanal(calcularCanal(entrada), {}).figura((x, y) => [x, y])]),
   ...casos.map(([modulo, r, titulo, , , rotulo]) =>
