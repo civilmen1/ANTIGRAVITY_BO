@@ -50,6 +50,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 038 | [Poza USBR III (EM-25) y bordo libre de pozas con fuente](038-poza-usbr-iii-y-bordo-de-pozas.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 039 | [Parshall a escala (USBR Fig. 8-9) y selector de bordo de poza](039-parshall-a-escala-y-selector-bl.md) | codex | `aforos.js`, `planos.js`, `vista3d.js`, `memoriaAforo.js`, `Rapidas.js`, `herramientas.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (3 rondas) |
 | 040 | [Diseño de aforador Parshall en canal](040-diseno-parshall-en-canal.md) | codex | `aforos.js`, `herramientas.js`, `Caudales.js`, `planos.js`, `memoriaAforo.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 041 | [Menú principal y rediseño «2030»](041-menu-principal-y-rediseno.md) | codex | `App.js`, `menu.js`, `Inicio.js`, `iconos.js`, `tema.js`, `piezas.js`, `herramientas.js`, `planos.js`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
