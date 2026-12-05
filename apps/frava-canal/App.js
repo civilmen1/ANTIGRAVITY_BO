@@ -23,6 +23,8 @@ import { APP_VERSION, ENLACE_DESCARGA } from './src/config';
 import { C, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
+import Revision from './src/ui/Revision';
+import { normalizarEstado, nuevaRevision } from './src/ui/revisiones';
 import { abrirDocumento, compartirDxf } from './src/ui/documento';
 import { HERRAMIENTAS } from './src/ui/herramientas';
 import Resalto, { Esquema } from './src/ui/pantallas/Resalto';
@@ -58,6 +60,8 @@ const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, toma
 
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
+const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
+
 function Pantalla() {
   const [herramienta, setHerramienta] = useState('canal');
   const [vista, setVista] = useState('3d');
@@ -65,13 +69,20 @@ function Pantalla() {
   const [depto, setDepto] = useState(null);
   const [d, setD] = useState(INICIAL);
   const [perfil, setPerfil] = useState(null);
+  const [estadoRevision, setEstadoRevision] = useState(null);
   const [pedido, setPedido] = useState(null); // acción que espera el registro
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     (async () => {
-      setDepto(await leer('depto.json', null));
-      setPerfil(await leer('perfil.json', null));
+      const [departamento, datosPerfil, revisionGuardada] = await Promise.all([
+        leer('depto.json', null),
+        leer('perfil.json', null),
+        leer('revision.json', null),
+      ]);
+      setDepto(departamento);
+      setPerfil(datosPerfil);
+      setEstadoRevision(normalizarEstado(revisionGuardada, fechaDocumento()));
       setListo(true);
       vaciarCola();
     })();
@@ -94,10 +105,19 @@ function Pantalla() {
     proyecto: p?.proyecto || 'Canal de riego',
     usuario: p?.nombre || '',
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '),
-    fecha: new Date().toLocaleDateString('es-BO'),
+    fecha: fechaDocumento(),
     version: APP_VERSION,
-    revision: 0,
+    ...estadoRevision,
+    hoja: 1,
+    hojas: 1,
   });
+
+  const registrarRevision = (motivo) => {
+    const siguiente = nuevaRevision(estadoRevision, motivo, fechaDocumento());
+    if (siguiente.error) return siguiente.error;
+    guardar('revision.json', siguiente);
+    setEstadoRevision(siguiente);
+  };
 
   const resumen = () => ({
     Q: r.entrada.Q, S: r.entrada.S, z: r.entrada.z, b: r.b, y: Number(r.y.toFixed(3)),
@@ -142,6 +162,7 @@ function Pantalla() {
   };
 
   const VistaHerramienta = PANTALLAS[herramienta];
+  const metaActual = meta(perfil);
 
   return (
     <SafeAreaView style={s.raiz} edges={['top', 'bottom']}>
@@ -159,8 +180,11 @@ function Pantalla() {
           <Opciones acento={region.color} opciones={HERRAMIENTAS} valor={herramienta} onChange={setHerramienta} />
         </View>
 
+        <Text style={s.etq}>Proyecto · {metaActual.proyecto}</Text>
+        <Revision estado={estadoRevision} acento={region.color} onNuevaRevision={registrarRevision} />
+
         {VistaHerramienta ? (
-          <VistaHerramienta acento={region.color} meta={meta(perfil)} ocupado={ocupado}
+          <VistaHerramienta acento={region.color} meta={metaActual} ocupado={ocupado}
             pedirDescarga={(abrir, accion) => pedirDocumento({ accion, abrir })}
             verMemoria={(abrir) => pedirDocumento({ abrir }, true)} />
         ) : (
