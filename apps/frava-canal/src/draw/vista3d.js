@@ -1136,11 +1136,80 @@ function vista3dAlcantarilla(r, opciones = {}) {
   return vistaEscena(caras, { ...opciones, lineas, desdeAguasAbajo: true });
 }
 
+// Estaciones comunes a la lámina y la isométrica. La longitud de la caja
+// en el sentido del flujo se representa esquemáticamente con su ancho B.
+function geometriaTomaCanal(r) {
+  const { B, D, Lsalida, LHinds, T1, T2, BL1, cotaD, cotaE, SLAL, muros,
+    entrada: { L, principal, lateral } } = r;
+  const H1 = r.y1 + BL1;
+  const anchoPrincipal = principal.b + 2 * principal.z * H1;
+  const ejePrincipal = -B - anchoPrincipal / 2;
+  const tramoPrincipal = Math.max(0.70 * anchoPrincipal, 2 * B);
+  const salida = L + Lsalida;
+  const fin = salida + Math.max(T2, D);
+  const coronaLateral = lateral.b + 2 * lateral.z * muros[1].altura;
+  const coronaSalida = cotaE + muros[1].altura;
+  const ensanche = salida - Math.max(0, LHinds);
+  const transicion = [
+    { x: L, b: D, T: D, corona: D, fondo: cotaD },
+    ...(ensanche > L && ensanche < salida ? [{
+      x: ensanche, b: D, T: D, corona: D, fondo: cotaD + (cotaE - cotaD) * (ensanche - L) / Lsalida,
+    }] : []),
+    { x: salida, b: lateral.b, T: T2, corona: coronaLateral, fondo: cotaE },
+    { x: fin, b: lateral.b, T: T2, corona: coronaLateral, fondo: cotaE },
+  ];
+  return { H1, anchoPrincipal, ejePrincipal, tramoPrincipal, salida, fin, coronaSalida,
+    transicion, espejoPrincipal: T1, nivelSalida: SLAL };
+}
+
+function vista3dTomaCanal(r, opciones = {}) {
+  const { B, D, cotaA, cotaB, cotaB2, cotaC, cotaD, SLAC, muros, entrada: { L, principal } } = r;
+  const { H1, anchoPrincipal, ejePrincipal, tramoPrincipal, coronaSalida, transicion,
+    espejoPrincipal, nivelSalida } = geometriaTomaCanal(r);
+  const z = (cota) => cota - cotaC;
+  const perfilPrincipal = [[-anchoPrincipal / 2, H1], [-principal.b / 2, 0],
+    [principal.b / 2, 0], [anchoPrincipal / 2, H1]].map(([x, altura]) => [x, z(principal.fondo + altura)]);
+  const orientarPrincipal = ({ puntos3d, ...estilo }) => ({
+    ...estilo, puntos3d: puntos3d.map(([y, x, altura]) => [ejePrincipal + x, y, altura]),
+  });
+  const caras = [];
+  for (const [inicio, fin] of [[-tramoPrincipal, -B / 2], [-B / 2, B / 2], [B / 2, tramoPrincipal]]) {
+    const perfil = inicio === -B / 2 ? perfilPrincipal.slice(0, 3) : perfilPrincipal;
+    caras.push(...barrer(perfil, inicio, fin, CONCRETO).map(orientarPrincipal));
+    caras.push(...superficie([espejo(inicio, espejoPrincipal, z(SLAC)), espejo(fin, espejoPrincipal, z(SLAC))])
+      .map(orientarPrincipal));
+  }
+  const labio = perfilPrincipal[2][0] + principal.z * Math.max(0, cotaA - principal.fondo);
+  caras.push(...barrer([perfilPrincipal[2], [labio, z(cotaA)], [anchoPrincipal / 2, z(cotaA)]],
+    -B / 2, B / 2, CONCRETO)
+    .map(orientarPrincipal));
+  caras.push(...barrer([[-B / 2, muros[0].altura], [-B / 2, 0], [B / 2, 0], [B / 2, muros[0].altura]],
+    -B, 0, CONCRETO));
+  caras.push(cara(plano(-B, -B / 2, B / 2, 0, z(cotaA)), CONCRETO));
+  caras.push(cara(plano(0, -D / 2, D / 2, z(cotaB), z(cotaB2)), { relleno: '#A8571B' }));
+  const anillo = (x, fondo) => seccionEn(x, Array.from({ length: 25 }, (_, i) => {
+    const a = i * Math.PI / 12;
+    return [D / 2 * Math.cos(a), z(fondo) + D / 2 * (1 + Math.sin(a))];
+  }));
+  caras.push(...laterales(anillo(0, cotaB), anillo(L, cotaD), { relleno: '#758994', trazo: '#41535D' }));
+  // Bordo seccionado por el eje para exponer el tubo.
+  const anchoBordo = Math.max(B, transicion.at(-1).corona);
+  caras.push(cara([[0, 0, muros[0].altura], [L, 0, z(coronaSalida)],
+    [L, anchoBordo / 2, z(coronaSalida)], [0, anchoBordo / 2, muros[0].altura]],
+  { relleno: '#C6BAAA', trazo: '#806C59' }));
+  const perfiles = transicion.map(({ x, corona, b, fondo }) => seccionEn(x,
+    [[-corona / 2, z(coronaSalida)], [-b / 2, z(fondo)], [b / 2, z(fondo)], [corona / 2, z(coronaSalida)]]));
+  caras.push(...superficie(perfiles, CONCRETO),
+    ...superficie(transicion.map(({ x, T }) => espejo(x, T, z(nivelSalida)))));
+  const lineas = [{ puntos3d: [[0, 0, z(cotaB2)], [0, 0, muros[0].altura + D / 2]], trazo: OBRA, grueso: 2 }];
+  return vistaEscena(caras, { ...opciones, lineas });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
+module.exports = { geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,
