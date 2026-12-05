@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { calcularCanal } = require('../src/calc/canal');
 const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
@@ -13,7 +14,7 @@ const { memoriaAforoHtml } = require('../src/draw/memoriaAforo');
 const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
 const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 const {
-  isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida,
 } = require('../src/draw/vista3d');
 const { todos } = require('./casosDxf');
@@ -249,4 +250,71 @@ test('la lámina escalonada va de la primera a la última nariz a un tirante y�
   const [primera] = secciones[0];
   const [ultima] = secciones.at(-1);
   assert.ok(Math.abs(ultima[0] - primera[0] - 2 * r.entrada.l * escala * coseno) < 0.03);
+});
+
+const casosDatos = [
+  ['canal', vista3dCanal, calcularCanal(todos.F)],
+  ['resalto', vista3dResalto, calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 })],
+  ['remanso', vista3dRemanso, metodoDirecto({
+    seccion: 'rectangular', dims: { b: 2 }, Q: 2, n: 0.014, S0: 0.001, y1: 1.6, y2: 1.4, tramos: 8,
+  })],
+  ['aforo', vista3dAforo, calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 })],
+  ['toma lateral', vista3dToma, calcularToma({ ...lateral, azud })],
+  ['toma tirolesa', vista3dToma, calcularToma({
+    tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20,
+  })],
+  ['toma galería', vista3dToma, calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 })],
+  ['rápida lisa', vista3dRapida, calcularRapida(carabuco)],
+  ['rápida escalonada', vista3dRapida,
+    calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 })],
+  ['caída vertical', vista3dRapida, calcularCaidaVertical({ Q: 1, b: 1, dz: 2 })],
+];
+
+// Huellas SHA-256 de los SVG antes de extraer sus datos.
+const hashesSvg = {
+  'canal': '7f12b81f4ddbfd23e81d9c991369f68c4c63f6a880a164286813a6f31311ebd9',
+  'resalto': '3cef4b855d4d0e21a2a339306184b6a1194c6b8fc8c2761572bf9e6900e289e6',
+  'remanso': 'a7d7a9629a33ff390b4e389954a712b4e9068bb9bd3bcd1bf7db78fa389d9a7d',
+  'aforo': '627a04814292859e0c23e6899807c4db5b8d1ea51753f172261f3df969796444',
+  'toma lateral': 'a60d1ba79017747b13f9601213d485c72f86f7d77257c85b6c9e326bb70b4562',
+  'toma tirolesa': 'f6300390a88c22b1106b5493bdbc14bd4805fe0d3f41d6961e8a4ed2ebd49099',
+  'toma galería': '00b3699a432122dd94287bd57d29b4354cd5e35cbf3222d1dc39923862284d44',
+  'rápida lisa': '646e9afd89854a80f53bcc4f32f8e5b4a1d0542765885af4fe8cf04d568be594',
+  'rápida escalonada': 'aec1935469a15dcfb691aac83fddea8ea5993c78bc3cee255545c5626cb2c94c',
+  'caída vertical': '6421f535d556ddfa770b020cc588289810baf0565ab33d08c62ce7fddb7b2c16',
+};
+
+for (const [nombre, vista, r] of casosDatos) {
+  test(`la vista de ${nombre} conserva el SVG y entrega datos encajados`, () => {
+    const svg = vista(r);
+    assert.equal(createHash('sha256').update(svg).digest('hex'), hashesSvg[nombre]);
+    const { ancho, alto, poligonos, rotulos, flecha } = vista(r, { datos: true, ancho: 300, alto: 180 });
+    assert.equal(ancho, 300);
+    assert.equal(alto, 180);
+    assert.ok(poligonos.filter(({ relleno }) => relleno).length >= 6);
+    assert.equal(Boolean(flecha), svg.includes('id="flujo"'));
+    if (flecha) assert.equal(flecha.rotulo.texto, 'Flujo');
+    const puntos = [
+      ...poligonos.flatMap((poligono) => poligono.puntos),
+      ...rotulos.map(({ p }) => p),
+      ...(flecha ? [...flecha.puntos, flecha.rotulo.p] : []),
+    ];
+    for (const [u, v] of puntos) {
+      assert.ok(Number.isFinite(u) && u >= 0 && u <= ancho, `u = ${u}`);
+      assert.ok(Number.isFinite(v) && v >= 0 && v <= alto, `v = ${v}`);
+    }
+  });
+}
+
+test('escenaDatos conserva el orden y el estilo de las caras y líneas', () => {
+  const cerca = cara([[0, 0, 0], [0, 1, 0], [0, 0, 1]], { trazo: '#111111' });
+  const lejos = cara([[3, 0, 0], [3, 1, 0], [3, 0, 1]], { trazo: '#222222', opacidad: 0.5 });
+  const referencia = { puntos3d: [[0, 0, 0], [3, 0, 0]], trazo: '#333333', guiones: '6 4' };
+  const datos = escenaDatos([cerca, lejos], { lineas: [referencia], rotulos: ['Nivel'] });
+  assert.deepEqual(datos.poligonos.map(({ trazo }) => trazo), ['#222222', '#111111', '#333333']);
+  assert.notEqual(datos.poligonos[0].relleno, lejos.relleno);
+  assert.equal(datos.poligonos[0].opacidad, 0.5);
+  assert.equal(datos.poligonos[2].guiones, '6 4');
+  assert.deepEqual(datos.rotulos, [{ p: [12, 12], texto: 'Nivel' }]);
+  assert.equal(datos.flecha, null);
 });
