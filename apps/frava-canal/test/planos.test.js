@@ -4,6 +4,10 @@ const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
 const { calcularAforo, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
 const planos = require('../src/draw/planos');
+const { calcularCanal } = require('../src/calc/canal');
+const { dxfLamina } = require('../src/draw/dxfLamina');
+const { todos: canales } = require('./casosDxf');
+const { ZONA } = require('../src/draw/laminaA3');
 
 const resalto = calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 });
 const remanso = metodoDirecto({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5,
@@ -75,18 +79,38 @@ function polilineasDxf(dxf, capa) {
     }));
 }
 
-for (const [modulo, r] of casos) {
-  test(`la geometría isométrica llena su zona · ${r.tipo ?? modulo}`, () => {
-    const { escala } = planos[`lamina${modulo}Html`](r);
-    const puntos = polilineasDxf(planos[`dxf${modulo}`](r), 'C-ANNO-ISOM').flatMap(({ puntos }) => puntos);
+const isometricas = [
+  ...Object.entries(canales).map(([caso, entrada]) => [`Canal ${caso}`, () => dxfLamina(calcularCanal(entrada))]),
+  ...casos.map(([modulo, r, titulo]) => [titulo, () => ({
+    dxf: planos[`dxf${modulo}`](r),
+    escala: planos[`lamina${modulo}Html`](r).escala,
+  })]),
+];
+
+for (const [titulo, generar] of isometricas) {
+  test(`la geometría isométrica llena su zona · ${titulo}`, () => {
+    const { dxf, escala } = generar();
+    const puntos = polilineasDxf(dxf, 'C-ANNO-ISOM').flatMap(({ puntos }) => puntos);
+    for (const [, datos] of dxf.matchAll(/^  0\nHATCH\n((?:(?!  0\n)[^\n]*\n)*)/gm)) {
+      if (!datos.includes('  8\nC-ANNO-ISOM\n')) continue;
+      const vertices = [...datos.matchAll(/^ 10\n([^\n]+)\n 20\n([^\n]+)/gm)].slice(1);
+      puntos.push(...vertices.map(([, x, y]) => [Number(x), Number(y)]));
+    }
     assert.ok(puntos.length);
     const [ancho, alto] = [0, 1].map((eje) => {
       const valores = puntos.map((p) => p[eje]);
       return (Math.max(...valores) - Math.min(...valores)) * 1000 / escala.escalaH;
     });
+    const subtitulos = [...dxf.matchAll(/^  0\nTEXT\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
+      .map(([, datos]) => datos)
+      .filter((datos) => datos.includes('  8\nC-ANNO-ISOM\n'));
+    assert.ok(subtitulos.every((datos) => !datos.includes('  1\nFlujo\n')));
     const zona = planos.ZONA_ISOMETRICA;
-    assert.ok(ancho <= zona.ancho + 1e-6 && alto <= zona.alto + 1e-6);
-    assert.ok(ancho >= 0.60 * zona.ancho || alto >= 0.60 * zona.alto, `${ancho} × ${alto} mm`);
+    const altoLibre = zona.alto - subtitulos.length * 3.2;
+    assert.ok(ancho <= zona.ancho + 1e-6 && alto <= altoLibre + 1e-6);
+    assert.ok(ancho >= 0.60 * (ZONA.w / 2) || alto >= 0.60 * altoLibre, `${ancho} × ${alto} mm`);
+    assert.ok(ancho >= zona.ancho - 1e-6 || alto >= altoLibre - 1e-6,
+      `Figura ${ancho} × ${alto} mm, espacio libre ${zona.ancho} × ${altoLibre} mm`);
   });
 }
 
