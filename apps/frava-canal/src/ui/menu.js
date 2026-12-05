@@ -55,6 +55,13 @@ const OBRAS = [
     grupo: 'Obras de arte',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'puenteCanal',
+    titulo: 'Puente canal',
+    descripcion: 'Diseña acueductos de sección rectangular con transiciones',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';
