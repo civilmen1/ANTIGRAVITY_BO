@@ -65,19 +65,26 @@ const ESTRUCTURAS = {
       <path d="M84 91H134L128 85M134 91L128 97 M237 91H187L193 85M187 91L193 97" stroke="#19769A" fill="none"/>
       <text x="90" y="32">Curva de Dupuit</text><text x="175" y="107">Dren</text>`,
     datos: [['K', 'Conductividad K', 'm/s'], ['H', 'Espesor saturado H', 'm'],
-      ['h', 'Tirante del dren h', 'm'], ['R', 'Radio de influencia', 'm'],
-      ['Lgaleria', 'Longitud de galería', 'm'], ['Qdis', 'Caudal de diseño', 'm³/s']],
-    resultados: [['q', 'Aporte unitario bilateral', 'm³/s/m'], ['Q', 'Caudal captado', 'm³/s'],
-      ['Lnecesaria', 'Longitud para Qdis', 'm']],
-    metodo: [
-      'Dupuit (1863), SELECCIONADO, verificar con el estudio hidrogeológico. Cada lado aporta K·(H² − h²)/(2R). El aporte unitario bilateral es q = K·(H² − h²)/R.',
-      'Q = q·Lgalería. Cuando se indica Qdis, la longitud requerida es Qdis/q.',
-    ],
+      ['h', 'Nivel dinámico sobre el impermeable h', 'm'], ['R', 'Radio de influencia', 'm'],
+      ['s', 'Abatimiento', 'm'], ['i', 'Gradiente del acuífero', 'm/m'], ['D', 'Distancia a la recarga', 'm'],
+      ['r', 'Radio del dren del modelo hidrogeológico', 'm'], ['Dd', 'Separación entre drenes', 'm'],
+      ['z', 'Profundidad bajo el lecho', 'm'], ['a', 'Tirante sobre el lecho', 'm'],
+      ['b', 'Espesor bajo el dren', 'm'], ['pd', 'Carga sobre el dren', 'm'], ['t', 'Tiempo de extracción', 's'],
+      ['porosidad', 'Porosidad efectiva'], ['tEquilibrio', 'Tiempo de equilibrio', 's'],
+      ['NEestiaje', 'Profundidad freática en estiaje', 'm'], ['D85acuifero', 'D85 del acuífero', 'mm'],
+      ['Qdis', 'Caudal de diseño solicitado', 'm³/s']],
+    resultados: [['q', 'Aporte unitario por longitud', 'm³/s/m'], ['Q', 'Caudal captado', 'm³/s'],
+      ['qPrima', 'Aporte unitario por área', 'm³/s/m²'], ['qTeorico', 'Aporte teórico', 'm³/s/m'],
+      ['Hd', 'Hd usado', 'm'], ['d', 'Profundidad equivalente', 'm'], ['Fh', 'Factor Fh'], ['Fr', 'Factor Fr'],
+      ['bSobreZ', 'Relación b/z'], ['Ldis', 'Longitud adoptada', 'm'], ['Lnecesaria', 'Longitud para Qdis', 'm'],
+      ['Qu', 'Caudal de entrada por metro', 'm³/s/m']],
+    metodo: ['Q = q·Ldis; Lnecesaria = Qdis/q y Qu = Q/Ldis.'],
     validacion: 'Comprobación directa de la ecuación bilateral de Dupuit. Con K = 0,001 m/s, H = 4 m, h = 1 m, R = 50 m y L = 20 m, se obtiene q = 0,0003 m³/s/m y Q = 0,006 m³/s.',
   },
 };
 
 const formato = (v) => num(v, 'significativos');
+const valorTabla = (v) => typeof v === 'string' ? esc(v) : formato(v);
 
 function filas(objeto, campos) {
   return campos.filter(([clave]) => Number.isFinite(objeto[clave]))
@@ -86,14 +93,71 @@ function filas(objeto, campos) {
 
 function tabla(caption, encabezados, datos) {
   const titulos = encabezados.map((titulo) => `<th scope="col">${esc(titulo)}</th>`).join('');
-  const cuerpo = datos.map((row) => `<tr>${row.map((valor) => `<td>${formato(valor)}</td>`).join('')}</tr>`).join('');
+  const cuerpo = datos.map((row) => `<tr>${row.map((valor) => `<td>${valorTabla(valor)}</td>`).join('')}</tr>`).join('');
   return `<table><caption>${esc(caption)}</caption><thead><tr>${titulos}</tr></thead><tbody>${cuerpo}</tbody></table>`;
+}
+
+function componentesGaleria(r) {
+  const { conducto, orificios, forro, zanja, camaras, pozo } = r;
+  const dimensiones = [
+    ['Conducto colector · Manning, M1 pp. 41–43; M2 pp. 12–13', conducto, [
+      ['Q', 'Caudal final', 'm³/s'], ['D', 'Diámetro comercial', 'm'], ['y', 'Tirante normal', 'm'],
+      ['ySobreD', 'Llenado y/D'], ['V', 'Velocidad', 'm/s'], ['S', 'Pendiente', 'm/m'], ['n', 'Manning n']]],
+    ['Orificios · M1 pp. 43–45; M2 pp. 13–14', orificios, [
+      ['A', 'Área abierta', 'm²/m'], ['porcentaje', 'Área abierta', '%'], ['Ve', 'Velocidad de entrada', 'm/s'],
+      ['diametroAgujero', 'Diámetro del agujero', 'm'], ['nPorMetro', 'Agujeros por metro'],
+      ['anchoRanura', 'Ancho de ranura', 'm'], ['largoRanura', 'Largo de ranura', 'm'],
+      ['nRanurasPorMetro', 'Ranuras por metro'], ['D85gravaMin', 'D85 mínimo con agujeros', 'm'],
+      ['D85gravaMinRanuras', 'D85 mínimo con ranuras', 'm']]],
+    ['Zanja y sello · M1 §9.3; M2 §§5.2–5.5', zanja, [
+      ['anchoZanja', 'Ancho de zanja', 'm'], ['anchoMin', 'Ancho mínimo tabulado', 'm'],
+      ['claveInicio', 'Profundidad de clave inicial', 'm'], ['fondoDrenInicio', 'Fondo inicial del dren', 'm'],
+      ['fondoInicio', 'Fondo inicial de zanja', 'm'], ['fondoFinal', 'Fondo final de zanja', 'm'],
+      ['rellenoHasta', 'Relleno hasta profundidad', 'm'], ['selloArcilla', 'Sello de arcilla', 'm'],
+      ['anchoGeomembranaMin', 'Ancho mínimo de geomembrana', 'm'], ['camellonMin', 'Altura mínima del camellón', 'm']]],
+    ['Cámaras · M1 p. 51; M2 §5.6', camaras, [
+      ['separacion', 'Separación', 'm'], ['dimensionInterior', 'Dimensión interior', 'm'],
+      ['abertura', 'Abertura', 'm'], ['bajoDren', 'Fondo bajo el dren', 'm'], ['fuste', 'Fuste', 'm']]],
+    ['Pozo colector · M1 §§9.4 y 9.6; M2 §5.6', pozo, [
+      ['dimensionInterior', 'Dimensión interior adoptada', 'm'], ['bajoDren', 'Fondo bajo el dren', 'm'],
+      ['profundidad', 'Profundidad', 'm'], ['fuste', 'Fuste', 'm'], ['cargaMinima', 'Carga mínima regulada por válvula', 'm']]],
+  ];
+  return dimensiones.map(([leyenda, objeto, campos]) => {
+    let extra = '';
+    if (objeto === orificios) {
+      extra = '<p>A = Qu/(Ve·Cc), Cc = 0,55. Área abierta porcentual = 100·A/(π·D). Cantidad = área requerida dividida por área de una abertura, redondeada hacia arriba.</p>';
+      extra += tabla(`Forro filtrante · ${forro.fuente}`,
+        ['Capa', 'Intervalo de mínimos (mm)', 'Intervalo de máximos (mm)', 'Espesor mínimo (m)'],
+        forro.capas.map(({ nombre, minimo, maximo, espesorMin }) =>
+          [nombre, minimo.map(formato).join('–'), maximo.map(formato).join('–'), espesorMin]));
+      extra += `<table>${filas(forro, [['espesorTotalMin', 'Espesor total mínimo', 'm'],
+        ['D15exteriorMax', 'D15 exterior máximo', 'mm']])}</table>`;
+    }
+    if (objeto === camaras) {
+      if (camaras.tapónInicial) extra = '<p>Tapón permitido al inicio (M2 §5.6).</p>';
+      extra += tabla('Cámaras de inspección', ['Progresiva (m)', 'Profundidad (m)', 'Escalines'],
+        camaras.inspeccion.map(({ progresiva, profundidad, escalines }) => [progresiva, profundidad ?? 'Pendiente de NEestiaje',
+          escalines ? 'Fierro galvanizado, Ø 0,015 m, ancho 0,25 m' : profundidad === null ? 'Por determinar' : 'No requeridos']));
+    }
+    return `<table><caption>${esc(leyenda)}</caption>${filas(objeto, campos)}</table>${extra}`;
+  }).join('') + tabla('Alturas de muros (M2 §5.6)', ['Elemento', 'Altura (m)', 'Estado'],
+    r.muros.map(({ nombre, altura, estado }) => [nombre, altura, estado]));
 }
 
 function contenido(r, estructura) {
   const metodo = [...estructura.metodo];
   let datos = filas(r.entrada, estructura.datos);
   let resultados = `<table>${filas(r, estructura.resultados)}</table>`;
+  if (r.tipo === 'galeria') {
+    const { nombre, formula, fuente } = r.metodo;
+    datos = fila('Tipo de captación', nombre) + datos;
+    metodo.unshift(`${nombre}. ${formula} (${fuente}).`);
+    if (r.weber) metodo.push('R = 3·√(K·tEquilibrio·s/porosidad), Weber (M1 p. 24).');
+    if (r.caso === 'lecho') metodo.push(r.bSobreZ !== null && r.bSobreZ < 10
+      ? 'Acuífero de poco espesor: f = z·(z + b)/(r·b) (M2 p. 10).'
+      : 'Acuífero de gran espesor: f = z/r (M2 p. 9).');
+    resultados += componentesGaleria(r);
+  }
   if (r.transicion) {
     metodo.push('Transición de dos arcos tangentes según Krochin, Ejemplo 5.3 (SELECCIONADO, verificar). L = |B − ancho del canal|/(2·tan 12,5°) y radio = L/[2·sen(25°)].');
     resultados += `<table>${filas(r.transicion, [['L', 'Longitud de transición', 'm'], ['radio', 'Radio de los arcos', 'm']])}</table>`;
@@ -117,14 +181,15 @@ function contenido(r, estructura) {
     resultados += '<p>En el origen la sección está seca y la pendiente de Manning es indeterminada.</p>';
   }
   const nombre = esc(estructura.nombre);
+  const mostrarEsquema = r.tipo !== 'galeria' || r.caso === 'dosCaras';
   return `<h2>1. Datos</h2><table>${datos}</table>
     <h2>2. Método y ecuaciones</h2><div class="eq">${metodo.map((texto) => `<p>${esc(texto)}</p>`).join('')}</div>
     ${r.tipo === 'tirolesa' || r.azud ? `<p>g = ${formato(G)} m/s²</p>` : ''}
     <h2>3. Resultados</h2>${resultados}
-    <figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
+    ${mostrarEsquema ? `<figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
       role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
       <figcaption>Esquema sin escala</figcaption></figure>
-    ${figuraIsometrica(vista3dToma(r))}`;
+    ${figuraIsometrica(vista3dToma(r))}` : ''}`;
 }
 
 function memoriaTomaHtml(r, meta = {}) {
@@ -148,7 +213,9 @@ function memoriaTomaHtml(r, meta = {}) {
       <h2>4. Verificaciones</h2>${avisos ? `<ul>${avisos}</ul>` : '<p>Cálculo completado sin avisos.</p>'}
       ${tablaTrazabilidad(items)}
       ${seccionValidacion('TOM')}
-      <p>${esc(estructura.validacion)}</p>
+      <p>${esc(r.tipo === 'galeria' && r.caso !== 'dosCaras'
+        ? `Método del caso: ${r.metodo.fuente}. Ejemplos de referencia en el Anexo II de M1.` : estructura.validacion)}</p>
+      ${r.tipo === 'galeria' ? '<h3>Fuentes</h3><ul><li>M1 · OPS/CEPIS/02.61, Manual de diseño de galerías filtrantes, 2002.</li><li>M2 · OPS/CEPIS/03.78, Guía de diseño para galerías filtrantes para pequeñas localidades, 2003.</li></ul>' : ''}
       <h2>7. Alcance y limitaciones</h2>
       <p>El alcance comprende el cálculo hidráulico. Se excluyen el diseño estructural y la estabilidad del azud.</p>
       ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${avisos}</ul>`}
