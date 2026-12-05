@@ -83,6 +83,13 @@ const OBRAS = [
     grupo: 'Obras de arte',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'tomaCanal',
+    titulo: 'Toma de canal a canal',
+    descripcion: 'Dimensiona una toma con caja, compuerta y tubería hacia un canal lateral',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';

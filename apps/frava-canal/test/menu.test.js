@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { OBRAS, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
 const { HERRAMIENTAS } = require('../src/ui/herramientas');
 
-test('el catálogo agrupa las doce obras en el orden del menú', () => {
+test('el catálogo agrupa las trece obras en el orden del menú', () => {
   assert.deepEqual(OBRAS.map(({ id, grupo }) => [id, grupo]), [
     ['canal', 'Conducción'],
     ['remanso', 'Conducción'],
@@ -17,6 +17,7 @@ test('el catálogo agrupa las doce obras en el orden del menú', () => {
     ['puenteCanal', 'Obras de arte'],
     ['sifon', 'Obras de arte'],
     ['alcantarilla', 'Obras de arte'],
+    ['tomaCanal', 'Obras de arte'],
   ]);
   for (const { titulo, descripcion, grupo, entregables } of OBRAS) {
     assert.ok(titulo.trim() && descripcion.trim() && grupo.trim());
@@ -50,4 +51,10 @@ test('Pérdidas por infiltración entrega solo la memoria', () => {
   const obra = OBRAS.find(({ id }) => id === 'infiltracion');
   assert.equal(obra.titulo, 'Pérdidas por infiltración');
   assert.deepEqual(obra.entregables, ['Memoria']);
+});
+
+test('toma de canal a canal ofrece memoria, plano A3, DXF y vista 3D', () => {
+  const obra = OBRAS.find(({ id }) => id === 'tomaCanal');
+  assert.equal(obra.titulo, 'Toma de canal a canal');
+  assert.deepEqual(obra.entregables, ['Memoria', 'Plano A3', 'DXF', '3D']);
 });
