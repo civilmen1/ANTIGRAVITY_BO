@@ -742,16 +742,42 @@ function perfilParshall(r, estaciones, xHa, xHb, zHb) {
   v.nivelAgua([xHa, Ha]);
   if (Hb !== undefined) v.nivelAgua([xHb, zHb + Y + Hb]);
   v.cota([xHa, 0], [xHa, Ha], `Ha = ${metros(Ha)}`,
-    { dx: -6, rotuloY: 10 });
-  cotaVertical(v, inicio, zInicio, E, 'E', -9);
+    r.recomendada ? { dx: -6, rotuloX: 11, rotuloY: -1 } : { dx: -6, rotuloY: 10 });
+  if (r.recomendada) cotaVertical(v, T + G, K, E, 'E', 21, 0, 5);
+  else cotaVertical(v, inicio, zInicio, E, 'E', -9);
   v.cota([T, -N], [T, 0], `N = ${metros(N)}`, { dx: 10, rotuloX: 9, rotuloY: -11 });
-  cotaVertical(v, T + G, 0, K, 'K', 8, 0, 4);
+  if (r.recomendada) {
+    v.cota([T + G, 0], [T + G, K], `K = ${metros(K)}`, { dx: 8, rotuloX: 3, rotuloY: 5 });
+  } else cotaVertical(v, T + G, 0, K, 'K', 8, 0, 4);
   v.cota([xHb, zHb], [xHb, zHb + Y], `Y = ${metros(Y)}`, { dx: -8, rotuloX: -9, rotuloY: -11 });
   v.cota([xHb, -N], [T, -N], `X = ${metros(X)}`, { dy: -7, rotuloY: -4 });
   if (M) {
     v.linea(COTA, [[inicio + M, 0], [inicio + M, zInicio]]);
     v.cota([inicio, zInicio], [inicio + M, zInicio], `M = ${metros(M)} · 1/4`,
       { dy: -6, rotuloY: -5 });
+  }
+  if (r.recomendada) {
+    const { X: alturaCresta, y_arriba, BL } = r.recomendada;
+    const { E1, E2 } = r.cotas;
+    const { H } = r.canal;
+    const base = -alturaCresta;
+    const antes = inicio - Math.max(1.8, H);
+    const despues = T + G + 1.8;
+    v.linea(FONDO, [[antes, base], [inicio, base]]);
+    v.linea(FONDO, [[T + G, base], [despues, base]]);
+    v.linea(AGUA, [[antes, Ha], [inicio, Ha]]);
+    v.linea(OBRA, [[antes, base + H], [inicio, base + H]]);
+    v.texto([antes, base], `Fondo E1 = ${metros(E1)}`, { dy: -6, alineacion: 0, capa: COTA });
+    v.texto([0, 0], `Cresta E2 = ${metros(E2)}`, { dx: -6, dy: -8, capa: COTA });
+    if (alturaCresta > 0) v.cota([despues, base], [despues, 0], '', { dx: -3 });
+    v.texto([despues, base], `X cresta = ${metros(alturaCresta)}`, { dy: -10, alineacion: 2, capa: COTA });
+    cotaVertical(v, antes, base, H, 'H canal', -28, 0, -3);
+    v.cota([antes, base], [antes, Ha], '', { dx: -18 });
+    v.cota([antes, Ha], [antes, base + H], '', { dx: -8 });
+    v.texto([antes, base + y_arriba / 2], `y_arriba = ${metros(y_arriba)}`,
+      { dx: 2, dy: -1, alineacion: 0, capa: COTA });
+    v.texto([antes, Ha + BL / 2], `BL = ${metros(BL)}`,
+      { dx: 2, dy: -1, alineacion: 0, capa: COTA });
   }
   return v;
 }
@@ -928,7 +954,7 @@ function caudales(r) {
     titulo, lamina: 'AF-01',
     filas: [...(especial ? [] : [['Estructura', titulo.replace('VERTEDERO ', '').replace('AFORADOR ', '').toLowerCase()]]),
       ...campos, [tipo === 'lateral' ? 'Q vertido' : 'Caudal Q', caudal(r.Q)],
-      ['Variable resuelta', variableResuelta ? `${variableResuelta} = ${metros(r[variableResuelta])}` : 'Q'],
+      ['Variable resuelta', variableResuelta ? `${variableResuelta} = ${metros(r[variableResuelta])}` : r.recomendada ? 'Diseño en canal' : 'Q'],
       ...r.coeficientes.map(({ nombre, valor, estado }) =>
         [nombre === 'Factor de contracción lateral' ? 'Factor de contracción' : nombre, `${num(valor)} · ${estado}`])],
     notas: [

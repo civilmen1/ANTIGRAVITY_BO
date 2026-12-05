@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud, perfilCreager } = require('../src/calc/aforos');
+const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud, disenarParshall, perfilCreager } = require('../src/calc/aforos');
 const { memoriaAforoHtml } = require('../src/draw/memoriaAforo');
 
 function cerca(valor, esperado, tolerancia) {
@@ -272,4 +272,56 @@ test('Parshall usa las dimensiones USBR en SI y verifica la altura útil', () =>
   assert.ok(chica.avisos.includes('E = 12 a 18 pulg. según USBR; se adopta 18'));
   const alta = calcularAforo({ tipo: 'parshall', W: 0.1524, Ha: 0.55 });
   assert.ok(alta.avisos.includes('La carga Ha supera la altura útil de pared: elegir una garganta mayor'));
+});
+
+const canalIca = { Q: 0.7892874328707523, b: 0.92, z: 1.5, S: 0.0005, n: 0.013, H: 1.20 };
+
+test('Diseño Parshall de Ica elige 2 pies y calcula remanso, cotas y regla', () => {
+  const r = disenarParshall(canalIca);
+  assert.equal(r.ok, true);
+  assert.equal(r.candidatas.length, 12);
+  const menor = r.candidatas.find(({ W }) => W === 1.5 * 0.3048);
+  assert.equal(menor.descartada, true);
+  assert.match(menor.motivo, /Q fuera del rango.*USBR Fig. 8-9/);
+  const { W, Ha, Hb, St, X, y_arriba, p, BL } = r.recomendada;
+  assert.equal(W, 0.6096);
+  assert.equal(St, 0.70);
+  cerca(r.yn, 0.55, 0.005);
+  cerca(Ha, 0.682072, 1e-5);
+  cerca(Hb, 0.70 * Ha, 1e-12);
+  cerca(X, r.yn - Hb, 1e-12);
+  cerca(y_arriba, X + Ha, 1e-12);
+  cerca(p, y_arriba - r.yn, 1e-12);
+  cerca(BL, canalIca.H - y_arriba, 1e-12);
+  assert.match(r.avisos.join(' '), /por debajo del criterio USBR/);
+  assert.equal(r.cotas.E1, 100);
+  cerca(r.cotas.E2, 100 + X, 1e-12);
+  cerca(r.cotas.nivelAgua, r.cotas.E2 + Ha, 1e-12);
+  assert.equal(r.regla.length, 11);
+  cerca(r.regla[0].Q, 0.42 * 0.0283168, 1e-12);
+  assert.deepEqual(r.regla.at(-1), { Q: canalIca.Q, Ha });
+  assert.ok(r.regla.slice(1).every((fila, i) => fila.Q > r.regla[i].Q && fila.Ha > r.regla[i].Ha));
+  assert.match(memoriaAforoHtml(r), /Gargantas candidatas[\s\S]+Regla Ha–Q/);
+});
+
+test('Diseño Parshall aplica St y cotas del usuario y conserva los avisos por garganta', () => {
+  const r = disenarParshall({ ...canalIca, St: 0.66, Qmin: 0.05, E1: 120 });
+  cerca(r.recomendada.X, 0.10, 0.005);
+  assert.equal(r.regla[0].Q, 0.05);
+  assert.equal(r.cotas.E1, 120);
+  assert.match(disenarParshall({ ...canalIca, St: 0.8 }).avisos.join(' '), /St mayor que el límite USBR/);
+  const ancho = disenarParshall({ ...canalIca, b: 3 });
+  assert.equal(ancho.recomendada.W, 0.6096);
+  assert.match(ancho.avisos.join(' '), /W fuera de b\/3 a 2b\/3.*no verificado/);
+  assert.equal(ancho.recomendada.X, 0);
+  assert.ok(ancho.avisos.includes('La cresta puede ir a nivel del fondo'));
+});
+
+test('Diseño Parshall conserva las causas de descarte cuando ninguna garganta sirve', () => {
+  const r = disenarParshall({ ...canalIca, H: 0.1 });
+  assert.equal(r.ok, false);
+  assert.ok(r.candidatas.every(({ descartada, motivo }) => descartada && motivo));
+  assert.deepEqual(r.regla, []);
+  assert.equal(disenarParshall({ ...canalIca, Qmin: 2 }).ok, false);
+  assert.equal(disenarParshall({ ...canalIca, Qmin: 0.01 }).ok, false);
 });
