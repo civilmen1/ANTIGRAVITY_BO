@@ -116,7 +116,8 @@ test('las cuatro secciones calculan M1 y M2 con ambos métodos y filas finitas',
       for (const r of [directo, fijo]) {
         assert.deepEqual(r.perfil, { tipo: 'M', zona }, seccion);
         assert.equal(r.filas.length, tramos + 1, seccion);
-        assert.ok(r.filas.every((f) => Object.values(f).every(Number.isFinite)), seccion);
+        assert.ok(r.filas.every(({ muro, ...numericos }) =>
+          Object.values(numericos).every(Number.isFinite) && Number.isFinite(muro.altura)), seccion);
       }
     }
   }

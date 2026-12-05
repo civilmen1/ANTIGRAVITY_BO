@@ -90,7 +90,8 @@ test('Dupuit: aporte bilateral, longitud requerida y validación del tirante', (
   cerca(r.Q, 0.006, 1e-12);
   cerca(r.Lnecesaria, 40, 1e-12);
   assert.deepEqual(r.avisos, ['K y R deben salir de una prueba de bombeo',
-    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base']);
+    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base',
+    'La galería filtrante no tiene muros: no aplica']);
   assert.equal(calcularToma({ ...galeria, h: 4 }).ok, false);
   assert.equal(calcularToma({ ...galeria, h: 5 }).ok, false);
 });
