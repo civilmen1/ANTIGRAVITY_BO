@@ -2,7 +2,7 @@ const { perfilCreager } = require('../calc/aforos');
 const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
-const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida } = require('./vista3d');
+const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
 const { dxfLaminaComun } = require('./dxfLamina');
 
@@ -1994,6 +1994,80 @@ function datosObra(r, meta, modelos, lamina) {
     r.tipo !== 'galeria' && r.tipo !== 'tirolesa' ? NOTA_ESPESOR : undefined, detalle), meta);
 }
 
+function plantaTransicion(titulo, estaciones, L, tipo) {
+  const v = vista(titulo);
+  const ancho = Math.max(...estaciones.map(({ T, b }) => Math.max(T, b))) / 2;
+  for (const lado of [-1, 1]) {
+    v.linea(OBRA, estaciones.map(({ x, b }) => [x, lado * b / 2]));
+    v.linea(AGUA, estaciones.map(({ x, T }) => [x, lado * T / 2]), [2, 1], undefined, 'DASHED');
+  }
+  v.linea(COTA, [[0, 0], [L, 0]], [4, 1, 1, 1], undefined, 'CENTER');
+  const [f] = estaciones;
+  v.anotar = () => {
+    v.cota([0, -ancho], [L, -ancho], `L = ${metros(L)}`, { dy: -4, rotuloY: -4 });
+    v.cota([0, -f.b / 2], [0, f.b / 2], `b = ${metros(f.b)}`, { dx: -4, giro: 90, rotuloX: -2, rotuloY: 0 });
+    v.texto([L / 2, ancho], tipo === 'expansion' ? 'Flujo →' : '← Flujo');
+  };
+  return v;
+}
+
+function datosTransicion(r, meta) {
+  if (!r?.ok) throw new RangeError('Se requiere una transición calculada.');
+  const { tipo, entrada, alabeada, secciones, corteMedio, recta, Tf, Tc, Q, K } = r;
+  const estaciones = tipo === 'expansion' ? secciones : secciones.slice().reverse();
+  const f = estaciones[0];
+  const c = estaciones.at(-1);
+  const planta = plantaTransicion('PLANTA · ALABEADA', estaciones, alabeada.L, tipo);
+  const plantaRecta = plantaTransicion('PLANTA · RECTA', [
+    { x: 0, b: entrada.bf, T: Tf }, { x: recta.L, b: entrada.bc, T: Tc },
+  ], recta.L, tipo);
+  const perfil = vista('PERFIL LONGITUDINAL');
+  perfil.linea(OBRA, estaciones.map(({ x, dh_i }) => [x, -dh_i]));
+  perfil.linea(AGUA, estaciones.map(({ x, dh_i, y }) => [x, y - dh_i]));
+  coronaMuro(perfil, estaciones.map(({ x, dh_i, altura }) => [x, altura - dh_i]),
+    [alabeada.L / 2, corteMedio.altura - corteMedio.dh_i]);
+  perfil.anotar = () => {
+    if (entrada.dh !== 0) {
+      perfil.linea(COTA, [[0, 0], [alabeada.L, 0]], [2, 1], undefined, 'DASHED');
+      cotaVertical(perfil, alabeada.L, Math.min(0, -entrada.dh), Math.abs(entrada.dh), 'Δh', 8);
+    } else {
+      perfil.texto([alabeada.L, 0], 'Δh = 0 m', { dx: 10, dy: -5 });
+    }
+  };
+  const cortes = [
+    [f, 'B', 'RECTANGULAR'],
+    [corteMedio, 'C', 'L/2'],
+    [c, 'D', 'TRAPEZOIDAL'],
+  ].map(([s, letra, lugar]) => corteCanal(geometriaCorte('trapezoidal', { b: s.b, z: s.Z }, s.y, s.altura), letra, lugar, s));
+  const datos = {
+    titulo: 'TRANSICIÓN ENTRE CANALES', lamina: 'TR-01',
+    filas: [
+      ['Sentido del flujo', tipo === 'expansion' ? 'Expansión' : 'Contracción'],
+      ['Caudal Q', caudal(Q)], ['Coeficiente K', num(K)], ['Desnivel f a c', metros(entrada.dh)],
+      ['L recta (22.5°)', metros(recta.L)], ['L recta (12.5°)', metros(recta.LHinds)],
+      ['L alabeada', metros(alabeada.L)], ['Tramos N', String(alabeada.N)],
+      ['Tirante rectangular', metros(r.yf)], ['Tirante trapezoidal', metros(r.yc)],
+    ],
+    notas: [
+      'Villón, cap. 1, pp. 16–27: longitud, geometría, energía y bordo libre.',
+      'Hinds y Comisión Nacional de Irrigación, citados por Villón, p. 16.',
+      'En planta: línea continua = solera, línea discontinua = espejo de agua.',
+    ],
+  };
+  const lamina = laminaCompleta(r, datos, vista3dTransicion, planta, perfil, cortes, undefined, plantaRecta);
+  // Aprovecha la altura de las ventanas y reserva espacio para títulos y cotas.
+  const plantas = [planta, plantaRecta];
+  for (const v of plantas) v.altoVentana = 54;
+  for (const vistas of [plantas, cortes]) {
+    const escala = Math.max(...vistas.map((v) => escalaVentana(v, limites(v.trazos)).escalaH));
+    for (const v of vistas) v.escalaFija = { escalaH: escala, escalaV: escala };
+  }
+  return datosLamina(lamina, meta);
+}
+
+function laminaTransicionHtml(r, meta = {}) { return laminaA3Html(datosTransicion(r, meta)); }
+function dxfTransicion(r, meta = {}) { return dxfLaminaComun(datosTransicion(r, meta)).dxf; }
+
 function laminaTomaHtml(r, meta = {}) {
   const datos = datosObra(r, meta, TOMAS, 'TO-01');
   if (r.tipo !== 'galeria') return laminaA3Html(datos);
@@ -2024,5 +2098,5 @@ function dxfAforo(r, meta = {}) {
 }
 
 module.exports = { laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
-  laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, datosCanal,
+  laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, laminaTransicionHtml, dxfTransicion, datosCanal,
   vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

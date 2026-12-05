@@ -1,0 +1,114 @@
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { calcularTransicion, TIPOS_PERDIDA } from '../../calc/transiciones';
+import { memoriaTransicionHtml, COLUMNAS_SECCIONES } from '../../draw/memoriaTransicion';
+import { laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
+import { vista3dTransicion } from '../../draw/vista3d';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
+import { Boton, Opciones, Titulo } from '../piezas';
+import { C, F } from '../tema';
+import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
+
+const INICIAL = {
+  Q: '5', tipo: 'expansion', bf: '3', nf: '0.015', Sf: '', bc: '5', Zc: '1.5',
+  S: '0.0005', n: '0.025', yc: '', dh: '0.10', K: '', tipoPerdida: '', material: 'revestido',
+};
+const CAMPOS = {
+  Q: CAMPOS_CANAL.Q,
+  bf: ['Solera rectangular bf', 'm'],
+  nf: ['Manning rectangular nf'],
+  Sf: ['Pendiente rectangular Sf (opcional)', 'm/m'],
+  bc: ['Solera trapezoidal bc', 'm'],
+  Zc: ['Talud trapezoidal Zc', 'H:1V'],
+  S: ['Pendiente trapezoidal S', 'm/m'],
+  n: ['Manning trapezoidal n'],
+  yc: ['Tirante trapezoidal yc (opcional)', 'm'],
+  dh: ['Desnivel del fondo de f a c', 'm', { teclado: 'numbers-and-punctuation', ayuda: 'Positivo si el fondo baja del canal rectangular al trapezoidal.' }],
+  K: ['Coeficiente K (opcional)'],
+};
+const OPCIONES_K = [
+  ['', 'Valor por defecto o K ingresado'],
+  ...Object.entries(TIPOS_PERDIDA).map(([id, { nombre }]) => [id, nombre]),
+];
+
+function calcularUI(d) {
+  const opcionales = ['Sf', 'yc', 'K'];
+  const campos = Object.keys(CAMPOS).filter((clave) =>
+    !(clave === 'K' && d.tipoPerdida) && !(opcionales.includes(clave) && !d[clave].trim()));
+  const entrada = Object.fromEntries(campos.map((clave) => {
+    const valor = d[clave].trim();
+    return [clave, valor ? Number(valor.replace(',', '.')) : NaN];
+  }));
+  return calcularTransicion({ ...entrada, tipo: d.tipo, tipoPerdida: d.tipoPerdida || undefined,
+    canalTierra: d.material === 'tierra' });
+}
+
+function TablaSecciones({ secciones }) {
+  return (
+    <ScrollView horizontal>
+      <View>
+        <View style={s.fila}>
+          {COLUMNAS_SECCIONES.map(([clave, rotulo]) => <Text key={clave} style={[s.celda, s.encabezado]}>{rotulo}</Text>)}
+        </View>
+        {secciones.map((seccion) => (
+          <View key={seccion.i} style={s.fila}>
+            {COLUMNAS_SECCIONES.map(([clave]) => (
+              <Text key={clave} style={s.celda}>{formato(seccion[clave], clave === 'i' ? 0 : 3)}</Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+export default function Transiciones(props) {
+  const { acento } = props;
+  const { d, r, set } = useHerramienta(INICIAL, calcularUI);
+  const [mostrar3d, setMostrar3d] = useState(false);
+  return (
+    <>
+      <Titulo n="01">Datos de la transición</Titulo>
+      <Opciones acento={acento} valor={d.tipo}
+        opciones={[['expansion', 'Expansión · f a c'], ['contraccion', 'Contracción · c a f']]} onChange={set('tipo')} />
+      <DatosNumericos campos={['Q', 'bf', 'nf', 'Sf', 'bc', 'Zc', 'yc', ...(d.yc.trim() ? [] : ['S', 'n']), 'dh']}
+        etiquetas={CAMPOS} d={d} set={set} />
+      <Text style={s.etiqueta}>Material del canal trapezoidal</Text>
+      <Opciones acento={acento} valor={d.material}
+        opciones={[['revestido', 'Revestido'], ['tierra', 'En tierra']]} onChange={set('material')} />
+      <Text style={s.etiqueta}>Coeficiente de pérdida · tabla 1.1</Text>
+      <Opciones acento={acento} valor={d.tipoPerdida} opciones={OPCIONES_K} onChange={set('tipoPerdida')} />
+      {!d.tipoPerdida && <DatosNumericos campos={['K']} etiquetas={CAMPOS} d={d} set={set} />}
+
+      <Titulo n="02">Resultados</Titulo>
+      {r.ok ? (
+        <>
+          <Resultados valores={[
+            ['Recta · 22.5°', formato(r.recta.L), 'm'], ['Recta · 12.5°', formato(r.recta.LHinds), 'm'],
+            ['Longitud alabeada', formato(r.alabeada.L), 'm'], ['Tirante rectangular yf', formato(r.yf), 'm'],
+            ['Velocidad rectangular Vf', formato(r.Vf), 'm/s'], ['Altura de muro máxima', formato(r.muros[0].altura), 'm'],
+          ]} />
+          <Mensajes mensajes={r.avisos} />
+          <Text style={s.etiqueta}>Secciones en el sentido del flujo</Text>
+          <TablaSecciones secciones={r.secciones} />
+          <Boton texto={mostrar3d ? 'Ocultar vista 3D' : 'Ver transición en 3D'} secundario
+            onPress={() => setMostrar3d((visible) => !visible)} />
+          {mostrar3d && <SvgXml xml={vista3dTransicion(r)} width="100%" height={220} />}
+        </>
+      ) : <Mensajes mensajes={r.errores} error />}
+      <BotonesMemoria {...props} accion="memoria-transicion" titulo="Memoria de transición"
+        deshabilitado={!r.ok} generar={(datos) => memoriaTransicionHtml(r, datos)} />
+      <BotonesPlano {...props} accion="transicion" titulo="Plano de transición"
+        deshabilitado={!r.ok} generarHtml={(datos) => laminaTransicionHtml(r, datos).html}
+        generarDxf={(datos) => dxfTransicion(r, datos)} nombreDxf={() => nombreDxf('transicion', 'TR-01', new Date())} />
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginTop: 12, marginBottom: 4 },
+  fila: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.linea },
+  celda: { width: 68, padding: 6, textAlign: 'right', color: C.tinta, fontFamily: F.texto, fontSize: 12 },
+  encabezado: { fontFamily: F.textoB },
+});
