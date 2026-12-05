@@ -2,9 +2,14 @@ const { pendienteAmm } = require('../calc/canal');
 const { calcularResalto } = require('../calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../calc/remanso');
 const { calcularAforo, resolverCarga, resolverAbertura, resolverLongitud } = require('../calc/aforos');
+const { calcularToma } = require('../calc/tomas');
+const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../calc/rapidas');
 const { camposVisibles } = require('./formulario');
 
-const HERRAMIENTAS = [['canal', 'Canal'], ['resalto', 'Resalto'], ['remanso', 'Remanso'], ['caudales', 'Caudales']];
+const HERRAMIENTAS = [
+  ['canal', 'Canal'], ['resalto', 'Resalto'], ['remanso', 'Remanso'], ['caudales', 'Caudales'],
+  ['tomas', 'Tomas'], ['rapidas', 'Rápidas'],
+];
 const INICIAL_RESALTO = {
   seccion: 'rectangular', b: '2', z: '1.5', D: '3', p: '1', Q: '5',
   conocido: 'y1', y1: '0.40', y2: '1.60',
@@ -24,6 +29,44 @@ const INICIAL_POR_TIPO = {
   creager: { ...INICIAL_AFORO, tipo: 'creager', L: '10', h: '1' },
   crestaAncha: { ...INICIAL_AFORO, tipo: 'crestaAncha', b: '2', h: '0.30', Cd: '' },
   lateral: { ...INICIAL_AFORO, tipo: 'lateral', P: '0.5' },
+};
+
+const TIPOS_TOMA = [
+  ['lateral', 'Lateral con azud'], ['tirolesa', 'Tirolesa'], ['galeria', 'Galería filtrante'],
+];
+const TIPOS_RAPIDA = [
+  ['rapida', 'Rápida lisa'], ['escalonada', 'Escalonada'], ['caida', 'Caída vertical'],
+];
+const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'], ['USBR IV', 'USBR IV']];
+const INICIAL_TOMA_POR_TIPO = {
+  lateral: {
+    tipo: 'lateral', Q: '2.8', H: '1', Z: '0.10', M: '2.037', K: '0.85',
+    Vr: '0.218', Vc: '1', anchoCanal: '1.3', L: '40', P: '3', Qcrecida: '400', dn: '2.5',
+  },
+  tirolesa: {
+    tipo: 'tirolesa', a: '0.02', t: '0.0254', alfa: '20', mu: '0.62',
+    b: '5', L: '0.30', Qmax: '0.15', Brio: '5', Qdis: '0.20',
+  },
+  galeria: { tipo: 'galeria', K: '0.001', H: '4', h: '1', R: '50', Lgaleria: '20' },
+};
+const INICIAL_RAPIDA_POR_TIPO = {
+  rapida: {
+    tipo: 'rapida', Q: '4.46', b: '2.5', n: '0.015', S0: '0.27', y0: '0.69',
+    dx: '0.7164', longitud: '15.7608', tipoPoza: '', dn: '',
+  },
+  escalonada: { tipo: 'escalonada', Q: '0.20583255', b: '0.6', h: '0.5', l: '0.6667', alturaTotal: '' },
+  caida: { tipo: 'caida', Q: '1', b: '1', dz: '2' },
+};
+const CAMPOS_AZUD = ['L', 'P', 'Qcrecida', 'dn'];
+const OPCIONALES_TOMA = {
+  lateral: ['K', 'Vr', 'Vc', 'anchoCanal'],
+  tirolesa: ['alfa', 'mu'],
+  galeria: [],
+};
+const OPCIONALES_RAPIDA = {
+  rapida: ['y0', 'dx', 'dn'],
+  escalonada: ['alturaTotal'],
+  caida: [],
 };
 
 const GARGANTAS = ['3"', '6"', '9"', "1'", "1.5'", "2'", "3'", "4'", "5'", "6'", "7'", "8'"];
@@ -121,8 +164,48 @@ function calcularAforoUI(d) {
   return resolverCarga(entrada);
 }
 
+const camposPorTipo = (d, iniciales) => Object.hasOwn(iniciales, d.tipo)
+  ? Object.keys(iniciales[d.tipo]).filter((clave) => clave !== 'tipo') : [];
+const camposToma = (d) => camposPorTipo(d, INICIAL_TOMA_POR_TIPO);
+const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO);
+const tieneDato = (texto) => String(texto ?? '').trim() !== '';
+
+function numerosConOpcionales(d, campos, opcionales) {
+  return numeros(d, campos.filter((clave) => !opcionales.includes(clave) || tieneDato(d[clave])));
+}
+
+function entradaToma(d) {
+  const esLateral = d.tipo === 'lateral';
+  const campos = camposToma(d).filter((clave) => !esLateral || !CAMPOS_AZUD.includes(clave));
+  const entrada = { tipo: d.tipo, ...numerosConOpcionales(d, campos, OPCIONALES_TOMA[d.tipo] ?? []) };
+  if (esLateral && tieneDato(d.L)) {
+    entrada.azud = numerosConOpcionales(d, CAMPOS_AZUD, ['dn']);
+  }
+  return entrada;
+}
+
+function entradaRapida(d) {
+  const campos = camposRapida(d).filter((clave) => clave !== 'tipoPoza');
+  const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
+  if (d.tipo === 'rapida' && tieneDato(d.tipoPoza)) entrada.tipoPoza = d.tipoPoza.trim();
+  return entrada;
+}
+
+function calcularTomaUI(d) {
+  return calcularToma(entradaToma(d));
+}
+
+function calcularRapidaUI(d) {
+  const entrada = entradaRapida(d);
+  if (d.tipo === 'escalonada') return calcularEscalonada(entrada);
+  if (d.tipo === 'caida') return calcularCaidaVertical(entrada);
+  return calcularRapida(entrada);
+}
+
 module.exports = {
   HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
+  TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
+  camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
 };
