@@ -1793,28 +1793,48 @@ function rapidaVillon(r) {
   const llegada = tramos['canal-llegada'][0];
   const salida = tramos['canal-salida'].at(-1);
   const centroColchon = (inicioColchon + finColchon) / 2;
-  const planta = plantaTransicion('PLANTA', segmentos.flatMap(([, estaciones]) => estaciones),
-    salida.x - llegada.x, 'expansion', { anotar: false });
-  lineaCorte(planta, [llegada.x, 0], [salida.x, 0], 'A', { extremosRotulo: [true, false], rotuloY: -4 });
+  const longitudExtremos = salida.x - llegada.x - pie.x;
+  const factorRapida = Math.min(1, longitudExtremos / pie.x);
+  // En la planta esquemática se exagera el ancho para distinguir ambos bordes.
+  const exageracionAncho = factorRapida < 1 ? 2.5 : 1;
+  const xPlanta = (x) =>
+    (x <= 0 ? x : Math.min(x, pie.x) * factorRapida + Math.max(0, x - pie.x)) / exageracionAncho;
+  const estacionesPlanta = segmentos.flatMap(([, estaciones]) =>
+    estaciones.map((estacion) => ({ ...estacion, x: xPlanta(estacion.x) })));
+  const planta = plantaTransicion('PLANTA', estacionesPlanta,
+    xPlanta(salida.x) - xPlanta(llegada.x), 'expansion', { anotar: false });
+  if (factorRapida < 1) {
+    planta.sinEscala = true;
+    planta.factorPapel = 25;
+    planta.metrosPorUnidad = 1;
+    planta.titulo = 'PLANTA · RÁPIDA COMPRIMIDA';
+    const centroPlanta = (xPlanta(llegada.x) + xPlanta(salida.x)) / 2;
+    planta.texto([centroPlanta, 0], 'Ancho exagerado', { dy: 31 });
+  }
+  lineaCorte(planta, [xPlanta(llegada.x), 0], [xPlanta(salida.x), 0], 'A',
+    { extremosRotulo: [true, false], rotuloY: 4 });
   for (const [x, letra] of [[pie.x / 2, 'B'], [centroColchon, 'C']]) {
-    lineaCorte(planta, [x, -b / 2], [x, b / 2], letra, { marcas: [false, true], rotuloX: letra === 'C' ? -5 : 0 });
+    lineaCorte(planta, [xPlanta(x), -b / 2], [xPlanta(x), b / 2], letra, { marcas: [false, true] });
   }
   const borde = r.canalNormal.Tn / 2;
   for (const [x, texto, dx, dy] of [
-    [llegada.x, 'Canal de llegada', 0, 19],
-    [0, `Entrada ${num(transiciones.entrada.angulo)}° · L = ${metros(Math.abs(transiciones.entrada.L))}`, 0, -22],
+    [llegada.x, 'Canal de llegada', 0, 18],
     [pie.x / 2, 'Rápida', 0, -12],
-    [pie.x, 'Trayectoria', -18, 15],
-    [centroColchon, `Colchón · L = ${metros(longitud)}`, 0, -14],
-    [finColchon, `Salida · L = ${metros(Math.abs(transiciones.salida.L))}`, 0, -23],
-    [salida.x, 'Canal de salida', 0, 24],
+    [pie.x + (inicioColchon - pie.x) / 2, 'Trayectoria', -5, 12],
+    [salida.x, 'Canal de salida', 0, 18],
   ]) {
-    planta.texto([x, borde], texto, { dx, dy });
+    planta.texto([xPlanta(x), borde], texto, { dx, dy });
   }
-  planta.cota([pie.x * 0.36, -b / 2], [pie.x * 0.36, b / 2], `b = ${metros(b)}`, { rotuloX: -8 });
-  planta.cota([tramos['transicion-entrada'][0].x, -b / 2], [0, -b / 2], '', { dy: -8 });
-  planta.cota([inicioColchon, -b / 2], [finColchon, -b / 2], '', { dy: -8 });
-  planta.cota([finColchon, -b / 2], [tramos['transicion-salida'][1].x, -b / 2], '', { dy: -18 });
+  const xAncho = xPlanta(pie.x * 0.25);
+  planta.cota([xAncho, -b / 2], [xAncho, b / 2], `b = ${metros(b)}`, { rotuloY: 10, rotuloX: -2 });
+  const { entrada, salida: transicionSalida } = transiciones;
+  for (const [desde, hasta, rotulo, dy, rotuloX] of [
+    [tramos['transicion-entrada'][0].x, 0, `Entrada ${num(entrada.angulo)}° · L = ${metros(Math.abs(entrada.L))}`, -9],
+    [inicioColchon, finColchon, `Colchón · L = ${metros(longitud)}`, -17, -18],
+    [finColchon, tramos['transicion-salida'][1].x, `Salida · L = ${metros(Math.abs(transicionSalida.L))}`, -27],
+  ]) {
+    planta.cota([xPlanta(desde), -b / 2], [xPlanta(hasta), -b / 2], rotulo, { dy, rotuloX, rotuloY: -4 });
+  }
 
   const perfil = vista('PERFIL LONGITUDINAL');
   perfil.rotularEjes = true;
@@ -1830,8 +1850,8 @@ function rapidaVillon(r) {
   for (const [x, z, nombre, dx, dy] of [
     [inicio.x, inicio.z, 'Inicio', 4, -8],
     [pie.x, pie.z, 'Fin rápida', -33, -7],
-    [inicioColchon, colchon.elevColchon, 'Colchón', -28, -10],
-    [salida.x, cotaCanalAbajo, 'Canal de salida', 15, 12],
+    [inicioColchon, colchon.elevColchon, 'Colchón', -34, -15],
+    [salida.x, cotaCanalAbajo, 'Canal de salida', 18, 18],
   ]) {
     perfil.texto([x, z], `${nombre} = ${metros(z, 3)}`, { dx, dy });
   }
@@ -1839,13 +1859,24 @@ function rapidaVillon(r) {
   const { x: xCurva, z: zCurva } = curva[Math.floor(curva.length / 2)];
   perfil.texto([xCurva, zCurva], 'Trayectoria', { dx: -21, dy: 15 });
   perfil.anotar = ({ escalaH, escalaV }) => {
-    perfil.linea(COTA, [[xCurva, zCurva], [xCurva - 13 * escalaH / 1000, zCurva + 13 * escalaV / 1000]]);
+    const mx = escalaH / 1000;
+    const my = escalaV / 1000;
+    perfil.linea(COTA, [[xCurva, zCurva], [xCurva - 13 * mx, zCurva + 13 * my]]);
+    const fondo = colchon.elevColchon;
+    for (const [x, altura, nombre, dx, dy] of [
+      [inicioColchon, colchon.y1, 'y₁', 2, -10],
+      [finColchon, colchon.y2, 'y₂', 8, -6],
+      [finColchon, colchon.h, 'h', 29, -10],
+    ]) {
+      const xCota = x + dx * mx;
+      const guia = [xCota, fondo + dy * my];
+      perfil.cota([x, fondo], [x, fondo + altura], '', { dx });
+      perfil.linea(COTA, [[xCota, fondo - 1.5 * my], guia]);
+      perfil.texto(guia, `${nombre} = ${metros(altura, 3)}`, { dx: 2, dy: 0, alineacion: 0, capa: COTA });
+    }
   };
   const enRapida = rapida[Math.floor(rapida.length / 2)];
   cotaVertical(perfil, enRapida.x, enRapida.z, enRapida.muro, 'H muro rápida', 0, 2, 17, true);
-  cotaVertical(perfil, inicioColchon, colchon.elevColchon, colchon.y1, 'y₁', -4, -4, -1.5);
-  cotaVertical(perfil, finColchon, colchon.elevColchon, colchon.y2, 'y₂', 9, 1, 5);
-  cotaVertical(perfil, finColchon, colchon.elevColchon, colchon.h, 'h', 24, -6, 1);
   cotaVertical(perfil, finColchon, colchon.elevColchon, muroColchon, 'H muro colchón', 43, 0, 7, true);
   const cortes = [
     corteRectangular(b, 'B', 'RÁPIDA', { altura: enRapida.muro, tirante: enRapida.d }),
