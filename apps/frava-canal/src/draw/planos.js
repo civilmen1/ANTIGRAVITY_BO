@@ -3,6 +3,7 @@ const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posici
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
+const { vista3dDesarenador, arcoDesarenador, fondoDesarenador } = require('./vista3d');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
 const { dxfLaminaComun } = require('./dxfLamina');
 
@@ -2068,6 +2069,110 @@ function datosTransicion(r, meta) {
 function laminaTransicionHtml(r, meta = {}) { return laminaA3Html(datosTransicion(r, meta)); }
 function dxfTransicion(r, meta = {}) { return dxfLaminaComun(datosTransicion(r, meta)).dxf; }
 
+function plantaDesarenador(r) {
+  const { b, T2, Lt, L, LT, l, vertedero } = r;
+  const inicio = -Math.max(b, T2);
+  const fin = LT + b;
+  const planta = vista('PLANTA');
+  for (const signo of [-1, 1]) {
+    const llegada = signo * T2 / 2;
+    const pared = signo * b / 2;
+    planta.linea(OBRA, [[inicio, llegada], [0, llegada], [Lt, pared], [LT, pared]]);
+    planta.linea(OBRA, [[LT, signo * l / 2], [fin, signo * l / 2]]);
+    if (signo < 0) planta.linea(OBRA, [[LT, pared], [fin, pared]]);
+  }
+  planta.linea(OBRA, [[LT, -b / 2], [LT, b / 2]]);
+  planta.linea(OBRA, [[LT, -l / 2], [LT, l / 2]], [1, 1], 'compuerta-lavado');
+  planta.linea(OBRA, arcoDesarenador(r), undefined, 'vertedero-curvo');
+  const bypass = Math.max(b, T2) / 2;
+  for (const separacion of [bypass + b / 2, bypass + b]) {
+    planta.linea(OBRA, [[inicio, T2 / 2], [0, separacion], [LT, separacion], [fin, -b / 2]],
+      [3, 2], 'canal-directo', 'DASHED');
+  }
+  planta.texto([Lt + L / 2, bypass + b], 'canal directo (opcional con 2 cámaras)', { dy: 3 });
+  planta.texto([inicio, -T2 / 2], 'Canal de llegada', { dx: 9, dy: -11 });
+  if (Lt > 0) planta.texto([Lt / 2, b / 2], 'Transición', { dy: 3, dx: -10 });
+  planta.texto([Lt + 0.70 * L, -b / 2], 'Cámara de sedimentación', { dy: -4 });
+  planta.texto([LT, b / 2], 'Compuerta y canal de lavado', { dy: 5 });
+  planta.texto([fin, -b / 2], 'Canal de salida', { dy: -10, dx: 3 });
+  planta.texto([Lt + L, -b / 2], `R = ${metros(vertedero.R)} · α = ${num(vertedero.alfa, 2)}°`, { dy: -9 });
+  const corte = Lt;
+  lineaCorte(planta, [corte, -b / 2], [corte, b / 2], 'B');
+  lineaCorte(planta, [inicio, 0], [fin, 0], 'A');
+  const anchoEstacion = Lt + 0.23 * L;
+  planta.cota([anchoEstacion, -b / 2], [anchoEstacion, b / 2], `b = ${metros(b)}`,
+    { giro: 90, rotuloX: -1.6, rotuloY: 0 });
+  planta.cota([Lt, -b / 2], [Lt + L, -b / 2], `L = ${metros(L)}`, { dy: -11, rotuloY: -3, id: 'l-camara' });
+  return planta;
+}
+
+function datosDesarenador(r, meta) {
+  if (!r?.ok) throw new RangeError('Se requiere un desarenador calculado.');
+  const { b, T2, h, H, BL, alturaMuro, hc, LT, Lt, deltaZ, l, cargaLavado, entrada } = r;
+  const antes = -Math.max(b, T2);
+  const piso = -H;
+  const perfil = vista('LONGITUDINAL');
+  const solera = [[antes, -h], [Lt, -h], [LT, piso]];
+  perfil.agua([...solera, [LT, 0], [antes, 0]]);
+  perfil.linea(OBRA, solera, undefined, 'fondo-con-pendiente');
+  perfil.linea(MURO, [[antes, BL], [LT, BL]]);
+  perfil.linea(AGUA, [[antes, 0], [LT, 0]]);
+  perfil.linea(OBRA, [[LT, piso + l], [LT, BL]]);
+  const [xCresta] = arcoDesarenador(r).find(([, y]) => y >= 0);
+  perfil.linea(OBRA, [[xCresta, -h - entrada.S * (xCresta - Lt)], [xCresta, piso + hc]], undefined, 'cresta');
+  perfil.linea(COTA, [[xCresta, piso + hc], [LT + b, piso + hc]], [2, 1], 'nivel-cresta', 'DASHED');
+  perfil.texto([Lt + (LT - Lt) / 2, piso + deltaZ / 2], `S = ${num(100 * entrada.S)} %`, { dy: -6 });
+  cotaVertical(perfil, Lt, -h, h, 'h', -12);
+  cotaVertical(perfil, LT, piso, H, 'H', 8);
+  cotaVertical(perfil, LT, piso, hc, 'h_c', 24);
+  cotaMuro(perfil, LT, piso, alturaMuro, 40);
+  perfil.cota([0, -h], [LT, -h], `L_T = ${metros(LT)}`, { dy: -13, rotuloY: 2 });
+
+  const corte = vista('CORTE B–B · CÁMARA');
+  const fondo = fondoDesarenador(r);
+  corte.agua([...fondo, [b / 2, 0], [-b / 2, 0]]);
+  corte.linea(OBRA, [[-b / 2, BL], ...fondo, [b / 2, BL]]);
+  corte.linea(AGUA, [[-b / 2, 0], [b / 2, 0]]);
+  corte.linea(COTA, [[0, -h], [b / 2, -h]], [2, 1]);
+  cotaVertical(corte, -b / 2, -h, h, 'h', -10);
+  cotaVertical(corte, -b / 2, 0, BL, 'BL', -16);
+  cotaMuro(corte, b / 2, -h, h + BL, 12);
+  corte.cota([-b / 2, -h], [b / 2, -h], `b = ${metros(b)}`, { dy: -6, rotuloY: -3 });
+  corte.texto([0, BL], `Fondo 1:${entrada.taludFondo} hacia el centro`, { dy: 4 });
+
+  const detalle = vista('DETALLE DE COMPUERTA');
+  detalle.linea(OBRA, [[-l / 2, 0], [l / 2, 0], [l / 2, l], [-l / 2, l], [-l / 2, 0]]);
+  detalle.linea(AGUA, [[-l / 2, H], [l / 2, H]]);
+  detalle.linea(COTA, [[-l / 2, l / 2], [l / 2, l / 2]], [2, 1], 'eje-compuerta', 'CENTER');
+  detalle.cota([-l / 2, 0], [l / 2, 0], `l = ${metros(l)}`, { dy: -5, rotuloY: -3 });
+  cotaVertical(detalle, -l / 2, 0, l, 'l', -6);
+  cotaVertical(detalle, l / 2, l / 2, cargaLavado, 'Carga', 5);
+
+  const planta = plantaDesarenador(r);
+  const datos = laminaCompleta(r, {
+    titulo: 'DESARENADOR DE LAVADO INTERMITENTE', lamina: 'DS-01', subtitulo: 'Escalas por vista',
+    filas: [['Caudal Q', caudal(r.Q)], ['L de cámara', metros(r.L)], ['Transición L_t', metros(Lt)],
+      ['Longitud total L_T', metros(LT)], ['Arco del vertedero', metros(r.vertedero.Lv)],
+      ['Lado de compuerta', metros(l)], ['Caudal de lavado', caudal(r.Qlavado)]],
+    notas: ['Villón, cap. 6, pp. 100–118. Canal directo y canales de descarga esquemáticos.',
+      'L media = (longitud del arco + proyección) / 2, interpretación F-6.8 (p. 116).', ...r.avisos],
+  }, vista3dDesarenador, planta, perfil, [corte], undefined, detalle);
+  ubicar(planta, 140, 78, [61, 58], 121, 39);
+  ubicar(corte, 128, 55, [-65, -77], 60, 25);
+  ubicar(detalle, 127, 55, [65, -77], 55, 25);
+  return datosLamina(datos, meta);
+}
+
+function laminaDesarenadorHtml(r, meta = {}) {
+  const { html } = laminaA3Html({ ...datosDesarenador(r, meta), escala: 'S/E' });
+  return { escala: 'Indicadas', html: html.replace('>S/E</text>', '>Indicadas</text>') };
+}
+
+function dxfDesarenador(r, meta = {}) {
+  return dxfLaminaComun({ ...datosDesarenador(r, meta), escala: 'S/E' }).dxf
+    .replace(/(  1\n)S\/E(\n(?:(?!  0\n)[^\n]*\n)*?  2\nESCALA\n)/, '$1Indicadas$2');
+}
+
 function laminaTomaHtml(r, meta = {}) {
   const datos = datosObra(r, meta, TOMAS, 'TO-01');
   if (r.tipo !== 'galeria') return laminaA3Html(datos);
@@ -2097,6 +2202,6 @@ function dxfAforo(r, meta = {}) {
   return dxfLaminaComun(entrada).dxf;
 }
 
-module.exports = { laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
+module.exports = { laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
   laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, laminaTransicionHtml, dxfTransicion, datosCanal,
   vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

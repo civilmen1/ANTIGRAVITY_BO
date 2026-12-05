@@ -48,6 +48,13 @@ const OBRAS = [
     grupo: 'Obras de arte',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'desarenador',
+    titulo: 'Desarenador',
+    descripcion: 'Dimensiona desarenadores de lavado intermitente',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';
