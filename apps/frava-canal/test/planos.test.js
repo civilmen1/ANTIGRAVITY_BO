@@ -855,3 +855,19 @@ test('AL-01 presenta planta, perfil, transición, canal y vista isométrica', ()
   }
   assert.ok(dxf.includes('DASHED'));
 });
+
+test('TC-01 de la toma de canal a canal incluye escalas, cortes y datos hidráulicos', () => {
+  const { calcularTomaCanal, REFERENCIA_TOMA_CANAL } = require('../src/calc/tomaCanal');
+  const r = calcularTomaCanal(REFERENCIA_TOMA_CANAL);
+  const { html, escala } = planos.laminaTomaCanalHtml(r);
+  assert.equal(escala, 'Indicadas');
+  const dxf = planos.dxfTomaCanal(r);
+  for (const formato of [html, dxf]) {
+    for (const texto of ['TC-01', 'Indicadas', 'VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'CORTE C–C',
+      'Cota A =', 'Cota B =', 'Cota B′ =', 'Cota C =', 'Cota D =', 'Cota E =', 'H muro =',
+      'ALTURA DE MURO', 'DERIVADO', 'Compuerta 0.508 × 0.508 m', 'SLAC =', 'SLAL =', 'Sme =', 'Sms =', 'Δh =']) {
+      assert.ok(formato.includes(texto), texto);
+    }
+    assert.doesNotMatch(formato, /preliminar/i);
+  }
+});

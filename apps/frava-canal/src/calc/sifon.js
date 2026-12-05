@@ -148,4 +148,4 @@ function calcularSifon(e = {}) {
       laderas, cauce }, perfilBarril, secciones, muros };
 }
 
-module.exports = { calcularSifon, DECISIONES_SIFON, ENTRADAS_SIFON };
+module.exports = { DIAMETROS, calcularSifon, DECISIONES_SIFON, ENTRADAS_SIFON };

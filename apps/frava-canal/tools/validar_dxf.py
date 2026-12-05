@@ -30,6 +30,7 @@ const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('.
 const { calcularTransicion } = require('./src/calc/transiciones');
 const { calcularSifon } = require('./src/calc/sifon');
 const { calcularAlcantarilla } = require('./src/calc/alcantarilla');
+const { calcularTomaCanal, REFERENCIA_TOMA_CANAL } = require('./src/calc/tomaCanal');
 const { calcularPuenteCanal } = require('./src/calc/puenteCanal');
 const { calcularDesarenador } = require('./src/calc/desarenador');
 const planos = require('./src/draw/planos');
@@ -78,6 +79,7 @@ for (const [caso, modulo, resultado, lamina, meta] of [
     Z2: 80.1, Z1: 80.6, L: 80, cotaTerreno: 81.2, cotaCauce: 81.0, fondoBarril: 78.6 }), 'SI-01'],
   ['AlcantarillaVillon', 'Alcantarilla', calcularAlcantarilla({ Q: 0.5, b: 0.8, zCanal: 1, n: 0.025,
     S: 0.0005, cotaA: 105.50, H: 1, anchoCamino: 6 }), 'AL-01'],
+  ['TomaCanalVillon', 'TomaCanal', calcularTomaCanal(REFERENCIA_TOMA_CANAL), 'TC-01'],
   ['Revision2', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01',
     { revision: 2, hoja: 2, hojas: 3, version: '1.2.3', fecha: '03/12/2026',
       revisiones: ['Emisión inicial', 'Ajuste del perfil', 'Revisión final'].map((motivo, rev) =>
@@ -338,6 +340,17 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert escalas_por_vista[titulo] == "Sin escala", titulo
         if caso == "TomaGaleriaCepis":
             assert len([t for t in textos if t.startswith("H muro =")]) >= 1
+    if caso == "TomaCanalVillon":
+        assert set(escalas_por_vista) == {
+            "VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A · EJE DEL TUBO",
+            "CORTE B–B · CAJA DE ENTRADA", "CORTE C–C · CANAL LATERAL",
+        }
+        assert escalas_por_vista["VISTA ISOMÉTRICA"] == "Sin escala"
+        perfil = por_vista["CORTE A–A · EJE DEL TUBO"]
+        textos = [e.dxf.text for e in perfil if e.dxftype() == "TEXT"]
+        for prefijo in ("Cota A", "Cota B", "Cota B′", "Cota C", "Cota D", "Cota E",
+                        "SLAC", "SLAL", "Sme", "Sms", "h", "Δh", "L", "H muro"):
+            assert any(texto.startswith(f"{prefijo} = ") for texto in textos), prefijo
     if caso.startswith("TomaGaleria") or caso in {"AlcantarillaVillon", "DesarenadorVillon"}:
         cruces = []
         for titulo, entidades in por_vista.items():
