@@ -4,7 +4,10 @@ import { memoriaRapidaHtml } from '../../draw/memoriaRapida';
 import { laminaRapidaHtml, dxfRapida } from '../../draw/planos';
 import { vista3dRapida } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
-import { calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, INICIAL_RAPIDA_POR_TIPO, TIPOS_POZA, TIPOS_RAPIDA } from '../herramientas';
+import {
+  calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, CRITERIOS_RESALTO, INICIAL_RAPIDA_POR_TIPO,
+  TIPOS_POZA, TIPOS_RAPIDA,
+} from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, useHerramienta } from './Resalto';
@@ -78,6 +81,16 @@ export default function Rapidas(props) {
         }
         return <DatosNumericos key={clave} campos={[clave]} etiquetas={ETIQUETAS} d={d} set={set} />;
       })}
+      {d.tipo === 'caida' && (
+        <>
+          <Text style={{ fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 }}>
+            Longitud del resalto
+          </Text>
+          <Opciones acento={acento}
+            valor={d.criterioResalto ?? INICIAL_RAPIDA_POR_TIPO.caida.criterioResalto}
+            opciones={CRITERIOS_RESALTO} onChange={set('criterioResalto')} />
+        </>
+      )}
 
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra acento={acento} r={r} obtenerValores={resultadosRapida}

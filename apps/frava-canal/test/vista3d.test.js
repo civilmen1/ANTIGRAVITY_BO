@@ -314,7 +314,7 @@ const hashesSvg = {
   'toma galería': 'b132fa0602ce0c4a4c75ca5d51a4991164f9437618eadcc7ec50a23c05f3d83b',
   'rápida lisa': '1c22346988e731c02a179bfbbc91eff4e58e59fd1ea7ced1dbe899eb684e93e1',
   'rápida escalonada': 'da42d400493b03c9261b5fd92188682785da3db28573565c2f67aa8efb77e030',
-  'caída vertical': '7beb2ed4007b98fb27ffc98ec0f866a949e681dd1fb26575ee56159ccee678ec',
+  'caída vertical': '9c698f7c2f712d69fb0c333b33033134a8406bf89730a9bc630288a5b68cf5a1',
 };
 
 for (const [nombre, vista, r] of casosDatos) {
