@@ -69,6 +69,13 @@ const OBRAS = [
     grupo: 'Obras de arte',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'alcantarilla',
+    titulo: 'Alcantarilla',
+    descripcion: 'Diseña alcantarillas de tubo bajo caminos (criterios USBR)',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';

@@ -801,3 +801,18 @@ test('SI-01 presenta planta, perfil H/V, tres cortes y altura del muro en HTML y
     assert.doesNotMatch(documento, /NaN|Infinity|undefined/);
   }
 });
+
+test('AL-01 presenta planta, perfil, transición, canal y vista isométrica', () => {
+  const { calcularAlcantarilla } = require('../src/calc/alcantarilla');
+  const r = calcularAlcantarilla({ Q: 0.5, b: 0.8, zCanal: 1, n: 0.025, S: 0.0005,
+    cotaA: 105.5, H: 1, anchoCamino: 6 });
+  const { html, escala } = planos.laminaAlcantarillaHtml(r);
+  const dxf = planos.dxfAlcantarilla(r);
+  assert.equal(escala, 'Indicadas');
+  for (const contenido of ['AL-01', 'Indicadas', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'SECCIÓN DEL CANAL',
+    'VISTA ISOMÉTRICA', 'H muro =', 'Enrocado', 'Cobertura =', 'hT1 =', 'Dentellón']) {
+    assert.ok(html.includes(contenido), contenido);
+    assert.ok(dxf.includes(contenido), contenido);
+  }
+  assert.ok(dxf.includes('DASHED'));
+});

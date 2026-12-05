@@ -29,6 +29,7 @@ const { calcularToma } = require('./src/calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('./src/calc/rapidas');
 const { calcularTransicion } = require('./src/calc/transiciones');
 const { calcularSifon } = require('./src/calc/sifon');
+const { calcularAlcantarilla } = require('./src/calc/alcantarilla');
 const { calcularPuenteCanal } = require('./src/calc/puenteCanal');
 const { calcularDesarenador } = require('./src/calc/desarenador');
 const planos = require('./src/draw/planos');
@@ -75,6 +76,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
     S: 0.0005, n: 0.025, L_conducto: 25 }), 'PC-01'],
   ['SifonVillon', 'Sifon', calcularSifon({ Q: 1, b: 1, Z: 1, n: 0.025, S: 0.0005, Z6: 81.3, Z5: 80.8,
     Z2: 80.1, Z1: 80.6, L: 80, cotaTerreno: 81.2, cotaCauce: 81.0, fondoBarril: 78.6 }), 'SI-01'],
+  ['AlcantarillaVillon', 'Alcantarilla', calcularAlcantarilla({ Q: 0.5, b: 0.8, zCanal: 1, n: 0.025,
+    S: 0.0005, cotaA: 105.50, H: 1, anchoCamino: 6 }), 'AL-01'],
   ['Revision2', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01',
     { revision: 2, hoja: 2, hojas: 3, version: '1.2.3', fecha: '03/12/2026',
       revisiones: ['Emisión inicial', 'Ajuste del perfil', 'Revisión final'].map((motivo, rev) =>
@@ -333,6 +336,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert re.fullmatch(r"Esc\. 1:\d+", escalas_por_vista[titulo]), titulo
         for titulo in ("VISTA ISOMÉTRICA", "DETALLE DEL DREN"):
             assert escalas_por_vista[titulo] == "Sin escala", titulo
+        if caso == "TomaGaleriaCepis":
+            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
+    if caso.startswith("TomaGaleria") or caso == "AlcantarillaVillon":
         cruces = []
         for titulo, entidades in por_vista.items():
             segmentos = list(segmentos_dibujo(entidades))
@@ -348,8 +354,6 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
                 if capas:
                     cruces.append((titulo, rotulo, capas))
         assert not cruces, (caso, cruces)
-        if caso == "TomaGaleriaCepis":
-            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil
