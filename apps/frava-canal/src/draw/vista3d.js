@@ -14,6 +14,16 @@ const CONCRETO = { relleno: LINEA };
 const LAMINA = { relleno: AGUA, trazo: AGUA, opacidad: 0.75 };
 const CORTE_AGUA = { relleno: AGUA_CLARA, trazo: AGUA };
 
+const RAD = Math.PI / 180;
+const GIRO_Z_GRADOS = -100;
+
+function girarZ([x, y, z], grados) {
+  const rad = grados * RAD;
+  const coseno = Math.cos(rad);
+  const seno = Math.sin(rad);
+  return [x * coseno - y * seno, x * seno + y * coseno, z];
+}
+
 function isometrica([x, y, z], { escala = 1, angulo = 30 } = {}) {
   const rad = angulo * Math.PI / 180;
   return [escala * (x + y) * Math.cos(rad), escala * ((y - x) * Math.sin(rad) - z)];
@@ -45,8 +55,7 @@ function sombrear(puntos, color) {
 
 function escenaDatos(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [], desdeAguasAbajo = false } = {}) {
   // (-1, 1, 1) apunta hacia la cámara y es perpendicular al plano de proyección.
-  // Un giro en planta deja que +x descienda hacia la derecha en pantalla.
-  const orientar = ([x, y, z]) => desdeAguasAbajo ? [-y, x, z] : [x, y, z];
+  const orientar = ([x, y, z]) => girarZ(desdeAguasAbajo ? [-y, x, z] : [x, y, z], GIRO_Z_GRADOS);
   const proyectar = (p) => isometrica(orientar(p));
   const elementos = [...caras, ...lineas].map((elemento) => {
     const { puntos3d } = elemento;
@@ -564,7 +573,6 @@ function vista3dAforo(r, opciones) {
   return vistaEscena(caras, { ...opciones, rotulos, agua });
 }
 
-const RAD = Math.PI / 180;
 const grados = (angulo) => `α = ${num(angulo, 2)}°`;
 const TERRENO = { relleno: OBRA, opacidad: 0.55 };
 
@@ -905,7 +913,7 @@ function figuraIsometrica(svg) {
 }
 
 module.exports = {
-  isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };
