@@ -95,9 +95,8 @@ const TIPOS_AFORO = [
   ['orificio', 'Orificio'], ['compuerta', 'Compuerta'], ['francis', 'Vertedero Francis'],
   ['thomson', 'Vertedero triangular Thomson'], ['parshall', 'Parshall'],
   ['creager', 'Vertedero Creager'], ['crestaAncha', 'Vertedero de cresta ancha'],
-  ['lateral', 'Vertedero lateral'],
+  ['lateral', 'Vertedero lateral'], ['lateralVillon', 'Vertedero lateral (Villón)'],
 ];
-const OPCION_LATERAL_VILLON = ['lateralVillon', 'Vertedero lateral (Villón)'];
 const COEFICIENTES_M_VILLON = [['teorica', 'Teórica'], ['bazin', 'Bazin'], ['usuario', 'Valor propio']];
 const OPCIONALES_VILLON = ['a', 'y1', 'Q1', 'taludCresta', 'dL'];
 const CAMPOS_AFORO = {
@@ -268,7 +267,7 @@ function calcularRapidaUI(d) {
 module.exports = {
   HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
-  calcularResaltoUI, calcularRemansoUI, calcularAforoUI, OPCION_LATERAL_VILLON, COEFICIENTES_M_VILLON,
+  calcularResaltoUI, calcularRemansoUI, calcularAforoUI, COEFICIENTES_M_VILLON,
   TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   CRITERIOS_RESALTO, CRITERIOS_COLCHON,
   TIPOS_CAPTACION, DIAMETROS_MINIMOS_GALERIA, camposGaleria, camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
