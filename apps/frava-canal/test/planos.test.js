@@ -260,10 +260,17 @@ for (const [modulo, r, letras] of obras) {
         assert.ok(salida.includes(`CORTE ${letra}–${letra}`), letra);
       }
       for (const { nombre, altura, estado } of r.muros) {
-        const etiqueta = nombre === 'Muro de encauzamiento aguas arriba' ? 'aguas arriba'
-          : nombre.replace(/^Muro (?:de la |del )?/i, '');
+        const etiquetas = {
+          'Muro de encauzamiento aguas arriba': 'entrada',
+          'Muro del canal de toma': 'toma',
+          'Muro de la rápida (inicio)': 'inicio',
+          'Muro de la rápida (pie)': 'pie',
+          'Muro de la rápida escalonada': 'escalones',
+          'Muro del canal de llegada': 'llegada',
+        };
+        const etiqueta = etiquetas[nombre] ?? nombre.replace(/^Muro (?:de la |del )?/i, '');
         assert.ok(salida.includes(`ALTURA DE MURO · ${etiqueta}`));
-        assert.ok(salida.includes(`${altura.toFixed(2)} m · ${estado}`));
+        assert.ok(salida.includes(`${altura.toFixed(2)} m·${estado}`));
       }
       if (!r.muros.length) assert.match(salida, /La galería filtrante no tiene muros: no aplica/);
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
@@ -321,7 +328,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
       ...tomaLateral.transicion.puntos.map(({ ancho }) => ancho),
       ...['d1', 'd2', 'Y', 'longitud'].map((campo) => tomaLateral.azud.colchon.segunda[campo])],
     ['CORTE B–B · VENTANA', 'CORTE A–A · DEL AZUD', 'SELECCIONADO', 'Krochin',
-      'Coeficiente M', 'Coeficiente K', 'C / Ka del azud', 'k contraído / Kc']],
+      'Coeficiente M', 'Coeficiente K', 'Azud C / Ka (verif.)', 'k contraído / Kc (sel.)']],
   ['Toma', tirolesa, 'TOMA TIROLESA (REJILLA DE FONDO)',
     [tirolesa.c, tirolesa.k, tirolesa.h, tirolesa.Lnec, tirolesa.Ldiseno, tirolesa.Qcap, tirolesa.L_FC,
       ...['Qdis', 'Qmax', 'L', 'mu', 'a', 't'].map((campo) => tirolesa.entrada[campo])],
@@ -555,4 +562,17 @@ test('TO-01 identifica la distribución sin escala a partir de 61 barrotes', () 
       assert.equal(salida.includes('Distribución de barrotes sin escala'), cantidad > 60);
     }
   }
+});
+
+test('RA-01 muestra seis escalones y marca el final del tramo A–A en planta', () => {
+  const r = calcularEscalonada({ ...escalonada.entrada, alturaTotal: 5 });
+  const { html } = planos.laminaRapidaHtml(r);
+  const [, escalones] = html.match(/points="([^"]+)" id="escalones"/);
+  const puntos = escalones.split(' ').map((p) => p.split(',').map(Number));
+  const contrahuellas = puntos.slice(1).filter(([x, y], i) => x === puntos[i][0] && y > puntos[i][1]);
+  assert.equal(contrahuellas.length, 6);
+  const [, planta] = html.match(/<g aria-label="PLANTA">([^]*?)<\/g>/);
+  assert.match(planta, /stroke-dasharray="5 1.2"/);
+  assert.match(planta, />A–A<\/text>/);
+  assert.match(html, /El quiebre en planta indica la continuación/);
 });
