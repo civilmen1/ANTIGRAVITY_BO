@@ -364,7 +364,8 @@ function lateral(e) {
 
 const TABLA_CRESTA_VILLON = [[0, 1], [1 / 3, 1.05], [2 / 3, 1.09], [1, 1.12], [2, 1.14], [4, 1.16]];
 const FUENTE_LATERAL_VILLON = 'Villón, Diseño de Estructuras Hidráulicas, cap. 5';
-const ERROR_SUPERCRITICO = 'Régimen supercrítico: no cubierto por esta versión';
+const ERROR_SUPERCRITICO = 'Régimen supercrítico: elige regimen = supercrítico';
+const ERROR_RESALTO = 'El flujo pasa a subcrítico dentro del vertedero (resalto); fuera de alcance';
 const MAX_PASOS_VILLON = 1000000;
 const TOLERANCIA_QV = 1e-6;
 
@@ -372,8 +373,12 @@ function lateralVillon(e) {
   const { b, z, n, S } = Object.fromEntries(['b', 'z', 'n', 'S'].map((clave) => [clave, opcional(e[clave])]));
   const taludCresta = opcional(e.taludCresta) ?? 0;
   const dL = opcional(e.dL) ?? 0.01;
-  const yDato = opcional(e.y1);
-  const qDato = opcional(e.Q1);
+  const regimen = e.regimen ?? 'subcritico';
+  if (!['subcritico', 'supercritico'].includes(regimen)) return { error: 'Selecciona un régimen válido.' };
+  const supercritico = regimen === 'supercritico';
+  const perfilDesde = supercritico ? 'aguas arriba' : 'aguas abajo';
+  const yDato = opcional(supercritico ? e.y0 : e.y1);
+  const qDato = opcional(supercritico ? e.Q0 : e.Q1);
   const aDato = opcional(e.a);
   const seleccion = e.coeficienteM;
   const coeficienteM = seleccion === 'bazin' || seleccion === 'teorica'
@@ -386,21 +391,24 @@ function lateralVillon(e) {
     return { error: 'El coeficiente m debe ser teórica, Bazin o un número positivo y finito.' };
   }
   if (aDato !== undefined && !noNegativo(aDato)) return { error: 'a debe ser no negativa y finita.' };
+  if (supercritico && !positivo(qDato)) return { error: 'Q0 aguas arriba es obligatorio y debe ser positivo y finito.' };
   if (yDato === undefined && qDato === undefined) {
     return { error: 'Ingresa y1 o Q1 aguas abajo para determinar el tirante normal.' };
   }
   if ((yDato !== undefined && !positivo(yDato)) || (qDato !== undefined && !positivo(qDato))) {
-    return { error: 'y1 y Q1 deben ser positivos y finitos.' };
+    return { error: supercritico ? 'y0 debe ser positivo y finito.' : 'y1 y Q1 deben ser positivos y finitos.' };
   }
 
   const manning = (y) => {
     const { A, R } = geom(b, y, z);
     return A * R ** (2 / 3) * Math.sqrt(S) / n;
   };
-  const Q1 = qDato ?? manning(yDato);
-  if (!positivo(Q1)) return { error: 'No se pudo calcular Q1 con Manning.' };
-  const yn = qDato === undefined ? yDato : tiranteNormal({ Q: Q1, b, z, n, S });
-  const y1 = yDato ?? yn;
+  const Qcontrol = qDato ?? manning(yDato);
+  if (!positivo(Qcontrol)) return { error: 'No se pudo calcular Q1 con Manning.' };
+  const yn = qDato === undefined ? yDato : tiranteNormal({ Q: Qcontrol, b, z, n, S });
+  const yControl = yDato ?? yn;
+  const froude = (Q, A, D) => Q / A / Math.sqrt(G * D);
+  const control = geom(b, yControl, z);
   const a = aDato ?? yn;
   const i = TABLA_CRESTA_VILLON.findIndex(([Z], i) => i > 0 && Z >= taludCresta);
   const [z0, k0] = TABLA_CRESTA_VILLON[i - 1];
@@ -414,25 +422,33 @@ function lateralVillon(e) {
   };
 
   function integrar(L, paso, guardarPerfil = false) {
-    const N = Math.round(L / paso);
+    const N = supercritico ? Math.ceil(L / paso) : Math.round(L / paso);
     if (N > MAX_PASOS_VILLON || (guardarPerfil && N * paso > MAX_PASOS_VILLON / 2)) return { error: 'Demasiados pasos de integración; aumenta dL o reduce L.' };
-    let y = y1, Q = Q1, sumaM = 0, pasos = 0;
+    let y = yControl, Q = Qcontrol, sumaM = 0, pasos = 0;
     const perfil = guardarPerfil ? [{ x: 0, y, Q }] : [];
     let xPerfil = 0.5;
     for (let j = 0; j <= N; j++) {
       const { A, T, D } = geom(b, y, z);
-      if (!positivo(y) || !Number.isFinite(Q) || !(Q / A / Math.sqrt(G * D) < 1)) {
+      const F = froude(Q, A, D);
+      if (supercritico) {
+        if (F < 1 && j > 0) return { error: ERROR_RESALTO };
+        if (!positivo(y) || !Number.isFinite(F) || F <= 1) {
+          return { error: j === 0 ? 'El control aguas arriba debe ser supercrítico (F > 1).' : 'Se alcanzó un estado crítico o inválido dentro del vertedero.' };
+        }
+      } else if (!positivo(y) || !Number.isFinite(Q) || !(F < 1)) {
         return { error: ERROR_SUPERCRITICO };
       }
       const h = y - a;
       if (j === N || h <= 0) break;
       const m = mDeH(h, y);
-      const dQ = k * (m * h) * Math.sqrt(2 * G * h) * paso;
+      const x = j * paso;
+      const xFin = supercritico && j + 1 === N ? L : (j + 1) * paso;
+      const dx = supercritico ? xFin - x : paso;
+      const dQ = (supercritico ? -k : k) * (m * h) * Math.sqrt(2 * G * h) * dx;
       const dy = Q * dQ / (Q ** 2 * T / A - G * A ** 2);
       if (guardarPerfil) {
-        const x = j * paso;
-        while (xPerfil <= (j + 1) * paso) {
-          const fraccion = (xPerfil - x) / paso;
+        while (xPerfil <= xFin) {
+          const fraccion = (xPerfil - x) / dx;
           perfil.push({ x: xPerfil, y: y + fraccion * dy, Q: Q + fraccion * dQ });
           xPerfil += 0.5;
         }
@@ -442,23 +458,30 @@ function lateralVillon(e) {
       sumaM += m;
       pasos++;
     }
-    const x = pasos * paso;
+    const x = supercritico && pasos === N ? L : pasos * paso;
     if (guardarPerfil && x > perfil[perfil.length - 1].x) perfil.push({ x, y, Q });
-    return { Q0: Q, y0: y, Qv: Q - Q1, perfil, m: pasos ? sumaM / pasos : null, sinVertido: y <= a };
+    // Después del cese del vertido, esta ecuación ya no cambia y ni Q.
+    if (supercritico && guardarPerfil && x < L) {
+      for (; xPerfil < L; xPerfil += 0.5) perfil.push({ x: xPerfil, y, Q });
+      perfil.push({ x: L, y, Q });
+    }
+    const extremos = supercritico ? { Q0: Qcontrol, y0: yControl, Q1: Q, y1: y }
+      : { Q0: Q, y0: y, Q1: Qcontrol, y1: yControl };
+    return { ...extremos, Qv: extremos.Q0 - extremos.Q1, perfil, m: pasos ? sumaM / pasos : null, sinVertido: y <= a };
   }
 
   return {
     resolver(Qv) {
       const control = integrar(0, dL);
       if (control.error) return control;
-      // Qv es escalonado porque cada longitud se redondea a un número entero de pasos.
+      // En subcrítico, Qv es escalonado porque L se redondea a pasos enteros.
       const caudal = (pasos) => {
         const resultado = integrar(pasos * dL, dL);
         return resultado.error ? Infinity : resultado.Qv;
       };
       let inferior = 0;
       let superior = 1;
-      const inalcanzable = { error: 'No se alcanza el caudal solicitado dentro del régimen subcrítico con este dL. Prueba con un paso menor.' };
+      const inalcanzable = { error: `No se alcanza el caudal solicitado dentro del régimen ${supercritico ? 'supercrítico' : 'subcrítico'} con este dL. Prueba con un paso menor.` };
       while (true) {
         const prueba = integrar(superior * dL, dL);
         if (prueba.error || prueba.Qv >= Qv) break;
@@ -475,6 +498,17 @@ function lateralVillon(e) {
       for (const pasos of [superior, inferior]) {
         if (pasos && Math.abs(caudal(pasos) - Qv) < TOLERANCIA_QV) return pasos * dL;
       }
+      if (supercritico) {
+        let minimo = inferior * dL;
+        let maximo = superior * dL;
+        for (let i = 0; i < 50; i++) {
+          const L = minimo + (maximo - minimo) / 2;
+          const prueba = integrar(L, dL);
+          if (prueba.error || prueba.Qv >= Qv) maximo = L;
+          else minimo = L;
+          if (!prueba.error && Math.abs(prueba.Qv - Qv) < TOLERANCIA_QV) return L;
+        }
+      }
       return inalcanzable;
     },
     evaluar(L) {
@@ -486,9 +520,23 @@ function lateralVillon(e) {
       }
       if (resultado.sinVertido) avisos.push('El tirante alcanza o baja de la cresta; el vertedero deja de verter.');
       const comparacion = integrar(L, 0.5);
+      const { Q0, y0, Q1, y1, Qv } = resultado;
+      const h0 = y0 - a;
+      const h1 = y1 - a;
+      let comparacionPhi = null;
+      if (supercritico && Qv > 0 && h0 > 0 && h1 >= 0) {
+        // Forma equivalente en h1/h0, con los límites para lámina horizontal y h1 = 0.
+        const razon = h1 / h0;
+        const phi0 = Math.abs(1 - razon) < 1e-8 ? 1 : (2 / 5) * (1 - razon ** 2.5) / (1 - razon);
+        const m = mDeH((h0 + h1) / 2, (y0 + y1) / 2);
+        const QvPhi = m * Math.sqrt(2 * G) * L * phi0 * h0 ** 1.5;
+        comparacionPhi = { K0: h0 / h1, phi0, m, Qv: QvPhi, diferenciaPorcentual: 100 * (QvPhi / Qv - 1) };
+      }
       return {
-        ...resultado, Q: resultado.Qv, Q1, y1, L, yn, k, coeficienteM, comparacion, avisos,
-        entrada: { b, z, n, S, a, y1, Q1, L, coeficienteM, taludCresta, dL },
+        ...resultado, Q: Qv, L, yn, k, coeficienteM, comparacion, comparacionPhi, avisos, regimen, perfilDesde,
+        F0: supercritico ? froude(Qcontrol, control.A, control.D) : undefined,
+        entrada: { b, z, n, S, a, ...(supercritico ? { y0, Q0 } : { y1, Q1 }),
+          regimen, L, coeficienteM, taludCresta, dL },
         coeficientes: [
           ...(resultado.m === null ? [] : [coeficiente('m promedio', resultado.m,
             typeof coeficienteM === 'number' ? USUARIO : FUENTE_LATERAL_VILLON + ', p. 78 (' + coeficienteM + ')')]),

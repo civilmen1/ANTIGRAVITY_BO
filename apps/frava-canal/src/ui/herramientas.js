@@ -30,8 +30,8 @@ const INICIAL_POR_TIPO = {
   crestaAncha: { ...INICIAL_AFORO, tipo: 'crestaAncha', b: '2', h: '0.30', Cd: '' },
   lateral: { ...INICIAL_AFORO, tipo: 'lateral', P: '0.5' },
   lateralVillon: {
-    tipo: 'lateralVillon', modo: 'Q', b: '2', z: '1', n: '0.015', S: '0.001',
-    a: '0.85', y1: '1.05', Q1: '', L: '6', Qv: '0.755400',
+    tipo: 'lateralVillon', modo: 'Q', regimen: 'subcritico', b: '2', z: '1', n: '0.015', S: '0.001',
+    a: '0.85', Q0: '', y0: '', y1: '1.05', Q1: '', L: '6', Qv: '0.755400',
     coeficienteM: 'teorica', mUsuario: '', taludCresta: '', dL: '',
   },
 };
@@ -98,7 +98,7 @@ const TIPOS_AFORO = [
   ['lateral', 'Vertedero lateral'], ['lateralVillon', 'Vertedero lateral (Villón)'],
 ];
 const COEFICIENTES_M_VILLON = [['teorica', 'Teórica'], ['bazin', 'Bazin'], ['usuario', 'Valor propio']];
-const OPCIONALES_VILLON = ['a', 'y1', 'Q1', 'taludCresta', 'dL'];
+const OPCIONALES_VILLON = ['a', 'y0', 'y1', 'Q1', 'taludCresta', 'dL'];
 const CAMPOS_AFORO = {
   orificio: ['Cd'], compuerta: ['b', 'y1', 'Cc'], francis: ['L', 'N'], thomson: [], parshall: ['W', 'Hb'],
   creager: ['L', 'P', 'Hd', 'N', 'Kp', 'Ka', 'C'],
@@ -122,7 +122,8 @@ function camposRemanso(d) {
 
 function camposAforo(d) {
   if (d.tipo === 'lateralVillon') {
-    return ['b', 'z', 'n', 'S', ...OPCIONALES_VILLON, 'coeficienteM',
+    const control = d.regimen === 'supercritico' ? ['Q0', 'y0'] : ['y1', 'Q1'];
+    return ['regimen', 'b', 'z', 'n', 'S', 'a', ...control, 'taludCresta', 'dL', 'coeficienteM',
       ...(d.coeficienteM === 'usuario' ? ['mUsuario'] : []), d.modo === 'Q' ? 'L' : 'Qv'];
   }
   if (d.tipo === 'parshall' && d.modo === 'diseno') return ['Q', 'Qmin', 'b', 'z', 'S', 'n', 'H', 'St', 'E1'];
@@ -156,6 +157,7 @@ function entradaAforo(d) {
       : OPCIONALES_AFORO.includes(campo) && !(d.tipo === 'lateral' && campo === 'P');
     if (opcional && !String(d[campo] ?? '').trim()) continue;
     if (campo === 'forma') entrada.forma = d.forma;
+    else if (campo === 'regimen') entrada.regimen = d.regimen ?? 'subcritico';
     else if (campo === 'coeficienteM') {
       if (d.coeficienteM !== 'usuario') entrada.coeficienteM = d.coeficienteM;
     } else if (campo === 'mUsuario') entrada.coeficienteM = num(d.mUsuario);
