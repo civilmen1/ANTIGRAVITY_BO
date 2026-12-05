@@ -656,7 +656,7 @@ function detalleToma({ B, b, n, transicion, alfa, entrada: { barrote } }) {
 
 function corteAzud(azud) {
   const { P, h, colchon } = azud;
-  const { cresta, pie } = perfilCimacio({ entrada: { P }, Hd: h, perfil: azud.perfil ?? perfilCreager(h) });
+  const { cresta, pie, talud } = perfilCimacio({ entrada: { P }, Hd: h, perfil: azud.perfil ?? perfilCreager(h) });
   const corte = vistaObra('CORTE DEL AZUD', 120, 61, [48, -60], -19, true);
   const antes = -2 * h;
   const [x] = pie;
@@ -665,7 +665,10 @@ function corteAzud(azud) {
   const fin = x + (longitud ?? h);
   const aguasAbajo = fin + h;
   corte.linea(FONDO, [[antes, 0], [0, 0]]);
-  const cuerpo = [[0, 0], ...cresta, pie];
+  const base = Math.min(fondo, 0);
+  const cuerpo = [[0, base], ...cresta];
+  if (talud) cuerpo.push(pie);
+  if (base < 0) cuerpo.push([x, base]);
   corte.trazos.push({ capa: OBRA, puntos: cuerpo, relleno: true });
   corte.linea(OBRA, [...cuerpo, cuerpo[0]], undefined, 'cuerpo-azud');
   corte.linea(FONDO, [[fin, 0], [aguasAbajo, 0]]);
