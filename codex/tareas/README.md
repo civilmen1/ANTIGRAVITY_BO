@@ -60,7 +60,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 048 | [Módulo Desarenador (Villón cap. 6)](048-desarenador-villon.md) | codex | `desarenador.js`, `memoriaDesarenador.js`, `Desarenador.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 049 | [Módulo Puente canal (Villón cap. 7)](049-puente-canal-villon.md) | codex | `puenteCanal.js`, `memoriaPuenteCanal.js`, `PuenteCanal.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 050 | [Módulo Sifón invertido (Villón cap. 8)](050-sifon-invertido-villon.md) | codex | `sifon.js`, `memoriaSifon.js`, `Sifon.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
-| 051 | [Módulo Alcantarilla (Villón cap. 9)](051-alcantarilla-villon.md) | codex | `alcantarilla.js`, `memoriaAlcantarilla.js`, `Alcantarilla.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
+| 051 | [Módulo Alcantarilla (Villón cap. 9)](051-alcantarilla-villon.md) | codex | `alcantarilla.js`, `memoriaAlcantarilla.js`, `Alcantarilla.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (3 rondas) |
+| 052 | [Pulido de láminas de obras de arte](052-pulido-laminas-obras-de-arte.md) | codex | planos.js, planos.test.js, validar_dxf.py | EN CURSO |
 
 ## Ciclo automático
 
