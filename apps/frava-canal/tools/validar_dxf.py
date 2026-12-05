@@ -18,6 +18,8 @@ const { todos: casos } = require('./test/casosDxf');
 const { calcularResalto } = require('./src/calc/resalto');
 const { calcularAforo } = require('./src/calc/aforos');
 const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
+const { calcularToma } = require('./src/calc/tomas');
+const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('./src/calc/rapidas');
 const planos = require('./src/draw/planos');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
@@ -30,6 +32,16 @@ for (const [caso, modulo, resultado, lamina] of [
   ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
   ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
   ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
+  ['TomaLateral', 'Toma', calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037,
+    K: 0.85, Vr: 0.218, Vc: 1, anchoCanal: 1.30, azud: { L: 40, P: 3, Qcrecida: 400, dn: 2.5 } }), 'TO-01'],
+  ['TomaTirolesa', 'Toma', calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
+    mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 }), 'TO-01'],
+  ['TomaGaleria', 'Toma', calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 }), 'TO-01'],
+  ['RapidaLisa', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
+    y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 }), 'RA-01'],
+  ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
+    l: 0.6667, alturaTotal: 1 }), 'RA-01'],
+  ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
 ]) {
   const { escala } = planos[`lamina${modulo}Html`](resultado);
   salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
@@ -61,7 +73,7 @@ def validar(caso, escala, lamina):
                     if isinstance(escala, dict) else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
-    if caso in {"Creager", "CrestaAncha", "Lateral"}:
+    if caso in {"Creager", "CrestaAncha", "Lateral"} or lamina in {"TO-01", "RA-01"}:
         filas = {
             texto.dxf.insert.y for texto in layout.query('TEXT[layer=="C-ANNO-TEXT"]')
             if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251 and texto.dxf.text
@@ -80,6 +92,22 @@ def validar(caso, escala, lamina):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
+    if caso == "TomaGaleria":
+        curva, = [
+            list(linea.get_points("xy"))
+            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-AGUA"]')
+            if len(linea) == 21
+        ]
+        assert all(math.isclose(izq[1], der[1]) for izq, der in zip(curva, reversed(curva)))
+        assert curva[10][1] < curva[0][1]
+    if caso == "RapidaLisa":
+        contornos = [
+            list(linea.get_points("xy"))
+            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-REVS"]')
+            if len(linea) == 5 and linea[0][:2].tolist() == linea[-1][:2].tolist()
+        ]
+        assert len(contornos) == 2
+        assert all(poligono[1][1] > poligono[0][1] for poligono in contornos)
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:

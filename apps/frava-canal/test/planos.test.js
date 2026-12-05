@@ -118,3 +118,243 @@ test('AF-01 lateral interpola once estaciones con los extremos del motor', () =>
   assert.equal(estaciones.length, 11);
   assert.ok(estaciones.at(-1)[1] < estaciones[0][1]);
 });
+
+const { calcularToma } = require('../src/calc/tomas');
+const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
+const tomaLateral = calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037,
+  K: 0.85, Vr: 0.218, Vc: 1, anchoCanal: 1.30, azud: { L: 40, P: 3, Qcrecida: 400, dn: 2.5 } });
+const tirolesa = calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
+  mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 });
+const galeria = calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 });
+const rapida = calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69,
+  dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 });
+const escalonada = calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 });
+const caida = calcularCaidaVertical({ Q: 1, b: 1, dz: 2 });
+
+for (const [modulo, r, titulo, valores, rotulos] of [
+  ['Toma', tomaLateral, 'TOMA LATERAL CON AZUD',
+    [tomaLateral.Q, tomaLateral.b, tomaLateral.s, tomaLateral.B, tomaLateral.entrada.M,
+      tomaLateral.entrada.K, tomaLateral.azud.H0, tomaLateral.transicion.L,
+      ...tomaLateral.transicion.puntos.map(({ ancho }) => ancho),
+      ...['d1', 'd2', 'Y', 'longitud'].map((campo) => tomaLateral.azud.colchon.segunda[campo])],
+    ['CORTE POR LA VENTANA', 'CORTE DEL AZUD', 'SELECCIONADO', 'Krochin']],
+  ['Toma', tirolesa, 'TOMA TIROLESA (REJILLA DE FONDO)',
+    [tirolesa.c, tirolesa.k, tirolesa.h, tirolesa.Lnec, tirolesa.Ldiseno, tirolesa.Qcap, tirolesa.L_FC,
+      ...['Qdis', 'Qmax', 'L', 'mu', 'a', 't'].map((campo) => tirolesa.entrada[campo])],
+    ['Barrotes esquemáticos', 'GTZ', 'French']],
+  ['Toma', galeria, 'GALERÍA FILTRANTE', [galeria.Q, galeria.entrada.H, galeria.entrada.h, galeria.entrada.R],
+    ['0.001 m/s', '0.0003 m³/s/m', 'Dupuit']],
+  ['Rapida', rapida, 'RÁPIDA Y POZA DISIPADORA',
+    [rapida.entrada.Q, rapida.entrada.b, rapida.yc, rapida.y1, rapida.F1, rapida.y2, rapida.poza.LB,
+      rapida.poza.tiranteRequerido, rapida.deltaZ, rapida.perfil.at(-1).muro, rapida.perfil.at(-1).muroAire],
+    [rapida.pozaRecomendada, 'CORTE AL PIE', 'Carabuco', 'ΔZ']],
+  ['Rapida', escalonada, 'RÁPIDA ESCALONADA',
+    ['q', 'yc', 'dc_onset', 'Fstar', 'LI', 'di', 'do', 'y90', 'muro'].map((campo) => escalonada[campo]),
+    [escalonada.regimen, 'fuera del tramo', 'Chanson']],
+  ['Rapida', caida, 'CAÍDA VERTICAL',
+    ['q', 'yc', 'D', 'y1', 'y2', 'Ld', 'Lj', 'escalonFinal'].map((campo) => caida[campo]),
+    ['Chorro esquemático', 'Rand']],
+]) {
+  const codigo = modulo === 'Toma' ? 'TO-01' : 'RA-01';
+  test(`${codigo} · ${r.tipo} incluye los resultados del motor`, () => {
+    assert.ok(r.ok, r.errores.join(' '));
+    const { html, escala } = planos[`lamina${modulo}Html`](r);
+    const dxf = planos[`dxf${modulo}`](r);
+    for (const salida of [html, dxf]) {
+      for (const texto of [titulo, codigo, ...valores.map((v) => v.toFixed(3)), ...rotulos]) {
+        assert.ok(salida.includes(texto), texto);
+      }
+      assert.doesNotMatch(salida, /\b(?:undefined|NaN|null|Infinity)\b|__[^\r\n]+?__/);
+    }
+    assert.match(dxf, /^  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1024\n/);
+    for (const capa of ['C-CANL-AGUA', 'C-CANL-REVS', 'C-ANNO-DIMS', 'C-ANNO-TTLB']) {
+      assert.match(dxf, new RegExp(`\\n  8\\n${capa}\\n`));
+    }
+    if (r === rapida) {
+      assert.ok(escala.escalaH > escala.escalaV);
+      assert.ok(html.includes(`Esc. H 1:${escala.escalaH} · V 1:${escala.escalaV}`));
+      assert.match(html, /stroke-dasharray="3 1\.5"/);
+    }
+  });
+}
+
+test('TO-01 dibuja 21 puntos de Dupuit y conserva la simetría', () => {
+  const { html } = planos.laminaTomaHtml(galeria);
+  const [, puntos] = html.match(/<polyline points="([^"]+)" id="curva-dupuit"/);
+  const curva = puntos.split(' ').map((p) => p.split(',').map(Number));
+  assert.equal(curva.length, 21);
+  curva.forEach(([x, y], i) => {
+    assert.equal(y, curva[20 - i][1]);
+    assert.ok(Math.abs(x + curva[20 - i][0] - 2 * curva[10][0]) < 1e-8);
+  });
+  assert.ok(curva[10][1] > curva[0][1]);
+});
+
+test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
+  const lateralSinAzud = calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.1, M: 2.037 });
+  const rejillaCorta = calcularToma({ ...tirolesa.entrada, tipo: 'tirolesa', b: 1 });
+  const rapidaSinPoza = calcularRapida({ Q: 1, b: 1, n: 0.015, S0: 0.01, longitud: 2 });
+  const escaleraSinAltura = calcularEscalonada({ ...escalonada.entrada, alturaTotal: undefined });
+  for (const [modulo, r, rotulo] of [
+    ['Toma', lateralSinAzud, 'Azud sin datos.'],
+    ['Toma', rejillaCorta, 'Barrotes a escala'],
+    ['Rapida', rapidaSinPoza, 'sin poza (resalto ondular)'],
+    ['Rapida', escaleraSinAltura, 'Altura total sin datos.'],
+  ]) {
+    assert.ok(r.ok, r.errores.join(' '));
+    for (const salida of [planos[`lamina${modulo}Html`](r).html, planos[`dxf${modulo}`](r)]) {
+      assert.ok(salida.includes(rotulo));
+      assert.doesNotMatch(salida, /\b(?:undefined|NaN|null|Infinity)\b/);
+    }
+  }
+});
+
+for (const [exportar, r, figuras] of [
+  [planos.dxfToma, tomaLateral, [['C-CANL-REVS', 2, 'azud-en-planta'], ['C-CANL-AGUA', null, 'agua-azud']]],
+  [planos.dxfToma, tirolesa, [['C-CANL-REVS', 3, 'contorno-azud'], ['C-CANL-REVS', 6, 'fondo-colector']]],
+  [planos.dxfToma, galeria, [['C-CANL-AGUA', 21, 'curva-dupuit']]],
+  [planos.dxfRapida, rapida, [['C-CANL-REVS', 5, 'bloques-poza'], ['C-CANL-REVS', 5, 'umbral-poza']]],
+  [planos.dxfRapida, escalonada, [['C-CANL-REVS', 6, 'escalones'], ['C-ANNO-DIMS', null, 'pseudo-solera']]],
+  [planos.dxfRapida, caida, [['C-CANL-AGUA', 20, 'chorro y resalto']]],
+]) {
+  test(`DXF de ${r.tipo} contiene las geometrías en sus capas`, () => {
+    const dxf = exportar(r);
+    const polilineas = [...dxf.matchAll(/  0\nLWPOLYLINE\n[^]*?  8\n([^\n]+)\n100\nAcDbPolyline\n 90\n(\d+)\n/g)];
+    const restantes = polilineas.map(([, capa, vertices]) => [capa, Number(vertices)]);
+    for (const [capa, vertices, figura] of figuras) {
+      const indice = restantes.findIndex(([c, n]) => c === capa && (vertices === null || vertices === n));
+      assert.ok(indice >= 0, figura);
+      restantes.splice(indice, 1);
+    }
+  });
+}
+
+test('TO-01 solo esquematiza la rejilla cuando supera los 60 barrotes', () => {
+  const a = 0.03125, t = 0.03125;
+  for (const cantidad of [15, 60, 61]) {
+    const r = calcularToma({ ...tirolesa.entrada, tipo: 'tirolesa', a, t, b: cantidad * (a + t) - a });
+    for (const salida of [planos.laminaTomaHtml(r).html, planos.dxfToma(r)]) {
+      if (cantidad <= 60) {
+        assert.match(salida, /Barrotes a escala/);
+        assert.doesNotMatch(salida, /Barrotes esquemáticos/);
+      } else {
+        assert.match(salida, /Barrotes esquemáticos \(61 en total\)/);
+      }
+    }
+  }
+});
+
+function cruzaInterior([a, b], { x1, x2, y1, y2 }) {
+  // Recorta el segmento a la caja de tinta. Los bordes quedan fuera
+  // para que un extremo de guía junto al texto no cuente como cruce.
+  let desde = 0, hasta = 1;
+  for (const [i, min, max] of [[0, x1, x2], [1, y1, y2]]) {
+    const cambio = b[i] - a[i];
+    if (cambio === 0) {
+      if (a[i] <= min || a[i] >= max) return false;
+      continue;
+    }
+    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde < hasta;
+}
+
+for (const [exportar, r] of [
+  [planos.laminaTomaHtml, tomaLateral], [planos.laminaTomaHtml, tirolesa],
+  [planos.laminaTomaHtml, galeria], [planos.laminaRapidaHtml, rapida],
+  [planos.laminaRapidaHtml, escalonada], [planos.laminaRapidaHtml, caida],
+]) {
+  test(`lámina de ${r.tipo} aprovecha el alto y separa los rótulos de las vistas`, () => {
+    const { html } = exportar(r);
+    const figura = html.slice(html.search(/<(polygon|polyline) /), html.indexOf('<rect x="24"'));
+    const ordenadas = [...figura.matchAll(/points="([^"]+)"/g)]
+      .flatMap(([, puntos]) => puntos.split(' ').map((p) => Number(p.split(',')[1])));
+    // La ventana de las obras comienza en y = 40 mm y termina en y = 226 mm.
+    assert.ok(Math.max(...ordenadas) - Math.min(...ordenadas) >= 0.70 * (226 - 40));
+    const cajas = [...figura.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="(middle|start)" font-size="([^"]+)"(?: transform="rotate\(([-\d]+) [^"]+\)")?>([^<]+)<\/text>/g)]
+      .map(([, x, y, ancla, h, giro, valor]) => {
+        const altura = Number(h), ancho = valor.length * altura * 0.55;
+        const izquierda = Number(x), base = Number(y);
+        if (giro === '-90') {
+          return { valor, x1: izquierda - altura, x2: izquierda,
+            y1: base - ancho / 2, y2: base + ancho / 2 };
+        }
+        const x1 = ancla === 'middle' ? izquierda - ancho / 2 : izquierda;
+        return { valor, x1, x2: x1 + ancho, y1: base - altura, y2: base };
+      });
+    const lineas = [...figura.matchAll(/<polyline points="([^"]+)"(?: id="([^"]+)")?[^>]*stroke-width="0\.18"/g)]
+      .map(([, puntos, id]) => ({
+        id,
+        puntos: puntos.split(' ').map((p) => p.split(',').map(Number)),
+      }));
+    for (const caja of cajas) {
+      const tinta = { x1: caja.x1 + 0.3, x2: caja.x2 - 0.3, y1: caja.y1 + 0.3, y2: caja.y2 - 0.3 };
+      for (const { id, puntos } of lineas) {
+        const cruza = puntos.slice(1).some((p, i) => cruzaInterior([puntos[i], p], tinta));
+        assert.ok(!cruza, `${caja.valor} / ${id ?? 'línea de cota'} ${JSON.stringify({ puntos, tinta })}`);
+      }
+    }
+    assert.ok(cajas.length > 4);
+    for (const [i, a] of cajas.entries()) {
+      for (const b of cajas.slice(i + 1)) {
+        const traslape = a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+        assert.ok(!traslape, `${a.valor} / ${b.valor}`);
+      }
+    }
+  });
+}
+
+test('TO-01 traza el arco de α entre la dirección del río y el eje de la toma', () => {
+  const { html } = planos.laminaTomaHtml(tomaLateral);
+  const puntos = (id) => html.match(new RegExp(`points="([^"]+)" id="${id}"`))[1]
+    .split(' ').map((p) => p.split(',').map(Number));
+  const [origen] = puntos('eje-toma');
+  const arco = puntos('arco-alfa');
+  const [inicioRio, finRio] = puntos('direccion-rio');
+  assert.deepEqual(inicioRio, origen);
+  assert.equal(arco.length, 11);
+  assert.equal(arco[0][0], origen[0]);
+  for (const [x, y] of arco) {
+    assert.ok(Math.abs(Math.hypot(x - origen[0], y - origen[1]) -
+      Math.hypot(arco[0][0] - origen[0], arco[0][1] - origen[1])) < 1e-9);
+  }
+  const [x, y] = arco.at(-1);
+  assert.ok(Math.abs((x - origen[0]) * (finRio[1] - origen[1]) -
+    (y - origen[1]) * (finRio[0] - origen[0])) < 1e-9);
+  assert.match(html, /α = 77\.41°/);
+});
+
+test('TO-01 acota los cuatro anchos posteriores a la ventana con marcas y extensiones', () => {
+  const { html } = planos.laminaTomaHtml(tomaLateral);
+  const cotas = [...html.matchAll(/<polyline points="([^"]+)"(?: id="([^"]+)")?[^>]*stroke-width="0\.18"/g)];
+  for (const [i, ancho] of ['3.861', '2.756', '1.651', '1.300'].entries()) {
+    const indice = cotas.findIndex(([, , id]) => id === `ancho-transicion-${i + 1}`);
+    assert.ok(indice >= 0, ancho);
+    const [, linea] = cotas[indice];
+    const [izq, der] = linea.split(' ');
+    const extensiones = [cotas[indice + 2][1], cotas[indice + 4][1]];
+    for (const [j, extremo] of [izq, der].entries()) {
+      const [origen, destino] = extensiones[j].split(' ');
+      assert.equal(destino, extremo);
+      assert.equal(origen.split(',')[0], destino.split(',')[0]);
+      assert.notEqual(origen, destino);
+      const diagonal = cotas[indice + 1 + j * 2][1].split(' ').map((p) => p.split(',').map(Number));
+      extremo.split(',').map(Number).forEach((coord, eje) => {
+        assert.ok(Math.abs((diagonal[0][eje] + diagonal[1][eje]) / 2 - coord) < 1e-9);
+      });
+    }
+    assert.ok(html.includes(`>${ancho} m</text>`));
+  }
+});
+
+test('TO-01 identifica la distribución sin escala a partir de 61 barrotes', () => {
+  const a = 0.03125, t = 0.03125;
+  for (const cantidad of [60, 61]) {
+    const r = calcularToma({ ...tirolesa.entrada, tipo: 'tirolesa', a, t, b: cantidad * (a + t) - a });
+    for (const salida of [planos.laminaTomaHtml(r).html, planos.dxfToma(r)]) {
+      assert.equal(salida.includes('Distribución de barrotes sin escala'), cantidad > 60);
+    }
+  }
+});
