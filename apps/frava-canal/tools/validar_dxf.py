@@ -9,7 +9,11 @@ import re
 import ezdxf
 from ezdxf import bbox
 from ezdxf.addons.drawing import matplotlib
+from ezdxf.math import Vec2
+from ezdxf.math.clipping import ClippingRect2d
 
+
+CAPAS_OBRA = {"C-CANL-REVS", "C-CANL-SECT", "C-TOPO-EXST", "C-CANL-AGUA"}
 
 APP = Path(__file__).resolve().parents[1]
 SALIDA = APP / "tools" / "salida"
@@ -35,7 +39,7 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['Orificio', 'Aforo', calcularAforo({ tipo: 'orificio', diametro: 0.2, h: 0.4 }), 'AF-01'],
   ['OrificioRect', 'Aforo', calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3,
     alto: 0.15, h: 0.4 }), 'AF-01'],
-  ['Parshall', 'Aforo', calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AF-01'],
+  ['AforoParshall1pie', 'Aforo', calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.30 }), 'AF-01'],
   ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
   ['FrancisConMuro', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }), 'AF-01'],
   ['ThomsonConMuro', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }), 'AF-01'],
@@ -203,8 +207,8 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         if titulo.startswith("PLANTA") or "ELEVACIÓN" in titulo:
             assert not cortadas, titulo
         if titulo.startswith("CORTE") and "ELEVACIÓN" not in titulo and not (
-            titulo.startswith("CORTE B") and caso in {"B", "G", "Resalto", "Aforo", "Orificio", "OrificioRect", "Thomson", "Parshall"}
-            or titulo.startswith("CORTE A") and caso in {"B", "G", "D", "E", "H", "Resalto", "Parshall"}
+            titulo.startswith("CORTE B") and caso in {"B", "G", "Resalto", "Aforo", "Orificio", "OrificioRect", "Thomson"}
+            or titulo.startswith("CORTE A") and caso in {"B", "G", "D", "E", "H", "Resalto"}
         ):
             assert cortadas, titulo
         for texto in textos:
@@ -222,10 +226,45 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert px + w <= x1 or x2 <= px - w or py + h <= y1 or y2 <= py - h, (caso, titulo)
         cajas_papel.append((px - w, px + w, py - h, py + h))
     assert asignados == set(modelo)
-    if caso not in {"E", "F", "I", "TomaGaleria", "Parshall"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
-    if caso not in {"E", "F", "I", "TomaGaleria"}:
+    if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
+    if caso == "AforoParshall1pie":
+        cruces = []
+        for titulo, cotas in {
+            "PLANTA": ("A", "2/3A", "B", "T", "G", "D", "W", "C"),
+            "CORTE A–A · LONGITUDINAL": ("E", "N", "K", "Ha", "X", "Y", "M"),
+            "CORTE C–C · GARGANTA": ("W", "H muro", "y ref."),
+        }.items():
+            rotulos = [e for e in por_vista[titulo] if e.dxftype() == "TEXT"]
+            textos = [e.dxf.text for e in rotulos]
+            for a, b in combinations(rotulos, 2):
+                assert not caja_modelo[a].has_overlap(caja_modelo[b]), (titulo, a.dxf.text, b.dxf.text)
+            assert any(t.startswith("Esc. ") and " · V " not in t for t in textos), titulo
+            for cota in cotas:
+                assert any(t.startswith(f"{cota} = ") for t in textos), (titulo, cota)
+            # Las líneas auxiliares de acotación están en capas de anotación.
+            segmentos = [
+                (linea.dxf.layer, Vec2(linea.dxf.start), Vec2(linea.dxf.end))
+                for linea in por_vista[titulo]
+                if linea.dxftype() == "LINE" and linea.dxf.layer in CAPAS_OBRA
+            ]
+            for polilinea in por_vista[titulo]:
+                if polilinea.dxftype() == "LWPOLYLINE" and polilinea.dxf.layer in CAPAS_OBRA:
+                    vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
+                    if polilinea.closed:
+                        vertices.append(vertices[0])
+                    segmentos.extend((polilinea.dxf.layer, a, b) for a, b in zip(vertices, vertices[1:]))
+            for rotulo in rotulos:
+                if not any(rotulo.dxf.text.startswith(f"{cota} = ") for cota in cotas):
+                    continue
+                caja = caja_modelo[rotulo]
+                recorte = ClippingRect2d(Vec2(caja.extmin), Vec2(caja.extmax))
+                for capa, a, b in segmentos:
+                    if recorte.clip_line(a, b):
+                        cruces.append((titulo, rotulo.dxf.text, capa))
+        assert not cruces, cruces
     for escalada in re.findall(r"(?:Esc\. (?:H )?| · V )1:(\d+)", html):
         assert int(escalada) in escalas
     for (x1, x2, y1, y2), (a1, a2, b1, b2) in combinations(cajas_papel, 2):
@@ -254,6 +293,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert all(tuple(p[0]) == tuple(p[-1]) and p[1][1] > p[0][1] for p in bloques)
     if caso == "RapidaUSBRIII":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
+        assert sum(e.dxftype() == "TEXT" and e.dxf.text == "Corona de muro" for e in perfil) == 1
         cotas = [e.dxf.text for e in perfil if e.dxftype() == "TEXT" and e.dxf.layer == "C-ANNO-DIMS"]
         for prefijo in ("L_III =", "0.8·y₂ =", "h3 =", "h4 ="):
             assert any(cota.startswith(prefijo) for cota in cotas), prefijo

@@ -64,11 +64,12 @@ test('Parshall acepta las gargantas especificadas y avisa al superar su límite'
     const entrada = { tipo: 'parshall', W: pies * 0.3048, Ha: 0.30 };
     const libre = calcularAforo({ ...entrada, Hb: limite * 0.30 });
     assert.equal(libre.ok, true);
-    assert.deepEqual(libre.avisos, []);
+    const avisos = pies === 0.25 ? ['E = 12 a 18 pulg. según USBR; se adopta 18'] : [];
+    assert.deepEqual(libre.avisos, avisos);
     const sumergido = calcularAforo({ ...entrada, Hb: (limite + 0.01) * 0.30 });
     assert.equal(sumergido.ok, true);
     assert.equal(sumergido.Q, libre.Q);
-    assert.deepEqual(sumergido.avisos, ['Flujo sumergido: el caudal libre sobrestima; corregir según USBR']);
+    assert.deepEqual(sumergido.avisos, [...avisos, 'Flujo sumergido: el caudal libre sobrestima; corregir según USBR']);
   }
 });
 
@@ -255,6 +256,20 @@ test('los aforos dimensionan el muro aguas arriba cuando se conoce el tirante', 
     assert.ok(Number.isFinite(altura) && altura > tirante);
     assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
   }
-  assert.deepEqual(calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.3 }).muros, []);
   assert.deepEqual(calcularAforo({ tipo: 'orificio', forma: 'circular', diametro: 0.1, h: 0.3 }).muros, []);
+});
+
+test('Parshall usa las dimensiones USBR en SI y verifica la altura útil', () => {
+  const r = calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.30 });
+  for (const [letra, pulgadas] of Object.entries({ A: 54, B: 52.875, D: 33.25, E: 36, N: 9 })) {
+    assert.ok(Math.abs(r.dimensiones[letra] - pulgadas * 0.0254) < 1e-9, letra);
+  }
+  assert.equal(r.muros[0].altura, r.dimensiones.E);
+  assert.equal(r.muros[0].estado, 'VERIFICADO');
+  assert.match(r.muros[0].fuente, /Fig\. 8-9/);
+  const chica = calcularAforo({ tipo: 'parshall', W: 0.0762, Ha: 0.30 });
+  assert.equal(chica.dimensiones.M, null);
+  assert.ok(chica.avisos.includes('E = 12 a 18 pulg. según USBR; se adopta 18'));
+  const alta = calcularAforo({ tipo: 'parshall', W: 0.1524, Ha: 0.55 });
+  assert.ok(alta.avisos.includes('La carga Ha supera la altura útil de pared: elegir una garganta mayor'));
 });

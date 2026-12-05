@@ -1,5 +1,5 @@
 const { perfilCreager } = require('../calc/aforos');
-const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza } = require('./vista3d');
+const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida } = require('./vista3d');
@@ -456,7 +456,7 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
   const altoLongitudinal = r.tipo === 'rapida' ? 36 : 30;
   ubicar(longitudinal, 254, 64, [0, -15], 185, altoLongitudinal);
   longitudinal.referencia = true;
-  longitudinal.exagerarVertical = !longitudinal.sinEscala;
+  longitudinal.exagerarVertical = !longitudinal.sinEscala && r.tipo !== 'parshall';
   cortes.forEach((corte, i) => {
     ubicar(corte, ancho - 3, 55, [-ZONA.w / 2 + (i + 0.5) * ancho, -77],
       Math.min(162, ancho - 40), corte.titulo.includes('ELEVACIÓN') ? 19 : 24);
@@ -680,15 +680,80 @@ function orificio(r) {
 }
 
 function parshall(r) {
-  // Coordenadas de papel para la planta esquemática, sin dimensiones asumidas.
-  const planta = vista('PLANTA ESQUEMÁTICA S/E');
-  for (const lado of [-1, 1]) planta.linea(OBRA,
-    [[-78, lado * 25], [-20, lado * 10], [22, lado * 10], [75, lado * 23]]);
-  planta.linea(AGUA, [[-42, -16], [-42, 16]], [6, 3]);
-  planta.texto([-78, 25], `Ha = ${metros(r.Ha)}`, { dx: -6, dy: 0, alineacion: 2 });
-  flecha(planta, [-72, 7], [-51, 7], 'Flujo', [-61.5, 7]);
-  planta.cota([20, -10], [20, 10], `W = ${metros(r.entrada.W)}`, { dx: 20, rotuloX: 12 });
-  return [planta];
+  const { entrada: { W, Hb }, dimensiones: { A, dosTerciosA, B, C, D, E, T, G, X, Y, N }, Ha } = r;
+  const estaciones = estacionesParshall(r);
+  const inicio = estaciones[0][0];
+  const fin = T + G;
+  const xHa = -B * dosTerciosA / A;
+  const wHa = W + (D - W) * dosTerciosA / A;
+  const xHb = T - X;
+  const zHb = -N * xHb / T;
+  const planta = vista('PLANTA');
+  for (const lado of [-1, 1]) planta.linea(OBRA, estaciones.map(([x, w]) => [x, lado * w / 2]));
+  lineaCorte(planta, [inicio, 0], [fin, 0], 'A', { rotuloY: -8 });
+  lineaCorte(planta, [xHb, -W / 2], [xHb, W / 2], 'C', { extremosRotulo: [true, false], rotuloX: -5, rotuloY: -4 });
+  planta.linea(AGUA, [[xHa, -wHa / 2], [xHa, wHa / 2]], [2, 1]);
+  planta.texto([xHa, -wHa / 2], 'Ha', { dy: -5 });
+  planta.texto([xHb, W / 2], 'Hb', { dx: 19, dy: 7 });
+  flecha(planta, [T + G * 0.22, -W / 4], [T + G * 0.75, -W / 4],
+    'Flujo', [T + G / 2, -Math.max(C, W) / 2], -5, 3);
+
+  const baseCotas = -Math.max(D, C, W) / 2;
+  for (const [x0, x1, nombre, medida, rotuloX] of [[-B, 0, 'B', B, -5], [0, T, 'T', T, 0], [T, fin, 'G', G, 5]]) {
+    planta.cota([x0, baseCotas], [x1, baseCotas], `${nombre} = ${metros(medida)}`,
+      { dy: -14, rotuloY: -3, rotuloX });
+  }
+  // A y 2/3A se miden sobre la pared convergente.
+  const cresta = [0, W / 2];
+  const giro = Math.atan2(W - D, 2 * B) * 180 / Math.PI;
+  planta.cota([-B, D / 2], cresta, `A = ${metros(A)}`, { dy: 20, giro, rotuloY: 3 });
+  planta.cota([xHa, wHa / 2], cresta, `2/3A = ${metros(dosTerciosA)}`, { dy: 9, giro, rotuloY: 2 });
+  for (const [x, ancho, nombre, dx] of [[-B, D, 'D', -15], [fin, C, 'C', 9]]) {
+    cotaVertical(planta, x, -ancho / 2, ancho, nombre, dx, 0, dx < 0 ? -2 : 4);
+  }
+  planta.cota([T / 4, -W / 2], [T / 4, W / 2]);
+  planta.texto([T / 4, W / 2], `W = ${metros(W)}`, { dx: 10, dy: 7, capa: COTA });
+
+  const longitudinal = perfilParshall(r, estaciones, xHa, xHb, zHb);
+  const corte = vista('CORTE C–C · GARGANTA');
+  const mitad = W / 2;
+  const tirante = Hb === undefined ? Ha - zHb : Y + Hb;
+  corte.agua([[-mitad, 0], [mitad, 0], [mitad, tirante], [-mitad, tirante]], 'corte-agua');
+  corte.linea(OBRA, [[-mitad, E], [-mitad, 0], [mitad, 0], [mitad, E]]);
+  corte.linea(AGUA, [[-mitad, tirante], [mitad, tirante]], [2, 1]);
+  corte.nivelAgua([0, tirante]);
+  corte.cota([-mitad, 0], [mitad, 0], `W = ${metros(W)}`, { dy: -6, rotuloY: -4 });
+  cotaMuro(corte, -mitad, 0, E, -10);
+  cotaVertical(corte, mitad, 0, tirante, Hb === undefined ? 'y ref.' : 'y', 13, 0, 5);
+  return { planta, longitudinal, corte };
+}
+
+function perfilParshall(r, estaciones, xHa, xHb, zHb) {
+  const { dimensiones: { E, T, G, K, M, N, X, Y }, Ha, entrada: { Hb } } = r;
+  const v = vista('CORTE LONGITUDINAL');
+  const [inicio, , zInicio] = estaciones[0];
+  const piso = estaciones.map(([x, , z]) => [x, z]);
+  const corona = piso.map(([x, z]) => [x, z + E]);
+  v.linea(OBRA, [[inicio, zInicio + E], ...piso, [T + G, K + E]]);
+  v.linea(FONDO, piso);
+  coronaMuro(v, corona, [0, E], { dy: 5 });
+  v.linea(COTA, [[0, 0], [T + G, 0]], [3, 2], undefined, 'DASHED');
+  v.linea(AGUA, [[inicio, Ha], [xHa, Ha], [0, Ha]]);
+  v.nivelAgua([xHa, Ha]);
+  if (Hb !== undefined) v.nivelAgua([xHb, zHb + Y + Hb]);
+  v.cota([xHa, 0], [xHa, Ha], `Ha = ${metros(Ha)}`,
+    { dx: -6, rotuloY: 10 });
+  cotaVertical(v, inicio, zInicio, E, 'E', -9);
+  v.cota([T, -N], [T, 0], `N = ${metros(N)}`, { dx: 10, rotuloX: 9, rotuloY: -11 });
+  cotaVertical(v, T + G, 0, K, 'K', 8, 0, 4);
+  v.cota([xHb, zHb], [xHb, zHb + Y], `Y = ${metros(Y)}`, { dx: -8, rotuloX: -9, rotuloY: -11 });
+  v.cota([xHb, -N], [T, -N], `X = ${metros(X)}`, { dy: -7, rotuloY: -4 });
+  if (M) {
+    v.linea(COTA, [[inicio + M, 0], [inicio + M, zInicio]]);
+    v.cota([inicio, zInicio], [inicio + M, zInicio], `M = ${metros(M)} · 1/4`,
+      { dy: -6, rotuloY: -5 });
+  }
+  return v;
 }
 
 function cotaVertical(v, x, base, altura, nombre, dx, rotuloY = 0, rotuloX = -2, negrita = false) {
@@ -841,7 +906,7 @@ function lateral(r) {
   };
 }
 
-const VISTAS_AFORO = { francis: vertedero, thomson: vertedero, compuerta, orificio, parshall };
+const VISTAS_AFORO = { francis: vertedero, thomson: vertedero, compuerta, orificio };
 const LAMINAS_VERTEDEROS = { creager: cimacio, crestaAncha, lateral };
 
 const CAMPOS_AFORO = {
@@ -854,9 +919,9 @@ function caudales(r) {
   if (!r.ok) throw new RangeError('Se requiere un aforo calculado.');
   const { tipo, entrada, variableResuelta } = r;
   const titulo = TITULOS_AFORO[tipo];
-  const parshallEsquematico = tipo === 'parshall';
+  const esParshall = tipo === 'parshall';
   const especial = LAMINAS_VERTEDEROS[tipo]?.(r);
-  const vistas = especial?.vistas ?? VISTAS_AFORO[tipo](r);
+  const vistas = especial?.vistas ?? VISTAS_AFORO[tipo]?.(r);
   const campos = especial?.filas ?? Object.entries(entrada).filter(([k]) => Object.hasOwn(CAMPOS_AFORO, k))
     .map(([k, v]) => [CAMPOS_AFORO[k], k === 'N' ? String(v) : k === 'forma' ? v : metros(v)]);
   const datos = {
@@ -869,19 +934,23 @@ function caudales(r) {
     notas: [
       ...(especial?.notas ?? []),
       ...(['francis', 'thomson', 'orificio'].includes(tipo) ? ['Ancho del canal de aproximación esquemático.'] : []),
-      ...(parshallEsquematico ? ['Dimensiones completas según USBR, Water Measurement Manual; no se dibujan a escala en esta versión']
+      ...(esParshall ? (entrada.Hb === undefined ? ['Tirante de referencia en garganta: proyección del nivel Ha.'] : [])
         : especial ? [] : ['Las extensiones de placa, muro y superficie libre sin cota son esquemáticas.']),
       ...r.avisos.filter((aviso) => tipo !== 'creager' || !aviso.startsWith('Se calcula solo el perfil aguas abajo')),
     ],
   };
+  if (esParshall) {
+    const { planta, longitudinal, corte } = parshall(r);
+    return laminaCompleta(r, datos, vista3dAforo, planta, longitudinal, [corte]);
+  }
   const plantaExistente = vistas.find((v) => v.titulo.startsWith('PLANTA'));
-  const longitudinal = vistas.find((v) => v.titulo.startsWith('CORTE') || v.titulo.startsWith('PERFIL')) ?? perfilParshall(r);
+  const longitudinal = vistas.find((v) => v.titulo.startsWith('CORTE') || v.titulo.startsWith('PERFIL'));
   const estructura = vistas.find((v) => v.titulo.startsWith('ELEVACIÓN')) ?? corteEstructuraAforo(r);
   const { xmin, w } = limites(longitudinal.trazos);
   const inicio = tipo === 'lateral' ? -entrada.B : xmin;
   const fin = tipo === 'lateral' ? r.L + entrada.B : xmin + w;
-  const corteB = tipo === 'parshall' ? -42 : inicio * 0.72;
-  const corteC = tipo === 'lateral' ? r.L / 2 : tipo === 'parshall' ? 1 : 0;
+  const corteB = inicio * 0.72;
+  const corteC = tipo === 'lateral' ? r.L / 2 : 0;
   const muro = r.muros[0];
   const ancho = entrada.B ?? entrada.b ?? entrada.L ?? entrada.W ?? (entrada.diametro ?? entrada.ancho ?? 2 * r.h);
   const P = entrada.P ?? (muro && (tipo === 'francis' || tipo === 'thomson') ? muro.tirante - r.h : 0);
@@ -890,10 +959,8 @@ function caudales(r) {
   const aproximacion = corteCanal(g, 'B', 'APROXIMACIÓN', muro);
   estructura.titulo = `CORTE C–C · ${estructura.titulo}`;
   const eje = tipo === 'lateral' ? ancho / 2 : 0;
-  const estaciones = tipo === 'parshall' ? [{ x: -78, corona: 50 }, { x: 75, corona: 46 }]
-    : [inicio, fin].map((x) => ({ x, b: ancho, corona: ancho, eje }));
-  const planta = plantaCanal(estaciones, [[corteB, 'B', parshallEsquematico ? 'Medición Ha' : corteB - inicio],
-    [corteC, 'C', parshallEsquematico ? 'Garganta' : corteC - inicio]],
+  const estaciones = [inicio, fin].map((x) => ({ x, b: ancho, corona: ancho, eje }));
+  const planta = plantaCanal(estaciones, [[corteB, 'B', corteB - inicio], [corteC, 'C', corteC - inicio]],
     ESPESOR_ESQUEMATICO, { existente: plantaExistente, decimales: 2 });
   if (!plantaExistente) {
     const limite = tipo === 'compuerta' ? 0.04 * entrada.y1 : tipo === 'crestaAncha' ? entrada.Lc
@@ -901,11 +968,6 @@ function caudales(r) {
     const puntos = [[0, -ancho / 2], [0, ancho / 2]];
     if (limite) puntos.push([limite, ancho / 2], [limite, -ancho / 2], puntos[0]);
     planta.linea(OBRA, puntos);
-  }
-  if (parshallEsquematico) {
-    planta.sinEscala = true;
-    planta.factorPapel = 0.36;
-    planta.metrosPorUnidad = entrada.W / 20;
   }
   const base = tipo === 'francis' || tipo === 'thomson' ? -P : 0;
   if (muro) {
@@ -925,33 +987,15 @@ function caudales(r) {
     longitudinal.linea(FONDO, [[inicio, base], [fin, base]]);
     longitudinal.texto([0, 0], 'Cresta de placa', { dx: 4, dy: -5, h: 2.2, alineacion: 0 });
   }
-  if (!parshallEsquematico) {
-    const { ymin } = limites(longitudinal.trazos);
-    longitudinal.texto([xmin, ymin], progresiva(xmin - inicio, 2), { dx: -3, dy: -6, h: 2, alineacion: 2 });
-    longitudinal.texto([xmin + w, ymin], progresiva(xmin + w - inicio, 2), { dx: 3, dy: -6, h: 2, alineacion: 0 });
-  }
-  return laminaCompleta(r, datos, vista3dAforo, planta, longitudinal, [aproximacion, estructura],
-    parshallEsquematico ? undefined : NOTA_ESPESOR);
-}
-
-function perfilParshall(r) {
-  const v = vista('GARGANTA PARSHALL');
-  const h = r.Ha;
-  const L = Math.max(r.entrada.W, h);
-  v.sinEscala = true;
-  v.factorPapel = 24 / L;
-  v.metrosPorUnidad = 1;
-  v.linea(FONDO, [[-2 * L, 0], [-L / 2, 0], [L / 2, -0.6 * L], [1.8 * L, -0.2 * L]]);
-  v.linea(AGUA, [[-2 * L, h], [-L / 2, h], [L / 2, 0.4 * h], [1.8 * L, 0.4 * h]]);
-  v.nivelAgua([-1.4 * L, h]);
-  v.texto([0, -0.6 * L], 'Garganta', { dy: -6 });
-  cotaVertical(v, -2 * L, 0, h, 'Ha', -6);
-  return v;
+  const { ymin } = limites(longitudinal.trazos);
+  longitudinal.texto([xmin, ymin], progresiva(xmin - inicio, 2), { dx: -3, dy: -6, h: 2, alineacion: 2 });
+  longitudinal.texto([xmin + w, ymin], progresiva(xmin + w - inicio, 2), { dx: 3, dy: -6, h: 2, alineacion: 0 });
+  return laminaCompleta(r, datos, vista3dAforo, planta, longitudinal, [aproximacion, estructura], NOTA_ESPESOR);
 }
 
 function corteEstructuraAforo(r) {
-  const v = vista({ compuerta: 'COMPUERTA', lateral: 'CRESTA LATERAL', parshall: 'GARGANTA' }[r.tipo]);
-  const { b, a, y1, B, P, W } = r.entrada;
+  const v = vista({ compuerta: 'COMPUERTA', lateral: 'CRESTA LATERAL' }[r.tipo]);
+  const { b, a, y1, B, P } = r.entrada;
   if (r.tipo === 'compuerta') {
     const x = b / 2;
     const altura = r.muros[0].altura;
@@ -971,7 +1015,7 @@ function corteEstructuraAforo(r) {
     v.linea(COTA, [[x, y1], [exterior, y1]]);
     return v;
   }
-  const x = (B ?? W) / 2;
+  const x = B / 2;
   if (r.tipo === 'lateral') {
     const tirante = perfilLateral(r)[5][1];
     const altura = r.muros[0]?.altura;
@@ -992,15 +1036,6 @@ function corteEstructuraAforo(r) {
     if (nivel > P) cotaVertical(v, exterior, P, nivel - P, 'y', 10, 0, 5);
     return v;
   }
-  const nivel = r.Ha;
-  const alto = nivel * 1.25;
-  v.agua([[-x, 0], [x, 0], [x, nivel], [-x, nivel]]);
-  v.linea(OBRA, [[-x, alto], [-x, 0], [x, 0], [x, alto]]);
-  v.linea(AGUA, [[-x, nivel], [x, nivel]]);
-  v.nivelAgua([0, nivel]);
-  v.cota([-x, 0], [x, 0], `${num(W, 2)} m`, { dy: -6, rotuloY: -4 });
-  if (nivel > 0) cotaVertical(v, x, 0, nivel, 'y', 6);
-  return v;
 }
 
 function datosCanal(r, meta) {
@@ -1485,7 +1520,7 @@ function pozaEnPerfil(v, r, pie) {
   v.linea(AGUA, resalto, [3, 2]);
   const corona = fondo + r.muros.at(-1).altura;
   v.linea(OBRA, [extremoUmbral, [fin, corona]]);
-  coronaMuro(v, [[x, corona], [fin, corona]], [fin, corona], { alineacion: 2 });
+  v.linea(MURO, [[x, corona], [fin, corona]]);
   // El espesor longitudinal de las piezas se representa esquemáticamente.
   for (const [pieza, inicio, nombre, id, rotuloX, rotuloY] of perfiles ? [] : [
     [bloques, x + (bloques?.retiroPared ?? 0), 'Bloques', 'bloques-poza', -8, -7],
@@ -1529,7 +1564,7 @@ function rapidaLisa(r) {
   const [xPie, zPie] = fondo.at(-1);
   pozaEnPerfil(perfil, r, [xPie, zPie]);
   const corona = puntos('muro');
-  coronaMuro(perfil, corona, corona[Math.floor(corona.length / 2)], { alineacion: 0 });
+  coronaMuro(perfil, corona, corona[Math.floor(corona.length / 4)], { dy: 4, alineacion: 0 });
   perfil.cota([xPie, zPie], [xPie, zPie + salida.muro], `Muro claro = ${metros(salida.muro)}`,
     { id: 'altura-muro-claro', dx: -6, rotuloX: -25, rotuloY: -15 });
   perfil.anotar = ({ escalaH, escalaV }) => {

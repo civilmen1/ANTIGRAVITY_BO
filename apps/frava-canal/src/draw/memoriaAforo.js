@@ -102,6 +102,12 @@ function memoriaAforoHtml(r, meta = {}) {
     <table><caption>Perfil WES aguas abajo</caption><thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th></tr></thead>
     <tbody>${r.perfil.filter((_, i) => i % 4 === 0)
       .map(({ x, y }) => `<tr><td>${num(x, 'significativos')}</td><td>${num(y, 'significativos')}</td></tr>`).join('')}</tbody></table>` : '';
+  const dimensiones = estructura && r.tipo === 'parshall' ? `
+    <table><caption>Dimensiones del aforador Parshall (mm)</caption>
+    ${Object.entries({ W: r.entrada.W, ...r.dimensiones }).map(([letra, valor]) =>
+      fila(letra === 'dosTerciosA' ? '2/3A' : letra, valor == null ? '—' : num(valor * 1000, 4),
+        valor == null ? '' : 'mm')).join('')}</table>
+    <p>${esc(r.muros[0].fuente)} · ${esc(r.muros[0].estado)}</p>` : '';
   const contenido = estructura ? `
     <h2>1. Datos</h2><table>${datos}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
     <h2>2. Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
@@ -110,6 +116,7 @@ function memoriaAforoHtml(r, meta = {}) {
     <h2>3. Resultados</h2>
     <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila('Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
     ${perfil}
+    ${dimensiones}
     <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>
     ${['orificio', 'compuerta', 'francis', 'thomson', 'parshall'].includes(r.tipo)
       ? figuraIsometrica(vista3dAforo(r)) : ''}` : '';

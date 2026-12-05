@@ -19,7 +19,7 @@ const aforos = [
   [calcularAforo({ tipo: 'orificio', diametro: 0.2, h: 0.4 }), 'ORIFICIO DE PARED DELGADA', 'h = 0.400 m'],
   [calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3, alto: 0.15, h: 0.4 }),
     'ORIFICIO DE PARED DELGADA', '0.300 m'],
-  [calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AFORADOR PARSHALL', 'PLANTA ESQUEMÁTICA S/E'],
+  [calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AFORADOR PARSHALL', 'CORTE C–C · GARGANTA'],
   [calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'VERTEDERO DE CIMACIO CREAGER (PERFIL WES)', 'L′'],
   [calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'VERTEDERO DE CRESTA ANCHA', 'yc'],
   [calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'VERTEDERO LATERAL', 'Superficie esquemática'],
@@ -37,7 +37,7 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
     comprobarVentanas(html, dxf);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, valor, rotulo]) assert.ok(salida.includes(texto), texto);
-      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
+      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', r.tipo === 'parshall' ? 'CORTE C–C' : 'CORTE B–B', 'ALTURA DE MURO']) {
         assert.ok(salida.includes(texto), texto);
       }
       for (const { altura } of r.muros) assert.ok(salida.includes(`${altura.toFixed(2)} m`));
@@ -51,8 +51,16 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
       assert.ok(escala.escalaH > escala.escalaV);
       for (const salida of [html, dxf]) assert.ok(salida.includes(`H 1:${escala.escalaH} · V 1:${escala.escalaV}`));
     }
-    if (r.tipo === 'parshall') assert.match(html, /PLANTA ESQUEMÁTICA S\/E/);
-    if (r.muros.length) {
+    if (r.tipo === 'parshall') {
+      for (const salida of [html, dxf]) {
+        for (const letra of ['A', '2/3A', 'B', 'T', 'G', 'W', 'E', 'N', 'K']) {
+          assert.ok(salida.includes(`${letra} = `), letra);
+        }
+        assert.doesNotMatch(salida, /S\/E/);
+        assert.match(salida, /fracciones leídas de figura; verificar/);
+      }
+      assert.match(html, /H muro = 0\.91 m/);
+    } else if (r.muros.length) {
       assert.match(html, /Corona de muro/);
       assert.match(html, /H muro = \d+\.\d{2} m/);
       assert.match(html, /BL = \d+\.\d{2} m/);
@@ -151,6 +159,16 @@ for (const r of [
     const dxf = planos.dxfAforo(r);
     const cerca = (a, b) => Math.abs(a - b) < 1e-8;
     const soleras = polilineasDxf(dxf, 'C-TOPO-EXST');
+    if (r.tipo === 'parshall') {
+      const solera = soleras.find(({ puntos }) => puntos.length === 5);
+      const corona = polilineasDxf(dxf, 'C-ANNO-MURO').find(({ puntos }) => puntos.length === 5);
+      assert.ok(solera && corona);
+      for (const [i, [x, z]] of solera.puntos.entries()) {
+        assert.ok(cerca(corona.puntos[i][0], x));
+        assert.ok(cerca(corona.puntos[i][1], z + r.dimensiones.E));
+      }
+      return;
+    }
     const coronas = polilineasDxf(dxf, 'C-ANNO-MURO').filter(({ gruesa, puntos }) =>
       gruesa && puntos.length === 2 && cerca(puntos[0][1], puntos[1][1]));
     const desnivel = r.muros[0].altura * escalaH / escalaV;

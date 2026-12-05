@@ -53,7 +53,7 @@ const INICIAL_TOMA_POR_TIPO = {
 const INICIAL_RAPIDA_POR_TIPO = {
   rapida: {
     tipo: 'rapida', Q: '4.46', b: '2.5', n: '0.015', S0: '0.27', y0: '0.69',
-    dx: '0.7164', longitud: '15.7608', tipoPoza: '', dn: '',
+    dx: '0.7164', longitud: '15.7608', tipoPoza: '', criterioBLPoza: 'canal', dn: '',
   },
   escalonada: { tipo: 'escalonada', Q: '0.20583255', b: '0.6', h: '0.5', l: '0.6667', alturaTotal: '' },
   caida: { tipo: 'caida', Q: '1', b: '1', dz: '2' },
@@ -186,7 +186,7 @@ function entradaToma(d) {
 }
 
 function entradaRapida(d) {
-  const campos = camposRapida(d).filter((clave) => clave !== 'tipoPoza');
+  const campos = camposRapida(d).filter((clave) => clave !== 'tipoPoza' && clave !== 'criterioBLPoza');
   const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
   if (d.tipo === 'rapida' && tieneDato(d.tipoPoza)) entrada.tipoPoza = d.tipoPoza.trim();
   if (d.tipo === 'rapida' && tieneDato(d.criterioBLPoza)) entrada.criterioBLPoza = d.criterioBLPoza;

@@ -8,7 +8,7 @@ const {
   INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
   entradaResalto, entradaRemanso, entradaAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
-  camposResalto, camposRemanso, camposAforo,
+  camposResalto, camposRemanso, camposAforo, camposRapida,
 } = require('../src/ui/herramientas');
 const { calcularCanal } = require('../src/calc/canal');
 const { INICIAL, entradaMotor } = require('../src/ui/formulario');
@@ -196,7 +196,7 @@ test('la toma lateral convierte la coma decimal y omite los opcionales vacíos',
 test('la rápida omite los opcionales vacíos y conserva la poza seleccionada', () => {
   const datos = INICIAL_RAPIDA_POR_TIPO.rapida;
   assert.deepEqual(entradaRapida({ ...datos, y0: '', dx: ' ', dn: '' }), {
-    Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, longitud: 15.7608,
+    Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, longitud: 15.7608, criterioBLPoza: 'canal',
   });
   assert.equal(Object.hasOwn(entradaRapida(INICIAL_RAPIDA_POR_TIPO.escalonada), 'alturaTotal'), false);
   const r = calcularRapidaUI({ ...datos, tipoPoza: 'SAF', dn: '1,5' });
@@ -242,6 +242,9 @@ for (const [modulo, datos, calcular, memoria, clave, referencia, tolerancia] of 
 test('la rápida admite USBR III y el criterio de bordo de presas', () => {
   assert.ok(TIPOS_POZA.some(([valor, texto]) => valor === 'USBR III' && texto === valor));
   assert.deepEqual(CRITERIOS_BL_POZA.map(([valor]) => valor), ['canal', 'presa']);
+  assert.ok(camposRapida(INICIAL_RAPIDA_POR_TIPO.rapida).includes('criterioBLPoza'));
+  assert.ok(!camposRapida(INICIAL_RAPIDA_POR_TIPO.caida).includes('criterioBLPoza'));
+  assert.equal(entradaRapida(INICIAL_RAPIDA_POR_TIPO.rapida).criterioBLPoza, 'canal');
   const r = calcularRapidaUI({ ...INICIAL_RAPIDA_POR_TIPO.rapida, tipoPoza: 'USBR III', criterioBLPoza: 'presa' });
   assert.equal(r.poza.tipo, 'USBR III');
   assert.equal(r.muros.at(-1).BL, 1.5);
