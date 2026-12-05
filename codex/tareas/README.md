@@ -56,6 +56,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 044 | [Galería filtrante CEPIS/OPS: casos y componentes](044-galeria-filtrante-cepis.md) | codex | `tomas.js`, `memoriaToma.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 045 | [Lámina y pantalla de la galería filtrante](045-planos-galeria-filtrante.md) | codex | `planos.js`, `vista3d.js`, `Tomas.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 046 | [Lámina de galería a escala H/V](046-galeria-lamina-a-escala.md) | codex | `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 047 | [Módulo Transiciones (Villón cap. 1)](047-transiciones-villon.md) | codex | `transiciones.js`, `memoriaTransicion.js`, `Transiciones.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
