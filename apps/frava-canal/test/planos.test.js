@@ -906,3 +906,23 @@ test('RA-01 de Villón acota la trayectoria y el colchón con escalas indicadas'
     }
   }
 });
+
+for (const obstaculos of [false, true]) {
+  test(`RA-01 de caída Villón ${obstaculos ? 'con' : 'sin'} obstáculos`, () => {
+    const r = calcularCaidaVertical({
+      Q: 0.5, b: 0.5798, dz: 0.8, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 }, obstaculos,
+    });
+    assert.ok(r.ok);
+    const { html, escala } = planos.laminaRapidaHtml(r);
+    assert.equal(escala, 'Indicadas');
+    for (const dibujo of [html, planos.dxfRapida(r)]) {
+      for (const texto of ['Indicadas', 'A–A', 'B–B', 'C–C', 'Transición', 'yp=', 'Ld =', 'Lt =',
+        'H muro', 'Ventilar la cámara de aire']) {
+        assert.ok(dibujo.includes(texto), texto);
+      }
+      assert.equal(dibujo.includes('Obstáculos'), obstaculos);
+      assert.equal(dibujo.includes('Umbral final'), obstaculos);
+      assert.doesNotMatch(dibujo, /preliminar/i);
+    }
+  });
+}

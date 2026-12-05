@@ -801,11 +801,12 @@ function perfilesPozaIII({ bloques, amortiguadores, umbral, LB }) {
   };
 }
 
-function bloquesPoza(bloque, b, x, z, horizontal) {
+function bloquesPoza(bloque, b, x, z, horizontal, parte) {
   const { ancho, altura } = bloque;
   return posicionesBloquesPoza(bloque, b).flatMap((y) => {
     const perfil = [[y, z], [y + ancho, z], [y + ancho, z + altura], [y, z + altura]];
-    return extruir(perfil, x, x + ancho * horizontal, PLACA);
+    return extruir(perfil, x, x + ancho * horizontal, PLACA)
+      .map((f) => parte ? { ...f, parte } : f);
   });
 }
 
@@ -855,11 +856,7 @@ function geometriaRapidaVillon(r) {
   return { segmentos, inicioColchon, finColchon, longitud, muroColchon };
 }
 
-function rapidaVillon(r) {
-  const { segmentos, longitud } = geometriaRapidaVillon(r);
-  const { b, longitud: largo } = r.entrada;
-  const horizontal = Math.min(1, 2.5 * Math.max(b, r.caida, r.perfil[0].d) / largo);
-  const xVista = (x) => x <= 0 ? x : Math.min(x, largo) * horizontal + Math.max(0, x - largo);
+function escenaTramosCanal(segmentos, xVista = (x) => x) {
   const caras = [];
   const agua = [];
   for (const [parte, estaciones] of segmentos) {
@@ -874,6 +871,15 @@ function rapidaVillon(r) {
     caras.push(...superficie(lamina));
     agua.push(...lamina);
   }
+  return { caras, agua };
+}
+
+function rapidaVillon(r) {
+  const { segmentos, longitud } = geometriaRapidaVillon(r);
+  const { b, longitud: largo } = r.entrada;
+  const horizontal = Math.min(1, 2.5 * Math.max(b, r.caida, r.perfil[0].d) / largo);
+  const xVista = (x) => x <= 0 ? x : Math.min(x, largo) * horizontal + Math.max(0, x - largo);
+  const { caras, agua } = escenaTramosCanal(segmentos, xVista);
   return { caras, agua, rotulos: [
     rotulo(cota('b', b), cota('L rápida', largo), cota('L colchón', longitud)),
     ...(horizontal < 1 ? ['Longitud de la rápida comprimida en la vista'] : []),
@@ -969,6 +975,68 @@ function rapidaEscalonada({ entrada: { b, h, l, alturaTotal }, y90 }) {
   ] };
 }
 
+function geometriaCaidaVillon(r) {
+  const { entrada: { b, dz, canal }, canalNormal, transiciones, obstaculos, muros, yc, Lt } = r;
+  const dados = obstaculos && { ancho: obstaculos.ancho, altura: obstaculos.altura,
+    separacion: obstaculos.espaciamiento };
+  const fin = Math.max(Lt, obstaculos?.Lmin ?? 0);
+  const alturaUmbral = obstaculos?.umbralFinal ?? r.escalonFinal;
+  // El espesor longitudinal del umbral se representa esquemáticamente.
+  const inicioUmbral = obstaculos ? fin - alturaUmbral : fin;
+  const control = -b;
+  const le = Math.abs(transiciones?.entrada.L ?? 0);
+  const ls = Math.abs(transiciones?.salida.L ?? 0);
+  const tramo = canalNormal?.Tn ?? b;
+  const rectangular = (x, z, d, muro) => ({ x, z, d, muro, b, T: b, corona: b });
+  const normal = (x, z) => ({
+    x, z, d: canalNormal.yn, muro: canalNormal.yn, b: canal.b, T: canalNormal.Tn, corona: canalNormal.Tn,
+  });
+  const seccionControl = (x) => rectangular(x, dz, yc, muros[0].altura);
+  const tiranteSalida = Math.max(0, r.y2 - alturaUmbral);
+  const seccionSalida = rectangular(fin, alturaUmbral, tiranteSalida,
+    Math.max(tiranteSalida, muros[1].altura - alturaUmbral));
+  const llegada = transiciones ? [
+    ['canal-llegada', [normal(control - le - tramo, dz), normal(control - le, dz)]],
+    ['transicion-entrada', [normal(control - le, dz), seccionControl(control)]],
+  ] : [];
+  const salida = transiciones ? [
+    ['transicion-salida', [seccionSalida, normal(fin + ls, alturaUmbral)]],
+    ['canal-salida', [normal(fin + ls, alturaUmbral), normal(fin + ls + tramo, alturaUmbral)]],
+  ] : [['canal-salida', [seccionSalida, { ...seccionSalida, x: fin + tramo }]]];
+  const segmentos = [...llegada, ['seccion-control', [seccionControl(control), seccionControl(0)]], ...salida];
+  return { segmentos, fin, inicioUmbral, alturaUmbral, dados, control };
+}
+
+function rapidaCaidaVillon(r) {
+  const { entrada: { b, dz }, yc, y1, y2, Ld, Lt, obstaculos, muros } = r;
+  const { segmentos, fin, inicioUmbral, alturaUmbral, dados } = geometriaCaidaVillon(r);
+  const control = segmentos.findIndex(([parte]) => parte === 'seccion-control');
+  const { caras, agua: aguaLlegada } = escenaTramosCanal(segmentos.slice(0, control + 1));
+  const salida = escenaTramosCanal(segmentos.slice(control + 1));
+  caras.push(...salida.caras);
+  const vertiente = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12;
+    return espejo(t * Ld, b, (dz + yc) * (1 - t ** 2) + y1 * t ** 2);
+  });
+  const poza = [espejo(Ld, b, y1), espejo((Ld + Lt) / 2, b, (y1 + y2) / 2), espejo(Lt, b, y2)];
+  if (fin > Lt) poza.push(espejo(fin, b, y2));
+  caras.push(...lecho([[0, b], [fin, b]], muros[1].altura),
+    cara(plano(0, -b / 2, b / 2, 0, dz), CONCRETO),
+    ...superficie(vertiente).map((f) => ({ ...f, parte: 'lamina-vertiente' })),
+    ...aguaDePoza(poza, 0));
+  if (dados) {
+    const umbral = extruirTransversal([[inicioUmbral, 0], [inicioUmbral, alturaUmbral],
+      [fin, alturaUmbral], [fin, 0]], -b / 2, b / 2, PLACA);
+    caras.push(...bloquesPoza(dados, b, obstaculos.Lob, 0, 1, 'dado-caida'),
+      ...umbral.map((f) => ({ ...f, parte: 'umbral-final' })));
+  } else {
+    caras.push(cara(plano(fin, -b / 2, b / 2, 0, alturaUmbral), PLACA));
+  }
+  return { caras, agua: [...aguaLlegada, ...vertiente, ...poza, ...salida.agua], rotulos: [
+    rotulo(cota('b', b), cota('Desnivel', dz), cota('Ld', Ld)),
+  ] };
+}
+
 function rapidaCaida({ entrada: { b, dz }, yc, y1, y2, Ld, Lj, Lt = Ld + Lj, escalonFinal }) {
   const horizontal = Math.min(1, 4 * Math.max(b, dz, y2) / Lt);
   const inicio = -Math.max(3 * b, dz);
@@ -1005,7 +1073,8 @@ function rapidaCaida({ entrada: { b, dz }, yc, y1, y2, Ld, Lj, Lt = Ld + Lj, esc
 const RAPIDAS = { rapida: rapidaLisa, escalonada: rapidaEscalonada, caida: rapidaCaida };
 
 function vista3dRapida(r, opciones) {
-  const modelo = r.tipo === 'rapida' && r.colchon ? rapidaVillon : RAPIDAS[r.tipo];
+  const modelo = r.tipo === 'rapida' && r.colchon ? rapidaVillon
+    : r.tipo === 'caida' && (r.transiciones || r.obstaculos) ? rapidaCaidaVillon : RAPIDAS[r.tipo];
   const { caras, rotulos, agua } = modelo(r);
   return vistaEscena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: true });
 }
@@ -1282,7 +1351,7 @@ function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { geometriaRapidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
+module.exports = { geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,

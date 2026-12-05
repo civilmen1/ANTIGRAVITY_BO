@@ -396,3 +396,40 @@ test('la solera del colchón de Villón está por debajo del pie de la rápida',
   const pies = partes('solera-rapida').flatMap(extremos);
   assert.ok(ordenada(a) > Math.max(...pies.map(ordenada)));
 });
+
+test('la caída Villón representa los dados a 0.4·yc de ancho y separación', () => {
+  const b = 0.5798;
+  const r = calcularCaidaVertical({
+    Q: 0.5, b, dz: 0.8, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 }, obstaculos: true,
+  });
+  assert.ok(r.ok);
+  const { poligonos } = vista3dRapida(r, { datos: true });
+  const caras = poligonos.filter(({ parte }) => parte === 'dado-caida');
+  const ancho = 0.4 * r.yc;
+  const cantidad = Math.floor((b + ancho) / (2 * ancho));
+  assert.equal(caras.length, 6 * cantidad);
+
+  // La cara inferior conserva el orden del perímetro de la extrusión. Su primera
+  // arista es transversal y la segunda longitudinal en la proyección girada.
+  const transversal = isometrica(girarZ([-1, 0, 0], GIRO_Z_GRADOS));
+  const longitudinal = isometrica(girarZ([0, 1, 0], GIRO_Z_GRADOS));
+  const paralelo = ([a, b], [x, y]) => Math.abs(a * y - b * x) < 1e-8 && a * x + b * y > 0;
+  const vector = (a, b) => [b[0] - a[0], b[1] - a[1]];
+  const bases = caras.map(({ puntos }) => puntos).filter(([a, b, c]) =>
+    paralelo(vector(a, b), transversal) && paralelo(vector(b, c), longitudinal));
+  assert.equal(bases.length, cantidad);
+  const norma = ([x, y]) => Math.hypot(x, y);
+  const paso = norma(vector(bases[0][0], bases[0][1]));
+  const caraVertical = caras.map(({ puntos }) => puntos).find(([a, b, c]) =>
+    paralelo(vector(a, b), transversal) && paralelo(vector(b, c), [0, -1]));
+  assert.ok(caraVertical);
+  const escala = norma(vector(caraVertical[1], caraVertical[2])) / (0.8 * r.yc);
+  assert.ok(Math.abs(paso / (escala * norma(transversal)) - ancho) < 1e-9);
+  const bordes = bases.map(([p]) => p[0] * transversal[0] + p[1] * transversal[1]).sort((a, b) => a - b);
+  for (let i = 1; i < bordes.length; i++) {
+    assert.ok(Math.abs((bordes[i] - bordes[i - 1]) / norma(transversal) / paso - 2) < 1e-9);
+  }
+  for (const parte of ['transicion-entrada', 'transicion-salida', 'umbral-final']) {
+    assert.ok(poligonos.some((poligono) => poligono.parte === parte), parte);
+  }
+});

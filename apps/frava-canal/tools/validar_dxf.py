@@ -38,6 +38,8 @@ const { ESCALAS } = require('./src/draw/laminaA3');
 const { laminaHtml } = require('./src/draw/seccion');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), html: laminaHtml(calcularCanal(entrada)).html, lamina: 'CR-01' }]));
+const caidaVillon = { Q: 0.5, dz: 0.80, b: 0.5798, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 } };
+const notaCanal = 'Canal del ejemplo p. 74, supuesto de Claude: b = 0.5 m, z = 1, n = 0.025, S = 0.001.';
 for (const [caso, modulo, resultado, lamina, meta] of [
   ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
@@ -73,6 +75,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
     cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90 }), 'RA-01'],
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
+  ['CaidaVillon', 'Rapida', calcularCaidaVertical(caidaVillon), 'RA-01', { notaCanal }],
+  ['CaidaVillonObstaculos', 'Rapida', calcularCaidaVertical({ ...caidaVillon, obstaculos: true }), 'RA-01', { notaCanal }],
   ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
   ['TransicionVillon', 'Transicion', calcularTransicion({ Q: 5, bf: 3, nf: 0.015,
     bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 }), 'TR-01'],
@@ -271,6 +275,13 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
     if caso not in {"E", "F", "I", "TomaGaleria", "TomaGaleriaCepis", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
+    if caso in {"CaidaVillon", "CaidaVillonObstaculos"}:
+        assert escalas_por_vista["PLANTA"] == "Esc. 1:75"
+        for titulo in ("PLANTA", "CORTE A–A · PERFIL DE LA CAÍDA"):
+            rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                       for e in por_vista[titulo] if e.dxftype() == "TEXT"]
+            for (texto_a, caja_a), (texto_b, caja_b) in combinations(rotulos, 2):
+                assert not caja_a.has_overlap(caja_b), (caso, titulo, texto_a, texto_b)
     if caso == "ParshallDisenoIca":
         perfil = por_vista["CORTE A–A · LONGITUDINAL"]
         rotulos = [e for e in perfil if e.dxftype() == "TEXT"]
