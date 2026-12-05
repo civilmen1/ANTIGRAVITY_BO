@@ -119,7 +119,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     assert cajetin.get_attrib_text("VERSION") == ("FRAVA Canal v1.2.3" if caso == "Revision2" else "FRAVA Canal vs/v")
     assert cajetin.get_attrib_text("LAMINA") == lamina
     escala_texto = (f"H 1:{escala_h} · V 1:{escala['escalaV']}"
-                    if isinstance(escala, dict) else "S/E" if escala == "S/E" else f"1:{escala}")
+                    if isinstance(escala, dict) else escala if escala in {"S/E", "Indicadas"} else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
     if lamina != "CR-01":
@@ -194,6 +194,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     caja_modelo = {e: bbox.extents([e]) for e in modelo}
     asignados = set()
     por_vista = {}
+    escalas_por_vista = {}
     cajas_papel = []
     medidas_por_vista = {}
     for ventana, titulo in zip(ventanas, titulos):
@@ -209,6 +210,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         textos = [e for e in vista if e.dxftype() == "TEXT"]
         assert any(e.dxf.text == titulo for e in textos), titulo
         rotulo = next(e.dxf.text for e in textos if e.dxf.text.startswith("Esc. ") or e.dxf.text == "Sin escala")
+        escalas_por_vista[titulo] = rotulo
         if rotulo != "Sin escala":
             denominadores = list(map(int, re.findall(r"1:(\d+)", rotulo)))
             assert denominadores and set(denominadores) <= set(escalas), rotulo
@@ -309,7 +311,16 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         textos = {e.dxf.text for e in modelo.query("TEXT")}
         assert "Carga mín. = 0.30 m" in textos
         assert "Arenero = 0.60 m" in textos
-        assert len(ventanas) == 6
+        assert len(ventanas) == 7
+        perfil = escalas_por_vista["CORTE A–A · PERFIL LONGITUDINAL"]
+        escalas_perfil = re.match(r"Esc\. H 1:(\d+) · V 1:(\d+)", perfil)
+        assert escalas_perfil, perfil
+        assert escalas_por_vista["PLANTA · ESQUEMA"] == f"Esc. 1:{escalas_perfil[1]}"
+        assert "ancho exagerado" in textos
+        for titulo in ("CORTE B–B · ZANJA Y FORRO", "DETALLE DE CÁMARA", "DETALLE DE POZO"):
+            assert re.fullmatch(r"Esc\. 1:\d+", escalas_por_vista[titulo]), titulo
+        for titulo in ("VISTA ISOMÉTRICA", "DETALLE DEL DREN"):
+            assert escalas_por_vista[titulo] == "Sin escala", titulo
         cruces = []
         for titulo, entidades in por_vista.items():
             segmentos = list(segmentos_dibujo(entidades))

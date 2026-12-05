@@ -437,7 +437,7 @@ test('TO-01 de CEPIS acota la carga, el arenero y la altura de ambas paredes', (
   comprobarVentanas(html, dxf);
   for (const salida of [html, dxf]) {
     for (const texto of ['PLANTA · ESQUEMA', 'CORTE A–A · PERFIL LONGITUDINAL', 'CORTE B–B · ZANJA Y FORRO',
-      'DETALLE DEL DREN', 'DETALLE DE CÁMARA Y POZO', 'VISTA ISOMÉTRICA', 'Carga mín. = 0.30 m', 'Arenero = 0.60 m',
+      'DETALLE DEL DREN', 'DETALLE DE CÁMARA', 'DETALLE DE POZO', 'VISTA ISOMÉTRICA', 'Carga mín. = 0.30 m', 'Arenero = 0.60 m',
       'Ø 10 mm · Tresbolillo', 'Escalines', 'Válvula', 'Nivel de estiaje', 'Estrato impermeable',
       ...galeriaCepis.muros.map(({ altura }) => `H muro = ${altura.toFixed(2)} m`)]) {
       assert.ok(salida.includes(texto), texto);
@@ -447,6 +447,50 @@ test('TO-01 de CEPIS acota la carga, el arenero y la altura de ambas paredes', (
   const sinEstiaje = planos.laminaTomaHtml(galeria).html;
   assert.match(sinEstiaje, /H muro · sin dato/);
   assert.doesNotMatch(sinEstiaje, /H muro =/);
+});
+
+test('TO-01 de galería indica las escalas y conserva las distancias en papel', () => {
+  const profundo = calcularToma({ ...galeriaCepis.entrada, tipo: 'galeria', NEestiaje: 20 });
+  for (const r of [galeria, galeriaCepis, profundo]) {
+    assert.ok(r.ok, r.errores.join(' '));
+    const { html, escala } = planos.laminaTomaHtml(r);
+    const dxf = planos.dxfToma(r);
+    assert.equal(escala, 'Indicadas');
+    assert.match(html, />Indicadas<\/text>/);
+    assert.match(dxf, /  1\nIndicadas\n[^]*?  2\nESCALA\n/);
+    const vistas = Object.fromEntries([...html.matchAll(/<g aria-label="([^"]+)">([^]*?)<\/g>/g)]
+      .map(([, titulo, contenido]) => [titulo, contenido]));
+    const perfil = vistas['CORTE A–A · PERFIL LONGITUDINAL'];
+    const [, escalaH, escalaV] = perfil.match(/Esc\. H 1:(\d+) · V 1:(\d+)/);
+    const planta = vistas['PLANTA · ESQUEMA'];
+    assert.ok(planta.includes(`Esc. 1:${escalaH}`));
+    assert.match(planta, /ancho exagerado/);
+    for (const titulo of ['CORTE B–B · ZANJA Y FORRO', 'DETALLE DE CÁMARA', 'DETALLE DE POZO']) {
+      assert.match(vistas[titulo], /Esc\. 1:\d+/);
+    }
+    for (const titulo of ['VISTA ISOMÉTRICA', 'DETALLE DEL DREN']) {
+      assert.match(vistas[titulo], /Sin escala/);
+    }
+    const puntos = (vista, id) => [...vista.matchAll(/points="([^"]+)" id="([^"]+)"/g)]
+      .find(([, , nombre]) => nombre === id)[1].split(' ').map((xy) => xy.split(',').map(Number));
+    const clave = puntos(perfil, 'Clave del dren');
+    const fondo = puntos(perfil, 'Fondo del dren');
+    const zanja = puntos(perfil, 'Fondo de la zanja');
+    if (r === profundo) {
+      assert.ok(zanja[1][1] - fondo[1][1] < 1.5);
+      for (const nombre of ['Clave del dren', 'Fondo del dren', 'Fondo de la zanja']) {
+        assert.ok(perfil.includes(`${nombre} · −`) || perfil.includes(`${nombre} · -`), nombre);
+      }
+    }
+    const plantaZanja = puntos(planta, 'zanja-en-planta');
+    const cerca = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
+    cerca(clave[1][0] - clave[0][0], r.Ldis * 1000 / escalaH);
+    cerca(plantaZanja[1][0] - plantaZanja[0][0], r.Ldis * 1000 / escalaH);
+    for (const extremo of [0, 1]) {
+      cerca(fondo[extremo][1] - clave[extremo][1], r.conducto.D * 1000 / escalaV);
+      cerca(zanja[extremo][1] - fondo[extremo][1], r.forro.espesorTotalMin * 1000 / escalaV);
+    }
+  }
 });
 
 test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
