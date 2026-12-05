@@ -192,6 +192,26 @@ test('galería: conducto, orificios, zanja, cámaras, pozo y memoria CEPIS', () 
   assert.match(html, /Cc = 0,55/);
 });
 
+test('galería: con NEestiaje se seleccionan los muros de las cámaras y el pozo', () => {
+  const r = calcularToma({ ...galeria, Lgaleria: 100, K: 0.006 / 30, NEestiaje: 1 });
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.deepEqual(r.muros.map(({ nombre }) => nombre), [
+    'Cámara en progresiva 0 m', 'Cámara en progresiva 50 m', 'Pozo colector',
+  ]);
+  const alturas = [2.60, 2.70, 2.80];
+  r.muros.forEach(({ altura, estado }, indice) => {
+    assert.equal(estado, 'SELECCIONADO');
+    cerca(altura, alturas[indice], 1e-12);
+  });
+});
+
+test('galería: sin NEestiaje se informa por qué no se calculan los muros', () => {
+  const r = calcularToma(galeria);
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.deepEqual(r.muros, []);
+  assert.match(r.avisos.join('\n'), /No se calcula el muro de cámaras ni del pozo: falta NEestiaje/);
+});
+
 test('galería: la longitud puede salir del caudal solicitado y se admite tapón inicial', () => {
   const r = calcularToma({ ...galeria, Lgaleria: undefined, Qdis: 0.002, NEestiaje: 0 });
   assert.ok(r.ok, r.errores.join(' '));

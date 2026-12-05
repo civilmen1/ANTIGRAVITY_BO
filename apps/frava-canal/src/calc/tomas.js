@@ -363,7 +363,9 @@ function obrasGaleria(e, r, D) {
   const fondoFinal = fondoInicio === null ? null : fondoInicio + S * Ldis;
   r.zanja = { anchoZanja, anchoMin, claveInicio, fondoDrenInicio, fondoInicio, fondoFinal,
     rellenoHasta: 0.30, selloArcilla: 0.30, anchoGeomembranaMin: 2 * anchoZanja, camellonMin: 0.10 };
-  if (fondoFinal === null) avisos.push('Falta NEestiaje para calcular profundidades (M2 §5.3f).');
+  if (fondoFinal === null) {
+    avisos.push('No se calcula el muro de cámaras ni del pozo: falta NEestiaje (M2 §5.3f y §5.6).');
+  }
   if (fondoFinal > 6) avisos.push('La profundidad de zanja supera 6 m (M1 §6.3.1b).');
   avisos.push('Mín. 15 m a la contaminación (M1 p. 39; M2 §5.1c).',
     'Dren perpendicular al flujo subterráneo (M1 p. 40).',
