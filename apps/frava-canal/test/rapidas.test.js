@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { G } = require('../src/calc/canal');
 const { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
 const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
+const { calcularRapidaUI, INICIAL_RAPIDA_POR_TIPO } = require('../src/ui/herramientas');
 
 const CARABUCO = { Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164 };
 const ANEXO_3 = { Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667 };
@@ -113,15 +114,51 @@ test('Selección de poza según aplicabilidad, preferencia y límites', () => {
 test('Caída vertical: ecuaciones de Rand, longitud de resalto y escalón final', () => {
   const r = calcularCaidaVertical(CAIDA);
   assert.ok(r.ok, r.errores.join('; '));
-  const D = (1 / G) ** (1 / 3) / 2;
-  const y1 = 2 * 0.54 * D ** 1.275;
-  const y2 = 2 * 1.66 * D ** 0.81;
+  const { dz, Q, b } = CAIDA;
+  const D = (Q / b) ** 2 / (G * dz ** 3);
+  const y1 = 0.54 * dz * D ** 0.425;
+  const y2 = 1.66 * dz * D ** 0.27;
   cerca(r.D, D, 1e-12);
+  cerca(r.D, (r.yc / dz) ** 3, 1e-12);
   cerca(r.y1, y1, 1e-12);
   cerca(r.y2, y2, 1e-12);
-  cerca(r.Ld, 2 * 4.30 * D ** 0.09, 1e-12);
-  cerca(r.Lj, 6.9 * (y2 - y1), 1e-12);
+  cerca(r.yp, dz * D ** 0.22, 1e-12);
+  cerca(r.Ld, 4.30 * dz * D ** 0.27, 1e-12);
+  assert.equal(r.criterioResalto, 'sienchin');
+  cerca(r.Lj, 5 * (y2 - y1), 1e-12);
+  cerca(r.Lt, r.Ld + r.Lj, 1e-12);
   cerca(r.escalonFinal, y2 / 6, 1e-12);
+  assert.ok(r.avisos.some((aviso) => aviso.includes('Ventilar la cámara de aire bajo la lámina')));
+  assert.ok(r.avisos.some((aviso) => aviso.includes('marca el umbral final como opcional')));
+});
+
+test('Caída vertical: ejemplo de Villón y segundo ancho', () => {
+  for (const [b, esperado] of [
+    [0.5798, { yc: 0.4232, D: 0.14808, Ld: 2.054, y1: 0.1918, y2: 0.7929, yp: 0.5255, Lj: 3.0055, Lt: 5.0595 }],
+    [1.2516, { D: 0.03177, Ld: 1.3556, y1: 0.0997, y2: 0.5233, yp: 0.3746, Lt: 3.4736 }],
+  ]) {
+    const r = calcularCaidaVertical({ Q: 0.5, dz: 0.8, b });
+    assert.ok(r.ok, r.errores.join('; '));
+    for (const [clave, valor] of Object.entries(esperado)) cerca(r[clave], valor, 1e-3);
+  }
+});
+
+test('Caída vertical: criterio de resalto desde los datos de la herramienta y memoria', () => {
+  const datos = INICIAL_RAPIDA_POR_TIPO.caida;
+  const rocha = calcularRapidaUI({ ...datos, criterioResalto: 'rocha' });
+  assert.ok(rocha.ok, rocha.errores.join('; '));
+  assert.equal(rocha.criterioResalto, 'rocha');
+  cerca(rocha.Lj, 6.9 * (rocha.y2 - rocha.y1), 1e-12);
+  assert.equal(calcularCaidaVertical({ ...CAIDA, criterioResalto: 'xx' }).ok, false);
+  const sienchin = calcularRapidaUI(datos);
+  assert.equal(sienchin.criterioResalto, 'sienchin');
+  for (const [r, ecuacion] of [[sienchin, '5·(y₂ − y₁) (Sieñchin)'], [rocha, '6.9·(y₂ − y₁) (Rocha)']]) {
+    const html = memoriaRapidaHtml(r);
+    for (const texto of ['(y꜀/dz)³', 'D^0.27', 'Tirante del colchón bajo la lámina yp', 'Lt = Ld + Lj', ecuacion]) {
+      assert.ok(html.includes(texto), texto);
+    }
+    assert.ok(!html.includes('D^0.09'));
+  }
 });
 
 test('Memorias RAP: ocho secciones, esquema, trazabilidad y fuentes', () => {

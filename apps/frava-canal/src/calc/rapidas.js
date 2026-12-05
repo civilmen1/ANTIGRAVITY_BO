@@ -17,7 +17,8 @@ const AVISO_BL_PRESA = 'Valor inferior para pozas pequeñas de baja carga; en ve
 const IV = `${FRENCH}, fig. 9.33; verificar`;
 const LONGITUD_RESALTO = 'Rocha, ec. 7-95';
 const CHANSON = 'Chanson (1994), planilla del Anexo 3; verificar con Chanson (2001)';
-const RAND = 'Rand (1955), en French, Hidráulica de canales abiertos, §9.4 (error ≤ 5 %)';
+const RAND = 'Rand (1955), en French, Hidráulica de canales abiertos, §9.4 (error ≤ 5 %); Villón, cap. 4, pp. 69–70';
+const SIENCHIN = 'Sieñchin, en Villón, Diseño de estructuras hidráulicas, cap. 4, p. 70';
 const TABLA_II = [[4, 3.6], [6, 4.0], [8, 4.2], [10, 4.3], [12, 4.3], [14, 4.25]];
 const TABLA_III = [[4.5, 2.22], [5, 2.32], [6, 2.46], [7, 2.56], [8, 2.63],
   [9, 2.68], [10, 2.71], [12, 2.74], [14, 2.73], [16, 2.71]];
@@ -333,33 +334,45 @@ function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, fac
   return { ...r, q, yc, theta, ks, dc_onset, regimen, Fstar, LI, di, longitudInclinada, do: doClaro, y90, V, muro, Hres, muros };
 }
 
-function calcularCaidaVertical({ Q, b, dz } = {}) {
-  const r = resultado('caida', { Q, b, dz });
+function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin' } = {}) {
+  const r = resultado('caida', { Q, b, dz, criterioResalto });
   if (![Q, b, dz].every(positivo)) return error(r, 'Q, b y dz deben ser positivos y finitos.');
+  if (!['sienchin', 'rocha'].includes(criterioResalto)) {
+    return error(r, 'El criterio de longitud del resalto debe ser sienchin o rocha.');
+  }
+  const rocha = criterioResalto === 'rocha';
+  const factorResalto = rocha ? 6.9 : 5;
   const q = Q / b;
   const yc = criticoRectangular(q);
-  const D = yc / dz;
-  const y1 = dz * 0.54 * D ** 1.275;
-  const y2 = dz * 1.66 * D ** 0.81;
-  const Ld = dz * 4.30 * D ** 0.09;
-  const Lj = 6.9 * (y2 - y1);
+  const D = (yc / dz) ** 3;
+  const y1 = 0.54 * dz * D ** 0.425;
+  const y2 = 1.66 * dz * D ** 0.27;
+  const Ld = 4.30 * dz * D ** 0.27;
+  const yp = dz * D ** 0.22;
+  const Lj = factorResalto * (y2 - y1);
+  const Lt = Ld + Lj;
   const escalonFinal = y2 / 6;
-  if (![q, yc, D, y1, y2, Ld, Lj, escalonFinal].every(positivo)) {
+  if (![q, yc, D, y1, y2, yp, Ld, Lj, Lt, escalonFinal].every(positivo)) {
     return error(r, 'Las ecuaciones de caída no dan tirantes y longitudes positivos y finitos.');
   }
   r.coeficientes.push(
-    coeficiente('y₁/dz (factor y exponente de D)', '0.54, 1.275', RAND, 'VERIFICADO'),
-    coeficiente('y₂/dz (factor y exponente de D)', '1.66, 0.81', RAND, 'VERIFICADO'),
-    coeficiente('Ld/dz (factor y exponente de D)', '4.30, 0.09', RAND, 'VERIFICADO'),
-    coeficiente('Lj/(y₂ − y₁)', 6.9, LONGITUD_RESALTO, 'VERIFICADO'),
+    coeficiente('y₁/dz (factor y exponente de D)', '0.54, 0.425', RAND, 'VERIFICADO'),
+    coeficiente('y₂/dz (factor y exponente de D)', '1.66, 0.27', RAND, 'VERIFICADO'),
+    coeficiente('Ld/dz (factor y exponente de D)', '4.30, 0.27 (D = (y꜀/dz)³)', RAND, 'VERIFICADO'),
+    coeficiente('yp/dz (factor y exponente de D)', '1.00, 0.22', RAND, 'VERIFICADO'),
+    coeficiente('Lj/(y₂ − y₁)', factorResalto, rocha ? LONGITUD_RESALTO : SIENCHIN, 'VERIFICADO'),
     coeficiente('Escalón final/y₂', '1/6', RAND),
   );
-  r.avisos.push(AVISO_MURO_POZA);
+  r.avisos.push(
+    AVISO_MURO_POZA,
+    'Villón, fig. 4.2, marca el umbral final como opcional',
+    'Ventilar la cámara de aire bajo la lámina: agujeros en los muros o ensanchar la poza 10–20 cm por lado; colocar lloraderos en la pared vertical (Villón, cap. 4, pp. 70–71).',
+  );
   const muros = [
     { nombre: 'Muro del canal de llegada', ...alturaMuro(Q, yc), ...DATOS_MURO_USBR },
     { nombre: 'Muro de la poza', ...alturaMuro(Q, y2), ...DATOS_MURO_USBR },
   ];
-  return { ...r, q, yc, D, y1, y2, Ld, Lj, escalonFinal, muros };
+  return { ...r, q, yc, D, y1, y2, Ld, yp, Lj, Lt, criterioResalto, escalonFinal, muros };
 }
 
 module.exports = { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };

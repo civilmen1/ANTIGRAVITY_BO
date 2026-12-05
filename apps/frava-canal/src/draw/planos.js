@@ -1743,8 +1743,7 @@ function rapidaEscalonada(r) {
 
 function rapidaCaida(r) {
   const { Q, b, dz } = r.entrada;
-  const { y1, y2, Ld, Lj, escalonFinal } = r;
-  const fin = Ld + Lj;
+  const { y1, y2, yp, Ld, Lj, Lt: fin = Ld + Lj, escalonFinal } = r;
   const despues = fin + Ld / 3;
   const antes = -Ld / 3;
   const perfil = vista('PERFIL DE LA CAÍDA');
@@ -1768,13 +1767,16 @@ function rapidaCaida(r) {
   perfil.texto(chorro[6], 'Chorro esquemático', { dx: 13, dy: 9 });
   perfil.linea(COTA, [[antes, 0], [0, 0]], [1, 2]);
   cotaVertical(perfil, antes, 0, dz, 'Δz', -6);
-  perfil.cota([Ld, 0], [Ld, y1], `y₁ = ${metros(y1)}`, { dx: -7, rotuloX: -1, rotuloY: -7 });
+  if (yp != null) perfil.cota([0, 0], [0, yp], `yp=${metros(yp)}`,
+    { dx: 2, rotuloX: 9, rotuloY: 2.5 });
+  perfil.cota([Ld, 0], [Ld, y1], `y₁ = ${metros(y1)}`, { dx: -7, rotuloX: -4, rotuloY: 2 });
   cotaVertical(perfil, despues, 0, y2, 'y₂', 20, 0, 4);
   perfil.cota([despues, 0], [despues, escalonFinal], `Escalón = ${metros(escalonFinal)}`,
     { dx: 7, rotuloX: 13, rotuloY: -8 });
   perfil.linea(COTA, [[fin, 0], [despues, 0]], [1, 2], 'referencia-escalon');
-  perfil.cota([0, 0], [Ld, 0], `Ld = ${metros(Ld)}`, { dy: -10, rotuloY: -4 });
-  perfil.cota([Ld, 0], [fin, 0], `Lj = ${metros(Lj)}`, { dy: -10, rotuloY: -4 });
+  perfil.cota([0, 0], [Ld, 0], `Ld = ${metros(Ld)}`, { dy: -5, rotuloY: -3.5 });
+  perfil.cota([Ld, 0], [fin, 0], `Lj = ${metros(Lj)}`, { dy: -5, rotuloY: -3.5 });
+  perfil.cota([0, 0], [fin, 0], `Lt = ${metros(fin)}`, { dy: -10, rotuloY: -4 });
   const [muroLlegada, muroPoza] = r.muros;
   const coronaLlegada = dz + muroLlegada.altura;
   perfil.linea(OBRA, [[0, dz], [0, coronaLlegada]]);
@@ -1791,7 +1793,7 @@ function rapidaCaida(r) {
       ['Caudal unitario q', `${num(r.q)} m³/s/m`], ['Tirante crítico yc', metros(r.yc)], ['Parámetro D', num(r.D)],
       ['Tirante y₁', metros(y1)], ['Tirante y₂', metros(y2)], ['Longitud Ld', metros(Ld)],
       ['Longitud Lj', metros(Lj)], ['Escalón final', metros(escalonFinal)]],
-    notas: ['Rand (1955), en French, Hidráulica de canales abiertos, §9.4. Longitud del resalto según Rocha.',
+    notas: [`Rand (1955), en Villón, cap. 4, pp. 69–70. Longitud del resalto según ${r.criterioResalto === 'sienchin' ? 'Sieñchin' : 'Rocha'}.`,
       'Chorro, superficie del resalto y espesor de la solera esquemáticos.'],
   };
 }
