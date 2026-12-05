@@ -150,9 +150,9 @@ test('talud de tierra bajo el mínimo recomendado genera una advertencia', () =>
   const r = calcularCanal({ ...diseno, revestimiento: 'tierra', suelo: 'arena_fina', n: 0.03 });
   assert.equal(r.ok, true);
   assert.equal(r.entrada.n, 0.03);
-  assert.equal(r.revestimiento.vMax, 0.46);
+  assert.equal(r.revestimiento.vMax, 0.457);
   assert.deepEqual(r.verificaciones.find((v) => v.id === 'talud'), {
-    id: 'talud', ok: false, valor: 1, texto: 'Talud z ≥ 3 para Arena fina coloidal (Villón: arena fina y limo (no plástico))',
+    id: 'talud', ok: false, valor: 1, texto: 'Talud z ≥ 3 para Arena fina no coloidal (Villón: arena fina y limo (no plástico))',
   });
 });
 
@@ -259,4 +259,63 @@ test('alturaMuro reproduce el bordo USBR del canal para Q = 5 y y = 1.2', () => 
   assert.equal(muro.altura, canal.H);
   assert.ok(Number.isFinite(muro.altura) && muro.altura > y);
   assert.ok(Math.abs(muro.altura * 20 - Math.round(muro.altura * 20)) < 1e-9);
+});
+
+test('tierra aplica los límites de French en el orden de la tabla, tirante, abrasión y sinuosidad', () => {
+  const entrada = { ...diseno, revestimiento: 'tierra', suelo: 'franco_arenoso' };
+  for (const [ajustes, esperado] of [
+    [{}, 0.533],
+    [{ aguaConLimos: true }, 0.762],
+    [{ aguaConLimos: true, sinuoso: true }, 0.5715],
+    [{ abrasivo: true }, 0.533 - 0.15],
+  ]) {
+    const r = calcularCanal({ ...entrada, ...ajustes });
+    assert.ok(r.ok && r.y <= 0.91);
+    assert.ok(Math.abs(r.revestimiento.vMax - esperado) < 1e-9);
+  }
+
+  const profundo = calcularCanal({ ...entrada, Q: 12 });
+  assert.ok(profundo.ok && profundo.y > 0.91);
+  assert.ok(Math.abs(profundo.revestimiento.vMax - (0.533 + 0.15)) < 1e-9);
+  const combinado = calcularCanal({ ...entrada, Q: 12, aguaConLimos: true, abrasivo: true, sinuoso: true });
+  assert.ok(Math.abs(combinado.revestimiento.vMax - (0.762 + 0.15 - 0.15) * 0.75) < 1e-9);
+  assert.match(combinado.verificaciones.find((v) => v.id === 'vmax').texto,
+    /0\.57 m\/s.*franco arenoso.*agua con limos.*tirante.*abrasivo.*sinuoso/);
+});
+
+test('concreto usa vMin de French y el aviso de vegetación aplica solo en tierra', () => {
+  const entrada = { ...diseno, Q: 0.1, S: 0.0001 };
+  const tierra = calcularCanal({ ...entrada, revestimiento: 'tierra' });
+  const concreto = calcularCanal({ ...entrada, aguaConLimos: true, sinuoso: true, abrasivo: true });
+  const aviso = 'V < 0.76 m/s: puede crecer vegetación (French, cap. 7)';
+  assert.ok(tierra.V < 0.76 && concreto.V < 0.76);
+  assert.ok(tierra.avisos.includes(aviso));
+  assert.ok(!concreto.avisos.includes(aviso));
+  assert.equal(concreto.revestimiento.vMax, 3);
+  assert.equal(concreto.revestimiento.vMin, 0.61);
+  assert.match(concreto.verificaciones.find((v) => v.id === 'vmin').texto, /≥ 0\.61 m\/s.*French/);
+});
+
+test('parábola fija obtiene p por espejo y comprueba la altura disponible', () => {
+  const entrada = { ...casos.todos.I, modo: 'fijo' };
+  const espejo = calcularCanal({ ...entrada, T: 1.2, H: 0.6 });
+  const directo = calcularCanal({ ...entrada, p: 0.3 });
+  assert.ok(espejo.ok);
+  assert.ok(Math.abs(espejo.p - 0.3) < 1e-12);
+  assert.ok(Math.abs(espejo.y - directo.y) < 1e-12);
+  assert.equal(espejo.Tdiseno, 1.2);
+  assert.equal(espejo.Hdiseno, 0.6);
+  assert.deepEqual(espejo.verificaciones.find((v) => v.id === 'espejo'),
+    { id: 'espejo', texto: 'Tirante + bordo libre ≤ H de la canaleta', ok: false });
+  const suficiente = calcularCanal({ ...entrada, T: Math.sqrt(8 * 0.3 * 3), H: 3 });
+  assert.ok(suficiente.ok);
+  assert.ok(!suficiente.verificaciones.some((v) => v.id === 'espejo'));
+
+  const sinAltura = calcularCanal({ ...entrada, T: 1.2 });
+  assert.equal(sinAltura.ok, false);
+  assert.match(sinAltura.errores.join(' '), /altura H debe ser mayor que cero/);
+  const conAmbos = calcularCanal({ ...entrada, p: 0.3, T: 1.2, H: 0.6 });
+  assert.equal(conAmbos.y, directo.y);
+  assert.ok(conAmbos.avisos.includes('Se usó p; T y H se ignoraron'));
+  assert.ok(!conAmbos.verificaciones.some((v) => v.id === 'espejo'));
 });

@@ -89,10 +89,37 @@ test('envía la variante de n solo para mampostería', () => {
 test('parabólica ofrece concreto y geomembrana y muestra p solo en modo fijo', () => {
   const datos = { ...INICIAL, seccion: 'parabolica', modo: 'fijo', p: '0,55' };
   assert.deepEqual(opcionesRevestimiento(datos.seccion).map(([clave]) => clave), ['concreto', 'geomembrana']);
-  assert.deepEqual(camposVisibles(datos), ['p', 'espesor']);
+  assert.deepEqual(camposVisibles(datos), ['definirParabola', 'p', 'espesor']);
   assert.deepEqual(camposVisibles({ ...datos, modo: 'automatico' }), ['espesor']);
   const entrada = entradaMotor(datos);
   assert.equal(entrada.p, 0.55);
   assert.ok(!Object.hasOwn(entrada, 'b'));
   assert.ok(!Object.hasOwn(entrada, 'z'));
+});
+
+test('el selector de la parábola alterna los campos y envía las dimensiones elegidas', () => {
+  const datos = { ...INICIAL, seccion: 'parabolica', modo: 'fijo', definirParabola: 'espejo', T: '1,2', H: '0,6' };
+  assert.deepEqual(camposVisibles(datos), ['definirParabola', 'T', 'H', 'espesor']);
+  const entrada = entradaMotor(datos);
+  assert.equal(entrada.T, 1.2);
+  assert.equal(entrada.H, 0.6);
+  assert.ok(!Object.hasOwn(entrada, 'p'));
+  const porP = entradaMotor({ ...datos, definirParabola: 'p' });
+  assert.equal(porP.p, 0.5);
+  assert.ok(!Object.hasOwn(porP, 'T'));
+  assert.ok(!Object.hasOwn(porP, 'H'));
+});
+
+test('los interruptores de agua y alineamiento solo aplican a tierra', () => {
+  const claves = ['aguaConLimos', 'sinuoso', 'abrasivo'];
+  const datos = { ...INICIAL, aguaConLimos: true, sinuoso: true, abrasivo: true };
+  for (const revestimiento of Object.keys(REVESTIMIENTOS)) {
+    const formulario = { ...datos, revestimiento };
+    const campos = camposVisibles(formulario);
+    const entrada = entradaMotor(formulario);
+    for (const clave of claves) {
+      assert.equal(campos.includes(clave), revestimiento === 'tierra');
+      assert.equal(entrada[clave], revestimiento === 'tierra' ? true : undefined);
+    }
+  }
 });

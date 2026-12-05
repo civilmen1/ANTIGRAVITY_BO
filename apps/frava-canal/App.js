@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Share, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, Switch, Share, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
@@ -27,13 +27,13 @@ import Revision from './src/ui/Revision';
 import { normalizarEstado, nuevaRevision } from './src/ui/revisiones';
 import { abrirDocumento, compartirDxf } from './src/ui/documento';
 import { HERRAMIENTAS } from './src/ui/herramientas';
-import Resalto, { Esquema } from './src/ui/pantallas/Resalto';
+import Resalto, { Esquema, Mensajes } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import Tomas from './src/ui/pantallas/Tomas';
 import Rapidas from './src/ui/pantallas/Rapidas';
 import {
-  INICIAL, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
+  INICIAL, CONDICIONES_TIERRA, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 } from './src/ui/formulario';
 
 const FORMAS = {
@@ -45,7 +45,7 @@ const FORMAS = {
 };
 const UNIDADES_PENDIENTE = ['m/m', '%', '‰'];
 const OPCIONES_SUELO = Object.entries(SUELOS).map(([clave, suelo]) => [
-  clave, `${suelo.nombre} · v máx. ${suelo.vMax.toFixed(2)} m/s · z ≥ ${suelo.zMin}`,
+  clave, `${suelo.nombre} · v máx. ${suelo.vMax} m/s (agua limpia) · z ≥ ${suelo.zMin}`,
 ]);
 const OPCIONES_N_MAMPOSTERIA = Object.entries(REVESTIMIENTOS.mamposteria.variantesN).map(
   ([clave, { n }]) => [clave, `n = ${n.toFixed(3)} (${clave === 'chow' ? 'Chow' : 'Horton/Villón'})`],
@@ -228,6 +228,12 @@ function Pantalla() {
           <>
             <Text style={s.etq}>Tipo de suelo</Text>
             <Opciones acento={region.color} valor={d.suelo} onChange={set('suelo')} opciones={OPCIONES_SUELO} />
+            {CONDICIONES_TIERRA.filter(([clave]) => campos.includes(clave)).map(([clave, etiqueta]) => (
+              <View key={clave} style={[s.fila, { alignItems: 'center' }]}>
+                <Text style={s.verTxt}>{etiqueta}</Text>
+                <Switch accessibilityLabel={etiqueta} value={d[clave] === true} onValueChange={set(clave)} />
+              </View>
+            ))}
           </>
         )}
         {campos.includes('z') && <Campo etiqueta="Talud z" unidad="H:1V" valor={d.z} onChange={set('z')} />}
@@ -254,6 +260,15 @@ function Pantalla() {
           </View>
         )}
         {campos.includes('D') && <Campo etiqueta="Diámetro D" unidad="m" valor={d.D} onChange={set('D')} />}
+        {campos.includes('definirParabola') && (
+          <>
+            <Text style={s.etq}>Definir por</Text>
+            <Opciones acento={region.color} valor={d.definirParabola ?? 'p'} onChange={set('definirParabola')}
+              opciones={[['p', 'p'], ['espejo', 'Espejo T y altura H']]} />
+          </>
+        )}
+        {campos.includes('T') && <Campo etiqueta="Espejo T" unidad="m" valor={d.T} onChange={set('T')} />}
+        {campos.includes('H') && <Campo etiqueta="Altura H" unidad="m" valor={d.H} onChange={set('H')} />}
         {campos.includes('p') && <Campo etiqueta="Parámetro p" unidad="m"
           valor={d.p} onChange={set('p')}
           ayuda={r.ok ? `T a la altura H = ${f(r.Tcorona)} m` : undefined} />}
@@ -284,6 +299,7 @@ function Pantalla() {
                 <Text style={[s.verTxt, !v.ok && v.id === 'talud' && { color: C.aviso }]}>{v.texto}</Text>
               </View>
             ))}
+            <Mensajes mensajes={r.avisos} />
             <Text style={s.computo}>
               {!esTierra && <Text>Revestimiento ≈ <Text style={s.mono}>{f(r.cantidadRevestimiento, 1)} {r.unidadRevestimiento}</Text> · </Text>}
               Excavación ≈ <Text style={s.mono}>{f(r.excavacionTotal, 1)} m³</Text> en {d.longitud} m
