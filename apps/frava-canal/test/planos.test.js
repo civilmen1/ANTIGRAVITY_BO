@@ -944,3 +944,19 @@ for (const obstaculos of [false, true]) {
     }
   });
 }
+
+test('RA-01 trapezoidal acota talud y ancho superior con colchón rectangular', () => {
+  const r = calcularRapida({
+    Q: 0.35, b: 0.5, z: 1, n: 0.015, S0: 2 / 106, longitud: 106,
+    canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 },
+    cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90,
+  });
+  assert.ok(r.colchon);
+  const { html } = planos.laminaRapidaHtml(r);
+  for (const dibujo of [html, planos.dxfRapida(r)]) {
+    for (const texto of ['CORTE B–B · RÁPIDA', 'Talud 1.000H:1V', 'Ancho superior =',
+      'd =', 'b = 0.50 m', 'H muro', 'CORTE C–C · COLCHÓN']) {
+      assert.ok(dibujo.includes(texto), texto);
+    }
+  }
+});

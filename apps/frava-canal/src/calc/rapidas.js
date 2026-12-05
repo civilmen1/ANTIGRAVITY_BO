@@ -217,7 +217,7 @@ function sugerirAnchoRapida({ Q, En } = {}) {
 function calcularColchon({ q, S0, fin, cotaFinRapida, cotaCanalAbajo, En }) {
   // Villón, pp. 48–54: energía de las curvas con y vertical, sin cos θ.
   const energia = (y) => y + (q / y) ** 2 / (2 * G);
-  const EGL0 = cotaFinRapida + energia(fin.d);
+  const EGL0 = cotaFinRapida + (fin.T == null ? energia(fin.d) : fin.E);
   const EGLn = cotaCanalAbajo + En;
   const curvas = (y1) => {
     const y2 = -y1 / 2 + Math.sqrt(2 * q ** 2 / (G * y1) + y1 ** 2 / 4);
@@ -273,11 +273,11 @@ function transicionesRectas(canalNormal, b, avisos, estructura) {
   return { entrada: { L, angulo }, salida: { L, angulo } };
 }
 
-function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
+function calcularRapida({ Q, b, z = 0, n, S0, longitud, cotaInicio, dx = longitud / 22,
   alfa = 1, y0, tipoPoza, dn, criterioBLPoza = 'canal', canal, cotaFinRapida,
   cotaCanalAbajo, criterioColchon = 'sienchin' } = {}) {
   const tipo = 'rapida';
-  const entrada = { Q, b, n, S0, longitud, dx, alfa, ...(y0 != null && { y0 }),
+  const entrada = { Q, b, ...(z !== 0 && { z }), n, S0, longitud, dx, alfa, ...(y0 != null && { y0 }),
     ...(cotaInicio != null && { cotaInicio }), ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }), criterioBLPoza };
   if (canal != null) entrada.canal = canal;
   if (cotaFinRapida != null) entrada.cotaFinRapida = cotaFinRapida;
@@ -302,24 +302,36 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
       (dn != null && !noNegativo(dn))) {
     return error(r, 'Q, b, n, S₀, longitud, dx, α e y₀ deben ser positivos y finitos. Indica b o los datos del canal para sugerirlo. dn debe ser no negativo y finito.');
   }
+  if (!noNegativo(z)) return error(r, 'El talud z debe ser no negativo y finito.');
   const q = Q / b;
-  const yc = criticoRectangular(q);
+  const trapezoidal = z > 0;
+  const seccion = trapezoidal ? 'trapezoidal' : 'rectangular';
+  const dims = { b, z };
+  const ycRectangular = criticoRectangular(q);
+  // El tirante crítico rectangular acota el del trapecio por arriba.
+  const yc = trapezoidal && positivo(ycRectangular) ? bisecarCreciente((d) => {
+    const { A, T } = propiedades(seccion, dims, d);
+    return 1 - Q ** 2 * T / (G * A ** 3);
+  }, ycRectangular) : ycRectangular;
+  if (trapezoidal) {
+    r.avisos.push('Aireación de Douma deducida para sección rectangular; verificar',
+      'Transición del trapecio de la rápida a la poza rectangular no dimensionada');
+  }
   const caida = S0 * longitud;
   const theta = Math.atan(S0);
   const cosTheta = Math.cos(theta);
   if (!positivo(yc) || !positivo(caida)) return error(r, 'El tirante crítico y la caída deben ser positivos y finitos.');
-  const dims = { b };
   const hidraulica = (d) => {
-    const { A, P, R } = propiedades('rectangular', dims, d);
+    const { A, P, R, T } = propiedades(seccion, dims, d);
     const V = Q / A;
     const E = d * cosTheta + alfa * V ** 2 / (2 * G);
     const Sf = (n * V / R ** (2 / 3)) ** 2;
-    return { d, A, P, R, V, E, Sf };
+    return { d, A, P, R, V, E, Sf, ...(trapezoidal && { T }) };
   };
   const muro = (d, V) => d + 0.60 + 0.037 * V * Math.cbrt(d);
   const fila = (x, estado) => {
-    const { d, V, R } = estado;
-    const F = V / Math.sqrt(G * d);
+    const { d, V, R, A, T } = estado;
+    const F = V / Math.sqrt(G * (trapezoidal ? A / T : d));
     const aire = 10 * Math.sqrt(Math.max(0, 0.2 * V ** 2 / (G * R) - 1));
     const da = d * (1 + aire / 100);
     return {
@@ -343,7 +355,12 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
     // se busca su mínimo dentro del intervalo antes de bisecar.
     if (balance(hidraulica(alto)) < 0) {
       const derivada = (d) => {
-        const { V, Sf, P } = hidraulica(d);
+        const { V, Sf, P, A, T } = hidraulica(d);
+        if (trapezoidal) {
+          const dP = 2 * Math.sqrt(1 + z ** 2);
+          const dSf = Sf * (4 * dP / P - 10 * T / A) / 3;
+          return cosTheta - alfa * V ** 2 * T / (G * A) + dSf * paso / 2;
+        }
         const dSf = -Sf * (2 + 4 * (b / P) / 3) / d;
         return cosTheta - alfa * V ** 2 / (G * d) + dSf * paso / 2;
       };

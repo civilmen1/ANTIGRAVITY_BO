@@ -346,3 +346,14 @@ test('Caída vertical: datos opcionales del canal, obstáculos y memoria', () =>
   assert.equal(entradaRapida({ ...datos, obstaculos: 'no', tiranteAbajo: '' }).obstaculos, false);
   assert.equal(entradaRapida({ ...datos, tiranteAbajo: '' }).tiranteAbajo, undefined);
 });
+
+test('la entrada de rápida lisa acepta un talud opcional con coma decimal', () => {
+  const datos = { ...INICIAL_RAPIDA_POR_TIPO.rapida, Q: '0,35', b: '0,5', z: '1,0',
+    S0: String(2 / 106), longitud: '106', y0: '', dx: '' };
+  assert.equal(entradaRapida(datos).z, 1);
+  const r = calcularRapidaUI(datos);
+  assert.ok(r.ok);
+  assert.ok(r.perfil.at(-1).T > 0.5);
+  assert.equal(Object.hasOwn(entradaRapida({ ...datos, z: ' ' }), 'z'), false);
+  assert.equal(Object.hasOwn(entradaRapida({ ...datos, tipo: 'escalonada' }), 'z'), false);
+});
