@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
-import { laminaAforoHtml, dxfAforo } from '../../draw/planos';
+import { laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
 import { vista3dAforo } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
-import { calcularAforoUI, camposAforo, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
+import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, Esquema, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
@@ -44,6 +44,19 @@ const ETIQUETAS_LATERAL = {
   ...ETIQUETAS,
   L: ['Longitud del vertedero L', 'm'],
   Q: ['Caudal vertido Q', 'm³/s'],
+};
+const ETIQUETAS_LATERAL_VILLON = {
+  ...ETIQUETAS_LATERAL,
+  b: CAMPOS_CANAL.b,
+  n: ['Rugosidad de Manning n'],
+  S: ['Pendiente S', 'm/m'],
+  a: ['Altura de cresta a (opcional)', 'm'],
+  Qv: ['Caudal vertido Qv', 'm³/s'],
+  y1: ['Tirante aguas abajo y1 (opcional)', 'm'],
+  Q1: ['Caudal aguas abajo Q1 (opcional)', 'm³/s'],
+  mUsuario: ['Coeficiente m del usuario'],
+  taludCresta: ['Talud de cresta (opcional)', 'H:1V'],
+  dL: ['Paso de integración dL (opcional)', 'm'],
 };
 const ETIQUETAS_DISENO = {
   ...CAMPOS_CANAL,
@@ -100,8 +113,11 @@ const MODOS_INVERSOS = {
   compuerta: ['inverso', 'Abertura a'],
   parshall: ['inverso', 'Carga Ha'],
   lateral: ['L', 'Longitud L'],
+  lateralVillon: ['L', 'Longitud L'],
 };
 const RESULTADOS_AFORO = {
+  lateralVillon: [['Q0', 'Caudal aguas arriba Q0', 'm³/s'], ['y0', 'Tirante aguas arriba y0', 'm'],
+    ['Q1', 'Caudal aguas abajo Q1', 'm³/s'], ['y1', 'Tirante aguas abajo y1', 'm']],
   creager: [['He', 'Carga efectiva He', 'm'], ['Le', 'Longitud efectiva Le', 'm']],
   crestaAncha: [['H', 'Carga total H', 'm'], ['Cd', 'Coeficiente Cd'], ['relacionHL', 'H/Lc']],
   lateral: [['Q2', 'Caudal restante Q2', 'm³/s'], ['y2', 'Tirante aguas abajo y2', 'm'],
@@ -114,9 +130,10 @@ export default function Caudales(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL_AFORO, calcularAforoUI);
   const diseno = d.tipo === 'parshall' && d.modo === 'diseno';
   const modoInverso = MODOS_INVERSOS[d.tipo] ?? ['inverso', 'Carga h'];
-  const caudal = d.tipo === 'lateral' ? 'Caudal vertido Q' : 'Caudal Q';
+  const villon = d.tipo === 'lateralVillon';
+  const caudal = villon ? 'Caudal vertido Qv' : d.tipo === 'lateral' ? 'Caudal vertido Q' : 'Caudal Q';
   const etiquetas = diseno ? ETIQUETAS_DISENO : d.tipo === 'crestaAncha' ? ETIQUETAS_CRESTA_ANCHA
-    : d.tipo === 'lateral' ? ETIQUETAS_LATERAL : ETIQUETAS;
+    : villon ? ETIQUETAS_LATERAL_VILLON : d.tipo === 'lateral' ? ETIQUETAS_LATERAL : ETIQUETAS;
   const cambiarTipo = (tipo) => setD((prev) => {
     if (tipo === prev.tipo) return prev;
     const inicial = INICIAL_POR_TIPO[tipo];
@@ -128,7 +145,7 @@ export default function Caudales(props) {
   let isometrico;
   if (r.ok && (vista === '3d' || INICIAL_POR_TIPO[d.tipo])) {
     try {
-      isometrico = vista3dAforo(r);
+      isometrico = villon ? vista3dLateralVillon(r) : vista3dAforo(r);
     } catch (error) {
       // La tarea 023 agrega estos tipos a la vista 3D y al plano.
       if (!INICIAL_POR_TIPO[d.tipo] || !(error instanceof TypeError)) throw error;
@@ -159,6 +176,13 @@ export default function Caudales(props) {
               opciones={[['circular', 'Circular'], ['rectangular', 'Rectangular']]} />
           </React.Fragment>
         );
+        if (clave === 'coeficienteM') return (
+          <React.Fragment key={clave}>
+            <Text style={s.etiqueta}>Coeficiente de descarga m</Text>
+            <Opciones acento={acento} valor={d.coeficienteM} onChange={set('coeficienteM')}
+              opciones={COEFICIENTES_M_VILLON} />
+          </React.Fragment>
+        );
         if (clave === 'W') return (
           <React.Fragment key={clave}>
             <Text style={s.etiqueta}>Garganta Parshall</Text>
@@ -177,7 +201,7 @@ export default function Caudales(props) {
             [caudal, formato(r.Q, 5), 'm³/s'],
             ...(r.variableResuelta ? [[modoInverso[1], formato(r[r.variableResuelta]), 'm']] : []),
             ...(RESULTADOS_AFORO[d.tipo] ?? []).map(([clave, etiqueta, unidad]) =>
-              [etiqueta, formato(r[clave], clave === 'Q2' ? 5 : undefined), unidad]),
+              [etiqueta, formato(r[clave], ['Q0', 'Q1', 'Q2'].includes(clave) ? 5 : undefined), unidad]),
           ]} />
           {r.coeficientes.map(({ nombre, valor, estado }) => (
             <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>

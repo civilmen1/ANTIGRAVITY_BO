@@ -5,7 +5,7 @@ const { calcularAforo, disenarParshall, resolverAbertura } = require('../src/cal
 const {
   INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI, TIPOS_POZA, CRITERIOS_BL_POZA,
-  INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
+  INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   camposResalto, camposRemanso, camposAforo, camposRapida,
@@ -285,7 +285,11 @@ test('Rápida lisa: permite omitir b y convierte los datos del canal y del colch
 });
 
 test('Villón convierte entradas, omite opcionales en blanco y resuelve ambos modos', () => {
+  assert.ok(TIPOS_AFORO.some(([tipo]) => tipo === 'lateralVillon'));
   const d = INICIAL_POR_TIPO.lateralVillon;
+  const directo = calcularAforoUI(d);
+  assert.ok(directo.ok);
+  assert.ok(Math.abs(directo.Qv - 0.7554) <= 1e-4, directo.Qv);
   assert.deepEqual(entradaAforo({ ...d, Q1: ' ', taludCresta: '  ' }), {
     tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, y1: 1.05,
     coeficienteM: 'teorica', L: 6,

@@ -1,6 +1,7 @@
+const { bordoLibreUSBR } = require('../calc/canal');
 const { ANGULO_HINDS } = require('../calc/tomaCanal');
 const { perfilCreager } = require('../calc/aforos');
-const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
+const { cara, escena, escenaDatos, extruir, perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { geometriaRapidaVillon, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
@@ -295,7 +296,7 @@ function geometriaCorte(seccion, dims, y, altura) {
     entrada: { z: dims.z ?? 0, revestimiento: 'tierra' } });
 }
 
-function corteCanal(g, letra, lugar, muro, completo = false, { desplazamientoTirante = [0, 0], nombreTirante = 'y', nombreBase = 'b' } = {}) {
+function corteCanal(g, letra, lugar, muro, completo = false, { desplazamientoTirante = [0, 0], nombreTirante = 'y', nombreBase = 'b', alturaDerecha } = {}) {
   const v = vista(`CORTE ${letra}–${letra} · ${lugar}`);
   if (g.e) {
     const contorno = g.circular ? g.exterior : g.anillo;
@@ -304,7 +305,9 @@ function corteCanal(g, letra, lugar, muro, completo = false, { desplazamientoTir
     v.linea(OBRA, [...contorno, contorno[0]], g.material.discontinuo ? [3, 1.5] : undefined);
   }
   v.agua(g.mojada, letra === 'C' ? 'corte-agua' : undefined);
-  v.linea(g.material.linea && !g.perfilMembrana.length && (completo || !muro) ? FONDO : OBRA, g.perfilMembrana.length ? g.perfilMembrana : g.interior);
+  const interior = alturaDerecha === undefined ? g.interior
+    : [...g.interior.slice(0, -1), [g.xi(alturaDerecha), alturaDerecha]];
+  v.linea(g.material.linea && !g.perfilMembrana.length && (completo || !muro) ? FONDO : OBRA, g.perfilMembrana.length ? g.perfilMembrana : interior);
   v.linea(AGUA, g.agua);
   const [izq, der] = g.corona;
   const y = g.y;
@@ -340,7 +343,7 @@ function corteCanal(g, letra, lugar, muro, completo = false, { desplazamientoTir
     const [dxTirante, dyTirante] = desplazamientoTirante;
     cotarDerecha(0, y, nombreTirante, 0, Math.min(0, y / ky / 2 - 7) + dyTirante, dxTirante);
     const altura = muro?.altura ?? g.H;
-    if ((muro || g.circular) && altura > y) {
+    if (alturaDerecha === undefined && (muro || g.circular) && altura > y) {
       const referencia = g.circular ? [0, altura] : der;
       v.linea(COTA, [referencia, [bx, altura]], g.circular && muro ? [2, 1] : undefined);
       cotarDerecha(y, altura - y, 'BL', 8);
@@ -607,6 +610,7 @@ const TITULOS_AFORO = {
   creager: 'VERTEDERO DE CIMACIO CREAGER (PERFIL WES)',
   crestaAncha: 'VERTEDERO DE CRESTA ANCHA',
   lateral: 'VERTEDERO LATERAL',
+  lateralVillon: 'VERTEDERO LATERAL (VILLÓN)',
 };
 
 function vertedero(r) {
@@ -937,6 +941,100 @@ function lateral(r) {
   };
 }
 
+function muroLateralVillon(r) {
+  const { BL } = bordoLibreUSBR(r.Q1, r.y1);
+  return { nombre: 'Muro opuesto al vertedero', altura: r.y1 + BL, estado: 'DERIVADO',
+    fuente: 'USBR, Linings for Irrigation Canals (bordo libre con Q1 e y1)' };
+}
+
+function vista3dLateralVillon(r, opciones = {}) {
+  const { b, z, a, taludCresta } = r.entrada;
+  const { L, y1, y0 } = r;
+  const semi = b / 2;
+  const H = muroLateralVillon(r).altura;
+  const g = geometriaCorte('trapezoidal', r.entrada, y1, H);
+  const cresta = [g.xi(a), a];
+  const pieBarrera = [cresta[0] + ESPESOR_ESQUEMATICO + taludCresta * a, 0];
+  // El lado de vertido queda hacia la cámara en el giro común de 100°.
+  const tramo = (puntos, x0, x1, relleno) => extruir(puntos.map(([u, v]) => [-u, v]), x0, x1, { relleno });
+  const pared = [[semi, 0], g.corona[1], [g.corona[1][0] + ESPESOR_ESQUEMATICO, H],
+    [semi + ESPESOR_ESQUEMATICO, 0]];
+  const agua = [[0, y0], [L, y1]].map(([x, y]) => [[x, -g.xi(y), y], [x, g.xi(y), y]]);
+  const caras = [
+    ...tramo([g.corona[0], [-semi, 0], [semi, 0], [semi, -ESPESOR_ESQUEMATICO],
+      [-semi - ESPESOR_ESQUEMATICO, -ESPESOR_ESQUEMATICO],
+      [g.corona[0][0] - ESPESOR_ESQUEMATICO, H]], -H, L + H, '#A8571B'),
+    ...tramo(pared, -H, 0, '#C5D1CF'),
+    ...tramo(pared, L, L + H, '#C5D1CF'),
+    cara([...agua[0], ...agua[1].slice().reverse()], { relleno: '#0B6AA8', opacidad: 0.75 }),
+    ...(a > 0 ? tramo([[semi, 0], cresta, [cresta[0] + ESPESOR_ESQUEMATICO, a], pieBarrera], 0, L, '#C5D1CF') : []),
+  ];
+  return (opciones.datos ? escenaDatos : escena)(caras, { ...opciones, agua });
+}
+
+function lateralVillon(r) {
+  const { L, Q0, Q1, Qv, y0, y1, m, k } = r;
+  const { b, z, a, taludCresta } = r.entrada;
+  const muro = muroLateralVillon(r);
+  const H = muro.altura;
+  const g = geometriaCorte('trapezoidal', r.entrada, y1, H);
+  const cresta = g.xi(a);
+  const corona = g.xi(H);
+  const planta = vista('PLANTA DEL CANAL');
+  planta.linea(OBRA, [[-H, -corona], [L + H, -corona]]);
+  planta.linea(OBRA, [[-H, corona], [0, corona], [0, cresta], [L, cresta],
+    [L, corona], [L + H, corona]], undefined, 'cresta-lateral-villon');
+  for (const lado of [-1, 1]) {
+    planta.linea(FONDO, [[-H, lado * b / 2], [L + H, lado * b / 2]]);
+  }
+  if (b > 0) planta.cota([-H, -b / 2], [-H, b / 2], `b = ${metros(b)}`,
+    { dx: -8, giro: 90, rotuloX: -3, rotuloY: 0 });
+  planta.cota([0, -corona], [L, -corona], `L = ${metros(L)}`, { dy: -7, rotuloY: -3 });
+  lineaCorte(planta, [-H / 2, cresta], [L + H / 2, cresta], 'A', { rotuloY: 13 });
+  lineaCorte(planta, [L, -corona], [L, corona], 'B', { rotuloX: 7 });
+  flecha(planta, [L * 0.2, 0], [L * 0.7, 0], 'Flujo', [L * 0.44, 0], -4);
+  planta.texto([L / 2, cresta], 'Cresta', { dy: 3 });
+
+  const perfil = vista('PERFIL DE LA CRESTA');
+  // El cálculo mide x desde aguas abajo. El dibujo sigue el sentido del flujo.
+  const superficie = r.perfil.map(({ x, y }) => [L - x, y]).reverse();
+  const inicioPerfil = superficie[0][0];
+  if (superficie.length > 1) perfil.agua([[inicioPerfil, 0], ...superficie, [L, 0]]);
+  perfil.linea(FONDO, [[Math.min(0, inicioPerfil), 0], [L, 0]]);
+  perfil.linea(OBRA, [[0, a], [L, a]], undefined, 'cresta-villon');
+  if (superficie.length > 1) perfil.linea(AGUA, superficie, undefined, 'perfil-lateral-villon');
+  perfil.anotar = ({ escalaV }) => {
+    const marca = 0.6 * escalaV / 1000;
+    for (const [x, y] of superficie) perfil.linea(AGUA, [[x, y - marca], [x, y + marca]]);
+  };
+  cotaVertical(perfil, inicioPerfil, a, y0 - a, 'h₀', -9, 0, -3);
+  cotaVertical(perfil, L, a, y1 - a, 'h₁', 9, 0, 4);
+  perfil.texto([L / 2, a], 'Cresta', { dy: -4 });
+  perfil.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -7, rotuloY: -3 });
+
+  const corte = corteCanal(g, 'B', 'POR EL VERTEDERO', muro, false,
+    { nombreTirante: 'y₁', alturaDerecha: a });
+  const bordeCresta = cresta + ESPESOR_ESQUEMATICO;
+  const pieBarrera = bordeCresta + taludCresta * a;
+  corte.linea(OBRA, [[cresta, a], [bordeCresta, a], [pieBarrera, 0], [b / 2, 0]]);
+  cotaVertical(corte, pieBarrera, 0, a, 'a', 21, 0, 4);
+  corte.texto([0, 0], `z = ${num(z)} H:1V`, { dy: 4 });
+  corte.texto([bordeCresta, a], `Talud de cresta = ${num(taludCresta)} H:1V`, { dx: 9, dy: 4, alineacion: 0 });
+
+  const datos = laminaCompleta({ ...r, muros: [muro] }, {
+    titulo: TITULOS_AFORO.lateralVillon, lamina: 'AF-01', subtitulo: 'Escalas por vista',
+    filas: [['Caudal Q0', caudal(Q0)], ['Caudal Q1', caudal(Q1)], ['Caudal vertido Qv', caudal(Qv)],
+      ['Longitud L', metros(L)], ['Altura de cresta a', metros(a)], ['m promedio', m === null ? '—' : num(m)],
+      ['Factor k', num(k)]],
+    notas: ['Villón, Diseño de Estructuras Hidráulicas, cap. 5. Perfil de la lámina de agua con puntos cada 0.5 m.',
+      'Espesor de la barrera esquemático.'],
+  }, vista3dLateralVillon, planta, perfil, [corte]);
+  planta.altoVentana = 47;
+  planta.desplazamientoY = 3;
+  corte.altoVentana = 30;
+  return datos;
+}
+
 const VISTAS_AFORO = { francis: vertedero, thomson: vertedero, compuerta, orificio };
 const LAMINAS_VERTEDEROS = { creager: cimacio, crestaAncha, lateral };
 
@@ -949,6 +1047,7 @@ const CAMPOS_AFORO = {
 function caudales(r) {
   if (!r.ok) throw new RangeError('Se requiere un aforo calculado.');
   const { tipo, entrada, variableResuelta } = r;
+  if (tipo === 'lateralVillon') return lateralVillon(r);
   const titulo = TITULOS_AFORO[tipo];
   const esParshall = tipo === 'parshall';
   const especial = LAMINAS_VERTEDEROS[tipo]?.(r);
@@ -2194,7 +2293,7 @@ function datosTransicion(r, meta) {
   perfil.anotar = () => {
     if (entrada.dh !== 0) {
       perfil.linea(COTA, [[0, 0], [alabeada.L, 0]], [2, 1], undefined, 'DASHED');
-      cotaVertical(perfil, alabeada.L, Math.min(0, -entrada.dh), Math.abs(entrada.dh), 'Δh', 8);
+      cotaVertical(perfil, alabeada.L, Math.min(0, -entrada.dh), Math.abs(entrada.dh), 'Δh', 8, 0, 4);
     } else {
       perfil.texto([alabeada.L, 0], 'Δh = 0 m', { dx: 10, dy: -5 });
     }
@@ -2436,9 +2535,10 @@ function datosPuenteCanal(r, meta) {
   const [isometrica] = datos.vistas;
   ubicar(planta, 260, 49, [0, 72], 205, 20);
   ubicar(perfil, 254, 62, [0, 16], 205, 31);
-  ubicar(isometrica, 116, 83, [-70, -61], 102, 55);
-  ubicar(canal, 68, 83, [23, -61], 38, 42);
-  ubicar(conducto, 76, 83, [96, -61], 39, 42);
+  ubicar(isometrica, 106, 83, [-75, -61], 100, 55);
+  ubicar(canal, 80, 83, [19, -61], 51, 42);
+  canal.desplazamientoX = -4;
+  ubicar(conducto, 74, 83, [97, -61], 39, 42);
   perfil.desplazamientoY = 4;
   return datosLamina(datos, meta);
 }
@@ -2888,11 +2988,15 @@ function dxfRapida(r, meta = {}) {
 
 function laminaResaltoHtml(r, meta = {}) { return laminaA3Html(datosLamina(resalto(r), meta)); }
 function laminaRemansoHtml(r, meta = {}) { return laminaA3Html(datosLamina(remanso(r), meta)); }
-function laminaAforoHtml(r, meta = {}) { return laminaA3Html(datosLamina(caudales(r), meta)); }
+function laminaAforoHtml(r, meta = {}) {
+  const datos = datosLamina(caudales(r), meta);
+  return r.tipo === 'lateralVillon' ? laminaEscalasIndicadas(datos) : laminaA3Html(datos);
+}
 function dxfResalto(r, meta = {}) { return dxfLaminaComun(datosLamina(resalto(r), meta)).dxf; }
 function dxfRemanso(r, meta = {}) { return dxfLaminaComun(datosLamina(remanso(r), meta)).dxf; }
 function dxfAforo(r, meta = {}) {
   const datos = datosLamina(caudales(r), meta);
+  if (r.tipo === 'lateralVillon') return dxfEscalasIndicadas(datos);
   // En texto DXF, un espacio después de ^ codifica un caret literal.
   const notas = datos.notas.map((nota) => nota.startsWith('Perfil WES:')
     ? nota.replaceAll('·', '*').replaceAll('^', '^ ') : nota);
@@ -2900,6 +3004,6 @@ function dxfAforo(r, meta = {}) {
   return dxfLaminaComun(entrada).dxf;
 }
 
-module.exports = { laminaTomaCanalHtml, dxfTomaCanal, laminaAlcantarillaHtml, dxfAlcantarilla, laminaSifonHtml, dxfSifon, laminaPuenteCanalHtml, dxfPuenteCanal, laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
+module.exports = { vista3dLateralVillon, laminaTomaCanalHtml, dxfTomaCanal, laminaAlcantarillaHtml, dxfAlcantarilla, laminaSifonHtml, dxfSifon, laminaPuenteCanalHtml, dxfPuenteCanal, laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
   laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, laminaTransicionHtml, dxfTransicion, datosCanal,
   vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

@@ -801,6 +801,22 @@ test('DS-01 incluye planta, dos cortes, detalle, isometría y alturas de muro', 
   assert.match(dxf, /DASHED/);
 });
 
+test('AF-01 de Villón incluye escalas locales, perfil de la cresta y corte trapezoidal', () => {
+  const r = calcularAforo({ tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05 });
+  assert.ok(r.ok);
+  const { html, escala } = planos.laminaAforoHtml(r);
+  assert.equal(escala, 'Indicadas');
+  assert.match(html, /id="perfil-lateral-villon"/);
+  const dxf = planos.dxfAforo(r);
+  for (const salida of [html, dxf]) {
+    for (const texto of ['Indicadas', 'AF-01', 'VISTA ISOMÉTRICA', 'PLANTA DEL CANAL',
+      'CORTE A–A · PERFIL DE LA CRESTA', 'CORTE B–B · POR EL VERTEDERO',
+      'Qv', 'h₀ =', 'h₁ =', 'H muro =', 'DERIVADO', 'Talud de cresta =']) {
+      assert.ok(salida.includes(texto), texto);
+    }
+  }
+});
+
 test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', () => {
   const { calcularPuenteCanal } = require('../src/calc/puenteCanal');
   const r = calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5, S: 0.0005, n: 0.025, L_conducto: 25 });
@@ -813,6 +829,8 @@ test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', (
   assert.equal(polilineasDxf(dxf, 'C-ANNO-MURO').filter(({ puntos }) => puntos.length === 8).length, 1);
   const [, corte] = html.match(/<g aria-label="CORTE B–B · CANAL TRAPEZOIDAL">([^]*?)<\/g>/);
   comprobarCotaSeparadaDeSolera(corte);
+  const escalaCorte = corte.match(/Esc\. 1:(\d+)/);
+  assert.ok(escalaCorte && Number(escalaCorte[1]) < 200, escalaCorte?.[0]);
   for (const salida of [html, dxf]) {
     for (const texto of ['PC-01', 'PLANTA', 'CORTE A–A · PERFIL LONGITUDINAL', 'CORTE B–B · CANAL TRAPEZOIDAL',
       'CORTE C–C · CONDUCTO RECTANGULAR', 'VISTA ISOMÉTRICA', 'Indicadas',
