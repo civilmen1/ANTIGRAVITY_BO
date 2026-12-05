@@ -334,14 +334,24 @@ const espejo = (x, ancho, z) => seccionEn(x, [[-ancho / 2, z], [ancho / 2, z]]);
 const plano = (x, y0, y1, z0, z1) => seccionEn(x, [[y0, z0], [y1, z0], [y1, z1], [y0, z1]]);
 const PLACA = { relleno: OBRA };
 
-function aforoParshall({ W, Ha }) {
-  // Proporciones gráficas sin relación con las dimensiones normalizadas USBR.
-  const planta = [[0, 2.5], [1, 2.5], [2.5, 1], [3.6, 1], [5.4, 2]];
-  const agua = planta.map(([x, w]) => espejo(x, w, 0.42));
+function estacionesParshall({ entrada: { W }, dimensiones: { B, C, D, T, G, K, M, N } }) {
+  return [
+    ...(M ? [[-B - M, D, -M / 4]] : []),
+    [-B, D, 0], [0, W, 0], [T, W, -N], [T + G, C, K],
+  ];
+}
+
+function aforoParshall(r) {
+  const { entrada: { W }, Ha, dimensiones: { A, B, E, T, G, N, K } } = r;
+  const estaciones = estacionesParshall(r);
+  const perfiles = estaciones.map(([x, w, z]) => seccionEn(x,
+    [[-w / 2, z + E], [-w / 2, z], [w / 2, z], [w / 2, z + E]]));
+  const agua = estaciones.filter(([x]) => x <= 0).map(([x, w]) => espejo(x, w, Ha));
   return {
-    caras: [...lecho(planta, 0.85), ...superficie(agua)],
-    agua: agua.slice(0, 2),
-    rotulos: [rotulo(cota('W', W), cota('Ha', Ha)), 'Parshall esquemático, sin escala'],
+    caras: [...superficie(perfiles, CONCRETO), ...superficie(agua)],
+    agua,
+    rotulos: [rotulo(cota('A', A), cota('B', B), cota('T', T), cota('G', G)),
+      rotulo(cota('W', W), cota('E', E), cota('N', N), cota('K', K), cota('Ha', Ha))],
   };
 }
 
@@ -545,9 +555,9 @@ function aforoLateral(r) {
 
 const AFOROS = {
   francis: aforoVertedero, thomson: aforoVertedero, compuerta: aforoCompuerta,
-  orificio: aforoOrificio, parshall: aforoParshall,
+  orificio: aforoOrificio,
 };
-const VERTEDEROS = { creager: aforoCimacio, crestaAncha: aforoCrestaAncha, lateral: aforoLateral };
+const VERTEDEROS = { parshall: aforoParshall, creager: aforoCimacio, crestaAncha: aforoCrestaAncha, lateral: aforoLateral };
 
 function vista3dAforo(r, opciones) {
   const { caras, rotulos, agua } = VERTEDEROS[r.tipo]?.(r) ?? AFOROS[r.tipo](r.entrada);
@@ -897,5 +907,5 @@ function figuraIsometrica(svg) {
 module.exports = {
   isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, figuraIsometrica,
-  perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza,
+  perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };

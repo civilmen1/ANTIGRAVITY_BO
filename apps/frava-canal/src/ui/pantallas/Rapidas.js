@@ -4,7 +4,7 @@ import { memoriaRapidaHtml } from '../../draw/memoriaRapida';
 import { laminaRapidaHtml, dxfRapida } from '../../draw/planos';
 import { vista3dRapida } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
-import { calcularRapidaUI, camposRapida, INICIAL_RAPIDA_POR_TIPO, TIPOS_POZA, TIPOS_RAPIDA } from '../herramientas';
+import { calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, INICIAL_RAPIDA_POR_TIPO, TIPOS_POZA, TIPOS_RAPIDA } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, useHerramienta } from './Resalto';
@@ -63,12 +63,21 @@ export default function Rapidas(props) {
       <Titulo n="01">Datos de la rápida</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_RAPIDA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_RAPIDA_POR_TIPO[tipo])} />
-      {camposRapida(d).map((clave) => clave === 'tipoPoza' ? (
-        <React.Fragment key={clave}>
-          <Text style={{ fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 }}>Tipo de poza</Text>
-          <Opciones acento={acento} valor={d.tipoPoza} opciones={TIPOS_POZA} onChange={set('tipoPoza')} />
-        </React.Fragment>
-      ) : <DatosNumericos key={clave} campos={[clave]} etiquetas={ETIQUETAS} d={d} set={set} />)}
+      {camposRapida(d).map((clave) => {
+        if (clave === 'tipoPoza' || clave === 'criterioBLPoza') {
+          const esTipo = clave === 'tipoPoza';
+          return (
+            <React.Fragment key={clave}>
+              <Text style={{ fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 }}>
+                {esTipo ? 'Tipo de poza' : 'Bordo libre de poza'}
+              </Text>
+              <Opciones acento={acento} valor={d[clave] ?? (esTipo ? '' : 'canal')}
+                opciones={esTipo ? TIPOS_POZA : CRITERIOS_BL_POZA} onChange={set(clave)} />
+            </React.Fragment>
+          );
+        }
+        return <DatosNumericos key={clave} campos={[clave]} etiquetas={ETIQUETAS} d={d} set={set} />;
+      })}
 
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra acento={acento} r={r} obtenerValores={resultadosRapida}

@@ -11,6 +11,23 @@ const PARSHALL_PULGADAS = {
   0.5: { C: 2.06, m: 1.58, limiteSumergencia: 0.6 },
   0.75: { C: 3.07, m: 1.53, limiteSumergencia: 0.6 },
 };
+const FUENTE_PARSHALL = 'USBR, Water Measurement Manual, Fig. 8-9 (fracciones leídas de figura; verificar)';
+const LETRAS_PARSHALL = ['A', 'dosTerciosA', 'B', 'C', 'D', 'E', 'T', 'G', 'K', 'M', 'N', 'P', 'R', 'X', 'Y'];
+// Dimensiones de la Fig. 8-9 en pulgadas, indexadas por W en pies.
+const DIMENSIONES_PARSHALL = {
+  0.25: [18.375, 12.25, 18, 7, 10.1875, 18, 6, 12, 1, null, 2.25, null, null, 1, 1.5],
+  0.5: [24.4375, 16.3125, 24, 15.5, 15.625, 24, 12, 24, 3, 12, 4.5, 35.5, 16, 2, 3],
+  0.75: [34.625, 23.125, 34, 15, 22.625, 30, 12, 18, 3, 12, 4.5, 42.5, 16, 2, 3],
+  1: [54, 36, 52.875, 24, 33.25, 36, 24, 36, 3, 15, 9, 58.75, 20, 2, 3],
+  1.5: [57, 38, 55.875, 30, 40.375, 36, 24, 36, 3, 15, 9, 66, 20, 2, 3],
+  2: [60, 40, 58.875, 36, 47.5, 36, 24, 36, 3, 15, 9, 73, 20, 2, 3],
+  3: [66, 44, 64.75, 48, 61.875, 36, 24, 36, 3, 15, 9, 87.5, 20, 2, 3],
+  4: [72, 48, 70.625, 60, 76.25, 36, 24, 36, 3, 18, 9, 106.75, 24, 2, 3],
+  5: [78, 52, 76.5, 72, 90.625, 36, 24, 36, 3, 18, 9, 121.25, 24, 2, 3],
+  6: [84, 56, 82.375, 84, 105, 36, 24, 36, 3, 18, 9, 135.5, 24, 2, 3],
+  7: [90, 60, 88.25, 96, 119.375, 36, 24, 36, 3, 18, 9, 150, 24, 2, 3],
+  8: [96, 64, 94.125, 108, 133.75, 36, 24, 36, 3, 18, 9, 164.25, 24, 2, 3],
+};
 const positivo = (n) => Number.isFinite(n) && n > 0;
 const coeficiente = (nombre, valor, fuente, estado = 'SELECCIONADO') => ({ nombre, valor, fuente, estado });
 const error = (tipo, mensaje) => ({ ok: false, errores: [mensaje], tipo, coeficientes: [], avisos: [] });
@@ -118,6 +135,11 @@ function parshall(e) {
   const Hb = e.Hb == null || e.Hb === '' ? undefined : Number(e.Hb);
   if (Hb !== undefined && (!Number.isFinite(Hb) || Hb < 0)) return { error: 'Hb debe ser finita y mayor o igual a cero.' };
 
+  const dimensiones = Object.fromEntries(DIMENSIONES_PARSHALL[pies].flatMap((valor, i) => {
+    const letra = LETRAS_PARSHALL[i];
+    return letra === 'P' || letra === 'R' ? [] : [[letra, valor === null ? null : valor * 0.0254]];
+  }));
+  const { E, K: desnivelSalida } = dimensiones;
   const { C, m, limiteSumergencia } = PARSHALL_PULGADAS[pies] ??
     { C: 4 * pies, m: 1.522 * pies ** 0.026, limiteSumergencia: 0.7 };
   const K = C * PIE_CUBICO / PIE ** m;
@@ -129,10 +151,15 @@ function parshall(e) {
     evaluar(Ha) {
       const resultado = {
         Q: K * Ha ** m, h: Ha, Ha, K, m, limiteSumergencia,
-        entrada: { W, Ha },
+        entrada: { W, Ha }, dimensiones,
+        muros: [{ nombre: 'Muro del aforador', altura: E, fuente: FUENTE_PARSHALL, estado: 'VERIFICADO' }],
         coeficientes: [coeficiente('K', K, fuente, estado), coeficiente('m', m, fuente, estado)],
         avisos: [],
       };
+      if (pies === 0.25) resultado.avisos.push('E = 12 a 18 pulg. según USBR; se adopta 18');
+      if (Ha >= E - desnivelSalida) {
+        resultado.avisos.push('La carga Ha supera la altura útil de pared: elegir una garganta mayor');
+      }
       if (Hb !== undefined) {
         resultado.entrada.Hb = Hb;
         resultado.sumergencia = Hb / Ha;
@@ -344,7 +371,7 @@ function calcularAforo(entrada = {}) {
   if (resultado.error) return error(tipo, resultado.error);
   if (tipo === 'francis' && resultado.Le <= 0) return error(tipo, 'La longitud efectiva de cresta debe ser mayor que cero.');
   if (!positivo(resultado.Q)) return error(tipo, 'El caudal calculado debe ser positivo y finito.');
-  const r = { ok: true, errores: [], tipo, avisos: [], ...resultado, muros: [] };
+  const r = { ok: true, errores: [], tipo, avisos: [], muros: [], ...resultado };
   if (tipo === 'parshall' || tipo === 'orificio') return r;
 
   let tirante = r.entrada.y1;

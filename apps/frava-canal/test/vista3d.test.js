@@ -135,8 +135,13 @@ for (const entrada of [
     assert.equal(r.ok, true);
     const svg = vista3dAforo(r);
     comprobarSvg(svg);
-    if (entrada.tipo === 'parshall') assert.match(svg, /Parshall esquemático, sin escala/);
-    comprobarMemoria(memoriaAforoHtml(r));
+    const memoria = memoriaAforoHtml(r);
+    if (entrada.tipo === 'parshall') {
+      for (const letra of ['A', 'B', 'T', 'G', 'W', 'E', 'N', 'K']) assert.ok(svg.includes(`${letra} = `), letra);
+      assert.match(memoria, /Dimensiones del aforador Parshall \(mm\)/);
+      assert.match(memoria, /fracciones leídas de figura; verificar/);
+    }
+    comprobarMemoria(memoria);
   });
 }
 
@@ -270,12 +275,12 @@ const casosDatos = [
   ['caída vertical', vista3dRapida, calcularCaidaVertical({ Q: 1, b: 1, dz: 2 })],
 ];
 
-// Huellas SHA-256 de los SVG antes de extraer sus datos.
+// Huellas SHA-256 de referencia de los SVG.
 const hashesSvg = {
   'canal': '7f12b81f4ddbfd23e81d9c991369f68c4c63f6a880a164286813a6f31311ebd9',
   'resalto': '3cef4b855d4d0e21a2a339306184b6a1194c6b8fc8c2761572bf9e6900e289e6',
   'remanso': 'a7d7a9629a33ff390b4e389954a712b4e9068bb9bd3bcd1bf7db78fa389d9a7d',
-  'aforo': '627a04814292859e0c23e6899807c4db5b8d1ea51753f172261f3df969796444',
+  'aforo': 'c643c6038139d15157957f88fd3153215e25102327f62f9bb8c86798ca1a505f',
   'toma lateral': 'a60d1ba79017747b13f9601213d485c72f86f7d77257c85b6c9e326bb70b4562',
   'toma tirolesa': 'f6300390a88c22b1106b5493bdbc14bd4805fe0d3f41d6961e8a4ed2ebd49099',
   'toma galería': '00b3699a432122dd94287bd57d29b4354cd5e35cbf3222d1dc39923862284d44',
