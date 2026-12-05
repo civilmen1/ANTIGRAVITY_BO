@@ -70,6 +70,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 058 | [Caída vertical completa según Villón](058-caida-vertical-completa-villon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 059 | [Vertedero lateral (Villón): pantalla y lámina](059-vertedero-lateral-villon-pantalla-lamina.md) | codex | `Caudales.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 060 | [Lámina de la caída vertical según Villón](060-lamina-caida-vertical-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 061 | [Vertedero lateral (Villón): régimen supercrítico](061-vertedero-lateral-supercritico.md) | codex | `aforos.js`, `herramientas.js`, `Caudales.js`, `memoriaAforo.js`, `planos.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
