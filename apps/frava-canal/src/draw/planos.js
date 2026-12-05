@@ -3,7 +3,7 @@ const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posici
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
-const { vista3dDesarenador, arcoDesarenador, fondoDesarenador } = require('./vista3d');
+const { vista3dPuenteCanal, pilasPuenteCanal, vista3dDesarenador, arcoDesarenador, fondoDesarenador } = require('./vista3d');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
 const { dxfLaminaComun } = require('./dxfLamina');
 
@@ -2199,6 +2199,90 @@ function dxfDesarenador(r, meta = {}) {
     .replace(/(  1\n)S\/E(\n(?:(?!  0\n)[^\n]*\n)*?  2\nESCALA\n)/, '$1Indicadas$2');
 }
 
+function datosPuenteCanal(r, meta) {
+  if (!r?.ok) throw new RangeError('Se requiere un puente canal calculado.');
+  const { b, T1, Lt, secciones, muros, BLcanal, entrada: { S, L_conducto, b_canal, Z, cota1 } } = r;
+  const [s1, s2, s3, s4] = secciones;
+  const [pared, transicion] = muros;
+  const inicio = -T1;
+  const fin = s4.x + T1;
+  const planta = vista('PLANTA');
+  for (const lado of [-1, 1]) {
+    const canal = lado * T1 / 2;
+    const conducto = lado * b / 2;
+    planta.linea(OBRA, [[inicio, canal], [0, canal], [s2.x, conducto],
+      [s3.x, conducto], [s4.x, canal], [fin, canal]]);
+  }
+  planta.linea(COTA, [[inicio, 0], [fin, 0]], [4, 1, 1, 1], undefined, 'CENTER');
+  planta.anotar = () => {
+    for (const { numero, x } of secciones) {
+      const ancho = numero === 2 || numero === 3 ? b / 2 : T1 / 2;
+      planta.linea(COTA, [[x, -ancho], [x, ancho]], [2, 1], undefined, 'DASHED');
+      planta.texto([x, T1 / 2], String(numero), { dy: 6 });
+    }
+    planta.texto([s2.x + L_conducto / 2, T1 / 2], 'Flujo →', { dy: 6 });
+    planta.cota([s2.x, -T1 / 2], [s3.x, -T1 / 2], `L conducto = ${metros(L_conducto)}`, { dy: -6 });
+    planta.cota([s2.x + L_conducto / 2, -b / 2], [s2.x + L_conducto / 2, b / 2],
+      `b = ${metros(b)}`, { rotuloX: 12, rotuloY: 4 });
+  };
+
+  const perfil = vista('PERFIL LONGITUDINAL');
+  const fondo = (x) => -S * x;
+  const solera = [[inicio, fondo(inicio)], [fin, fondo(fin)]];
+  const agua = [[inicio, fondo(inicio) + s1.y], ...secciones.map(({ x, y }) => [x, fondo(x) + y]),
+    [fin, fondo(fin) + s4.y]];
+  perfil.agua([...solera, ...agua.slice().reverse()]);
+  perfil.linea(OBRA, solera);
+  perfil.linea(AGUA, agua);
+  const medio = (s2.x + s3.x) / 2;
+  coronaMuro(perfil, [[inicio, fondo(inicio) + transicion.altura], [s1.x, transicion.altura],
+    [s2.x, fondo(s2.x) + transicion.altura], [s2.x, fondo(s2.x) + pared.altura],
+    [s3.x, fondo(s3.x) + pared.altura], [s3.x, fondo(s3.x) + transicion.altura],
+    [s4.x, fondo(s4.x) + transicion.altura], [fin, fondo(fin) + s4.y + BLcanal]], [medio, fondo(medio) + pared.altura]);
+  const pilas = pilasPuenteCanal(r);
+  for (const pila of pilas) perfil.linea(OBRA, [...pila.map(([x, z]) => [x, z - cota1]),
+    [pila[0][0], pila[0][1] - cota1]], undefined, 'pila-esquematica');
+  const base = pilas[0][0][1] - cota1;
+  perfil.linea(FONDO, [[inicio, fondo(inicio)], [s2.x, fondo(s2.x)], [pilas[0][0][0], base],
+    [pilas[1][3][0], base], [s3.x, fondo(s3.x)], [fin, fondo(fin)]]);
+  perfil.anotar = () => {
+    perfil.texto([medio, base], 'Depresión (esquema)', { dy: -5 });
+    perfil.texto([medio, base], 'Pilas · diseño estructural aparte', { dy: -10 });
+    perfil.texto([inicio, transicion.altura], `Remanso = ${num(r.remanso, 3)} m`, { dy: 3, dx: -9 });
+    perfil.texto([fin, fondo(fin) + s4.y + BLcanal], `S = ${num(S * 100, 3)} %`, { dy: 3, dx: 5 });
+  };
+
+  const canal = corteCanal(geometriaCorte('trapezoidal', { b: b_canal, z: Z }, s4.y, s4.y + BLcanal),
+    'B', 'CANAL TRAPEZOIDAL', { altura: s4.y + BLcanal });
+  const conducto = corteRectangular(b, 'C', 'CONDUCTO RECTANGULAR', pared);
+  const datos = laminaCompleta(r, {
+    titulo: 'PUENTE CANAL', lamina: 'PC-01', subtitulo: 'Escalas por vista',
+    filas: [['Caudal Q', caudal(r.entrada.Q)], ['Ancho del conducto', metros(b)],
+      ['Transiciones L_t', metros(Lt)], ['Longitud del conducto', metros(L_conducto)],
+      ['Remanso', metros(r.remanso)]],
+    notas: ['Villón, cap. 7, pp. 121–132. Régimen subcrítico. Control en la sección 4.',
+      'Las cotas de fondo siguen la pendiente del canal en los tres tramos.'],
+  }, vista3dPuenteCanal, planta, perfil, [canal, conducto]);
+  const [isometrica] = datos.vistas;
+  ubicar(planta, 260, 49, [0, 72], 205, 20);
+  ubicar(perfil, 254, 62, [0, 16], 205, 31);
+  ubicar(isometrica, 116, 83, [-70, -61], 102, 55);
+  ubicar(canal, 68, 83, [23, -61], 38, 42);
+  ubicar(conducto, 76, 83, [96, -61], 39, 42);
+  perfil.desplazamientoY = 4;
+  return datosLamina(datos, meta);
+}
+
+function laminaPuenteCanalHtml(r, meta = {}) {
+  const { html } = laminaA3Html({ ...datosPuenteCanal(r, meta), escala: 'S/E' });
+  return { escala: 'Indicadas', html: html.replace('>S/E</text>', '>Indicadas</text>') };
+}
+
+function dxfPuenteCanal(r, meta = {}) {
+  return dxfLaminaComun({ ...datosPuenteCanal(r, meta), escala: 'S/E' }).dxf
+    .replace(/(  1\n)S\/E(\n(?:(?!  0\n)[^\n]*\n)*?  2\nESCALA\n)/, '$1Indicadas$2');
+}
+
 function laminaTomaHtml(r, meta = {}) {
   const datos = datosObra(r, meta, TOMAS, 'TO-01');
   if (r.tipo !== 'galeria') return laminaA3Html(datos);
@@ -2228,6 +2312,6 @@ function dxfAforo(r, meta = {}) {
   return dxfLaminaComun(entrada).dxf;
 }
 
-module.exports = { laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
+module.exports = { laminaPuenteCanalHtml, dxfPuenteCanal, laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
   laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, laminaTransicionHtml, dxfTransicion, datosCanal,
   vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

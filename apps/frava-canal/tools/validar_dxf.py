@@ -28,6 +28,7 @@ const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
 const { calcularToma } = require('./src/calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('./src/calc/rapidas');
 const { calcularTransicion } = require('./src/calc/transiciones');
+const { calcularPuenteCanal } = require('./src/calc/puenteCanal');
 const { calcularDesarenador } = require('./src/calc/desarenador');
 const planos = require('./src/draw/planos');
 const { ESCALAS } = require('./src/draw/laminaA3');
@@ -69,6 +70,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
     bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 }), 'TR-01'],
   ['DesarenadorVillon', 'Desarenador', calcularDesarenador({ Q: 1, d: 0.5, rhoS: 2.43, h: 1.5, C: 2,
     llegada: { b: 1.1, z: 0.5, n: 0.025, S: 0.002 } }), 'DS-01'],
+  ['PuenteCanalVillon', 'PuenteCanal', calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5,
+    S: 0.0005, n: 0.025, L_conducto: 25 }), 'PC-01'],
   ['Revision2', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01',
     { revision: 2, hoja: 2, hojas: 3, version: '1.2.3', fecha: '03/12/2026',
       revisiones: ['Emisión inicial', 'Ajuste del perfil', 'Revisión final'].map((motivo, rev) =>

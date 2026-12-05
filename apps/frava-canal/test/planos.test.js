@@ -769,3 +769,18 @@ test('DS-01 incluye planta, dos cortes, detalle, isometría y alturas de muro', 
   assert.match(html, /vertedero-curvo/);
   assert.match(dxf, /DASHED/);
 });
+
+test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', () => {
+  const { calcularPuenteCanal } = require('../src/calc/puenteCanal');
+  const r = calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5, S: 0.0005, n: 0.025, L_conducto: 25 });
+  assert.ok(r.ok);
+  const { html, escala } = planos.laminaPuenteCanalHtml(r);
+  assert.equal(escala, 'Indicadas');
+  for (const salida of [html, planos.dxfPuenteCanal(r)]) {
+    for (const texto of ['PC-01', 'PLANTA', 'CORTE A–A · PERFIL LONGITUDINAL', 'CORTE B–B · CANAL TRAPEZOIDAL',
+      'CORTE C–C · CONDUCTO RECTANGULAR', 'VISTA ISOMÉTRICA', 'Indicadas',
+      'H muro =', 'BL =', 'Depresión (esquema)', 'diseño estructural aparte']) {
+      assert.ok(salida.includes(texto), texto);
+    }
+  }
+});
