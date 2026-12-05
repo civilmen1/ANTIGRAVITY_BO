@@ -47,7 +47,7 @@ for (const [caso, modulo, resultado, lamina] of [
   ['RapidaLisa', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
     y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 }), 'RA-01'],
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
-    l: 0.6667, alturaTotal: 1 }), 'RA-01'],
+    l: 0.6667, alturaTotal: 5 }), 'RA-01'],
   ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
 ]) {
   const { escala } = planos[`lamina${modulo}Html`](resultado);
@@ -97,6 +97,21 @@ def validar(caso, escala, lamina, zona_isometrica):
             if linea.dxf.start.x == 280 and linea.dxf.end.x == 396
         }
         assert {round(y - 1.8, 6) for y in filas} == {round(y, 6) for y in separadores}
+        if lamina in {"TO-01", "RA-01"} and caso != "TomaGaleria":
+            cuadro = {texto.dxf.text: texto for texto in layout.query("TEXT")
+                      if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251}
+            adicionales = {
+                "TomaLateral": ["Coeficiente M", "Coeficiente K", "Azud C / Ka (verif.)", "k contraído / Kc (sel.)"],
+                "TomaTirolesa": ["L contraste (French)"],
+            }.get(caso, [])
+            assert set(adicionales) <= cuadro.keys()
+            por_ordenada = {texto.dxf.insert.y: texto for texto in layout.query("TEXT")
+                            if texto.dxf.insert.x == 394}
+            destacados = [texto for nombre, texto in cuadro.items() if nombre.startswith("ALTURA DE MURO")]
+            assert destacados
+            for texto in [*destacados, *(cuadro[nombre] for nombre in adicionales)]:
+                valor = por_ordenada[texto.dxf.insert.y]
+                assert min(texto.dxf.height, valor.dxf.height) >= 2.6, (texto.dxf.text, valor.dxf.text)
         if caso == "Creager":
             ecuacion, = [
                 texto.dxf.text for texto in layout.query("TEXT") if "Perfil WES:" in texto.dxf.text
@@ -106,7 +121,7 @@ def validar(caso, escala, lamina, zona_isometrica):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
-    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01"}:
+    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01", "TO-01", "RA-01"}:
         assert "C-ANNO-ISOM" in doc.layers
         rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
         assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
@@ -139,6 +154,7 @@ def validar(caso, escala, lamina, zona_isometrica):
             list(linea.get_points("xy"))
             for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-REVS"]')
             if len(linea) == 5 and linea[0][:2].tolist() == linea[-1][:2].tolist()
+            and -42 < 1000 * linea[0][1] / escala_h < -18
         ]
         assert len(contornos) == 2
         assert all(poligono[1][1] > poligono[0][1] for poligono in contornos)

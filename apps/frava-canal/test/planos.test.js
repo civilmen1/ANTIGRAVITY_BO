@@ -114,9 +114,12 @@ for (const [titulo, generar] of isometricas) {
   });
 }
 
-for (const r of [
+const aforosConMuroOpcional = [
   calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }),
   calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }),
+];
+for (const r of [
+  ...aforosConMuroOpcional,
   ...aforos.map(([r]) => r).filter((r) => r.muros.length),
 ]) {
   test(`la corona A–A parte de la solera de aproximación · ${r.tipo}`, () => {
@@ -240,13 +243,110 @@ const rapida = calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69,
 const escalonada = calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 });
 const caida = calcularCaidaVertical({ Q: 1, b: 1, dz: 2 });
 
+const obras = [
+  ['Toma', tomaLateral, 'ABCD'], ['Toma', tirolesa, 'ABC'], ['Toma', galeria, 'AB'],
+  ['Rapida', rapida, 'ABCD'], ['Rapida', escalonada, 'AB'], ['Rapida', caida, 'ABC'],
+];
+
+for (const [modulo, r, letras] of obras) {
+  test(`zonas y alturas de muro · ${r.tipo}`, () => {
+    const { html } = planos[`lamina${modulo}Html`](r);
+    const dxf = planos[`dxf${modulo}`](r);
+    for (const salida of [html, dxf]) {
+      for (const texto of ['VISTA ISOMÉTRICA', 'Sin escala', 'PLANTA', 'ALTURA DE MURO']) {
+        assert.ok(salida.includes(texto), texto);
+      }
+      for (const letra of letras) {
+        assert.ok(salida.includes(`CORTE ${letra}–${letra}`), letra);
+      }
+      for (const { nombre, altura, estado } of r.muros) {
+        const etiquetas = {
+          'Muro de encauzamiento aguas arriba': 'entrada',
+          'Muro del canal de toma': 'toma',
+          'Muro de la rápida (inicio)': 'inicio',
+          'Muro de la rápida (pie)': 'pie',
+          'Muro de la rápida escalonada': 'escalones',
+          'Muro del canal de llegada': 'llegada',
+        };
+        const etiqueta = etiquetas[nombre] ?? nombre.replace(/^Muro (?:de la |del )?/i, '');
+        assert.ok(salida.includes(`ALTURA DE MURO · ${etiqueta}`));
+        assert.ok(salida.includes(`${altura.toFixed(2)} m·${estado}`));
+      }
+      if (!r.muros.length) assert.match(salida, /La galería filtrante no tiene muros: no aplica/);
+      assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
+    }
+    assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
+    assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
+  });
+}
+
+function cajaVista(svg) {
+  const puntos = [...svg.matchAll(/(?:points="|[ML] )([^"<]+)(?:"| Z)/g)]
+    .flatMap(([, coordenadas]) => [...coordenadas.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)]
+      .map(([, x, y]) => [Number(x), Number(y)]));
+  for (const [, px, py, ancla, h, giro, texto] of svg.matchAll(
+    /<text x="([^"]+)" y="([^"]+)" text-anchor="([^"]+)" font-size="([^"]+)"(?: font-weight="700")?(?: transform="rotate\(([-\d]+) [^"]+\)")?[^>]*>([^<]+)<\/text>/g)) {
+    const x = Number(px), y = Number(py), alto = Number(h);
+    const ancho = texto.replace(/&[^;]+;/g, 'x').length * alto * 0.55;
+    const izquierda = ancla === 'middle' ? -ancho / 2 : ancla === 'end' ? -ancho : 0;
+    for (const dx of [izquierda, izquierda + ancho]) {
+      for (const dy of [-alto, 0]) puntos.push(giro === '-90' ? [x + dy, y - dx] : [x + dx, y + dy]);
+    }
+  }
+  assert.ok(puntos.length);
+  return [0, 1].map((eje) => {
+    const valores = puntos.map((punto) => punto[eje]);
+    return [Math.min(...valores), Math.max(...valores)];
+  });
+}
+
+for (const [titulo, generar, vista, primero, segundo] of [
+  ['LI y Corona de muro', () => planos.laminaRapidaHtml(calcularEscalonada({
+    ...escalonada.entrada, alturaTotal: 5,
+  })).html, /<g aria-label="CORTE A–A[^"]*">([^]*?)<\/g>/,
+  /<text [^>]*>LI = [^<]+<\/text>/, /<text [^>]*>Corona de muro<\/text>/],
+  ['L azud y franja del río', () => planos.laminaTomaHtml(tomaLateral).html,
+  /<g aria-label="PLANTA[^"]*">([^]*?)<\/g>/,
+  /<text [^>]*>L azud = [^<]+<\/text>/, /<polygon [^>]*id="franja-rio"[^>]*>/],
+]) {
+  test(`${titulo} tienen cajas separadas por al menos 1 mm`, () => {
+    const [, svg] = generar().match(vista);
+    const a = cajaVista(svg.match(primero)[0]);
+    const b = cajaVista(svg.match(segundo)[0]);
+    assert.ok(a.some(([min, max], eje) => max + 1 <= b[eje][0] || min - 1 >= b[eje][1]),
+      JSON.stringify({ a, b }));
+  });
+}
+
+for (const [titulo, generar] of [
+  ...Object.entries(canales).map(([caso, entrada]) => [`Canal ${caso}`, () => planos.datosCanal(calcularCanal(entrada), {}).figura((x, y) => [x, y])]),
+  ...casos.map(([modulo, r, titulo, , , rotulo]) =>
+    [r.tipo === 'orificio' ? `${titulo} · ${rotulo}` : titulo, () => planos[`lamina${modulo}Html`](r).html]),
+  ...aforosConMuroOpcional.map((r) => [`Aforo ${r.tipo} con muro`, () => planos.laminaAforoHtml(r).html]),
+  ...obras.map(([modulo, r]) => [`${modulo} ${r.tipo}`, () => planos[`lamina${modulo}Html`](r).html]),
+]) {
+  test(`la caja isométrica queda separada de las otras vistas · ${titulo}`, () => {
+    const grupos = [...generar().matchAll(/<g aria-label="([^"]+)">([^]*?)<\/g>/g)];
+    const [isometrica, ...otras] = grupos;
+    assert.equal(isometrica?.[1], 'VISTA ISOMÉTRICA');
+    assert.ok(otras.length >= 3);
+    const caja = cajaVista(isometrica[2]);
+    for (const [, tituloVista, svg] of otras) {
+      const vista = cajaVista(svg);
+      assert.ok(caja.some(([min, max], eje) => max < vista[eje][0] || min > vista[eje][1]),
+        `${tituloVista} ${JSON.stringify({ caja, vista })}`);
+    }
+  });
+}
+
 for (const [modulo, r, titulo, valores, rotulos] of [
   ['Toma', tomaLateral, 'TOMA LATERAL CON AZUD',
     [tomaLateral.Q, tomaLateral.b, tomaLateral.s, tomaLateral.B, tomaLateral.entrada.M,
       tomaLateral.entrada.K, tomaLateral.azud.H0, tomaLateral.transicion.L,
       ...tomaLateral.transicion.puntos.map(({ ancho }) => ancho),
       ...['d1', 'd2', 'Y', 'longitud'].map((campo) => tomaLateral.azud.colchon.segunda[campo])],
-    ['CORTE POR LA VENTANA', 'CORTE DEL AZUD', 'SELECCIONADO', 'Krochin']],
+    ['CORTE B–B · VENTANA', 'CORTE A–A · DEL AZUD', 'SELECCIONADO', 'Krochin',
+      'Coeficiente M', 'Coeficiente K', 'Azud C / Ka (verif.)', 'k contraído / Kc (sel.)']],
   ['Toma', tirolesa, 'TOMA TIROLESA (REJILLA DE FONDO)',
     [tirolesa.c, tirolesa.k, tirolesa.h, tirolesa.Lnec, tirolesa.Ldiseno, tirolesa.Qcap, tirolesa.L_FC,
       ...['Qdis', 'Qmax', 'L', 'mu', 'a', 't'].map((campo) => tirolesa.entrada[campo])],
@@ -370,6 +470,20 @@ function cruzaInterior([a, b], { x1, x2, y1, y2 }) {
   return desde < hasta;
 }
 
+for (const [caso, entrada] of Object.entries(canales)) {
+  test(`el tirante de B–B queda separado del agua · Canal ${caso}`, () => {
+    const svg = planos.datosCanal(calcularCanal(entrada), {}).figura((x, y) => [x, y]);
+    const [, corte] = svg.match(/<g aria-label="CORTE B–B[^"]*">([^]*?)<\/g>/);
+    const [texto] = corte.match(/<text [^>]*>y = [^<]+<\/text>/);
+    const [[x1, x2], [y1, y2]] = cajaVista(texto);
+    const [agua] = [...corte.matchAll(/<polyline points="([^"]+)"[^>]*stroke="#0B6AA8"[^>]*>/g)]
+      .map(([, puntos]) => puntos.split(' ').map((punto) => punto.split(',').map(Number)))
+      .filter((puntos) => puntos.length === 2 && puntos[0][1] === puntos[1][1]);
+    assert.ok(agua, 'Línea del agua');
+    assert.ok(!cruzaInterior(agua, { x1, x2, y1, y2 }));
+  });
+}
+
 for (const [exportar, r] of [
   [planos.laminaTomaHtml, tomaLateral], [planos.laminaTomaHtml, tirolesa],
   [planos.laminaTomaHtml, galeria], [planos.laminaRapidaHtml, rapida],
@@ -466,4 +580,17 @@ test('TO-01 identifica la distribución sin escala a partir de 61 barrotes', () 
       assert.equal(salida.includes('Distribución de barrotes sin escala'), cantidad > 60);
     }
   }
+});
+
+test('RA-01 muestra seis escalones y marca el final del tramo A–A en planta', () => {
+  const r = calcularEscalonada({ ...escalonada.entrada, alturaTotal: 5 });
+  const { html } = planos.laminaRapidaHtml(r);
+  const [, escalones] = html.match(/points="([^"]+)" id="escalones"/);
+  const puntos = escalones.split(' ').map((p) => p.split(',').map(Number));
+  const contrahuellas = puntos.slice(1).filter(([x, y], i) => x === puntos[i][0] && y > puntos[i][1]);
+  assert.equal(contrahuellas.length, 6);
+  const [, planta] = html.match(/<g aria-label="PLANTA">([^]*?)<\/g>/);
+  assert.match(planta, /stroke-dasharray="5 1.2"/);
+  assert.match(planta, />A–A<\/text>/);
+  assert.match(html, /El quiebre en planta indica la continuación/);
 });
