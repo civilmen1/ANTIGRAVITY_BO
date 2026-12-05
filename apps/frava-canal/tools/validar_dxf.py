@@ -7,7 +7,8 @@ import subprocess
 import re
 
 import ezdxf
-from ezdxf import bbox
+from ezdxf import bbox, path
+from ezdxf.addons import text2path
 from ezdxf.addons.drawing import matplotlib
 from ezdxf.math import Vec2
 from ezdxf.math.clipping import ClippingRect2d
@@ -233,9 +234,23 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie", "ParshallDisenoIca"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
     if caso == "ParshallDisenoIca":
-        rotulos = [e for e in por_vista["CORTE A–A · LONGITUDINAL"] if e.dxftype() == "TEXT"]
+        perfil = por_vista["CORTE A–A · LONGITUDINAL"]
+        rotulos = [e for e in perfil if e.dxftype() == "TEXT"]
+        segmentos = []
+        for polilinea in (e for e in perfil if e.dxftype() == "LWPOLYLINE"):
+            vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
+            if polilinea.closed:
+                vertices.append(vertices[0])
+            segmentos.extend(zip(vertices, vertices[1:]))
         for cota in ("Fondo E1", "Cresta E2", "X cresta", "y_arriba", "H canal", "BL"):
             assert any(e.dxf.text.startswith(f"{cota} = ") for e in rotulos), cota
+        for rotulo in rotulos:
+            # Los contornos incluyen la alineación, la altura y el giro del texto DXF.
+            glifos = path.bbox(text2path.make_paths_from_entity(rotulo))
+            assert glifos.has_data, rotulo.dxf.text
+            caja_modelo[rotulo].extend((glifos.extmin, glifos.extmax))
+            recorte = ClippingRect2d(Vec2(glifos.extmin), Vec2(glifos.extmax))
+            assert not any(recorte.clip_line(a, b) for a, b in segmentos), (caso, rotulo.dxf.text, "cruza un trazo")
         for a, b in combinations(rotulos, 2):
             assert not caja_modelo[a].has_overlap(caja_modelo[b]), (caso, a.dxf.text, b.dxf.text)
     if caso == "AforoParshall1pie":

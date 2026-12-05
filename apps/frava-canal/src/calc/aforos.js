@@ -494,6 +494,7 @@ function disenarParshall(entrada = {}) {
   const candidatas = GARGANTAS_PIES.map((pies) => {
     const W = pies * PIE;
     const [minimo, maximo] = RANGOS_PARSHALL[pies].map((q) => q * PIE_CUBICO);
+    // Sin Qmin, Q también debe alcanzar el mínimo USBR para que la regla quede en el rango calibrado.
     if ((Qmin ?? Q) < minimo || Q > maximo) {
       return { W, motivo: 'Q fuera del rango de la garganta (USBR Fig. 8-9)', descartada: true, avisos: [] };
     }
