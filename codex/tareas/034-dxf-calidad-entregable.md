@@ -96,6 +96,12 @@ El usuario pidió auditar todos los planos DXF con la skill `mejora-planos-dxf`.
    - nada por debajo de 2.0 mm.
    - Una sola fuente de texto más la negrita de la altura de muro.
 
+## Pendiente de la 033 (corregir aquí)
+- **Toma lateral (`TO-01`):** el título `PLANTA · RÍO ABREVIADO · Esc. …` se monta con el título `VENTANA Y TRANSICIÓN`.
+  `L azud = 40.000 m` y los rótulos de la isométrica (`α = 77.41°`) tocan la planta. Con un viewport por vista, ningún
+  título ni rótulo puede salir de su viewport.
+- Agrega en `validar_dxf.py` una comprobación de que las cajas de texto de cada vista quedan dentro de su viewport.
+
 ## `tools/validar_dxf.py`
 Agrega comprobaciones automáticas para los 28 casos:
 - Hay un viewport por vista, y cada escala `height/view_height` cae en la lista normalizada (tolerancia 1e-6), salvo los
