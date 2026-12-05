@@ -228,3 +228,36 @@ for (const [exportar, r, figuras] of [
     }
   });
 }
+
+for (const [exportar, r] of [
+  [planos.laminaTomaHtml, tomaLateral], [planos.laminaTomaHtml, tirolesa],
+  [planos.laminaTomaHtml, galeria], [planos.laminaRapidaHtml, rapida],
+  [planos.laminaRapidaHtml, escalonada], [planos.laminaRapidaHtml, caida],
+]) {
+  test(`lámina de ${r.tipo} aprovecha el alto y separa los rótulos de las vistas`, () => {
+    const { html } = exportar(r);
+    const figura = html.slice(html.search(/<(polygon|polyline) /), html.indexOf('<rect x="24"'));
+    const ordenadas = [...figura.matchAll(/points="([^"]+)"/g)]
+      .flatMap(([, puntos]) => puntos.split(' ').map((p) => Number(p.split(',')[1])));
+    // La ventana de las obras comienza en y = 40 mm y termina en y = 226 mm.
+    assert.ok(Math.max(...ordenadas) - Math.min(...ordenadas) >= 0.70 * (226 - 40));
+    const cajas = [...figura.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="(middle|start)" font-size="([^"]+)"(?: transform="rotate\(([-\d]+) [^"]+\)")?>([^<]+)<\/text>/g)]
+      .map(([, x, y, ancla, h, giro, valor]) => {
+        const altura = Number(h), ancho = valor.length * altura * 0.55;
+        const izquierda = Number(x), base = Number(y);
+        if (giro === '-90') {
+          return { valor, x1: izquierda - altura, x2: izquierda,
+            y1: base - ancho / 2, y2: base + ancho / 2 };
+        }
+        const x1 = ancla === 'middle' ? izquierda - ancho / 2 : izquierda;
+        return { valor, x1, x2: x1 + ancho, y1: base - altura, y2: base };
+      });
+    assert.ok(cajas.length > 4);
+    for (const [i, a] of cajas.entries()) {
+      for (const b of cajas.slice(i + 1)) {
+        const traslape = a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+        assert.ok(!traslape, `${a.valor} / ${b.valor}`);
+      }
+    }
+  });
+}
