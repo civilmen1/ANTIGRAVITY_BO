@@ -1952,14 +1952,15 @@ function rapidaVillon(r) {
   const borde = r.canalNormal.Tn / 2;
   for (const [x, texto, dx, dy] of [
     [llegada.x, 'Canal de llegada', 0, 18],
-    [pie.x / 2, 'Rápida', 0, -12],
+    [pie.x / 2, 'Rápida', 0, z > 0 ? -15 : -12],
     [pie.x + (inicioColchon - pie.x) / 2, 'Trayectoria', z > 0 ? 3 : -5, 12],
     [salida.x, 'Canal de salida', 0, 18],
   ]) {
     planta.texto([xPlanta(x), borde], texto, { dx, dy });
   }
   const xAncho = xPlanta(pie.x * 0.25);
-  planta.cota([xAncho, -b / 2], [xAncho, b / 2], `b = ${metros(b)}`, { rotuloY: z > 0 ? -5 : 10, rotuloX: z > 0 ? -9 : -2 });
+  planta.cota([xAncho, -b / 2], [xAncho, b / 2], `b = ${z > 0 ? `${num(b, 2)} m` : metros(b)}`,
+    { rotuloY: 10, rotuloX: z > 0 ? -12 : -2 });
   const { entrada, salida: transicionSalida } = transiciones;
   for (const [desde, hasta, rotulo, dy, rotuloX] of [
     [tramos['transicion-entrada'][0].x, 0, `Entrada ${num(entrada.angulo)}° · L = ${metros(Math.abs(entrada.L))}`, -9],

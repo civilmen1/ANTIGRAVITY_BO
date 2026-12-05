@@ -390,6 +390,15 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
                 if capas:
                     cruces.append((titulo, rotulo, capas))
         assert not cruces, (caso, cruces)
+    if caso == "RapidaTrapezoidal":
+        planta = por_vista["PLANTA · RÁPIDA COMPRIMIDA"]
+        rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                   for e in planta if e.dxftype() == "TEXT"]
+        revisados = {"Ancho superior = 2.220 m", "b = 0.50 m", "Rápida", "A–A"}
+        assert revisados <= {texto for texto, _ in rotulos}
+        for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
+            if a in revisados or b in revisados:
+                assert not caja_a.has_overlap(caja_b), (caso, a, b)
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil
