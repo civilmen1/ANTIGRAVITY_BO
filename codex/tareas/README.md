@@ -38,7 +38,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 026 | [Rápidas: lisa, pozas SAF/USBR II/IV, escalonada y caída (motor y memoria)](026-rapidas.md) | codex | `src/calc/rapidas.js`, `src/draw/memoriaRapida.js`, `test/rapidas.test.js` | ACEPTADA · integrada (1 ronda) |
 | 027 | [Planos TO-01 y RA-01 (PDF y DXF) de tomas y rápidas](027-planos-tomas-rapidas.md) | codex | `src/draw/planos.js`, `tools/validar_dxf.py`, `test/planos.test.js` | ACEPTADA · integrada (5 rondas) |
 | 028 | [Vistas 3D de tomas y rápidas y en sus memorias](028-3d-tomas-rapidas.md) | codex | `src/draw/vista3d.js`, `memoriaToma.js`, `memoriaRapida.js`, `test/vista3d.test.js` | ACEPTADA · integrada (revisión manual + 2 rondas) |
-| 029 | [Pantallas de obras de toma y de rápidas](029-pantallas-tomas-rapidas.md) | codex | `App.js`, `src/ui/herramientas.js`, `src/ui/pantallas/Tomas.js`, `Rapidas.js`, `test/herramientas.test.js` | EN CURSO |
+| 029 | [Pantallas de obras de toma y de rápidas](029-pantallas-tomas-rapidas.md) | codex | `App.js`, `src/ui/herramientas.js`, `src/ui/pantallas/Tomas.js`, `Rapidas.js`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
