@@ -13,10 +13,13 @@ test('sifón circular del ejemplo de Villón, p. 153 (referencias derivadas)', (
   assert.ok(r.ok, r.errores.join(' '));
   const referencia = {
     yn: 0.9282, v1: 0.5587, T: 2.8565, D: 0.8128, v: 1.9273, Le: 2.4669, Li: 1.2192,
-    y2: 1.4099, d: 0.90874, ahogamientoSalida: 55.15, y5: 1.3991, ahogamientoEntrada: 53.96,
+    y2: 1.4099, d: 0.90874, y5: 1.3991,
     y6: 0.9247, deltaZ: 0.70,
   };
   for (const [campo, valor] of Object.entries(referencia)) cerca(r[campo], valor, 2e-3);
+  // Referencias redondeadas a 2 decimales.
+  cerca(r.ahogamientoSalida, 55.15, 0.005);
+  cerca(r.ahogamientoEntrada, 53.96, 0.005);
   const perdidas = { hf: 0.48741, hts: 0.00458, hs: 0.05626, hcodos: 0.05143, he: 0.09466, hte: 0.00233, hT: 0.69667 };
   for (const [campo, valor] of Object.entries(perdidas)) cerca(r[campo], valor, valor * 0.01);
   assert.ok(r.hT <= r.deltaZ);

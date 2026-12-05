@@ -2315,10 +2315,10 @@ function datosSifon(r, meta) {
     planta.texto([s6.x, 0], 'Desarenador (opcional)', { dx: 24, dy: -11 });
     planta.texto([s6.x, 0], 'Vertedero de excedencias (opcional)', { dx: 24, dy: -16 });
     planta.texto([centro, 0], 'Flujo →', { dy: 9 });
-    planta.texto([centro, 0], `Barril Ø ${metros(D)} · L = ${metros(L)}`, { dx: 35, dy: -12 });
+    planta.texto([centro, -D / 2], `Barril Ø ${metros(D)} · L = ${metros(L)}`, { dx: 35, dy: -12 });
     for (const [x, letra] of [[s1.x, 'B'], [centro, 'C'], [s5.x, 'D']]) {
       lineaCorte(planta, [x, -T / 2 - mm], [x, T / 2 + mm], letra,
-        { marcas: [true, false], rotuloX: letra === 'D' ? -6 : 6, rotuloY: 1 });
+        { marcas: [true, false], rotuloX: letra === 'D' ? -13 : 6, rotuloY: letra === 'D' ? -3 : 1 });
     }
   };
 
@@ -2350,17 +2350,22 @@ function datosSifon(r, meta) {
     perfil.linea(OBRA, [[centro - mx, base + D / 3], [centro + mx, base + D / 3]]);
     perfil.texto([centro, base], 'Registro y válvula de purga', { dy: -9 });
     perfil.texto([centro, (s4.H + s3.H) / 2], 'Línea de energía', { dx: -11, dy: 4 });
-    perfil.texto([centro - 24 * mx, (s4.piezometrica + s3.piezometrica) / 2], 'Línea piezométrica', { dy: -5 });
+    perfil.texto([centro - 24 * mx, (s4.piezometrica + s3.piezometrica) / 2], 'Línea piezométrica', { dy: -8 });
     perfil.texto([s6.x, s6.fondo + s6.y], 'Superficie de agua', { dx: 29, dy: 12 });
     perfil.texto([centro + 32 * mx, base], `Talud de laderas ${num(talud)}H:1V`, { dy: -5 });
-    for (const [s, dx, dy] of [[s6, -20, 9], [s5, -18, -12], [s4, 10, 13],
-      [s3, -11, 13], [s2, 15, -11], [s1, 18, 11]]) {
+    for (const [s, dx, dy] of [[s6, -21, 10], [s5, -23, -13], [s2, 23, -13], [s1, 24, 11]]) {
       const p = [s.x, s.fondo];
       const guia = [s.x + dx * mx, s.fondo + dy * my];
       perfil.linea(COTA, [p, guia]);
-      const texto = s.numero === 3 || s.numero === 4 ? String(s.numero)
-        : `${s.numero} · Z${s.numero} ${metros(s.fondo)}`;
-      perfil.texto(guia, texto, { dy: dy > 0 ? 2 : -3 });
+      const rotuloY = dy > 0 ? 2 : -4;
+      perfil.texto(guia, String(s.numero), { dy: rotuloY, h: 2.5, capa: COTA });
+      perfil.texto(guia, `Z${s.numero} ${metros(s.fondo)}`,
+        { dx: Math.sign(dx) * 4, dy: rotuloY, alineacion: dx < 0 ? 2 : 0 });
+    }
+    for (const [s, dx] of [[s4, 10], [s3, -11]]) {
+      const guia = [s.x + dx * mx, s.H + 5 * my];
+      perfil.linea(COTA, [[s.x, s.H], guia]);
+      perfil.texto(guia, String(s.numero), { dy: 2, h: 2.5, capa: COTA });
     }
     const xEnergia = centro + 7 * mx;
     perfil.cota([xEnergia, s1.H], [xEnergia, s6.H], `Σpérd. = ${num(r.hT, 3)} m`,
@@ -2373,22 +2378,24 @@ function datosSifon(r, meta) {
   };
 
   const canal = corteCanal(geometriaCorte('trapezoidal', { b, z: Z }, r.y1, transicionSalida.altura),
-    'B', 'CANAL', { altura: transicionSalida.altura });
+    'B', 'CANAL', { altura: transicionSalida.altura }, false, [0, -2]);
+  canal.desplazamientoX = -5;
   const barril = vista('CORTE C–C · BARRIL');
   const disco = circuloGaleria(0, D / 2, D / 2);
   const cubierta = cauce - base;
   barril.agua(disco);
   barril.linea(OBRA, disco);
   barril.linea(FONDO, [[-D, cubierta], [D, cubierta]]);
-  barril.cota([-D / 2, D / 2], [D / 2, D / 2], `Ø ${metros(D)}`, { dy: -13 });
+  barril.cota([-D / 2, D / 2], [D / 2, D / 2], `Ø ${metros(D)}`, { dy: -11, rotuloY: -5 });
   cotaVertical(barril, D / 2, D, cubierta - D, recubrimiento.cauce == null ? 'Rec. mín.' : 'Rec.', 9);
   const cabeza = vista('CORTE D–D · MURO');
+  cabeza.desplazamientoX = -5;
   const abertura = disco.map(([x, y]) => [x, y * d / D]);
   cabeza.linea(OBRA, rectanguloGaleria(-D, 0, D, entrada.altura));
   cabeza.linea(SECCION, abertura);
   cabeza.linea(AGUA, [[-D, entrada.tirante], [D, entrada.tirante]]);
   cotaMuro(cabeza, -D, 0, entrada.altura, -5);
-  cotaVertical(cabeza, D, 0, d, 'd', 6, 5, 2);
+  cotaVertical(cabeza, D, 0, d, 'd', 4, 1, 4);
   cabeza.texto([0, entrada.altura], `Ahogamiento ${num(r.ahogamientoEntrada, 1)} %`, { dy: 4 });
 
   const datos = laminaCompleta(r, {
