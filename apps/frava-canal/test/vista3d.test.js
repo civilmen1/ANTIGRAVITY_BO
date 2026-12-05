@@ -14,7 +14,7 @@ const { memoriaAforoHtml } = require('../src/draw/memoriaAforo');
 const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
 const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 const {
-  isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida,
 } = require('../src/draw/vista3d');
 const { todos } = require('./casosDxf');
@@ -28,9 +28,35 @@ test('proyección a 30° y desplazamiento vertical', () => {
   assert.deepEqual(isometrica([0, 0, 2], { escala }), [0, -8]);
 });
 
+test('girarZ aplica 100° horarios y conserva la cota y la longitud en planta', () => {
+  assert.equal(GIRO_Z_GRADOS, -100);
+  const [x, y, z] = girarZ([1, 0, 0], -100);
+  assert.ok(Math.abs(x + 0.1736481776669303) < 1e-12);
+  assert.ok(Math.abs(y + 0.984807753012208) < 1e-12);
+  assert.equal(z, 0);
+  const [u, v, cota] = girarZ([3, 4, 7], -100);
+  assert.ok(Math.abs(Math.hypot(u, v) - 5) < 1e-12);
+  assert.equal(cota, 7);
+});
+
+test('escenaDatos proyecta el giro horario después de orientar desde aguas abajo', () => {
+  const puntos = [[-2, -1, -3], [2, 1, 3]];
+  for (const desdeAguasAbajo of [false, true]) {
+    const proyectados = puntos.map(([x, y, z]) =>
+      isometrica(girarZ(desdeAguasAbajo ? [-y, x, z] : [x, y, z], -100)));
+    const [u, v] = proyectados[1];
+    const escala = Math.min(168 / Math.abs(u), 98 / Math.abs(v));
+    const datos = escenaDatos([cara(puntos)], { desdeAguasAbajo });
+    datos.poligonos[0].puntos.forEach(([x, y], i) => {
+      assert.ok(Math.abs(x - (180 + proyectados[i][0] * escala)) < 1e-12);
+      assert.ok(Math.abs(y - (110 + proyectados[i][1] * escala)) < 1e-12);
+    });
+  }
+});
+
 test('la escena dibuja al final la cara más cercana', () => {
-  const cerca = cara([[0, 0, 0], [0, 1, 0], [0, 0, 1]], { trazo: '#111111' });
-  const lejos = cara([[3, 0, 0], [3, 1, 0], [3, 0, 1]], { trazo: '#222222' });
+  const cerca = cara([[0, 0, 0], [1, 0, 0], [0, 0, 1]], { trazo: '#111111' });
+  const lejos = cara([[0, 3, 0], [1, 3, 0], [0, 3, 1]], { trazo: '#222222' });
   const svg = escena([cerca, lejos]);
   assert.deepEqual([...svg.matchAll(/stroke="(#[12]{6})"/g)].map((m) => m[1]), ['#222222', '#111111']);
 });
@@ -114,10 +140,11 @@ test('el remanso inicial de 1280 m muestra la lámina y el desnivel', () => {
   const superficies = svg.match(/<polygon [^>]+fill-opacity="0\.75"\/>/g).map(puntos);
   const lamina = superficies.flat();
   assert.ok(caja(lamina, 0) / caja(lamina, 1) <= 4);
-  // v + u / √3 elimina la contribución de x. El promedio de ambas orillas
-  // elimina la contribución transversal y deja la variación de cota.
+  // El promedio de las orillas cancela el ancho. Restar la pendiente
+  // proyectada del eje longitudinal deja la variación de cota.
+  const [ux, vx] = isometrica(girarZ([1, 0, 0], -100));
   const cotas = superficies.flatMap(([a, b, c, d]) => [[a, b], [c, d]])
-    .map(([a, b]) => (a[1] + b[1] + (a[0] + b[0]) / Math.sqrt(3)) / 2);
+    .map(([a, b]) => (a[1] + b[1] - (a[0] + b[0]) * vx / ux) / 2);
   const dibujo = svg.match(/<(?:polygon|polyline) [^>]+>/g).flatMap(puntos);
   assert.ok(Math.max(...cotas) - Math.min(...cotas) >= 0.15 * caja(dibujo, 1));
 });
@@ -204,15 +231,17 @@ test('rápida larga sin poza muestra la escala vertical relativa', () => {
   assert.match(svg, /Esc\. V = [\d.,]+ × H/);
 });
 
-// En la vista desde aguas abajo, u = (x - y)·cos(30°) y v = (x + y)/2 - z.
-// Promediar las dos orillas cancela y. Al restar u/√3 de v queda -z,
-// salvo la traslación y la escala uniforme que se aplican a todo el SVG.
+// La rápida se orienta primero desde aguas abajo. El promedio de las
+// orillas cancela el ancho y la pendiente proyectada permite recuperar z.
+const [avanceX, avanceY] = isometrica(girarZ([0, 1, 0], -100));
+const [anchoX] = isometrica(girarZ([-1, 0, 0], -100));
+
 function cotasProyectadas(svg, parte) {
   const tramos = [...svg.matchAll(new RegExp(`data-parte="${parte}" points="([^"]+)"`, 'g'))];
   assert.ok(tramos.length > 0);
   const seccion = ([u1, v1], [u2, v2]) => {
     const avance = (u1 + u2) / 2;
-    return { avance, cota: avance / Math.sqrt(3) - (v1 + v2) / 2 };
+    return { avance, cota: avance * avanceY / avanceX - (v1 + v2) / 2 };
   };
   return tramos.flatMap(([, puntos]) => {
     const [a, b, c, d] = puntos.split(' ').map((par) => par.split(',').map(Number));
@@ -241,8 +270,7 @@ test('la lámina escalonada va de la primera a la última nariz a un tirante y�
     .map(([, pares]) => puntos(pares));
   assert.equal(tramos.length, 2);
   const [a, b] = tramos[0];
-  const coseno = Math.cos(Math.PI / 6);
-  const escala = Math.abs(b[0] - a[0]) / (coseno * r.entrada.b);
+  const escala = Math.abs(b[0] - a[0]) / Math.abs(anchoX * r.entrada.b);
   const vertices = [...svg.matchAll(/<polygon points="([^"]+)"[^>]*stroke="#0E1B26"/g)]
     .flatMap(([, pares]) => puntos(pares));
   const secciones = tramos.flatMap(([a, b, c, d]) => [[a, b], [d, c]])
@@ -254,7 +282,7 @@ test('la lámina escalonada va de la primera a la última nariz a un tirante y�
   }
   const [primera] = secciones[0];
   const [ultima] = secciones.at(-1);
-  assert.ok(Math.abs(ultima[0] - primera[0] - 2 * r.entrada.l * escala * coseno) < 0.03);
+  assert.ok(Math.abs(ultima[0] - primera[0] - 2 * r.entrada.l * escala * avanceX) < 0.03);
 });
 
 const casosDatos = [
@@ -277,16 +305,16 @@ const casosDatos = [
 
 // Huellas SHA-256 de referencia de los SVG.
 const hashesSvg = {
-  'canal': '7f12b81f4ddbfd23e81d9c991369f68c4c63f6a880a164286813a6f31311ebd9',
-  'resalto': '3cef4b855d4d0e21a2a339306184b6a1194c6b8fc8c2761572bf9e6900e289e6',
-  'remanso': 'a7d7a9629a33ff390b4e389954a712b4e9068bb9bd3bcd1bf7db78fa389d9a7d',
-  'aforo': 'c643c6038139d15157957f88fd3153215e25102327f62f9bb8c86798ca1a505f',
-  'toma lateral': 'a60d1ba79017747b13f9601213d485c72f86f7d77257c85b6c9e326bb70b4562',
-  'toma tirolesa': 'f6300390a88c22b1106b5493bdbc14bd4805fe0d3f41d6961e8a4ed2ebd49099',
-  'toma galería': '00b3699a432122dd94287bd57d29b4354cd5e35cbf3222d1dc39923862284d44',
-  'rápida lisa': '646e9afd89854a80f53bcc4f32f8e5b4a1d0542765885af4fe8cf04d568be594',
-  'rápida escalonada': 'aec1935469a15dcfb691aac83fddea8ea5993c78bc3cee255545c5626cb2c94c',
-  'caída vertical': '6421f535d556ddfa770b020cc588289810baf0565ab33d08c62ce7fddb7b2c16',
+  'canal': 'f6bfb6de4eac53ac60efc32636fc4c7221f397627045ef6129bb911c5fde03d6',
+  'resalto': 'ce25afbc22c3042929a4cf713d5d5e1b18b70ef914668fbcdd7623d736efb217',
+  'remanso': 'b31dfb65fa7d5079774beeb07796494f3c09e29fc17dca45d5cc10a4fc8b9ce7',
+  'aforo': '2d29cb08521d26248ba9159173f911e0b67ff359a245a1f8d3c34aabcaa6dc8c',
+  'toma lateral': 'c43f7c24619a29b9ae549bcaa9031aaaab6cee945a816854778cd4462125c87d',
+  'toma tirolesa': '558b7213fca22e863daf48ffd44ee5ce73730b55972fa247e9d34aae5be64b26',
+  'toma galería': 'b132fa0602ce0c4a4c75ca5d51a4991164f9437618eadcc7ec50a23c05f3d83b',
+  'rápida lisa': '1c22346988e731c02a179bfbbc91eff4e58e59fd1ea7ced1dbe899eb684e93e1',
+  'rápida escalonada': 'da42d400493b03c9261b5fd92188682785da3db28573565c2f67aa8efb77e030',
+  'caída vertical': '7beb2ed4007b98fb27ffc98ec0f866a949e681dd1fb26575ee56159ccee678ec',
 };
 
 for (const [nombre, vista, r] of casosDatos) {
@@ -312,8 +340,8 @@ for (const [nombre, vista, r] of casosDatos) {
 }
 
 test('escenaDatos conserva el orden y el estilo de las caras y líneas', () => {
-  const cerca = cara([[0, 0, 0], [0, 1, 0], [0, 0, 1]], { trazo: '#111111' });
-  const lejos = cara([[3, 0, 0], [3, 1, 0], [3, 0, 1]], { trazo: '#222222', opacidad: 0.5 });
+  const cerca = cara([[0, 0, 0], [1, 0, 0], [0, 0, 1]], { trazo: '#111111' });
+  const lejos = cara([[0, 3, 0], [1, 3, 0], [0, 3, 1]], { trazo: '#222222', opacidad: 0.5 });
   const referencia = { puntos3d: [[0, 0, 0], [3, 0, 0]], trazo: '#333333', guiones: '6 4' };
   const datos = escenaDatos([cerca, lejos], { lineas: [referencia], rotulos: ['Nivel'] });
   assert.deepEqual(datos.poligonos.map(({ trazo }) => trazo), ['#222222', '#111111', '#333333']);
