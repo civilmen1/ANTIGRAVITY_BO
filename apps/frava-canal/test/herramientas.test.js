@@ -260,3 +260,26 @@ test('El formulario Parshall envía los datos SI del modo diseño al motor', () 
   assert.deepEqual(calcularAforoUI(d), disenarParshall(entrada));
   assert.equal(calcularAforoUI(d).recomendada.W, 0.6096);
 });
+
+test('Rápida lisa: permite omitir b y convierte los datos del canal y del colchón', () => {
+  const datos = {
+    ...INICIAL_RAPIDA_POR_TIPO.rapida, Q: '0,35', b: '', S0: String(2 / 106),
+    y0: '', dx: '', longitud: '106', bCanal: '0,75', zCanal: '1', nCanal: '0,025', SCanal: '0,0005',
+    cotaInicio: '15,40', cotaFinRapida: '13,40', cotaCanalAbajo: '12,90', criterioColchon: 'usbr',
+    criterioResalto: 'rocha',
+  };
+  const entrada = entradaRapida(datos);
+  assert.deepEqual(entrada.canal, { b: 0.75, z: 1, n: 0.025, S: 0.0005 });
+  assert.ok(!Object.hasOwn(entrada, 'b'));
+  assert.ok(!Object.hasOwn(entrada, 'criterioResalto'));
+  assert.ok(!camposRapida(datos).includes('criterioResalto'));
+  assert.equal(entrada.cotaInicio, 15.4);
+  assert.equal(entrada.cotaFinRapida, 13.4);
+  assert.equal(entrada.cotaCanalAbajo, 12.9);
+  const r = calcularRapidaUI(datos);
+  assert.ok(r.ok, r.errores.join('; '));
+  assert.equal(r.colchon.criterioColchon, 'usbr');
+  assert.equal(calcularRapidaUI({ ...datos, zCanal: '' }).ok, false);
+  assert.equal(entradaRapida({ ...datos, zCanal: '0' }).canal.z, 0);
+  assert.ok(!camposRapida(INICIAL_RAPIDA_POR_TIPO.caida).includes('cotaFinRapida'));
+});

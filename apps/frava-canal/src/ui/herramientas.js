@@ -45,6 +45,7 @@ const TIPOS_RAPIDA = [
 ];
 const CRITERIOS_BL_POZA = [['canal', 'Criterio de canal'], ['presa', 'USBR presas (1.5 m)']];
 const CRITERIOS_RESALTO = [['sienchin', 'Sieñchin 5(y₂ − y₁)'], ['rocha', 'Rocha 6.9(y₂ − y₁)']];
+const CRITERIOS_COLCHON = [['sienchin', 'Sieñchin 5(y₂ − y₁)'], ['usbr', 'USBR / SAF']];
 const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'], ['USBR III', 'USBR III'], ['USBR IV', 'USBR IV']];
 const INICIAL_TOMA_POR_TIPO = {
   lateral: {
@@ -61,6 +62,8 @@ const INICIAL_RAPIDA_POR_TIPO = {
   rapida: {
     tipo: 'rapida', Q: '4.46', b: '2.5', n: '0.015', S0: '0.27', y0: '0.69',
     dx: '0.7164', longitud: '15.7608', tipoPoza: '', criterioBLPoza: 'canal', dn: '',
+    bCanal: '', zCanal: '', nCanal: '', SCanal: '',
+    cotaInicio: '', cotaFinRapida: '', cotaCanalAbajo: '', criterioColchon: 'sienchin',
   },
   escalonada: { tipo: 'escalonada', Q: '0.20583255', b: '0.6', h: '0.5', l: '0.6667', alturaTotal: '' },
   caida: { tipo: 'caida', Q: '1', b: '1', dz: '2', criterioResalto: 'sienchin' },
@@ -71,8 +74,10 @@ const OPCIONALES_TOMA = {
   tirolesa: ['alfa', 'mu'],
   galeria: [...CAMPOS_COMUNES_GALERIA.slice(1), 'R', 'b', 'pd', 'z', 'a', 't', 's', 'tEquilibrio', 'porosidad'],
 };
+const CAMPOS_CANAL_RAPIDA = { b: 'bCanal', z: 'zCanal', n: 'nCanal', S: 'SCanal' };
+const OPCIONES_RAPIDA = ['tipoPoza', 'criterioBLPoza', 'criterioColchon'];
 const OPCIONALES_RAPIDA = {
-  rapida: ['y0', 'dx', 'dn'],
+  rapida: ['b', 'y0', 'dx', 'dn', 'cotaInicio', 'cotaFinRapida', 'cotaCanalAbajo'],
   escalonada: ['alturaTotal'],
   caida: [],
 };
@@ -206,10 +211,21 @@ function entradaToma(d) {
 }
 
 function entradaRapida(d) {
-  const campos = camposRapida(d).filter((clave) => clave !== 'tipoPoza' && clave !== 'criterioBLPoza');
+  const clavesCanal = Object.values(CAMPOS_CANAL_RAPIDA);
+  const campos = camposRapida(d).filter((clave) => !OPCIONES_RAPIDA.includes(clave) && !clavesCanal.includes(clave));
   const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
-  if (d.tipo === 'rapida' && tieneDato(d.tipoPoza)) entrada.tipoPoza = d.tipoPoza.trim();
-  if (d.tipo === 'rapida' && tieneDato(d.criterioBLPoza)) entrada.criterioBLPoza = d.criterioBLPoza;
+  if (d.tipo === 'rapida') {
+    for (const clave of ['tipoPoza', 'criterioBLPoza']) {
+      if (tieneDato(d[clave])) entrada[clave] = d[clave].trim();
+    }
+    if (tieneDato(d.criterioColchon) && tieneDato(d.cotaFinRapida) && tieneDato(d.cotaCanalAbajo)) {
+      entrada.criterioColchon = d.criterioColchon;
+    }
+    if (clavesCanal.some((clave) => tieneDato(d[clave]))) {
+      entrada.canal = Object.fromEntries(Object.entries(CAMPOS_CANAL_RAPIDA)
+        .map(([clave, campo]) => [clave, tieneDato(d[campo]) ? num(d[campo]) : undefined]));
+    }
+  }
   if (d.tipo === 'caida') entrada.criterioResalto = d.criterioResalto;
   return entrada;
 }
@@ -230,6 +246,6 @@ module.exports = {
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
-  CRITERIOS_RESALTO,
+  CRITERIOS_RESALTO, CRITERIOS_COLCHON,
   TIPOS_CAPTACION, DIAMETROS_MINIMOS_GALERIA, camposGaleria, camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
 };

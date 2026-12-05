@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { G } = require('../src/calc/canal');
-const { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
+const { sugerirAnchoRapida, calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
 const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 const { calcularRapidaUI, INICIAL_RAPIDA_POR_TIPO } = require('../src/ui/herramientas');
 
@@ -262,4 +262,63 @@ test('USBR III advierte por caudal unitario alto y por Froude marginal', () => {
   assert.equal(r.poza.tipo, 'USBR II');
   assert.ok(r.avisos.some((aviso) => aviso.includes('q > 18.6') && aviso.includes('hacer modelo')));
   assert.ok(pozaConFroude(4.25).avisos.some((aviso) => aviso.includes('con incertidumbre')));
+});
+
+const VILLON = {
+  Q: 0.35, canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 },
+  n: 0.015, S0: 2 / 106, longitud: 106, dx: 106 / 22,
+  cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90,
+};
+
+test('Rápida de Villón: ancho por energía mínima, colchón y trayectoria de la p. 63', () => {
+  const r = calcularRapida(VILLON);
+  assert.ok(r.ok, r.errores.join('; '));
+  const { canalNormal, transiciones, colchon } = r;
+  const anchos = sugerirAnchoRapida({ Q: VILLON.Q, En: canalNormal.En });
+  for (const [datos, esperados] of [
+    [canalNormal, { yn: 0.6029, vn: 0.4290, En: 0.6123, Tn: 1.9559 }],
+    [anchos, { bEmin: 0.4284, bDadenkov: 0.5027, bEmpirica: 1.0622 }],
+    [r, { yc: 0.4082, y1: 0.1665, y2: 0.8246, F1: 3.84 }],
+    [r.perfil.at(-1), { d: 0.3441, V: 2.374 }],
+    [colchon, { elevColchon: 12.638, h: 0.262, longitud: 3.291, longitudTrayectoria: 1.379 }],
+  ]) {
+    for (const [clave, valor] of Object.entries(esperados)) cerca(datos[clave], valor, valor * 0.002);
+  }
+  assert.equal(r.entrada.b, anchos.bEmin);
+  assert.ok(r.avisos.some((aviso) => aviso.includes('ancho b por energía mínima')));
+  assert.ok(anchos.coeficientes.every(({ estado }) => estado === 'SELECCIONADO'));
+  cerca(transiciones.entrada.L, 1.844, 1.844 * 0.002);
+  assert.deepEqual(transiciones.entrada, transiciones.salida);
+  assert.equal(r.poza.tipo, 'USBR IV');
+  cerca(r.deltaZ, 0.304, 0.001);
+  assert.equal(colchon.criterioColchon, 'sienchin');
+  assert.equal(colchon.tablaCurvas.length, 21);
+  assert.equal(colchon.tablaCurvas[0].y1, 0.01);
+  assert.equal(colchon.tablaCurvas.at(-1).y1, r.perfil.at(-1).d);
+  assert.deepEqual(colchon.trayectoria.slice(0, -1).map(({ x }) => x), [0, 0.25, 0.5, 0.75, 1, 1.25]);
+  cerca(colchon.trayectoria[2].cota, 13.2938, 0.001);
+  cerca(colchon.trayectoria[4].cota, 12.9942, 0.001);
+  assert.equal(colchon.trayectoria.at(-1).cota, colchon.elevColchon);
+  const html = memoriaRapidaHtml(r);
+  for (const titulo of ['Colchón según Villón (curvas I y II)', 'Curvas de energía', 'Trayectoria parabólica',
+    'Transiciones rectas', 'Longitud de Sieñchin', 'Longitud USBR / SAF', 'ΔZ por criterio de tirantes', '√y', '∛d']) {
+    assert.ok(html.includes(titulo), titulo);
+  }
+  assert.doesNotMatch(html, /undefined|NaN|null/);
+});
+
+test('Rápida de Villón: ancho Dadenkov, criterio USBR y respaldo sin intersección', () => {
+  const datos = { ...VILLON, b: 0.5027 };
+  const r = calcularRapida({ ...datos, criterioColchon: 'usbr' });
+  assert.ok(r.ok, r.errores.join('; '));
+  assert.equal(r.entrada.b, datos.b);
+  for (const [clave, valor] of Object.entries({
+    y1: 0.1492, y2: 0.7428, elevColchon: 12.725, longitudSienchin: 2.968,
+  })) cerca(r.colchon[clave], valor, valor * 0.002);
+  assert.equal(r.colchon.longitud, r.poza.LB);
+  const respaldo = calcularRapida({ ...datos, cotaCanalAbajo: 20 });
+  assert.ok(respaldo.ok, respaldo.errores.join('; '));
+  assert.ok(respaldo.avisos.some((aviso) => aviso.includes('Las curvas I y II no se cortan')));
+  assert.equal(respaldo.colchon, null);
+  assert.equal(respaldo.y1, respaldo.perfil.at(-1).d);
 });
