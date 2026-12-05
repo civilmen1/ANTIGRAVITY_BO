@@ -1,4 +1,5 @@
 // Memoria hidráulica A4 (HTML para expo-print).
+const { vista3dRapida, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 const {
   esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
@@ -143,6 +144,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) : ''}
     ${esquema(r, modelo)}
+    ${figuraIsometrica(vista3dRapida(r))}
     <h2>4. Verificaciones</h2>${mensajes ? `<ul>${mensajes}</ul>` : '<p>Cálculo completado.</p>'}
     ${tablaTrazabilidad(trazabilidad)}
     ${seccionValidacion('RAP')}
@@ -155,6 +157,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${CSS_BASE}
     figure{margin:12px 0;text-align:center}
     svg{display:block;width:100%;height:130px}
+    figure[style] svg{height:auto;width:auto;max-width:100%;margin:auto}
     .perfil{font-size:8pt}
     .perfil th,.perfil td{padding:2px}
     caption{font-weight:700;text-align:left;margin-top:8px}
