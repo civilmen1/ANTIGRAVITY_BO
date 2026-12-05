@@ -24,10 +24,14 @@ const planos = require('./src/draw/planos');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
 for (const [caso, modulo, resultado, lamina] of [
-  ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RH-01'],
+  ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
   ['Aforo', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
   ['Compuerta', 'Aforo', calcularAforo({ tipo: 'compuerta', b: 2, y1: 1.5, a: 0.2 }), 'AF-01'],
+  ['Orificio', 'Aforo', calcularAforo({ tipo: 'orificio', diametro: 0.2, h: 0.4 }), 'AF-01'],
+  ['OrificioRect', 'Aforo', calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3,
+    alto: 0.15, h: 0.4 }), 'AF-01'],
+  ['Parshall', 'Aforo', calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AF-01'],
   ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
   ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
   ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
@@ -73,7 +77,7 @@ def validar(caso, escala, lamina):
                     if isinstance(escala, dict) else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
-    if caso in {"Creager", "CrestaAncha", "Lateral"} or lamina in {"TO-01", "RA-01"}:
+    if lamina != "CR-01":
         filas = {
             texto.dxf.insert.y for texto in layout.query('TEXT[layer=="C-ANNO-TEXT"]')
             if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251 and texto.dxf.text
@@ -92,6 +96,13 @@ def validar(caso, escala, lamina):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
+    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01"}:
+        assert "C-ANNO-ISOM" in doc.layers
+        rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
+        assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
+        rotulos = [t.dxf.text for t in modelo.query("TEXT")]
+        for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):
+            assert any(texto.startswith(titulo) for texto in rotulos), titulo
     if caso == "TomaGaleria":
         curva, = [
             list(linea.get_points("xy"))
@@ -111,9 +122,15 @@ def validar(caso, escala, lamina):
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:
-        assert not modelo.query('*[layer=="C-CANL-REVS"]')
         assert not modelo.query('*[layer=="C-CANL-HTCH"]')
-        assert len(modelo.query('LWPOLYLINE[layer=="C-TOPO-EXST"]')) == 3
+        # La planta tiene contornos esquemáticos. Verifica el revestimiento en el corte.
+        techo_corte = -50 * escala_h / 1000
+        trazos_corte = [
+            linea for linea in modelo.query("LWPOLYLINE")
+            if max(y for _, y in linea.get_points("xy")) < techo_corte
+        ]
+        assert not any(linea.dxf.layer == "C-CANL-REVS" for linea in trazos_corte)
+        assert sum(linea.dxf.layer == "C-TOPO-EXST" for linea in trazos_corte) == 3
     if caso == "I":
         assert cajetin.get_attrib_text("CONTENIDO") == "SECCIÓN TÍPICA DE CANAL PARABÓLICO · CONCRETO"
         cotas = [texto.dxf.text for texto in modelo.query('TEXT[layer=="C-ANNO-DIMS"]')]

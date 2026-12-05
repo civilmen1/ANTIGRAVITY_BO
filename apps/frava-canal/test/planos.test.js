@@ -21,7 +21,7 @@ const aforos = [
   [calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'VERTEDERO LATERAL', 'Superficie esquemática'],
 ];
 const casos = [
-  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RH-01', resalto.y2.toFixed(3), '5.000 m³/s'],
+  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RE-01', resalto.y2.toFixed(3), '5.000 m³/s'],
   ['Remanso', remanso, 'PERFIL DE FLUJO GRADUALMENTE VARIADO', 'RM-01', remanso.L.toFixed(3), '2.500 m'],
   ...aforos.map(([r, titulo, rotulo]) => ['Aforo', r, titulo, 'AF-01', r.Q.toFixed(3), rotulo]),
 ];
@@ -32,6 +32,10 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
     const dxf = planos[`dxf${modulo}`](r);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, valor, rotulo]) assert.ok(salida.includes(texto), texto);
+      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
+        assert.ok(salida.includes(texto), texto);
+      }
+      for (const { altura } of r.muros) assert.ok(salida.includes(`${altura.toFixed(2)} m`));
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b|__[^\r\n]+?__/);
     }
     assert.match(dxf, /^  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1024\n/);
@@ -42,7 +46,18 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
       assert.ok(escala.escalaH > escala.escalaV);
       for (const salida of [html, dxf]) assert.ok(salida.includes(`H 1:${escala.escalaH} · V 1:${escala.escalaV}`));
     }
-    if (r.tipo === 'parshall') assert.equal(escala, 'S/E');
+    if (r.tipo === 'parshall') assert.match(html, /PLANTA ESQUEMÁTICA S\/E/);
+    if (r.muros.length) {
+      assert.match(html, /Corona de muro/);
+      assert.match(html, /H muro = \d+\.\d{2} m/);
+      assert.match(html, /BL = \d+\.\d{2} m/);
+    } else {
+      assert.match(html, /Altura de muro: no aplica/);
+    }
+    if (modulo === 'Remanso') assert.match(html, /CORTE D–D/);
+    assert.match(html, /CORTE C–C/);
+    assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
+    assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
   });
 }
 
@@ -82,9 +97,9 @@ test('RM-01 separa las columnas de progresiva y tirante en papel', () => {
   }
 });
 
-test('RH-01 acota y₂ y rellena el agua en el corte', () => {
+test('RE-01 acota y₂ y rellena el agua en el corte', () => {
   const { html } = planos.laminaResaltoHtml(resalto);
-  assert.match(html, /CORTE EN y₂<\/text>(?:<text[^>]*>[^<]*<\/text>)*<text[^>]*>y₂ = [\d.]+ m<\/text>/);
+  assert.match(html, /CORTE C–C · POZA \(y₂\)<\/text>[\s\S]*?>y = [\d.]+ m<\/text>/);
   assert.match(html, /<polygon points="[^"]+" id="corte-agua" fill="#D8EAF6"\/>/);
 });
 

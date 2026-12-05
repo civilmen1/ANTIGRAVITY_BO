@@ -3,6 +3,9 @@ const { esc } = require('./controlDocumento');
 const TINTA = '#0E1B26';
 const PAPEL = '#F6F8F7';
 const ZONA = { x: 18, y: 40, w: 262, h: 150 };
+const EXTENSION_INFERIOR = 36;
+const PASO_NOTAS = 4.4;
+const ALTURA_NOTAS = 2.15;
 const ESCALAS = [10, 20, 25, 50, 75, 100, 200, 250, 500];
 
 function elegirEscala(minimo, limite = Infinity) {
@@ -28,21 +31,25 @@ function segmentosEscala(x, y, largo, alto) {
 
 /* Lámina A3 horizontal. La figura recibe P(x,y) y los mm por metro horizontal. */
 function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, extras = '',
-  extension: ex, escala, longitudBarra = 1 }) {
+  extension: ex, escala, longitudBarra = 1, laminaCompleta = false }) {
   const W = 420, Hh = 297, m = 10;
   const zona = ZONA;
   const k = escala === 'S/E' ? 1 : 1000 / (escala.escalaH ?? escala);
   const kv = escala.escalaV ? 1000 / escala.escalaV : k;
   const ox = zona.x + (zona.w - ex.w * k) / 2 - ex.xmin * k;
-  const oy = zona.y + zona.h / 2 + (ex.ymin + ex.h / 2) * kv;
+  const oy = zona.y + (zona.h + (laminaCompleta ? EXTENSION_INFERIOR : 0)) / 2 + (ex.ymin + ex.h / 2) * kv;
   const P = (x, y) => [ox + x * k, oy - y * kv];
 
-  const tabla = filas.slice(0, 14).map(([a, v], i) => {
+  const tabla = filas.slice(0, 14).map(([a, v, destacado], i) => {
     const yy = m + 26 + i * 6.2;
-    return `<text x="${W - m - 118}" y="${yy}" font-size="2.6">${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="2.6" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="0.12"/>`;
+    const h = destacado ? Math.min(2.6, 96 / a.length) : 2.6;
+    const valor = laminaCompleta ? Math.min(2.6, (a === 'Motivo' ? 140 : 70) / String(v).length) : 2.6;
+    return `<text x="${W - m - 118}" y="${yy}" font-size="${h}"${destacado ? ' font-weight="700"' : ''}>${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="${valor}" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="${destacado ? 0.38 : 0.12}"/>`;
   }).join('');
 
-  const notasSvg = notas.slice(0, 6).map((t, i) => `<text x="${m + 6}" y="${Hh - m - 40 + i * 5.2}" font-size="2.5">${i + 1}. ${esc(t)}</text>`).join('');
+  const lineas = laminaCompleta ? lineasNotas(notas) : notas.slice(0, 6).map((t, i) => `${i + 1}. ${t}`);
+  const notasSvg = lineas.map((t, i) =>
+    `<text x="${m + 6}" y="${Hh - m - 40 + i * (laminaCompleta ? PASO_NOTAS : 5.2)}" font-size="${laminaCompleta ? ALTURA_NOTAS : 2.5}">${esc(t)}</text>`).join('');
 
   const fecha = cajetin.fecha || new Date().toLocaleDateString('es-BO');
   const cx = W - m - 180, cy = Hh - m - 34;
@@ -68,7 +75,7 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, extras
   // Escala gráfica horizontal.
   const sbx = zona.x + 6, sby = Math.min(oy - ex.ymin * kv + 30, zona.y + zona.h + 20);
   const largo = longitudBarra * k;
-  const escalaGrafica = escala === 'S/E' ? '' : segmentosEscala(sbx, sby, largo, 1.6)
+  const escalaGrafica = escala === 'S/E' || !longitudBarra ? '' : segmentosEscala(sbx, sby, largo, 1.6)
     .map(({ puntos: [[x, y]], relleno }) => `<rect x="${x}" y="${y}" width="${largo / 4}" height="1.6" fill="${relleno ? TINTA : '#fff'}" stroke="${TINTA}" stroke-width="0.2"/>`).join('')
     + `<text x="${sbx}" y="${sby + 5}" font-size="2.2">0</text><text x="${sbx + largo}" y="${sby + 5}" font-size="2.2" text-anchor="middle">${longitudBarra} m</text>`;
 
@@ -91,4 +98,16 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, extras
   };
 }
 
-module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, segmentosEscala };
+function lineasNotas(notas) {
+  return notas.flatMap((nota, i) => {
+    const lineas = [`${i + 1}.`];
+    for (const palabra of nota.split(/ +/)) {
+      const ultimo = lineas.at(-1);
+      if (ultimo.length + palabra.length < 145) lineas[lineas.length - 1] = `${ultimo} ${palabra}`;
+      else lineas.push(palabra);
+    }
+    return lineas;
+  });
+}
+
+module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS };
