@@ -264,7 +264,7 @@ const casosDatos = [
     tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20,
   })],
   ['toma galería', vista3dToma, calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 })],
-  ['rápida lisa', vista3dRapida, calcularRapida(carabuco)],
+  ['rápida lisa', vista3dRapida, calcularRapida({ ...carabuco, tipoPoza: 'USBR II' })],
   ['rápida escalonada', vista3dRapida,
     calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 })],
   ['caída vertical', vista3dRapida, calcularCaidaVertical({ Q: 1, b: 1, dz: 2 })],
@@ -317,4 +317,12 @@ test('escenaDatos conserva el orden y el estilo de las caras y líneas', () => {
   assert.equal(datos.poligonos[2].guiones, '6 4');
   assert.deepEqual(datos.rotulos, [{ p: [12, 12], texto: 'Nivel' }]);
   assert.equal(datos.flecha, null);
+});
+
+test('la vista 3D de USBR III rotula longitud, posición y alturas', () => {
+  const r = calcularRapida(carabuco);
+  assert.equal(r.poza.tipo, 'USBR III');
+  const svg = vista3dRapida(r);
+  comprobarSvg(svg);
+  for (const cota of ['L_III =', '0.8·y₂ =', 'h3 =', 'h4 =']) assert.ok(svg.includes(cota), cota);
 });

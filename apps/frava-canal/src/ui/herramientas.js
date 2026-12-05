@@ -37,7 +37,8 @@ const TIPOS_TOMA = [
 const TIPOS_RAPIDA = [
   ['rapida', 'Rápida lisa'], ['escalonada', 'Escalonada'], ['caida', 'Caída vertical'],
 ];
-const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'], ['USBR IV', 'USBR IV']];
+const CRITERIOS_BL_POZA = [['canal', 'Criterio de canal'], ['presa', 'USBR presas (1.5 m)']];
+const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'], ['USBR III', 'USBR III'], ['USBR IV', 'USBR IV']];
 const INICIAL_TOMA_POR_TIPO = {
   lateral: {
     tipo: 'lateral', Q: '2.8', H: '1', Z: '0.10', M: '2.037', K: '0.85',
@@ -188,6 +189,7 @@ function entradaRapida(d) {
   const campos = camposRapida(d).filter((clave) => clave !== 'tipoPoza');
   const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
   if (d.tipo === 'rapida' && tieneDato(d.tipoPoza)) entrada.tipoPoza = d.tipoPoza.trim();
+  if (d.tipo === 'rapida' && tieneDato(d.criterioBLPoza)) entrada.criterioBLPoza = d.criterioBLPoza;
   return entrada;
 }
 
@@ -206,6 +208,6 @@ module.exports = {
   HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
-  TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
+  TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
 };

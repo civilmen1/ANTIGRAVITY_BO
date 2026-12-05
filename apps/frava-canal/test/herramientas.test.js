@@ -4,7 +4,7 @@ const { metodoDirecto } = require('../src/calc/remanso');
 const { calcularAforo, resolverAbertura } = require('../src/calc/aforos');
 const {
   HERRAMIENTAS, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
-  entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
+  entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI, TIPOS_POZA, CRITERIOS_BL_POZA,
   INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
   entradaResalto, entradaRemanso, entradaAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
@@ -238,3 +238,15 @@ for (const [modulo, datos, calcular, memoria, clave, referencia, tolerancia] of 
     }
   });
 }
+
+test('la rápida admite USBR III y el criterio de bordo de presas', () => {
+  assert.ok(TIPOS_POZA.some(([valor, texto]) => valor === 'USBR III' && texto === valor));
+  assert.deepEqual(CRITERIOS_BL_POZA.map(([valor]) => valor), ['canal', 'presa']);
+  const r = calcularRapidaUI({ ...INICIAL_RAPIDA_POR_TIPO.rapida, tipoPoza: 'USBR III', criterioBLPoza: 'presa' });
+  assert.equal(r.poza.tipo, 'USBR III');
+  assert.equal(r.muros.at(-1).BL, 1.5);
+  const html = memoriaRapidaHtml(r);
+  assert.match(html, /alternativa conservadora/);
+  assert.match(html, /Amortiguadores · Corona/);
+  assert.match(html, /leído de figura, verificar/);
+});

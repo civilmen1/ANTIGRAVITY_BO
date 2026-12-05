@@ -1,5 +1,5 @@
 const { perfilCreager } = require('../calc/aforos');
-const { perfilCimacio, perfilCrestaAncha, perfilLateral } = require('./vista3d');
+const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida } = require('./vista3d');
@@ -465,7 +465,7 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
     for (const trazo of v.trazos) {
       trazo.corte = trazo.capa === OBRA && !trazo.relleno && !trazo.trazo
         && v !== planta && v !== detalle && !v.titulo.includes('ELEVACIÓN')
-        && !['bloques-poza', 'umbral-poza'].includes(trazo.id);
+        && !['bloques-poza', 'umbral-poza', 'amortiguadores-poza'].includes(trazo.id);
     }
   }
   const nota = notaMuros(r);
@@ -1448,31 +1448,46 @@ function pozaEnPerfil(v, r, pie) {
   const salida = fin + LB / 8;
   const salidaDelFondo = [salida, z];
   const espesor = LB / 15;
-  const inicioUmbral = umbral ? fin - espesor : fin;
+  const perfiles = poza.tipo === 'USBR III' ? perfilesPozaIII(poza) : null;
+  const inicioUmbral = perfiles ? x + perfiles.umbral[0][0] : umbral ? fin - espesor : fin;
   const coronacion = fondo + (umbral?.altura ?? 0);
   const nivel = fondo + tiranteRequerido;
   const resalto = [[x, z + y1], [x + LB / 4, z + y1],
     [x + 0.65 * LB, nivel], [salida, nivel]];
-  v.agua([...resalto, salidaDelFondo, [fin, z], [fin, coronacion],
-    [inicioUmbral, coronacion], [inicioUmbral, fondo], [x, fondo]]);
+  const perfilUmbral = perfiles
+    ? [[inicioUmbral, fondo], [inicioUmbral, coronacion], [fin, fondo]]
+    : [[inicioUmbral, fondo], [inicioUmbral, coronacion], [fin, coronacion]];
+  const extremoUmbral = perfilUmbral.at(-1);
+  v.agua([...resalto, salidaDelFondo, [fin, z], ...[...perfilUmbral].reverse(), [x, fondo]]);
   const basePoza = fondo - y1;
-  v.linea(OBRA, [pie, [x, fondo], [inicioUmbral, fondo], [inicioUmbral, coronacion],
-    [fin, coronacion], [fin, basePoza], [x - espesor, basePoza], [x - espesor, z], pie], undefined, 'solera-poza');
-  if (umbral) {
-    v.linea(OBRA, [[inicioUmbral, fondo], [inicioUmbral, coronacion], [fin, coronacion],
-      [fin, fondo], [inicioUmbral, fondo]], undefined, 'umbral-poza');
+  v.linea(OBRA, [pie, [x, fondo], ...perfilUmbral,
+    [fin, basePoza], [x - espesor, basePoza], [x - espesor, z], pie], undefined, 'solera-poza');
+  if (perfiles) {
+    for (const [perfil, id] of [[perfiles.entrada, 'bloques-poza'], [perfiles.amortiguador, 'amortiguadores-poza'],
+      [perfiles.umbral, 'umbral-poza']]) {
+      const puntos = perfil.map(([dx, dy]) => [x + dx, fondo + dy]);
+      v.linea(OBRA, [...puntos, puntos[0]], undefined, id);
+    }
+    const caraEntrada = x + poza.bloques.ancho;
+    const caraAmortiguador = x + perfiles.amortiguador[0][0];
+    v.cota([caraEntrada, fondo], [caraAmortiguador, fondo], `0.8·y₂ = ${metros(poza.amortiguadores.posicion)}`,
+      { dy: 16, rotuloY: 5, rotuloX: -9 });
+    cotaVertical(v, caraAmortiguador, fondo, poza.amortiguadores.altura, 'h3', 3, 22, 4);
+    cotaVertical(v, inicioUmbral, fondo, umbral.altura, 'h4', 12, 14, 8);
+  } else if (umbral) {
+    v.linea(OBRA, [...perfilUmbral, [fin, fondo], perfilUmbral[0]], undefined, 'umbral-poza');
     const cima = [inicioUmbral + espesor / 2, coronacion];
     const guia = [fin + LB / 8, coronacion - y1];
     v.linea(COTA, [cima, guia], undefined, 'guia-umbral');
     v.texto(guia, 'Umbral', { dx: 7, dy: 1, h: 2.2, alineacion: 0 });
   }
-  v.linea(OBRA, [[fin, coronacion], [fin, z], salidaDelFondo]);
+  v.linea(OBRA, [extremoUmbral, [fin, z], salidaDelFondo]);
   v.linea(AGUA, resalto, [3, 2]);
   const corona = fondo + r.muros.at(-1).altura;
-  v.linea(OBRA, [[fin, coronacion], [fin, corona]]);
+  v.linea(OBRA, [extremoUmbral, [fin, corona]]);
   coronaMuro(v, [[x, corona], [fin, corona]], [fin, corona], { alineacion: 2 });
   // El espesor longitudinal de las piezas se representa esquemáticamente.
-  for (const [pieza, inicio, nombre, id, rotuloX, rotuloY] of [
+  for (const [pieza, inicio, nombre, id, rotuloX, rotuloY] of perfiles ? [] : [
     [bloques, x + (bloques?.retiroPared ?? 0), 'Bloques', 'bloques-poza', -8, -7],
     [dentellones, x + (dentellones?.posicion ?? 0), 'Dentellones', 'dentellones-poza', 2, -7],
   ]) {
@@ -1483,12 +1498,12 @@ function pozaEnPerfil(v, r, pie) {
     const origen = [inicio + espesor / 2, fondo];
     v.texto(origen, nombre, { dx: rotuloX, dy: rotuloY, h: 2.2 });
   }
-  v.cota([x, fondo], [fin, fondo], `LB = ${metros(LB)}`, { dy: -4, rotuloY: -6 });
+  v.cota([x, fondo], [fin, fondo], `${perfiles ? 'L_III' : 'LB'} = ${metros(LB)}`, { dy: -4, rotuloY: -6, rotuloX: perfiles ? -5 : 0 });
   cotaVertical(v, salida, fondo, tiranteRequerido, 'T req.', 21, 3, 4);
   v.linea(COTA, [[fin, fondo], [salida, fondo]], [1, 2]);
   if (deltaZ > 0) {
     v.cota([salida, fondo], [salida, z], `ΔZ = ${metros(deltaZ)}`,
-      { dx: 5, rotuloY: -15 });
+      { dx: 5, rotuloY: -15, rotuloX: perfiles ? 5 : 0 });
   }
 
 }
@@ -1538,14 +1553,32 @@ function rapidaLisa(r) {
   corte.texto([0, muroAire], `Muro con aire = ${metros(muroAire)}`, { dy: 5, h: 2 });
   const cortes = [corteRectangular(b, 'B', 'INICIO', muroInicio), corte];
   const fin = xPie + (poza?.LB ?? 0);
+  const perfiles = poza?.tipo === 'USBR III' ? perfilesPozaIII(poza) : null;
   const marcas = [[0, 'B', 0], [xPie, 'C', xPie]];
   if (poza) {
-    const x = xPie + poza.LB * 0.85;
+    const x = xPie + (perfiles ? perfiles.amortiguador[0][0] : poza.LB * 0.85);
     marcas.push([x, 'D', x]);
-    cortes.push(corteRectangular(b, 'D', 'POZA', muroPoza));
+    const cortePoza = corteRectangular(b, 'D', 'POZA', muroPoza);
+    if (perfiles) {
+      const fila = poza.amortiguadores;
+      for (const y of posicionesBloquesPoza(fila, b)) {
+        cortePoza.linea(OBRA, [[y, 0], [y, fila.altura], [y + fila.ancho, fila.altura], [y + fila.ancho, 0]]);
+      }
+    }
+    cortes.push(cortePoza);
   }
   const planta = plantaRectangular(b, 0, fin, marcas);
-  if (poza) {
+  if (perfiles) {
+    const piezaEnPlanta = (perfil, y0, y1) => {
+      const inicio = xPie + perfil[0][0];
+      const final = xPie + perfil.at(-1)[0];
+      planta.linea(OBRA, [[inicio, y0], [inicio, y1], [final, y1], [final, y0], [inicio, y0]]);
+    };
+    piezaEnPlanta(perfiles.umbral, -b / 2, b / 2);
+    for (const [fila, perfil] of [[poza.bloques, perfiles.entrada], [poza.amortiguadores, perfiles.amortiguador]]) {
+      for (const y of posicionesBloquesPoza(fila, b)) piezaEnPlanta(perfil, y, y + fila.ancho);
+    }
+  } else if (poza) {
     const e = poza.LB / 15;
     if (poza.umbral) planta.linea(OBRA, [[fin - e, -b / 2], [fin - e, b / 2],
       [fin, b / 2], [fin, -b / 2], [fin - e, -b / 2]]);
@@ -1567,8 +1600,10 @@ function rapidaLisa(r) {
       ['Tirante requerido', metros(poza?.tiranteRequerido)], ['Profundización ΔZ', metros(r.deltaZ)],
       ['Muro al pie claro / aireado', `${metros(muro)} / ${metros(muroAire)}`]],
     notas: ['Paso estándar según Rocha y planilla Carabuco. Aireación según Douma. Muros según USBR y Carabuco.',
-      'Poza según French. Progresivas en m. Línea de agua discontinua: da en rápida y tirante requerido en poza.',
-      'Muro según muroAire en cada estación. Espesores longitudinales de los elementos de la poza esquemáticos.'],
+      perfiles ? 'Poza USBR III según EM-25. Longitud leída de figura; verificar.'
+        : 'Poza según French. Progresivas en m. Línea de agua discontinua: da en rápida y tirante requerido en poza.',
+      perfiles ? 'Progresivas en m. Línea de agua discontinua: da en rápida y tirante requerido en poza.'
+        : 'Muro según muroAire en cada estación. Espesores longitudinales de los elementos de la poza esquemáticos.'],
   };
 }
 
