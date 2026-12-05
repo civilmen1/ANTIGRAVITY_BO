@@ -314,7 +314,7 @@ for (const [modulo, r, letras] of obras) {
         assert.ok(salida.includes(`ALTURA DE MURO · ${etiqueta}`));
         assert.ok(salida.includes(`${altura.toFixed(2)} m·${estado}`));
       }
-      if (!r.muros.length) assert.match(salida, /La galería filtrante no tiene muros: no aplica/);
+      if (!r.muros.length) assert.match(salida, /No se calcula el muro de cámaras ni del pozo: falta NEestiaje/);
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
     }
     assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
