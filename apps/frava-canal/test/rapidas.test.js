@@ -322,3 +322,37 @@ test('Rápida de Villón: ancho Dadenkov, criterio USBR y respaldo sin intersecc
   assert.equal(respaldo.colchon, null);
   assert.equal(respaldo.y1, respaldo.perfil.at(-1).d);
 });
+
+test('Caída vertical con obstáculos: dimensiones USBR y tirante mínimo de Villón', () => {
+  const datos = { Q: 0.5, b: 0.5798, dz: 0.8, obstaculos: true };
+  const aviso = 'tirante aguas abajo insuficiente para caída con obstáculos';
+  const r = calcularCaidaVertical({ ...datos, tiranteAbajo: 0.8 });
+  assert.ok(r.ok, r.errores.join('; '));
+  assert.ok(r.avisos.includes(aviso));
+  assert.ok(r.avisos.some((texto) => texto.includes('Rand como aproximación')));
+  for (const [clave, esperado] of Object.entries({
+    Lmin: 3.1333, Lob: 2.3926, y2min: 0.9099, altura: 0.3386,
+    ancho: 0.1693, espaciamiento: 0.1693, umbralFinal: 0.1693,
+  })) {
+    cerca(r.obstaculos[clave], esperado, esperado * 1e-3);
+  }
+  assert.ok(!calcularCaidaVertical({ ...datos, tiranteAbajo: r.obstaculos.y2min }).avisos.includes(aviso));
+  assert.equal(calcularCaidaVertical({ ...datos, obstaculos: false }).obstaculos, undefined);
+  assert.equal(calcularCaidaVertical({ ...datos, tiranteAbajo: -1 }).ok, false);
+});
+
+test('Caída vertical: sugerencias de ancho y transiciones del canal', () => {
+  const { Q, canal } = VILLON;
+  const b = 0.5798;
+  const r = calcularCaidaVertical({ Q, b, dz: 0.8, canal });
+  const rapida = calcularRapida({ ...VILLON, b });
+  assert.ok(r.ok, r.errores.join('; '));
+  assert.deepEqual(r.canalNormal, rapida.canalNormal);
+  assert.deepEqual(r.transiciones, rapida.transiciones);
+  assert.equal(r.anchos.bEmin, sugerirAnchoRapida({ Q, En: r.canalNormal.En }).bEmin);
+  assert.equal(calcularCaidaVertical({ Q, dz: 0.8, canal }).entrada.b, r.anchos.bEmin);
+  const anchos = calcularCaidaVertical({ Q: 0.5, b, dz: 0.8 }).anchos;
+  assert.equal(anchos.bEmin, null);
+  cerca(anchos.bDadenkov, 0.5798, 0.5798 * 1e-3);
+  cerca(anchos.bEmpirica, 1.2516, 1.2516 * 1e-3);
+});

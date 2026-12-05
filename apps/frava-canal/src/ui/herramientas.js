@@ -71,7 +71,10 @@ const INICIAL_RAPIDA_POR_TIPO = {
     cotaInicio: '', cotaFinRapida: '', cotaCanalAbajo: '', criterioColchon: 'sienchin',
   },
   escalonada: { tipo: 'escalonada', Q: '0.20583255', b: '0.6', h: '0.5', l: '0.6667', alturaTotal: '' },
-  caida: { tipo: 'caida', Q: '1', b: '1', dz: '2', criterioResalto: 'sienchin' },
+  caida: {
+    tipo: 'caida', Q: '1', b: '1', dz: '2', criterioResalto: 'sienchin',
+    bCanal: '', zCanal: '', nCanal: '', SCanal: '', obstaculos: 'no', tiranteAbajo: '',
+  },
 };
 const CAMPOS_AZUD = ['L', 'P', 'Qcrecida', 'dn'];
 const OPCIONALES_TOMA = {
@@ -84,7 +87,7 @@ const OPCIONES_RAPIDA = ['tipoPoza', 'criterioBLPoza', 'criterioColchon'];
 const OPCIONALES_RAPIDA = {
   rapida: ['b', 'y0', 'dx', 'dn', 'cotaInicio', 'cotaFinRapida', 'cotaCanalAbajo'],
   escalonada: ['alturaTotal'],
-  caida: [],
+  caida: ['b'],
 };
 
 const GARGANTAS = ['3"', '6"', '9"', "1'", "1.5'", "2'", "3'", "4'", "5'", "6'", "7'", "8'"];
@@ -207,7 +210,8 @@ function camposGaleria(d) {
   if (caso === 'moodyRibbens' && !tieneDato(d.pd)) campos.push('z', 'a');
   return ['K', ...campos, ...CAMPOS_COMUNES_GALERIA.slice(1)];
 }
-const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO).filter((clave) => clave !== 'criterioResalto');
+const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO)
+  .filter((clave) => !['criterioResalto', 'obstaculos', 'tiranteAbajo'].includes(clave));
 const tieneDato = (texto) => String(texto ?? '').trim() !== '';
 
 function numerosConOpcionales(d, campos, opcionales) {
@@ -237,12 +241,16 @@ function entradaRapida(d) {
     if (tieneDato(d.criterioColchon) && tieneDato(d.cotaFinRapida) && tieneDato(d.cotaCanalAbajo)) {
       entrada.criterioColchon = d.criterioColchon;
     }
-    if (clavesCanal.some((clave) => tieneDato(d[clave]))) {
-      entrada.canal = Object.fromEntries(Object.entries(CAMPOS_CANAL_RAPIDA)
-        .map(([clave, campo]) => [clave, tieneDato(d[campo]) ? num(d[campo]) : undefined]));
-    }
   }
-  if (d.tipo === 'caida') entrada.criterioResalto = d.criterioResalto;
+  if (['rapida', 'caida'].includes(d.tipo) && clavesCanal.some((clave) => tieneDato(d[clave]))) {
+    entrada.canal = Object.fromEntries(Object.entries(CAMPOS_CANAL_RAPIDA)
+      .map(([clave, campo]) => [clave, tieneDato(d[campo]) ? num(d[campo]) : undefined]));
+  }
+  if (d.tipo === 'caida') {
+    entrada.criterioResalto = d.criterioResalto;
+    entrada.obstaculos = d.obstaculos === 'sí' || d.obstaculos === true;
+    if (tieneDato(d.tiranteAbajo)) entrada.tiranteAbajo = num(d.tiranteAbajo);
+  }
   return entrada;
 }
 

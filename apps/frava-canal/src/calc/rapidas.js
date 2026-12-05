@@ -252,6 +252,27 @@ function calcularColchon({ q, S0, fin, cotaFinRapida, cotaCanalAbajo, En }) {
     longitudSienchin: 5 * (y2 - y1) };
 }
 
+function flujoNormalCanal(canal, Q) {
+  if (canal == null) return undefined;
+  if (![canal.b, canal.n, canal.S].every(positivo) || !noNegativo(canal.z)) {
+    return 'Indica ancho, talud, rugosidad y pendiente válidos para el canal.';
+  }
+  const yn = tiranteNormal({ ...canal, Q });
+  const { A, T: Tn } = propiedades('trapezoidal', canal, yn);
+  const vn = Q / A;
+  const En = yn + vn ** 2 / (2 * G);
+  if (![yn, vn, En, Tn].every(positivo)) return 'No se pudo calcular el flujo normal del canal.';
+  return { yn, vn, En, Tn };
+}
+
+function transicionesRectas(canalNormal, b, avisos, estructura) {
+  if (!canalNormal) return undefined;
+  const angulo = 22.5;
+  const L = (canalNormal.Tn - b) / (2 * Math.tan(angulo * Math.PI / 180));
+  if (L < 0) avisos.push(`El ancho de la ${estructura} supera el espejo del canal. Revisa el sentido de las transiciones de Villón.`);
+  return { entrada: { L, angulo }, salida: { L, angulo } };
+}
+
 function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
   alfa = 1, y0, tipoPoza, dn, criterioBLPoza = 'canal', canal, cotaFinRapida,
   cotaCanalAbajo, criterioColchon = 'sienchin' } = {}) {
@@ -267,18 +288,8 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
   }
   if (!['sienchin', 'usbr'].includes(criterioColchon)) return error(r, 'Criterio de colchón inválido.');
   if (!positivo(Q)) return error(r, 'Q debe ser positivo y finito.');
-  let canalNormal;
-  if (canal != null) {
-    if (![canal.b, canal.n, canal.S].every(positivo) || !noNegativo(canal.z)) {
-      return error(r, 'Indica ancho, talud, rugosidad y pendiente válidos para el canal.');
-    }
-    const yn = tiranteNormal({ ...canal, Q });
-    const { A, T: Tn } = propiedades('trapezoidal', canal, yn);
-    const vn = Q / A;
-    const En = yn + vn ** 2 / (2 * G);
-    if (![yn, vn, En, Tn].every(positivo)) return error(r, 'No se pudo calcular el flujo normal del canal.');
-    canalNormal = { yn, vn, En, Tn };
-  }
+  const canalNormal = flujoNormalCanal(canal, Q);
+  if (typeof canalNormal === 'string') return error(r, canalNormal);
   const anchos = sugerirAnchoRapida({ Q, En: canalNormal?.En });
   r.anchos = anchos;
   if (anchos) r.coeficientes.push(...anchos.coeficientes);
@@ -346,15 +357,7 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
   }
   if (!perfil.every((f) => Object.values(f).every(Number.isFinite))) return error(r, 'El perfil contiene valores fuera del rango numérico.');
   const fin = perfil.at(-1);
-  let transiciones;
-  if (canalNormal) {
-    // longitudRecta es privada en transiciones.js. El cálculo completo de
-    // transiciones exige flujo subcrítico, mientras la rápida arranca en yc.
-    const angulo = 22.5;
-    const L = (canalNormal.Tn - b) / (2 * Math.tan(angulo * Math.PI / 180));
-    transiciones = { entrada: { L, angulo }, salida: { L, angulo } };
-    if (L < 0) r.avisos.push('El ancho de la rápida supera el espejo del canal. Revisa el sentido de las transiciones de Villón.');
-  }
+  const transiciones = transicionesRectas(canalNormal, b, r.avisos, 'rápida');
   let colchon;
   if (cotaFinRapida != null && cotaCanalAbajo != null && canalNormal) {
     entrada.criterioColchon = criterioColchon;
@@ -440,9 +443,24 @@ function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, fac
   return { ...r, q, yc, theta, ks, dc_onset, regimen, Fstar, LI, di, longitudInclinada, do: doClaro, y90, V, muro, Hres, muros };
 }
 
-function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin' } = {}) {
-  const r = resultado('caida', { Q, b, dz, criterioResalto });
-  if (![Q, b, dz].every(positivo)) return error(r, 'Q, b y dz deben ser positivos y finitos.');
+function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin', canal, obstaculos = false, tiranteAbajo } = {}) {
+  const entrada = { Q, b, dz, criterioResalto, ...(canal != null && { canal }),
+    ...(obstaculos && { obstaculos }), ...(tiranteAbajo != null && { tiranteAbajo }) };
+  const r = resultado('caida', entrada);
+  if (![Q, dz].every(positivo)) return error(r, 'Q y dz deben ser positivos y finitos.');
+  const canalNormal = flujoNormalCanal(canal, Q);
+  if (typeof canalNormal === 'string') return error(r, canalNormal);
+  const anchos = sugerirAnchoRapida({ Q, En: canalNormal?.En });
+  r.anchos = anchos;
+  r.coeficientes.push(...anchos.coeficientes.map((dato) => ({ ...dato, fuente: 'Villón, cap. 4, pp. 67–68' })));
+  if (b == null && positivo(anchos.bEmin)) {
+    entrada.b = b = anchos.bEmin;
+    r.avisos.push('Se adoptó el ancho b por energía mínima del canal.');
+  }
+  if (!positivo(b)) return error(r, 'Indica un ancho b positivo y finito o los datos del canal.');
+  if (tiranteAbajo != null && !noNegativo(tiranteAbajo)) {
+    return error(r, 'El tirante aguas abajo debe ser no negativo y finito.');
+  }
   if (!['sienchin', 'rocha'].includes(criterioResalto)) {
     return error(r, 'El criterio de longitud del resalto debe ser sienchin o rocha.');
   }
@@ -467,7 +485,7 @@ function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin' } = {}) 
     coeficiente('Ld/dz (factor y exponente de D)', '4.30, 0.27 (D = (y꜀/dz)³)', RAND, 'VERIFICADO'),
     coeficiente('yp/dz (factor y exponente de D)', '1.00, 0.22', RAND, 'VERIFICADO'),
     coeficiente('Lj/(y₂ − y₁)', factorResalto, rocha ? LONGITUD_RESALTO : SIENCHIN, 'VERIFICADO'),
-    coeficiente('Escalón final/y₂', '1/6', RAND),
+    coeficiente('Escalón final/y₂ (opcional según Villón, fig. 4.2)', '1/6', RAND),
   );
   r.avisos.push(
     AVISO_MURO_POZA,
@@ -478,7 +496,27 @@ function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin' } = {}) 
     { nombre: 'Muro del canal de llegada', ...alturaMuro(Q, yc), ...DATOS_MURO_USBR },
     { nombre: 'Muro de la poza', ...alturaMuro(Q, y2), ...DATOS_MURO_USBR },
   ];
-  return { ...r, q, yc, D, y1, y2, Ld, yp, Lj, Lt, criterioResalto, escalonFinal, muros };
+  const transiciones = transicionesRectas(canalNormal, b, r.avisos, 'caída');
+  let pozaObstaculos;
+  if (obstaculos === true) {
+    pozaObstaculos = {
+      Lmin: Ld + 2.55 * yc, Lob: Ld + 0.8 * yc, y2min: 2.15 * yc,
+      altura: 0.8 * yc, ancho: 0.4 * yc, espaciamiento: 0.4 * yc, umbralFinal: 0.4 * yc,
+    };
+    const fuente = 'USBR, en Villón, cap. 4, p. 72';
+    r.coeficientes.push(
+      coeficiente('(Lmín − Ld)/yc', 2.55, fuente, 'VERIFICADO'),
+      coeficiente('(Lob − Ld)/yc y altura/yc', 0.8, fuente, 'VERIFICADO'),
+      coeficiente('y₂ mínimo/yc', 2.15, fuente, 'VERIFICADO'),
+      coeficiente('Ancho, espaciamiento y umbral final / yc', 0.4, fuente, 'VERIFICADO'),
+    );
+    r.avisos.push('Para la caída con obstáculos, Ld/Δh se toma de Rand como aproximación.');
+    if (tiranteAbajo != null && tiranteAbajo < pozaObstaculos.y2min) {
+      r.avisos.push('tirante aguas abajo insuficiente para caída con obstáculos');
+    }
+  }
+  return { ...r, q, yc, D, y1, y2, Ld, yp, Lj, Lt, criterioResalto, escalonFinal, muros,
+    canalNormal, transiciones, ...(pozaObstaculos && { obstaculos: pozaObstaculos }) };
 }
 
 module.exports = { sugerirAnchoRapida, calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };
