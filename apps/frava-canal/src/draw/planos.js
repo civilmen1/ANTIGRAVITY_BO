@@ -6,6 +6,7 @@ const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
 const { dxfLaminaComun, dibujoModelo, dibujarBarra } = require('./dxfLamina');
 
 const AGUA_CLARA = '#D8EAF6';
+const AZUD_RELLENO = '#CED4D9';
 const FONDO = 'C-TOPO-EXST';
 const AGUA = 'C-CANL-AGUA';
 const OBRA = 'C-CANL-REVS';
@@ -126,7 +127,7 @@ function figuraSvg({ trazos, rotulos }, P) {
   const puntosSvg = (puntos) => puntos.map(([x, y]) => `${ox + x},${oy - y}`).join(' ');
   return trazos.map(({ puntos, capa, trazo, relleno, id }) => {
     const attrs = `points="${puntosSvg(puntos)}"${id ? ` id="${id}"` : ''}`;
-    if (relleno) return `<polygon ${attrs} fill="${AGUA_CLARA}"/>`;
+    if (relleno) return `<polygon ${attrs} fill="${capa === OBRA ? AZUD_RELLENO : AGUA_CLARA}"/>`;
     return `<polyline ${attrs} fill="none" stroke="${COLORES[capa] ?? '#0E1B26'}" stroke-width="${capa === COTA ? 0.18 : 0.42}"${trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : ''}/>`;
   }).join('') + rotulos.map(({ p: [x, y], valor, h, giro, alineacion }) => {
     const px = ox + x, py = oy - y;
@@ -176,7 +177,8 @@ function datosLamina({ titulo, lamina, vistas, filas, notas, perfil, sinEscala }
       const { hatch, polilinea, texto } = herramientas;
       for (const { puntos, capa, trazo, relleno } of trazos) {
         if (relleno) {
-          hatch(capa, puntos.map(modelo), 151, undefined, 0xD8EAF6);
+          const color = capa === OBRA ? AZUD_RELLENO : AGUA_CLARA;
+          hatch(capa, puntos.map(modelo), 151, undefined, parseInt(color.slice(1), 16));
           continue;
         }
         for (const segmento of trazo ? segmentosTrazo(puntos, trazo) : [puntos]) {
@@ -581,16 +583,16 @@ function barrotesVentana(v, B, b, n, espesor, P) {
   }
 }
 
-function plantaToma(r) {
-  const { B, b, n, azud, transicion, alfa, entrada: { barrote } } = r;
+function plantaToma({ B, azud, transicion, alfa }) {
   const planta = vistaObra('PLANTA GENERAL · RÍO Y AZUD', 111, 74, [-65, 24], 71);
   const angulo = (alfa ?? 90) * Math.PI / 180;
+  const espesorVentana = B; // Espesor esquemático en planta.
   const P = (ancho, x) => [
-    x * Math.sin(angulo) - ancho * Math.cos(angulo),
+    espesorVentana + x * Math.sin(angulo) - ancho * Math.cos(angulo),
     x * Math.cos(angulo) + ancho * Math.sin(angulo),
   ];
   const L = azud?.L ?? 2 * B;
-  const margen = Math.max(L / 3, B);
+  const margen = Math.max(L / 7, B);
   const aguasArriba = -margen - B;
   const aguasAbajo = margen + B;
   const semi = B / 2;
@@ -607,10 +609,15 @@ function plantaToma(r) {
       [0, azudY + margen / 9], [0, azudY]]);
     planta.cota([-L, azudY], [0, azudY], `L azud = ${metros(L)}`, { dy: 8 });
   }
-  const puntos = transicion?.L > 0 ? transicion.puntos : [{ x: 0, ancho: B }, { x: B / 2, ancho: B }];
+  planta.linea(OBRA, [[0, -semi], [espesorVentana, -semi], [espesorVentana, semi],
+    [0, semi], [0, -semi]], undefined, 'ventana-en-planta');
+  const puntos = transicion?.L > 0 ? transicion.puntos : [{ x: 0, ancho: B }, { x: B, ancho: B }];
   for (const lado of [-1, 1]) planta.linea(OBRA, puntos.map(({ x, ancho }, i) =>
-    i === 0 ? [0, lado * semi] : P(lado * ancho / 2, x)));
-  planta.texto([0, -semi], 'Ventana', { dx: 3, dy: -5, alineacion: 0 });
+    i === 0 ? [espesorVentana, lado * semi] : P(lado * ancho / 2, x)));
+  planta.linea(COTA, [[espesorVentana, 0], P(0, puntos.at(-1).x)], [2, 1], 'eje-toma-general');
+  const guia = [espesorVentana * 0.8, -B * 1.45];
+  planta.linea(COTA, [[espesorVentana / 2, -semi], guia], undefined, 'guia-ventana');
+  planta.texto(guia, 'Ventana', { dy: -3 });
   return planta;
 }
 
@@ -658,7 +665,9 @@ function corteAzud(azud) {
   const fin = x + (longitud ?? h);
   const aguasAbajo = fin + h;
   corte.linea(FONDO, [[antes, 0], [0, 0]]);
-  corte.linea(OBRA, [[0, 0], ...cresta, pie, [0, 0]], undefined, 'cuerpo-azud');
+  const cuerpo = [[0, 0], ...cresta, pie];
+  corte.trazos.push({ capa: OBRA, puntos: cuerpo, relleno: true });
+  corte.linea(OBRA, [...cuerpo, cuerpo[0]], undefined, 'cuerpo-azud');
   corte.linea(FONDO, [[fin, 0], [aguasAbajo, 0]]);
   if (colchon) corte.linea(OBRA, [pie, [x, fondo], [fin, fondo], [fin, 0],
     [fin, Math.min(fondo, 0) - h / 5], [x, Math.min(fondo, 0) - h / 5], pie], undefined, 'solera-colchon');
@@ -686,7 +695,7 @@ function corteAzud(azud) {
       { giro: 90, rotuloX: -3 });
     corte.linea(COTA, [[fin - longitud / 7, 0], [fin, 0]], [1, 2], 'nivel-cauce');
     if (Y !== 0) corte.cota([fin, fondo], [fin, 0], `Y = ${metros(Y)}`,
-      { dx: 0, giro: 90, rotuloX: 5 });
+      { dx: 5, rotuloX: 16, rotuloY: 0 });
     corte.cota([x, fondo], [fin, fondo], `L = ${metros(longitud)}`, { dy: -8, rotuloY: -4 });
   } else {
     superficie.push(...cresta.map(([a, y]) => [a, y + h * 0.15]));
@@ -747,7 +756,7 @@ function tomaLateral(r) {
       ...(r.azud?.colchon ? [['k contraído / Kc', pareja('k del tirante contraído', 'Kc')]] : []),
     ],
     notas: ['Krochin, Diseño Hidráulico, ejemplos 5.1–5.5. Perfil WES según USBR y longitud del colchón según Rocha.',
-      'Márgenes, dintel y superficies entre niveles y durante el resalto esquemáticos. Detalle ampliado de la ventana.',
+      'Márgenes, espesor de ventana, dintel y superficies entre niveles y durante el resalto esquemáticos. Detalle ampliado de la ventana.',
       ...(!r.azud ? ['Azud sin datos.'] : [])],
   };
 }
