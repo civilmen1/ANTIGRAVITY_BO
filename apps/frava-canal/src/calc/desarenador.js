@@ -101,7 +101,7 @@ function calcularDesarenador(e = {}, { caida = 'promedio' } = {}) {
     const factor = x === Math.PI / 2 ? x : x / (2 * Math.sin(x / 2) ** 2);
     return objetivoArco - factor;
   }, 0, Math.PI / 2);
-  if (!angulo) return error('El vertedero curvo no admite un arco con centro fuera de la cámara.');
+  if (!angulo) return error('Vertedero curvo: α limitado a 90° según F-6.9. Con C < 90 el método no sirve (C = 180·Lᵥ/(π·b)).');
   const alfa = angulo / RAD;
   const R = Lv / angulo;
   const L1 = R * Math.sin(angulo);

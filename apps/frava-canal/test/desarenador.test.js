@@ -37,6 +37,7 @@ test('promedia las caídas, redondea la compuerta y verifica el muro', () => {
   assert.ok(r.volumenSuficiente);
   assert.equal(r.alturaMuro, r.H + bordoLibreUSBR(r.Q, r.H).BL);
   assert.match(memoriaDesarenadorHtml(r), /F-6\.8/);
+  assert.match(memoriaDesarenadorHtml(r), /α limitado a 90° según F-6\.9\. Con C &lt; 90 el método no sirve/);
 });
 
 test('interpolación de Arkhangelski y promedio sin Owens para cuarzo fuera de sus intervalos', () => {
@@ -49,7 +50,7 @@ test('interpolación de Arkhangelski y promedio sin Owens para cuarzo fuera de s
 
 test('rechaza turbulencia excesiva, diámetro fuera de tabla y arco sin solución física', () => {
   for (const [cambios, mensaje] of [[{ v: 0.8 }, /w ≤ w′/], [{ d: 5.01 }, /fuera de la tabla/],
-    [{ v: 0.2 }, /vertedero curvo/]]) {
+    [{ v: 0.2 }, /α limitado a 90° según F-6\.9\. Con C < 90 el método no sirve/]]) {
     const r = calcularDesarenador({ ...ejemplo, ...cambios });
     assert.equal(r.ok, false);
     assert.match(r.errores[0], mensaje);

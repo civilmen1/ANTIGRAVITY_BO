@@ -69,7 +69,8 @@ function memoriaDesarenadorHtml(r, meta = {}) {
         L con K = K·h·v/w. Se redondea la longitud adoptada hacia arriba a 0.10 m.</p>
         <p>Transición, pp. 113–114: tirante normal de Manning y Lₜ = |b − T₂|/(2·tan 22.5°).
         Vertedero, pp. 114–117: Lᵥ = Q/(C·0.25³ᐟ²), α/(1 − cos α) = 180·Lᵥ/(π·b), R = 180·Lᵥ/(π·α).
-        L₁ = R·sen α, L̄ = (Lᵥ + L₁)/2 según la interpretación F-6.8, Lₜₒₜ = Lₜ + L + L̄.</p>
+        L₁ = R·sen α, L̄ = (Lᵥ + L₁)/2 según la interpretación F-6.8, Lₜₒₜ = Lₜ + L + L̄.
+        α limitado a 90° según F-6.9. Con C &lt; 90 el método no sirve, donde C = 180·Lᵥ/(π·b) en la ecuación (6.13).</p>
         <p>Lavado, pp. 103 y 117–118: ΔZ = S·(Lₜₒₜ − Lₜ), H = h + ΔZ, h꜀ = H − 0.25,
         Q de lavado = Q + V/t de lavado. Se resuelve el lado l con la ecuación del orificio
         Q de lavado = 0.60·l²√[2g(H − l/2)] y se redondea hacia arriba a 0.05 m.

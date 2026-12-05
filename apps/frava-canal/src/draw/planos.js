@@ -2083,26 +2083,46 @@ function plantaDesarenador(r) {
   }
   planta.linea(OBRA, [[LT, -b / 2], [LT, b / 2]]);
   planta.linea(OBRA, [[LT, -l / 2], [LT, l / 2]], [1, 1], 'compuerta-lavado');
-  planta.linea(OBRA, arcoDesarenador(r), undefined, 'vertedero-curvo');
-  const bypass = Math.max(b, T2) / 2;
-  for (const separacion of [bypass + b / 2, bypass + b]) {
-    planta.linea(OBRA, [[inicio, T2 / 2], [0, separacion], [LT, separacion], [fin, -b / 2]],
+  const arco = arcoDesarenador(r);
+  planta.linea(OBRA, arco, undefined, 'vertedero-curvo');
+  const bypass = Math.max(b, T2) / 2 + b / 2;
+  for (const [i, separacion] of [bypass, bypass + b / 2].entries()) {
+    planta.linea(OBRA, [[inicio, T2 / 2], [0, separacion], [LT, separacion], [fin, b / 2 + i * l]],
       [3, 2], 'canal-directo', 'DASHED');
   }
-  planta.texto([Lt + L / 2, bypass + b], 'canal directo (opcional con 2 cámaras)', { dy: 3 });
-  planta.texto([inicio, -T2 / 2], 'Canal de llegada', { dx: 9, dy: -11 });
-  if (Lt > 0) planta.texto([Lt / 2, b / 2], 'Transición', { dy: 3, dx: -10 });
-  planta.texto([Lt + 0.70 * L, -b / 2], 'Cámara de sedimentación', { dy: -4 });
-  planta.texto([LT, b / 2], 'Compuerta y canal de lavado', { dy: 5 });
-  planta.texto([fin, -b / 2], 'Canal de salida', { dy: -10, dx: 3 });
-  planta.texto([Lt + L, -b / 2], `R = ${metros(vertedero.R)} · α = ${num(vertedero.alfa, 2)}°`, { dy: -9 });
-  const corte = Lt;
-  lineaCorte(planta, [corte, -b / 2], [corte, b / 2], 'B');
-  lineaCorte(planta, [inicio, 0], [fin, 0], 'A');
-  const anchoEstacion = Lt + 0.23 * L;
+  const mitad = Lt + L / 2;
+  planta.texto([mitad, bypass + b / 2], 'canal directo (opcional con 2 cámaras)', { dy: 4 });
+
+  const guiar = (punto, extremo, rotulo, opciones = {}) => {
+    planta.linea(COTA, [punto, extremo]);
+    planta.texto(extremo, rotulo, { dy: -3, ...opciones });
+  };
+  guiar([inicio / 2, -T2 / 2], [inicio, -1.3 * b], 'Canal de llegada');
+  if (Lt > 0) guiar([Lt / 2, -(T2 + b) / 4], [Lt + 0.18 * L, -1.4 * b], 'Transición');
+  const llamadaLavado = [fin + b / 2, bypass + b / 2];
+  planta.linea(COTA, [[fin, l / 2], [llamadaLavado[0], b / 2], llamadaLavado]);
+  planta.texto(llamadaLavado, 'Compuerta y canal de lavado', { dy: 4, alineacion: 2 });
+  guiar([fin - b / 3, -b / 2], [fin, -b], 'Canal de salida', { alineacion: 2 });
+
+  const centroArco = [Lt + L, vertedero.R - b / 2];
+  planta.linea(COTA, [arco[0], centroArco, arco.at(-1)], [1, 1], 'radios-vertedero', 'CENTER');
+  const angulo = arco.map(([x, y]) => [
+    centroArco[0] + (x - centroArco[0]) * 0.32,
+    centroArco[1] + (y - centroArco[1]) * 0.32,
+  ]);
+  planta.linea(COTA, angulo, undefined, 'angulo-vertedero');
+  guiar(arco[14], [Lt + L - b / 2, -1.4 * b],
+    `R = ${metros(vertedero.R)} · α = ${num(vertedero.alfa, 2)}°`);
+
+  lineaCorte(planta, [Lt, -b / 2], [Lt, b / 2], 'B', {
+    marcas: [false, true], rotuloX: 5, rotuloY: 0,
+  });
+  lineaCorte(planta, [inicio, 0], [fin, 0], 'A', { rotuloY: 8 });
+  const anchoEstacion = Lt + 0.34 * L;
   planta.cota([anchoEstacion, -b / 2], [anchoEstacion, b / 2], `b = ${metros(b)}`,
-    { giro: 90, rotuloX: -1.6, rotuloY: 0 });
+    { rotuloX: -17, rotuloY: 1.8 });
   planta.cota([Lt, -b / 2], [Lt + L, -b / 2], `L = ${metros(L)}`, { dy: -11, rotuloY: -3, id: 'l-camara' });
+  planta.texto([mitad, 0], 'Cámara de sedimentación', { dy: 2.5 });
   return planta;
 }
 
@@ -2121,12 +2141,12 @@ function datosDesarenador(r, meta) {
   const [xCresta] = arcoDesarenador(r).find(([, y]) => y >= 0);
   perfil.linea(OBRA, [[xCresta, -h - entrada.S * (xCresta - Lt)], [xCresta, piso + hc]], undefined, 'cresta');
   perfil.linea(COTA, [[xCresta, piso + hc], [LT + b, piso + hc]], [2, 1], 'nivel-cresta', 'DASHED');
-  perfil.texto([Lt + (LT - Lt) / 2, piso + deltaZ / 2], `S = ${num(100 * entrada.S)} %`, { dy: -6 });
+  perfil.texto([Lt + (LT - Lt) / 2, piso + deltaZ / 2], `S = ${num(100 * entrada.S)} %`, { dx: -30, dy: -4 });
   cotaVertical(perfil, Lt, -h, h, 'h', -12);
   cotaVertical(perfil, LT, piso, H, 'H', 8);
   cotaVertical(perfil, LT, piso, hc, 'h_c', 24);
   cotaMuro(perfil, LT, piso, alturaMuro, 40);
-  perfil.cota([0, -h], [LT, -h], `L_T = ${metros(LT)}`, { dy: -13, rotuloY: 2 });
+  perfil.cota([0, -h], [LT, -h], `L_T = ${metros(LT)}`, { dy: -9, rotuloY: 2 });
 
   const corte = vista('CORTE B–B · CÁMARA');
   const fondo = fondoDesarenador(r);
@@ -2134,8 +2154,8 @@ function datosDesarenador(r, meta) {
   corte.linea(OBRA, [[-b / 2, BL], ...fondo, [b / 2, BL]]);
   corte.linea(AGUA, [[-b / 2, 0], [b / 2, 0]]);
   corte.linea(COTA, [[0, -h], [b / 2, -h]], [2, 1]);
-  cotaVertical(corte, -b / 2, -h, h, 'h', -10);
-  cotaVertical(corte, -b / 2, 0, BL, 'BL', -16);
+  cotaVertical(corte, -b / 2, -h, h, 'h', -8);
+  cotaVertical(corte, -b / 2, 0, BL, 'BL', -8);
   cotaMuro(corte, b / 2, -h, h + BL, 12);
   corte.cota([-b / 2, -h], [b / 2, -h], `b = ${metros(b)}`, { dy: -6, rotuloY: -3 });
   corte.texto([0, BL], `Fondo 1:${entrada.taludFondo} hacia el centro`, { dy: 4 });
@@ -2145,8 +2165,8 @@ function datosDesarenador(r, meta) {
   detalle.linea(AGUA, [[-l / 2, H], [l / 2, H]]);
   detalle.linea(COTA, [[-l / 2, l / 2], [l / 2, l / 2]], [2, 1], 'eje-compuerta', 'CENTER');
   detalle.cota([-l / 2, 0], [l / 2, 0], `l = ${metros(l)}`, { dy: -5, rotuloY: -3 });
-  cotaVertical(detalle, -l / 2, 0, l, 'l', -6);
-  cotaVertical(detalle, l / 2, l / 2, cargaLavado, 'Carga', 5);
+  cotaVertical(detalle, -l / 2, 0, l, 'l', -10);
+  cotaVertical(detalle, 0, l / 2, cargaLavado, 'Carga', 23, 0, 3);
 
   const planta = plantaDesarenador(r);
   const datos = laminaCompleta(r, {
@@ -2157,9 +2177,15 @@ function datosDesarenador(r, meta) {
     notas: ['Villón, cap. 6, pp. 100–118. Canal directo y canales de descarga esquemáticos.',
       'L media = (longitud del arco + proyección) / 2, interpretación F-6.8 (p. 116).', ...r.avisos],
   }, vista3dDesarenador, planta, perfil, [corte], undefined, detalle);
-  ubicar(planta, 140, 78, [61, 58], 121, 39);
-  ubicar(corte, 128, 55, [-65, -77], 60, 25);
-  ubicar(detalle, 127, 55, [65, -77], 55, 25);
+  const [isometrica] = datos.vistas;
+  ubicar(planta, 260, 76, [0, 56], 226, 53);
+  ubicar(perfil, 254, 41, [0, -3.5], 165, 25);
+  ubicar(isometrica, 85, 75, [-87.5, -62.5], 78, 47);
+  ubicar(corte, 85, 75, [0, -62.5], 51, 50);
+  ubicar(detalle, 85, 75, [87.5, -62.5], 38, 49);
+  perfil.desplazamientoY = 4;
+  corte.desplazamientoY = 4;
+  detalle.desplazamientoY = 4;
   return datosLamina(datos, meta);
 }
 
