@@ -5,7 +5,7 @@ import { laminaRapidaHtml, dxfRapida } from '../../draw/planos';
 import { vista3dRapida } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import {
-  calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, CRITERIOS_RESALTO, INICIAL_RAPIDA_POR_TIPO,
+  calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, CRITERIOS_COLCHON, CRITERIOS_RESALTO, INICIAL_RAPIDA_POR_TIPO,
   TIPOS_POZA, TIPOS_RAPIDA,
 } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
@@ -16,6 +16,13 @@ import { ResultadosObra } from './Tomas';
 const ETIQUETAS = {
   Q: CAMPOS_CANAL.Q,
   b: CAMPOS_CANAL.b,
+  bCanal: ['Ancho de solera del canal (opcional)', 'm'],
+  zCanal: ['Talud del canal (opcional)'],
+  nCanal: ['Rugosidad n del canal (opcional)'],
+  SCanal: ['Pendiente del canal (opcional)', 'm/m'],
+  cotaInicio: ['Cota de inicio (opcional)', 'm'],
+  cotaFinRapida: ['Cota al final de la rápida (opcional)', 'm'],
+  cotaCanalAbajo: ['Cota del canal aguas abajo (opcional)', 'm'],
   n: ['Rugosidad de Manning n'],
   S0: ['Pendiente S₀', 'm/m'],
   y0: ['Tirante inicial y₀ (opcional)', 'm'],
@@ -26,6 +33,12 @@ const ETIQUETAS = {
   l: ['Huella de escalón l', 'm'],
   alturaTotal: ['Altura total (opcional)', 'm'],
   dz: ['Desnivel dz', 'm'],
+};
+
+const SELECTORES = {
+  tipoPoza: ['Tipo de poza', TIPOS_POZA],
+  criterioBLPoza: ['Bordo libre de poza', CRITERIOS_BL_POZA],
+  criterioColchon: ['Criterio de longitud del colchón', CRITERIOS_COLCHON],
 };
 
 function resultadosRapida(r) {
@@ -51,9 +64,15 @@ function resultadosRapida(r) {
       [`Longitud de poza (${r.poza.tipo})`, formato(r.poza.LB), 'm'],
       ['Tirante requerido', formato(r.poza.tiranteRequerido), 'm'],
     ] : []),
+    ...(r.colchon ? [
+      ['Elevación del colchón', formato(r.colchon.elevColchon), 'm'],
+      ['Profundidad del colchón h', formato(r.colchon.h), 'm'],
+      ['Longitud del colchón', formato(r.colchon.longitud), 'm'],
+      ['Longitud horizontal de la trayectoria', formato(r.colchon.longitudTrayectoria), 'm'],
+    ] : []),
     ['Altura de muro al pie', formato(r.perfil.at(-1).muro), 'm'],
     ['Altura de muro al pie con aireación', formato(r.perfil.at(-1).muroAire), 'm'],
-    ...(r.deltaZ != null ? [['Profundización ΔZ', formato(r.deltaZ), 'm']] : []),
+    ...(r.deltaZ != null ? [[r.colchon ? 'ΔZ por criterio de tirantes' : 'Profundización ΔZ', formato(r.deltaZ), 'm']] : []),
   ];
 }
 
@@ -67,15 +86,15 @@ export default function Rapidas(props) {
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_RAPIDA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_RAPIDA_POR_TIPO[tipo])} />
       {camposRapida(d).map((clave) => {
-        if (clave === 'tipoPoza' || clave === 'criterioBLPoza') {
-          const esTipo = clave === 'tipoPoza';
+        if (SELECTORES[clave]) {
+          const [etiqueta, opciones] = SELECTORES[clave];
           return (
             <React.Fragment key={clave}>
               <Text style={{ fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 }}>
-                {esTipo ? 'Tipo de poza' : 'Bordo libre de poza'}
+                {etiqueta}
               </Text>
-              <Opciones acento={acento} valor={d[clave] ?? (esTipo ? '' : 'canal')}
-                opciones={esTipo ? TIPOS_POZA : CRITERIOS_BL_POZA} onChange={set(clave)} />
+              <Opciones acento={acento} valor={d[clave] ?? INICIAL_RAPIDA_POR_TIPO.rapida[clave]}
+                opciones={opciones} onChange={set(clave)} />
             </React.Fragment>
           );
         }
@@ -90,6 +109,16 @@ export default function Rapidas(props) {
             valor={d.criterioResalto ?? INICIAL_RAPIDA_POR_TIPO.caida.criterioResalto}
             opciones={CRITERIOS_RESALTO} onChange={set('criterioResalto')} />
         </>
+      )}
+
+      {d.tipo === 'rapida' && r.anchos && (
+        <Text style={{ fontFamily: F.texto, fontSize: 12, color: C.tinta, marginVertical: 8 }}>
+          Sugerir b
+          {'\nEnergía mínima √(27Q²/(8En³g)): '}
+          {r.anchos.bEmin == null ? 'requiere datos del canal' : formato(r.anchos.bEmin, 4) + ' m'}
+          {'\nDadenkov 0.765·Q^0.4: '}{formato(r.anchos.bDadenkov, 4)} m
+          {'\nEmpírica 18.78·√Q/(10.11 + Q): '}{formato(r.anchos.bEmpirica, 4)} m
+        </Text>
       )}
 
       <Titulo n="02">Resultados</Titulo>

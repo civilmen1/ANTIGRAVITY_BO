@@ -1,5 +1,5 @@
 // Hidráulica de rápidas y caídas. Unidades SI.
-const { G, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
+const { G, tiranteNormal, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
 const { propiedades } = require('./secciones');
 const { calcularResalto } = require('./resalto');
 
@@ -191,8 +191,7 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn, criterioBLPoza = 'can
 
 // Las bisecciones de los motores existentes son privadas. Acota el cero
 // de una función creciente con signos opuestos en los extremos.
-function bisecarCreciente(f, alto) {
-  let bajo = 0;
+function bisecarCreciente(f, alto, bajo = 0) {
   for (;;) {
     const medio = bajo + (alto - bajo) / 2;
     if (medio === bajo || medio === alto) return medio;
@@ -203,15 +202,94 @@ function bisecarCreciente(f, alto) {
   }
 }
 
+function sugerirAnchoRapida({ Q, En } = {}) {
+  if (!positivo(Q)) return null;
+  const bEmin = positivo(En) ? Math.sqrt(27 * Q ** 2 / (8 * En ** 3 * G)) : null;
+  const bDadenkov = 0.765 * Q ** 0.4;
+  const bEmpirica = 18.78 * Math.sqrt(Q) / (10.11 + Q);
+  return { bEmin, bDadenkov, bEmpirica, coeficientes: [
+    coeficiente('b por energía mínima', bEmin ?? 'Requiere En', 'Villón, cap. 3, pp. 44–45'),
+    coeficiente('b de Dadenkov', bDadenkov, 'Villón, cap. 3, p. 45'),
+    coeficiente('b por fórmula empírica', bEmpirica, 'Villón, cap. 3, p. 45'),
+  ] };
+}
+
+function calcularColchon({ q, S0, fin, cotaFinRapida, cotaCanalAbajo, En }) {
+  // Villón, pp. 48–54: energía de las curvas con y vertical, sin cos θ.
+  const energia = (y) => y + (q / y) ** 2 / (2 * G);
+  const EGL0 = cotaFinRapida + energia(fin.d);
+  const EGLn = cotaCanalAbajo + En;
+  const curvas = (y1) => {
+    const y2 = -y1 / 2 + Math.sqrt(2 * q ** 2 / (G * y1) + y1 ** 2 / 4);
+    return { y1, y2, elevI: EGL0 - energia(y1), elevII: EGLn - energia(y2) };
+  };
+  const minimo = 0.01;
+  const maximo = fin.d;
+  const residuo = (y) => {
+    const { elevI, elevII } = curvas(y);
+    return elevI - elevII;
+  };
+  if (maximo < minimo || !(residuo(minimo) <= 0 && residuo(maximo) >= 0)) return null;
+  const raiz = residuo(minimo) === 0 ? minimo : bisecarCreciente(residuo, maximo, minimo);
+  const { y1, y2, elevI: elevColchon } = curvas(raiz);
+  const h = cotaCanalAbajo - elevColchon;
+  const tablaCurvas = Array.from({ length: 21 }, (_, i) => curvas(minimo + (maximo - minimo) * i / 20));
+
+  // Villón, pp. 54–56: se resuelve a·x² + S₀·x = caída con la raíz positiva.
+  const a = G * (1 + S0 ** 2) / (4.5 * fin.V ** 2);
+  const desnivel = Math.max(0, cotaFinRapida - elevColchon);
+  const longitudTrayectoria = 2 * desnivel / (S0 + Math.sqrt(S0 ** 2 + 4 * a * desnivel));
+  if (!noNegativo(longitudTrayectoria) || longitudTrayectoria / 0.25 > 100000) {
+    return { error: 'La trayectoria genera demasiados puntos para el cálculo a intervalos de 0.25 m.' };
+  }
+  const trayectoria = [];
+  for (let x = 0; x < longitudTrayectoria; x += 0.25) {
+    const y = -(S0 * x + a * x ** 2);
+    trayectoria.push({ x, y, cota: cotaFinRapida + y });
+  }
+  trayectoria.push({ x: longitudTrayectoria, y: -desnivel, cota: elevColchon });
+  return { y1, y2, EGL0, EGLn, elevColchon, h, tablaCurvas, trayectoria, longitudTrayectoria,
+    longitudSienchin: 5 * (y2 - y1) };
+}
+
 function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
-  alfa = 1, y0, tipoPoza, dn, criterioBLPoza = 'canal' } = {}) {
+  alfa = 1, y0, tipoPoza, dn, criterioBLPoza = 'canal', canal, cotaFinRapida,
+  cotaCanalAbajo, criterioColchon = 'sienchin' } = {}) {
   const tipo = 'rapida';
   const entrada = { Q, b, n, S0, longitud, dx, alfa, ...(y0 != null && { y0 }),
     ...(cotaInicio != null && { cotaInicio }), ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }), criterioBLPoza };
+  if (canal != null) entrada.canal = canal;
+  if (cotaFinRapida != null) entrada.cotaFinRapida = cotaFinRapida;
+  if (cotaCanalAbajo != null) entrada.cotaCanalAbajo = cotaCanalAbajo;
   const r = resultado(tipo, entrada);
+  if (![cotaInicio, cotaFinRapida, cotaCanalAbajo].every((cota) => cota == null || Number.isFinite(cota))) {
+    return error(r, 'Las cotas deben ser finitas.');
+  }
+  if (!['sienchin', 'usbr'].includes(criterioColchon)) return error(r, 'Criterio de colchón inválido.');
+  if (!positivo(Q)) return error(r, 'Q debe ser positivo y finito.');
+  let canalNormal;
+  if (canal != null) {
+    if (![canal.b, canal.n, canal.S].every(positivo) || !noNegativo(canal.z)) {
+      return error(r, 'Indica ancho, talud, rugosidad y pendiente válidos para el canal.');
+    }
+    const yn = tiranteNormal({ ...canal, Q });
+    const { A, T: Tn } = propiedades('trapezoidal', canal, yn);
+    const vn = Q / A;
+    const En = yn + vn ** 2 / (2 * G);
+    if (![yn, vn, En, Tn].every(positivo)) return error(r, 'No se pudo calcular el flujo normal del canal.');
+    canalNormal = { yn, vn, En, Tn };
+  }
+  const anchos = sugerirAnchoRapida({ Q, En: canalNormal?.En });
+  r.anchos = anchos;
+  if (anchos) r.coeficientes.push(...anchos.coeficientes);
+  if (b == null && positivo(anchos?.bEmin)) {
+    b = anchos.bEmin;
+    entrada.b = b;
+    r.avisos.push('Se adoptó el ancho b por energía mínima del canal.');
+  }
   if (![Q, b, n, S0, longitud, dx, alfa].every(positivo) || (y0 != null && !positivo(y0)) ||
-      (cotaInicio != null && !Number.isFinite(cotaInicio)) || (dn != null && !noNegativo(dn))) {
-    return error(r, 'Q, b, n, S₀, longitud, dx, α e y₀ deben ser positivos y finitos. La cota debe ser finita y dn no negativo y finito.');
+      (dn != null && !noNegativo(dn))) {
+    return error(r, 'Q, b, n, S₀, longitud, dx, α e y₀ deben ser positivos y finitos. Indica b o los datos del canal para sugerirlo. dn debe ser no negativo y finito.');
   }
   const q = Q / b;
   const yc = criticoRectangular(q);
@@ -267,10 +345,38 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
     perfil.push(fila(x, hidraulica(d)));
   }
   if (!perfil.every((f) => Object.values(f).every(Number.isFinite))) return error(r, 'El perfil contiene valores fuera del rango numérico.');
-  const pie = calcularPoza({ Q, b, y1: perfil[perfil.length - 1].d, caida, tipoPoza, dn, criterioBLPoza });
+  const fin = perfil.at(-1);
+  let transiciones;
+  if (canalNormal) {
+    // longitudRecta es privada en transiciones.js. El cálculo completo de
+    // transiciones exige flujo subcrítico, mientras la rápida arranca en yc.
+    const angulo = 22.5;
+    const L = (canalNormal.Tn - b) / (2 * Math.tan(angulo * Math.PI / 180));
+    transiciones = { entrada: { L, angulo }, salida: { L, angulo } };
+    if (L < 0) r.avisos.push('El ancho de la rápida supera el espejo del canal. Revisa el sentido de las transiciones de Villón.');
+  }
+  let colchon;
+  if (cotaFinRapida != null && cotaCanalAbajo != null && canalNormal) {
+    entrada.criterioColchon = criterioColchon;
+    colchon = calcularColchon({ q, S0, fin, cotaFinRapida, cotaCanalAbajo, En: canalNormal.En });
+    if (colchon?.error) return error(r, colchon.error);
+    if (!colchon) r.avisos.push('Las curvas I y II no se cortan entre 0.01 m y el tirante al final de la rápida. Se aplica el criterio de tirantes.');
+  } else if (cotaFinRapida != null || cotaCanalAbajo != null) {
+    r.avisos.push('Para calcular el colchón según Villón se requieren ambas cotas y los datos del canal.');
+  }
+  const caidaPoza = colchon ? caida + cotaFinRapida - colchon.elevColchon : caida;
+  const pie = calcularPoza({ Q, b, y1: colchon?.y1 ?? fin.d, caida: caidaPoza, tipoPoza,
+    dn: dn ?? canalNormal?.yn, criterioBLPoza });
   if (!pie.ok) return error(r, pie.errores[0]);
   const { y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ } = pie;
-  r.avisos.push('muroAire usa el tirante aireado como alternativa conservadora; verificar.', ...pie.avisos);
+  if (colchon) {
+    colchon.criterioColchon = criterioColchon;
+    colchon.longitudUSBR = poza?.LB ?? null;
+    colchon.longitud = criterioColchon === 'sienchin' ? colchon.longitudSienchin : colchon.longitudUSBR;
+    r.coeficientes.push(coeficiente('Longitud de Sieñchin/(y₂ − y₁)', 5, 'Villón, cap. 3, p. 54'));
+  }
+  r.avisos.push('muroAire usa el tirante aireado como alternativa conservadora; verificar.',
+    ...pie.avisos.filter((aviso) => !colchon || !aviso.startsWith('Tirante aguas abajo insuficiente')));
   r.coeficientes.push(
     coeficiente('Perfil por paso estándar', 'Balance de energía', PASO, 'VERIFICADO'),
     coeficiente('Coeficiente de energía α', alfa, `${PASO}; verificar para el flujo de diseño`),
@@ -284,7 +390,7 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
     BL: fila.muro - fila.d, fuente: MURO, estado: 'SELECCIONADO',
   }));
   const muros = [...murosRapida, ...pie.muros];
-  return { ...r, q, yc, theta, caida, perfil, y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ, muros };
+  return { ...r, q, yc, theta, caida, perfil, y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ, muros, canalNormal, transiciones, colchon };
 }
 
 function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, factorMuro = 1.2 } = {}) {
@@ -375,4 +481,4 @@ function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin' } = {}) 
   return { ...r, q, yc, D, y1, y2, Ld, yp, Lj, Lt, criterioResalto, escalonFinal, muros };
 }
 
-module.exports = { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };
+module.exports = { sugerirAnchoRapida, calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };
