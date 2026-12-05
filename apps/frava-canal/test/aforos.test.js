@@ -325,3 +325,70 @@ test('Diseño Parshall conserva las causas de descarte cuando ninguna garganta s
   assert.equal(disenarParshall({ ...canalIca, Qmin: 2 }).ok, false);
   assert.equal(disenarParshall({ ...canalIca, Qmin: 0.01 }).ok, false);
 });
+
+const datosVillon = { tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05 };
+
+test('Villón reproduce las referencias derivadas del ejemplo de la p. 95', () => {
+  for (const [cambios, Q1, Q0, y0, Qv] of [
+    [{}, 5.03688, 5.79228, 0.970167, 0.755400],
+    [{ dL: 0.5 }, 5.03688, 5.81531, 0.969782, 0.778428],
+    [{ taludCresta: 1 }, 5.03688, 5.84708, 0.960777, 0.810197],
+    [{ coeficienteM: 'bazin' }, 5.03688, 5.78177, 0.971859, 0.744892],
+    [{ coeficienteM: 'bazin', taludCresta: 1 }, 5.03688, 5.83742, 0.962509, 0.800533],
+    [{ z: 0 }, 2.83412, 3.57847, 0.969139, 0.744346],
+  ]) {
+    const r = calcularAforo({ ...datosVillon, ...cambios });
+    assert.equal(r.ok, true);
+    for (const [clave, esperado] of Object.entries({ Q1, Q0, y0, Qv })) {
+      cerca(r[clave], esperado, esperado * 1e-4);
+    }
+    assert.equal(r.k, cambios.taludCresta ? 1.12 : 1);
+    assert.deepEqual(r.perfil.map(({ x }) => x), Array.from({ length: 13 }, (_, i) => i / 2));
+  }
+
+  const r = calcularAforo({ ...datosVillon, z: 0 });
+  const equivalente = calcularAforo({
+    tipo: 'lateral', B: 2, P: 0.85, L: 6, Q1: 3.57847, y1: 0.969139,
+    Cm: 1.5 * (0.434 + 0.21 * 0.15 ** 2),
+  });
+  cerca(equivalente.Q, r.Qv, r.Qv * 0.005);
+  assert.ok(calcularAforo({ ...equivalente.entrada, tipo: 'lateral', Cm: undefined })
+    .avisos.some((aviso) => aviso.includes('Equivalencia: m = (2/3)·Cm')));
+  assert.equal(equivalente.avisos.length, 0);
+});
+
+test('Villón resuelve longitud, interpola k y valida el régimen en ambas secciones', () => {
+  const entrada = { ...datosVillon, taludCresta: 0.5, coeficienteM: 0.44, dL: 0.03 };
+  const directo = calcularAforo(entrada);
+  cerca(directo.k, 1.07, 1e-12);
+  cerca(directo.m, 0.44, 1e-12);
+  const inverso = resolverLongitud({ ...entrada, L: undefined, Qv: directo.Qv });
+  assert.equal(inverso.ok, true);
+  cerca(inverso.L, 6, 1e-12);
+  cerca(inverso.Qv, directo.Qv, 1e-6);
+  assert.equal(resolverLongitud({ ...entrada, Qv: 10 }).ok, false);
+  assert.equal(calcularAforo({ ...entrada, taludCresta: 4.1 }).ok, false);
+  assert.deepEqual(resolverLongitud({ ...entrada, Q1: 20, Qv: 0.5 }).errores,
+    ['Régimen supercrítico: no cubierto por esta versión']);
+  for (const cambio of [{ Q1: 20 }, { Q1: 5, dL: 6, coeficienteM: 2 }]) {
+    assert.deepEqual(calcularAforo({ ...datosVillon, ...cambio }).errores,
+      ['Régimen supercrítico: no cubierto por esta versión']);
+  }
+});
+
+test('Villón aplica los valores seleccionados y documenta ambos pasos de cálculo', () => {
+  const sinVertido = calcularAforo({ ...datosVillon, a: undefined, y1: undefined, Q1: 5 });
+  assert.equal(sinVertido.ok, true);
+  assert.equal(sinVertido.entrada.a, sinVertido.yn);
+  assert.equal(sinVertido.entrada.y1, sinVertido.yn);
+  assert.equal(sinVertido.Qv, 0);
+  assert.ok(sinVertido.avisos.some((aviso) => aviso.includes('deja de verter')));
+  const r = calcularAforo(datosVillon);
+  cerca(r.comparacion.Qv, 0.778428, 1e-6);
+  assert.ok(r.avisos.some((aviso) => aviso.includes('tirante normal')));
+  const html = memoriaAforoHtml(r);
+  for (const texto of ['Procedimiento II', '(5.8,', '(5.9,', 'tabla 5.1', 'dL = 0.5 m',
+    'Perfil cada 0.5 m', 'Rehbock', 'p. 86', 'p. 90', 'Qpasa = 1.2–1.3']) {
+    assert.ok(html.includes(texto), texto);
+  }
+});
