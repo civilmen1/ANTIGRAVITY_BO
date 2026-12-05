@@ -444,6 +444,14 @@ test('TO-01 de CEPIS acota la carga, el arenero y la altura de ambas paredes', (
     }
     assert.doesNotMatch(salida, /preliminar|\b(?:undefined|NaN|null)\b/i);
   }
+  const [, planta] = html.match(/<g aria-label="PLANTA · ESQUEMA">([^]*?)<\/g>/);
+  const estructuras = [...galeriaCepis.camaras.inspeccion.map((_, i) => [`C${i + 1}`, `C${i + 1}`]),
+    ['Pozo', 'Pozo colector']];
+  for (const [id, rotulo] of estructuras) {
+    assert.ok(planta.includes(`id="estructura-${id}"`), id);
+    assert.equal(planta.split(`>${rotulo}</text>`).length - 1, 1, rotulo);
+  }
+  assert.match(planta, />Distancia ≥ 15 m a fuentes de contaminación<\/text>/);
   const sinEstiaje = planos.laminaTomaHtml(galeria).html;
   assert.match(sinEstiaje, /H muro · sin dato/);
   assert.doesNotMatch(sinEstiaje, /H muro =/);
@@ -728,19 +736,42 @@ test('La lámina Parshall de diseño dibuja las cotas del canal y la garganta re
   assert.doesNotMatch(html, /NaN|undefined/);
 });
 
+function comprobarCotaSeparadaDeSolera(corte) {
+  const lineas = [...corte.matchAll(/<polyline points="([^"]+)"/g)]
+    .map(([, puntos]) => puntos.split(' ').map((p) => p.split(',').map(Number)));
+  const seccion = lineas.find((puntos) => puntos.length === 4 && puntos[1][1] === puntos[2][1]
+    && puntos[0][1] < puntos[1][1] && puntos[3][1] < puntos[2][1]);
+  assert.ok(seccion, 'contorno de la sección');
+  const solera = seccion[1][1];
+  const bajoSolera = lineas.filter((puntos) => puntos.some(([, y]) => y > solera + 1));
+  assert.equal(bajoSolera.length, 3, 'cota de ancho y sus dos marcas');
+  assert.ok(bajoSolera.every((puntos) => puntos.every(([, y]) => y > solera)));
+  assert.match(corte, />b = [\d.]+ m<\/text>/);
+}
+
 test('TR-01 muestra ambas plantas, perfil, tres cortes y sus cotas de muro', () => {
   const { calcularTransicion } = require('../src/calc/transiciones');
   const r = calcularTransicion({ Q: 5, bf: 3, nf: 0.015, bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 });
-  const { html } = planos.laminaTransicionHtml(r);
+  const { html, escala } = planos.laminaTransicionHtml(r);
   const dxf = planos.dxfTransicion(r);
+  assert.equal(escala, 'Indicadas');
+  assert.match(html, />Indicadas<\/text>/);
+  assert.match(dxf, /  1\nIndicadas\n[^]*?  2\nESCALA\n/);
   comprobarVentanas(html, dxf);
   const vistas = [...html.matchAll(/<g aria-label="([^"]+)">([\s\S]*?)<\/g>/g)];
-  for (const [prefijo, cantidad, escalaEsperada] of [
-    ['PLANTA ·', 2, '200'], ['CORTE ', 3, '250'],
-  ]) {
-    const escalas = vistas.filter(([, titulo]) => titulo.startsWith(prefijo) && !titulo.startsWith('CORTE A'))
-      .map(([, , contenido]) => contenido.match(/Esc\. 1:(\d+)/)?.[1]);
-    assert.deepEqual(escalas, Array(cantidad).fill(escalaEsperada), prefijo);
+  const plantas = vistas.filter(([, titulo]) => titulo.startsWith('PLANTA ·'));
+  assert.equal(plantas.length, 2);
+  for (const [, , contenido] of plantas) {
+    assert.equal((contenido.match(/stroke-dasharray="5 1.2"/g) ?? []).length, 4);
+    for (const letra of ['A', 'B', 'C', 'D']) assert.ok(contenido.includes(`>${letra}–${letra}</text>`));
+  }
+  const perfil = vistas.find(([, titulo]) => titulo.startsWith('CORTE A'))[2];
+  assert.match(perfil, />Fondo<\/text>/);
+  assert.match(perfil, />Lámina de agua<\/text>/);
+  for (const [letra, denominador] of [['B', 50], ['C', 50], ['D', 125]]) {
+    const [, , corte] = vistas.find(([, titulo]) => titulo.startsWith(`CORTE ${letra}–${letra}`));
+    assert.ok(corte.includes(`>Esc. 1:${denominador}</text>`));
+    comprobarCotaSeparadaDeSolera(corte);
   }
   for (const salida of [html, dxf]) {
     for (const etiqueta of [
@@ -776,7 +807,13 @@ test('PC-01 incluye planta, perfil, dos cortes, isometría y altura de pared', (
   assert.ok(r.ok);
   const { html, escala } = planos.laminaPuenteCanalHtml(r);
   assert.equal(escala, 'Indicadas');
-  for (const salida of [html, planos.dxfPuenteCanal(r)]) {
+  const [, perfil] = html.match(/<g aria-label="CORTE A–A · PERFIL LONGITUDINAL">([^]*?)<\/g>/);
+  assert.match(perfil, /<polyline [^>]*id="corona-de-muro"[^>]*stroke-width="0\.35"\/>/);
+  const dxf = planos.dxfPuenteCanal(r);
+  assert.equal(polilineasDxf(dxf, 'C-ANNO-MURO').filter(({ puntos }) => puntos.length === 8).length, 1);
+  const [, corte] = html.match(/<g aria-label="CORTE B–B · CANAL TRAPEZOIDAL">([^]*?)<\/g>/);
+  comprobarCotaSeparadaDeSolera(corte);
+  for (const salida of [html, dxf]) {
     for (const texto of ['PC-01', 'PLANTA', 'CORTE A–A · PERFIL LONGITUDINAL', 'CORTE B–B · CANAL TRAPEZOIDAL',
       'CORTE C–C · CONDUCTO RECTANGULAR', 'VISTA ISOMÉTRICA', 'Indicadas',
       'H muro =', 'BL =', 'Depresión (esquema)', 'diseño estructural aparte']) {
@@ -794,7 +831,7 @@ test('SI-01 presenta planta, perfil H/V, tres cortes y altura del muro en HTML y
   const dxf = planos.dxfSifon(r);
   assert.equal(escala, 'Indicadas');
   for (const documento of [html, dxf]) {
-    for (const rotulo of [/SI-01/, /Indicadas/, /PLANTA/, /PERFIL LONGITUDINAL/, /CORTE B–B/,
+    for (const rotulo of [/SI-01/, /Indicadas/, /PLANTA/, /PERFIL LONGITUDINAL/, /CORTE B–B · TRANSICIÓN DE SALIDA/, /y₂ = 1\.41 m/,
       /CORTE C–C/, /CORTE D–D/, /ISOMÉTRICA/, /H muro =/, /Registro y válvula de purga/, /H 1:\d+.*V 1:\d+/]) {
       assert.match(documento, rotulo);
     }
@@ -809,6 +846,8 @@ test('AL-01 presenta planta, perfil, transición, canal y vista isométrica', ()
   const { html, escala } = planos.laminaAlcantarillaHtml(r);
   const dxf = planos.dxfAlcantarilla(r);
   assert.equal(escala, 'Indicadas');
+  const [, corte] = html.match(/<g aria-label="SECCIÓN DEL CANAL">([^]*?)<\/g>/);
+  comprobarCotaSeparadaDeSolera(corte);
   for (const contenido of ['AL-01', 'Indicadas', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'SECCIÓN DEL CANAL',
     'VISTA ISOMÉTRICA', 'H muro =', 'Enrocado', 'Cobertura =', 'hT1 =', 'Dentellón']) {
     assert.ok(html.includes(contenido), contenido);
