@@ -77,6 +77,9 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['RapidaVillon', 'Rapida', calcularRapida({ Q: 0.35, canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 },
     n: 0.015, S0: 2 / 106, longitud: 106, dx: 106 / 22,
     cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90 }), 'RA-01'],
+  ['RapidaTrapezoidal', 'Rapida', calcularRapida({ Q: 0.35, b: 0.5, z: 1,
+    canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 }, n: 0.015, S0: 2 / 106, longitud: 106,
+    cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90 }), 'RA-01'],
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
   ['CaidaVillon', 'Rapida', calcularCaidaVertical(caidaVillon), 'RA-01', { notaCanal }],
@@ -387,6 +390,15 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
                 if capas:
                     cruces.append((titulo, rotulo, capas))
         assert not cruces, (caso, cruces)
+    if caso == "RapidaTrapezoidal":
+        planta = por_vista["PLANTA · RÁPIDA COMPRIMIDA"]
+        rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
+                   for e in planta if e.dxftype() == "TEXT"]
+        revisados = {"Ancho superior = 2.220 m", "b = 0.50 m", "Rápida", "A–A"}
+        assert revisados <= {texto for texto, _ in rotulos}
+        for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
+            if a in revisados or b in revisados:
+                assert not caja_a.has_overlap(caja_b), (caso, a, b)
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil

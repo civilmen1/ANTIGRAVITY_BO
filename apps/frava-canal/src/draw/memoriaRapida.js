@@ -98,6 +98,7 @@ function tablaPerfil(perfil) {
     ['V', 'V (m/s)'], ['E', 'E (m)'], ['Sf', 'Sf'], ['F', 'F'], ['B%', 'B (%)'],
     ['da', 'da (m)'], ['muro', 'Muro (m)'], ['muroAire', 'Muro aire (m)'],
   ];
+  if ('T' in perfil[0]) columnas.splice(3, 0, ['T', 'T (m)']);
   if ('cota' in perfil[0]) columnas.splice(1, 0, ['cota', 'Cota (m)']);
   const seleccion = perfil.filter((_, i) => i % 5 === 0 || i === perfil.length - 1);
   return tablaNumerica('Perfil hidráulico', seleccion, columnas);
@@ -129,7 +130,7 @@ function tablaTransiciones(r) {
 function seccionVillon(r) {
   const { colchon } = r;
   const resultados = colchon ? `
-    <p>E(y) = y + (q/y)²/(2g). Curva I: cota = EGL₀ − E(y₁).
+    <p>${r.entrada.z > 0 ? 'EGL₀ = cota al pie + E del perfil trapezoidal. En la poza rectangular, ' : ''}E(y) = y + (q/y)²/(2g). Curva I: cota = EGL₀ − E(y₁).
       Curva II: cota = EGLn − E(y₂). La intersección fija la elevación del colchón.</p>
     <table>${filas(colchon, [
       ['EGL0', 'Gradiente al fin de la rápida EGL₀', 'm'], ['EGLn', 'Gradiente aguas abajo EGLn', 'm'],
@@ -151,7 +152,7 @@ function seccionVillon(r) {
     ${resultados}
     <h3>Notas de Villón, capítulo 3</h3>
     <p>El perfil por paso estándar usa d·cos θ. Las curvas de Villón emplean y vertical en la energía.
-      Con pendientes pequeñas la diferencia es despreciable.</p>
+      ${r.entrada.z > 0 ? 'La energía al pie se toma del perfil trapezoidal.' : 'Con pendientes pequeñas la diferencia es despreciable.'}</p>
     <p>La p. 48 imprime √y en el bordo libre, probablemente por errata. Se conserva la raíz cúbica ∛d del criterio USBR.
       La p. 54 deja el talud de salida como «Z = ?», sin valor de diseño.</p>
     <p>Las figuras 3.2 y 3.7 están impresas giradas. Los valores de la fig. 3.7 son lecturas gráficas.
@@ -205,7 +206,9 @@ function esquema(r, modelo) {
 }
 
 function memoriaRapidaHtml(r, meta = {}) {
+  const trapezoidal = r.tipo === 'rapida' && r.entrada.z > 0;
   const modelo = MODELOS[r.tipo];
+  const nombre = trapezoidal ? 'Rápida lisa trapezoidal' : modelo.nombre;
   const ecuacionResalto = r.criterioResalto === 'rocha' ? '6.9·(y₂ − y₁) (Rocha)' : '5·(y₂ − y₁) (Sieñchin)';
   const codigo = meta.codigo || codigoDocumento('RAP', { tipo: r.tipo, ...r.entrada });
   const mensajes = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
@@ -213,10 +216,11 @@ function memoriaRapidaHtml(r, meta = {}) {
     dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado,
   }));
   const contenido = r.ok ? `
-    <h2>1. Datos</h2><table>${filas(r.entrada, [...ENTRADAS, ...modelo.entradas])}</table>
+    <h2>1. Datos</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas])}</table>
     <h2>2. Método y ecuaciones</h2>
-    <div class="eq">q = Q/b, y꜀ = (q²/g)^(1/3), g = ${num(G, 2)} m/s²<br>${modelo.ecuaciones.join('<br>')}
+    <div class="eq">q = Q/b, ${trapezoidal ? 'y꜀ por bisección de Q²·T/(g·A³) = 1, con A = d·(b + z·d), T = b + 2·z·d y P = b + 2·d·√(1 + z²),' : 'y꜀ = (q²/g)^(1/3),'} g = ${num(G, 2)} m/s²<br>${modelo.ecuaciones.join('<br>')}
     ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}
+    ${trapezoidal ? '<br>La poza y el colchón tienen sección rectangular de ancho b.' : ''}
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
     <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
@@ -240,7 +244,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     .perfil th,.perfil td{padding:2px}
     caption{font-weight:700;text-align:left;margin-top:8px}
   </style></head><body>
-    ${cabecera({ titulo: 'Memoria de rápida y caída', subtitulo: modelo?.nombre ?? '', codigo, meta })}
+    ${cabecera({ titulo: 'Memoria de rápida y caída', subtitulo: nombre, codigo, meta })}
     ${contenido}
     ${pie(codigo, meta)}
   </body></html>`;

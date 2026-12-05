@@ -356,3 +356,33 @@ test('Caída vertical: sugerencias de ancho y transiciones del canal', () => {
   cerca(anchos.bDadenkov, 0.5798, 0.5798 * 1e-3);
   cerca(anchos.bEmpirica, 1.2516, 1.2516 * 1e-3);
 });
+
+test('la rápida rectangular conserva el resultado con z explícito igual a cero', () => {
+  assert.deepEqual(calcularRapida({ ...VILLON, z: 0 }), calcularRapida(VILLON));
+});
+
+test('perfil trapezoidal por paso estándar y colchón rectangular de Villón', () => {
+  for (const [b, z, yc, d, V, T] of [
+    [0.5, 1, 0.299465, 0.206222, 2.403216, 0.912443],
+    [0.4, 0.5, 0.364360, 0.264104, 2.490796, 0.664104],
+  ]) {
+    const r = calcularRapida({ ...VILLON, b, z });
+    assert.ok(r.ok, r.errores.join(', '));
+    assert.equal(r.perfil.length, 23);
+    const fin = r.perfil.at(-1);
+    for (const [valor, esperado] of [[r.yc, yc], [fin.d, d], [fin.V, V], [fin.T, T]]) {
+      cerca(valor, esperado, esperado * 1e-4);
+    }
+    assert.ok(r.colchon.y1 < fin.d);
+    assert.ok(r.colchon.elevColchon < VILLON.cotaCanalAbajo);
+    cerca(r.colchon.EGL0, VILLON.cotaFinRapida + fin.E, 1e-12);
+    cerca(r.V1, VILLON.Q / (b * r.colchon.y1), 1e-12);
+    const memoria = memoriaRapidaHtml(r);
+    for (const texto of ['Rápida lisa trapezoidal', 'Q²·T/(g·A³) = 1', 'sección rectangular de ancho b',
+      'Aireación de Douma deducida para sección rectangular; verificar',
+      'Transición del trapecio de la rápida a la poza rectangular no dimensionada']) {
+      assert.ok(memoria.includes(texto), texto);
+    }
+  }
+  for (const z of [-1, NaN, Infinity]) assert.equal(calcularRapida({ ...VILLON, z }).ok, false);
+});

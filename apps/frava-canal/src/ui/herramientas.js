@@ -65,7 +65,7 @@ const INICIAL_TOMA_POR_TIPO = {
 };
 const INICIAL_RAPIDA_POR_TIPO = {
   rapida: {
-    tipo: 'rapida', Q: '4.46', b: '2.5', n: '0.015', S0: '0.27', y0: '0.69',
+    tipo: 'rapida', Q: '4.46', b: '2.5', z: '', n: '0.015', S0: '0.27', y0: '0.69',
     dx: '0.7164', longitud: '15.7608', tipoPoza: '', criterioBLPoza: 'canal', dn: '',
     bCanal: '', zCanal: '', nCanal: '', SCanal: '',
     cotaInicio: '', cotaFinRapida: '', cotaCanalAbajo: '', criterioColchon: 'sienchin',
@@ -85,7 +85,7 @@ const OPCIONALES_TOMA = {
 const CAMPOS_CANAL_RAPIDA = { b: 'bCanal', z: 'zCanal', n: 'nCanal', S: 'SCanal' };
 const OPCIONES_RAPIDA = ['tipoPoza', 'criterioBLPoza', 'criterioColchon'];
 const OPCIONALES_RAPIDA = {
-  rapida: ['b', 'y0', 'dx', 'dn', 'cotaInicio', 'cotaFinRapida', 'cotaCanalAbajo'],
+  rapida: ['b', 'z', 'y0', 'dx', 'dn', 'cotaInicio', 'cotaFinRapida', 'cotaCanalAbajo'],
   escalonada: ['alturaTotal'],
   caida: ['b'],
 };
@@ -211,8 +211,9 @@ function camposGaleria(d) {
   if (caso === 'moodyRibbens' && !tieneDato(d.pd)) campos.push('z', 'a');
   return ['K', ...campos, ...CAMPOS_COMUNES_GALERIA.slice(1)];
 }
+// La pantalla mantiene su propio catálogo de etiquetas para los campos visibles.
 const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO)
-  .filter((clave) => !['criterioResalto', 'obstaculos', 'tiranteAbajo'].includes(clave));
+  .filter((clave) => !['criterioResalto', 'obstaculos', 'tiranteAbajo', 'z'].includes(clave));
 const tieneDato = (texto) => String(texto ?? '').trim() !== '';
 
 function numerosConOpcionales(d, campos, opcionales) {
@@ -234,6 +235,7 @@ function entradaToma(d) {
 function entradaRapida(d) {
   const clavesCanal = Object.values(CAMPOS_CANAL_RAPIDA);
   const campos = camposRapida(d).filter((clave) => !OPCIONES_RAPIDA.includes(clave) && !clavesCanal.includes(clave));
+  if (d.tipo === 'rapida') campos.push('z');
   const entrada = numerosConOpcionales(d, campos, OPCIONALES_RAPIDA[d.tipo] ?? []);
   if (d.tipo === 'rapida') {
     for (const clave of ['tipoPoza', 'criterioBLPoza']) {

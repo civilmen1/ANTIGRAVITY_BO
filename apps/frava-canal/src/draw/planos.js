@@ -1890,14 +1890,28 @@ function graficoCurvasColchon(colchon, tiranteFinal) {
   return v;
 }
 
+function corteRapida(b, z, letra, lugar, muro) {
+  if (!(z > 0)) return corteRectangular(b, letra, lugar, muro);
+  const g = geometriaCorte('trapezoidal', { b, z }, muro.tirante, muro.altura);
+  const corte = corteCanal(g, letra, lugar, muro, false, { nombreTirante: 'd' });
+  corte.texto([0, muro.altura], `Talud ${num(z)}H:1V`, { dy: 4, capa: COTA });
+  return corte;
+}
+
+function anchoSuperiorRapida(planta, x, ancho) {
+  planta.cota([x, -ancho / 2], [x, ancho / 2], `Ancho superior = ${metros(ancho, 3)}`,
+    { rotuloY: 18, rotuloX: -12 });
+}
+
 function rapidaVillon(r) {
-  const { b, Q, cotaCanalAbajo } = r.entrada;
+  const { b, z, Q, cotaCanalAbajo } = r.entrada;
   const { colchon, transiciones } = r;
   const { segmentos, inicioColchon, finColchon, longitud, muroColchon } = geometriaRapidaVillon(r);
   const tramos = Object.fromEntries(segmentos);
   const rapida = tramos['solera-rapida'];
   const inicio = rapida[0];
   const pie = rapida.at(-1);
+  const enRapida = rapida[Math.floor(rapida.length / 2)];
   const llegada = tramos['canal-llegada'][0];
   const salida = tramos['canal-salida'].at(-1);
   const centroColchon = (inicioColchon + finColchon) / 2;
@@ -1907,10 +1921,20 @@ function rapidaVillon(r) {
   const exageracionAncho = factorRapida < 1 ? 2.5 : 1;
   const xPlanta = (x) =>
     (x <= 0 ? x : Math.min(x, pie.x) * factorRapida + Math.max(0, x - pie.x)) / exageracionAncho;
-  const estacionesPlanta = segmentos.flatMap(([, estaciones]) =>
-    estaciones.map((estacion) => ({ ...estacion, x: xPlanta(estacion.x) })));
+  const estacionesPlanta = segmentos.flatMap(([parte, estaciones]) =>
+    estaciones.map((estacion) => ({
+      ...estacion, x: xPlanta(estacion.x),
+      ...(z > 0 && parte === 'solera-rapida' && { T: b + 2 * z * estacion.d }),
+    })));
   const planta = plantaTransicion('PLANTA', estacionesPlanta,
     xPlanta(salida.x) - xPlanta(llegada.x), 'expansion', { anotar: false });
+  if (z > 0) {
+    for (const lado of [-1, 1]) {
+      planta.linea(OBRA, rapida.map(({ x, muro }) => [xPlanta(x), lado * (b / 2 + z * muro)]));
+    }
+    const estacion = rapida[Math.floor(rapida.length / 4)];
+    anchoSuperiorRapida(planta, xPlanta(estacion.x), b + 2 * z * estacion.muro);
+  }
   if (factorRapida < 1) {
     planta.sinEscala = true;
     planta.factorPapel = 25;
@@ -1922,19 +1946,21 @@ function rapidaVillon(r) {
   lineaCorte(planta, [xPlanta(llegada.x), 0], [xPlanta(salida.x), 0], 'A',
     { extremosRotulo: [true, false], rotuloY: 4 });
   for (const [x, letra] of [[pie.x / 2, 'B'], [centroColchon, 'C']]) {
-    lineaCorte(planta, [xPlanta(x), -b / 2], [xPlanta(x), b / 2], letra, { marcas: [false, true] });
+    const bordeCorte = letra === 'B' && z > 0 ? b / 2 + z * enRapida.muro : b / 2;
+    lineaCorte(planta, [xPlanta(x), -bordeCorte], [xPlanta(x), bordeCorte], letra, { marcas: [false, true] });
   }
   const borde = r.canalNormal.Tn / 2;
   for (const [x, texto, dx, dy] of [
     [llegada.x, 'Canal de llegada', 0, 18],
-    [pie.x / 2, 'Rápida', 0, -12],
-    [pie.x + (inicioColchon - pie.x) / 2, 'Trayectoria', -5, 12],
+    [pie.x / 2, 'Rápida', 0, z > 0 ? -15 : -12],
+    [pie.x + (inicioColchon - pie.x) / 2, 'Trayectoria', z > 0 ? 3 : -5, 12],
     [salida.x, 'Canal de salida', 0, 18],
   ]) {
     planta.texto([xPlanta(x), borde], texto, { dx, dy });
   }
   const xAncho = xPlanta(pie.x * 0.25);
-  planta.cota([xAncho, -b / 2], [xAncho, b / 2], `b = ${metros(b)}`, { rotuloY: 10, rotuloX: -2 });
+  planta.cota([xAncho, -b / 2], [xAncho, b / 2], `b = ${z > 0 ? `${num(b, 2)} m` : metros(b)}`,
+    { rotuloY: 10, rotuloX: z > 0 ? -12 : -2 });
   const { entrada, salida: transicionSalida } = transiciones;
   for (const [desde, hasta, rotulo, dy, rotuloX] of [
     [tramos['transicion-entrada'][0].x, 0, `Entrada ${num(entrada.angulo)}° · L = ${metros(Math.abs(entrada.L))}`, -9],
@@ -1972,22 +1998,23 @@ function rapidaVillon(r) {
     perfil.linea(COTA, [[xCurva, zCurva], [xCurva - 13 * mx, zCurva + 13 * my]]);
     const fondo = colchon.elevColchon;
     for (const [x, altura, nombre, dx, dy] of [
-      [inicioColchon, colchon.y1, 'y₁', 2, -10],
+      [inicioColchon, colchon.y1, 'y₁', 2, z > 0 ? -7 : -10],
       [finColchon, colchon.y2, 'y₂', 8, -6],
-      [finColchon, colchon.h, 'h', 29, -10],
+      [finColchon, colchon.h, 'h', 29, z > 0 ? -7 : -10],
     ]) {
       const xCota = x + dx * mx;
       const guia = [xCota, fondo + dy * my];
       perfil.cota([x, fondo], [x, fondo + altura], '', { dx });
       perfil.linea(COTA, [[xCota, fondo - 1.5 * my], guia]);
-      perfil.texto(guia, `${nombre} = ${metros(altura, 3)}`, { dx: 2, dy: 0, alineacion: 0, capa: COTA });
+      const rotuloIzquierda = z > 0 && nombre === 'y₁';
+      perfil.texto(guia, `${nombre} = ${metros(altura, 3)}`,
+        { dx: rotuloIzquierda ? -2 : 2, dy: 0, alineacion: rotuloIzquierda ? 2 : 0, capa: COTA });
     }
   };
-  const enRapida = rapida[Math.floor(rapida.length / 2)];
   cotaVertical(perfil, enRapida.x, enRapida.z, enRapida.muro, 'H muro rápida', 0, 2, 17, true);
   cotaVertical(perfil, finColchon, colchon.elevColchon, muroColchon, 'H muro colchón', 43, 0, 7, true);
   const cortes = [
-    corteRectangular(b, 'B', 'RÁPIDA', { altura: enRapida.muro, tirante: enRapida.d }),
+    corteRapida(b, z, 'B', 'RÁPIDA', { altura: enRapida.muro, tirante: enRapida.d }),
     corteRectangular(b, 'C', 'COLCHÓN', { altura: muroColchon, tirante: colchon.y2 }, { nombreTirante: 'y₂' }),
   ];
   return {
@@ -2000,14 +2027,15 @@ function rapidaVillon(r) {
       ['L de Sieñchin', metros(colchon.longitudSienchin, 3)], ['L adoptada', metros(longitud, 3)],
       ['Longitud de la trayectoria', metros(colchon.longitudTrayectoria, 3)],
       ['H muro colchón (DERIVADO)', metros(muroColchon, 3)]],
-    notas: ['Villón, cap. 3. Lámina de agua en transiciones y resalto esquemática.',
+    notas: z > 0 ? ['Villón, cap. 3. Canales extremos y lámina de agua esquemáticos. Cotas en m.']
+      : ['Villón, cap. 3. Lámina de agua en transiciones y resalto esquemática.',
       'Longitudes y cotas en m. El tramo de canal representado a cada extremo es esquemático.'],
   };
 }
 
 function rapidaLisa(r) {
   if (r.colchon) return rapidaVillon(r);
-  const { Q, b, n, S0 } = r.entrada;
+  const { Q, b, z, n, S0 } = r.entrada;
   const { perfil: filas, poza } = r;
   const salida = filas.at(-1);
   const perfil = vista('PERFIL LONGITUDINAL');
@@ -2040,11 +2068,13 @@ function rapidaLisa(r) {
 
   const [muroInicio, muroPie, muroPoza] = r.muros;
   const { muro, muroAire, da } = salida;
-  const corte = corteRectangular(b, 'C', 'CORTE AL PIE', muroPie);
-  corte.linea(AGUA, [[-b / 2, da], [b / 2, da]], [3, 1.5]);
-  corte.linea(OBRA, [[-b / 2, muroAire], [b / 2, muroAire]], [2, 1]);
+  const corte = corteRapida(b, z, 'C', 'CORTE AL PIE', muroPie);
+  const semianchoAire = b / 2 + (z ?? 0) * da;
+  const semianchoMuroAire = b / 2 + (z ?? 0) * muroAire;
+  corte.linea(AGUA, [[-semianchoAire, da], [semianchoAire, da]], [3, 1.5]);
+  corte.linea(OBRA, [[-semianchoMuroAire, muroAire], [semianchoMuroAire, muroAire]], [2, 1]);
   corte.texto([0, muroAire], `Muro con aire = ${metros(muroAire)}`, { dy: 5, h: 2 });
-  const cortes = [corteRectangular(b, 'B', 'INICIO', muroInicio), corte];
+  const cortes = [corteRapida(b, z, 'B', 'INICIO', muroInicio), corte];
   const fin = xPie + (poza?.LB ?? 0);
   const perfiles = poza?.tipo === 'USBR III' ? perfilesPozaIII(poza) : null;
   const marcas = [[0, 'B', 0], [xPie, 'C', xPie]];
@@ -2060,7 +2090,14 @@ function rapidaLisa(r) {
     }
     cortes.push(cortePoza);
   }
-  const planta = plantaRectangular(b, 0, fin, marcas);
+  const planta = z > 0 ? plantaCanal([
+    ...filas.map(({ x, muro }) => ({ x, b, corona: b + 2 * z * muro })),
+    ...(poza ? [{ x: xPie, b, corona: b }, { x: fin, b, corona: b }] : []),
+  ], marcas, ESPESOR_ESQUEMATICO, { decimales: 2 }) : plantaRectangular(b, 0, fin, marcas);
+  if (z > 0) {
+    const estacion = filas[Math.floor(filas.length / 4)];
+    anchoSuperiorRapida(planta, estacion.x, b + 2 * z * estacion.muro);
+  }
   if (perfiles) {
     const piezaEnPlanta = (perfil, y0, y1) => {
       const inicio = xPie + perfil[0][0];
