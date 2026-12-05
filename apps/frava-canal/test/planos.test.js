@@ -7,7 +7,7 @@ const planos = require('../src/draw/planos');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
 const { todos: canales } = require('./casosDxf');
-const { ZONA } = require('../src/draw/laminaA3');
+const { ZONA, ESCALAS, textoEscala } = require('../src/draw/laminaA3');
 
 const resalto = calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 });
 const remanso = metodoDirecto({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5,
@@ -34,6 +34,7 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
   test(`lámina ${codigo} · ${r.tipo ?? modulo}`, () => {
     const { html, escala } = planos[`lamina${modulo}Html`](r);
     const dxf = planos[`dxf${modulo}`](r);
+    comprobarVentanas(html, dxf);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, valor, rotulo]) assert.ok(salida.includes(texto), texto);
       for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
@@ -68,12 +69,28 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
   });
 }
 
+function comprobarVentanas(html, dxf) {
+  assert.equal([...dxf.matchAll(/^  0\nVIEWPORT$/gm)].length,
+    [...html.matchAll(/<g aria-label="/g)].length + 1);
+  for (const [, escala] of html.matchAll(/(?:Esc\. (?:H )?| · V )1:(\d+)/g)) {
+    assert.ok(ESCALAS.includes(Number(escala)), escala);
+  }
+}
+
+test('el DXF usa tipos de línea CAD', () => {
+  const { readFileSync } = require('node:fs');
+  for (const ruta of ['../src/draw/dxfLamina', '../src/draw/planos']) {
+    assert.doesNotMatch(readFileSync(require.resolve(ruta), 'utf8'), /segmentosTrazo/);
+  }
+  assert.match(planos.dxfResalto(resalto), /  6\nDASHED\n100\nAcDbPolyline/);
+});
+
 function polilineasDxf(dxf, capa) {
   return [...dxf.matchAll(/^  0\nLWPOLYLINE\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
     .map(([, datos]) => datos)
     .filter((datos) => datos.includes(`  8\n${capa}\n`))
     .map((datos) => ({
-      gruesa: datos.includes('370\n70\n'),
+      gruesa: capa === 'C-ANNO-MURO',
       puntos: [...datos.matchAll(/^ 10\n([^\n]+)\n 20\n([^\n]+)/gm)]
         .map(([, x, y]) => [Number(x), Number(y)]),
     }));
@@ -89,7 +106,9 @@ const isometricas = [
 
 for (const [titulo, generar] of isometricas) {
   test(`la geometría isométrica llena su zona · ${titulo}`, () => {
-    const { dxf, escala } = generar();
+    const { dxf } = generar();
+    const [, altoPapel, altoModelo] = dxf.match(/ 41\n([^\n]+)\n 68\n2\n 69\n2\n[^]*? 45\n([^\n]+)/);
+    const mmPorMetro = Number(altoPapel) / Number(altoModelo);
     const puntos = polilineasDxf(dxf, 'C-ANNO-ISOM').flatMap(({ puntos }) => puntos);
     for (const [, datos] of dxf.matchAll(/^  0\nHATCH\n((?:(?!  0\n)[^\n]*\n)*)/gm)) {
       if (!datos.includes('  8\nC-ANNO-ISOM\n')) continue;
@@ -99,7 +118,7 @@ for (const [titulo, generar] of isometricas) {
     assert.ok(puntos.length);
     const [ancho, alto] = [0, 1].map((eje) => {
       const valores = puntos.map((p) => p[eje]);
-      return (Math.max(...valores) - Math.min(...valores)) * 1000 / escala.escalaH;
+      return (Math.max(...valores) - Math.min(...valores)) * mmPorMetro;
     });
     const subtitulos = [...dxf.matchAll(/^  0\nTEXT\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
       .map(([, datos]) => datos)
@@ -123,11 +142,12 @@ for (const r of [
   ...aforos.map(([r]) => r).filter((r) => r.muros.length),
 ]) {
   test(`la corona A–A parte de la solera de aproximación · ${r.tipo}`, () => {
-    const { escala: { escalaH, escalaV } } = planos.laminaAforoHtml(r);
+    const { escala } = planos.laminaAforoHtml(r);
+    const escalaH = escala.escalaH ?? escala, escalaV = escala.escalaV ?? escala;
     const dxf = planos.dxfAforo(r);
     const cerca = (a, b) => Math.abs(a - b) < 1e-8;
     const soleras = polilineasDxf(dxf, 'C-TOPO-EXST');
-    const coronas = polilineasDxf(dxf, 'C-CANL-REVS').filter(({ gruesa, puntos }) =>
+    const coronas = polilineasDxf(dxf, 'C-ANNO-MURO').filter(({ gruesa, puntos }) =>
       gruesa && puntos.length === 2 && cerca(puntos[0][1], puntos[1][1]));
     const desnivel = r.muros[0].altura * escalaH / escalaV;
     assert.ok(coronas.some(({ puntos: [[x, y], [fin]] }) =>
@@ -155,8 +175,8 @@ test('RM-01 une la corona con la solera y conserva la altura en cada progresiva'
   const { escala: { escalaH, escalaV } } = planos.laminaRemansoHtml(remanso);
   const dxf = planos.dxfRemanso(remanso);
   const filas = [...remanso.filas].sort((a, b) => a.x - b.x);
-  const muros = polilineasDxf(dxf, 'C-CANL-REVS');
-  const corona = muros.find(({ gruesa, puntos }) => gruesa && puntos.length === filas.length).puntos;
+  const muros = polilineasDxf(dxf, 'C-CANL-SECT');
+  const corona = polilineasDxf(dxf, 'C-ANNO-MURO').find(({ gruesa, puntos }) => gruesa && puntos.length === filas.length).puntos;
   const cerca = (a, b) => Math.abs(a - b) < 1e-8;
   const { puntos: [inicio, fin] } = polilineasDxf(dxf, 'C-TOPO-EXST').find(({ puntos }) =>
     puntos.length === 2 && cerca(puntos[1][0] - puntos[0][0], remanso.L));
@@ -369,6 +389,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
     assert.ok(r.ok, r.errores.join(' '));
     const { html, escala } = planos[`lamina${modulo}Html`](r);
     const dxf = planos[`dxf${modulo}`](r);
+    comprobarVentanas(html, dxf);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, ...valores.map((v) => v.toFixed(3)), ...rotulos]) {
         assert.ok(salida.includes(texto), texto);
@@ -380,8 +401,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
       assert.match(dxf, new RegExp(`\\n  8\\n${capa}\\n`));
     }
     if (r === rapida) {
-      assert.ok(escala.escalaH > escala.escalaV);
-      assert.ok(html.includes(`Esc. H 1:${escala.escalaH} · V 1:${escala.escalaV}`));
+      assert.ok(html.includes(`Esc. ${textoEscala(escala)}`));
       assert.match(html, /stroke-dasharray="3 1\.5"/);
     }
   });
@@ -420,10 +440,10 @@ test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
 
 for (const [exportar, r, figuras] of [
   [planos.dxfToma, tomaLateral, [['C-CANL-REVS', 2, 'azud-en-planta'], ['C-CANL-AGUA', null, 'agua-azud']]],
-  [planos.dxfToma, tirolesa, [['C-CANL-REVS', 3, 'contorno-azud'], ['C-CANL-REVS', 6, 'fondo-colector']]],
+  [planos.dxfToma, tirolesa, [['C-CANL-SECT', 3, 'contorno-azud'], ['C-CANL-SECT', 6, 'fondo-colector']]],
   [planos.dxfToma, galeria, [['C-CANL-AGUA', 21, 'curva-dupuit']]],
   [planos.dxfRapida, rapida, [['C-CANL-REVS', 5, 'bloques-poza'], ['C-CANL-REVS', 5, 'umbral-poza']]],
-  [planos.dxfRapida, escalonada, [['C-CANL-REVS', 6, 'escalones'], ['C-ANNO-DIMS', null, 'pseudo-solera']]],
+  [planos.dxfRapida, escalonada, [['C-CANL-SECT', 6, 'escalones'], ['C-ANNO-DIMS', null, 'pseudo-solera']]],
   [planos.dxfRapida, caida, [['C-CANL-AGUA', 20, 'chorro y resalto']]],
 ]) {
   test(`DXF de ${r.tipo} contiene las geometrías en sus capas`, () => {

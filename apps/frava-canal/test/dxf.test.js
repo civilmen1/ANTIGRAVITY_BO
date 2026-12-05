@@ -5,6 +5,7 @@ const { dxfLamina } = require('../src/draw/dxfLamina');
 const { dxfSeccion, geometria, laminaHtml, svgSeccion } = require('../src/draw/seccion');
 const { meta: { centinelas } } = require('../src/draw/plantillaLamina');
 const { memoriaHtml } = require('../src/draw/memoria');
+const { textoEscala } = require('../src/draw/laminaA3');
 const { todos: casos } = require('./casosDxf');
 
 for (const [caso, entrada] of Object.entries(casos)) {
@@ -96,7 +97,9 @@ for (const [caso, entrada] of Object.entries(casos)) {
       }
     }
     assert.ok(semilla > Math.max(...handles));
-    assert.equal(escalaCajetin, `H 1:${escala.escalaH} · V 1:${escala.escalaV}`);
+    assert.equal(escalaCajetin, textoEscala(escala));
+    assert.equal([...dxf.matchAll(/^  0\nVIEWPORT$/gm)].length,
+      [...html.matchAll(/<g aria-label="/g)].length + 1);
     assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
     assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
   });

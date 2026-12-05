@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import re
 
 import ezdxf
 from ezdxf import bbox
@@ -22,8 +23,10 @@ const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
 const { calcularToma } = require('./src/calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('./src/calc/rapidas');
 const planos = require('./src/draw/planos');
+const { ESCALAS } = require('./src/draw/laminaA3');
+const { laminaHtml } = require('./src/draw/seccion');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
-  [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
+  [caso, { ...dxfLamina(calcularCanal(entrada)), html: laminaHtml(calcularCanal(entrada)).html, lamina: 'CR-01' }]));
 for (const [caso, modulo, resultado, lamina] of [
   ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
@@ -50,33 +53,35 @@ for (const [caso, modulo, resultado, lamina] of [
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
   ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
 ]) {
-  const { escala } = planos[`lamina${modulo}Html`](resultado);
-  salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
+  const { escala, html } = planos[`lamina${modulo}Html`](resultado);
+  salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), html, lamina };
 }
-console.log(JSON.stringify({ casos: salidas, zonaIsometrica: planos.ZONA_ISOMETRICA }));
+console.log(JSON.stringify({ casos: salidas, escalas: ESCALAS, zonaIsometrica: planos.ZONA_ISOMETRICA }));
 """
 
 
-def comprobar_rotulos_separados(entidades):
-    cajas = [(entidad.dxf.text, bbox.extents([entidad])) for entidad in entidades]
-    for (a, caja_a), (b, caja_b) in combinations(cajas, 2):
-        assert any(caja_a.extmax[eje] <= caja_b.extmin[eje]
-                   or caja_b.extmax[eje] <= caja_a.extmin[eje] for eje in (0, 1)), (a, b)
+PESOS = {
+    "C-CANL-SECT": 70, "C-CANL-REVS": 35, "C-ANNO-MURO": 35,
+    "C-CANL-AGUA": 18, "C-TOPO-EXST": 18, "C-ANNO-DIMS": 18, "C-ANNO-TEXT": 18,
+    "C-ANNO-TTLB": 35, "C-CANL-HTCH": 13, "C-CANL-JNTA": 13,
+    "C-ANNO-ISOM": 13, "VIEWPORTS": 13,
+}
 
 
-def validar(caso, escala, lamina, zona_isometrica):
+def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
     auditoria = doc.audit()
     assert not auditoria.errors, [(error.code, error.message) for error in auditoria.errors]
     layout = doc.active_layout()
     assert layout.name == lamina, layout.name
-    ventana, = [
-        vp for vp in layout.query('VIEWPORT[layer=="VIEWPORTS"]') if vp.dxf.id > 1
-    ]
+    ventanas = [vp for vp in layout.query('VIEWPORT[layer=="VIEWPORTS"]') if vp.dxf.id > 1]
+    titulos = re.findall(r'<g aria-label="([^"]+)">', html)
+    assert len(ventanas) == len(titulos)
+    assert doc.layers.get("VIEWPORTS").dxf.plot == 0
+    assert layout.dxf.plot_layout_flags & 128
+    assert doc.header["$LTSCALE"] == doc.header["$PSLTSCALE"] == 1
     escala_h = escala["escalaH"] if isinstance(escala, dict) else escala
-    assert math.isclose(ventana.dxf.height / ventana.dxf.view_height, 1000 / escala_h,
-                        rel_tol=0, abs_tol=1e-6)
     cajetin, = layout.query('INSERT[name=="CAJETIN_FRAVA"]')
     assert sorted(a.dxf.tag for a in cajetin.attribs) == sorted(
         ["PROYECTO", "CONTENIDO", "ELABORADO", "ESCALA", "LAMINA", "FECHA"]
@@ -84,7 +89,7 @@ def validar(caso, escala, lamina, zona_isometrica):
 
     assert cajetin.get_attrib_text("LAMINA") == lamina
     escala_texto = (f"H 1:{escala_h} · V 1:{escala['escalaV']}"
-                    if isinstance(escala, dict) else f"1:{escala}")
+                    if isinstance(escala, dict) else "S/E" if escala == "S/E" else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
     if lamina != "CR-01":
@@ -121,26 +126,87 @@ def validar(caso, escala, lamina, zona_isometrica):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
-    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01", "TO-01", "RA-01"}:
-        assert "C-ANNO-ISOM" in doc.layers
-        rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
-        assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
-        contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
-        proyeccion = bbox.extents(contornos)
-        assert proyeccion.has_data
-        ancho, alto, _ = proyeccion.size * (1000 / escala_h)
-        assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
-        textos = modelo.query("TEXT")
-        rotulos = [t.dxf.text for t in textos]
-        for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):
-            assert any(texto.startswith(titulo) for texto in rotulos), titulo
-        comprobar_rotulos_separados([
-            t for t in textos if t.dxf.layer != "C-ANNO-ISOM"
-            and (t.dxf.text.startswith(("A–A", "B–B", "C–C", "D–D", "Tc =")) or t.dxf.text == "Flujo")
-        ])
-        comprobar_rotulos_separados([
-            t for t in textos if t.dxf.text.startswith(("H muro =", "BL =", "1 :"))
-        ])
+    bloque = doc.blocks.get("CAJETIN_FRAVA")
+    entidades = [*modelo, *layout, *bloque, *cajetin.attribs]
+    for entidad in entidades:
+        capa = entidad.dxf.layer
+        assert doc.layers.get(capa).dxf.lineweight == PESOS[capa], capa
+        assert entidad.dxf.get("lineweight", -1) == -1
+    assert {18, 35, 70} <= {PESOS[e.dxf.layer] for e in entidades}
+    assert all(e.dxf.height >= 2 for e in [*layout.query("TEXT"), *bloque.query("TEXT"), *cajetin.attribs])
+    for nota in (e for e in layout.query("TEXT") if e.dxf.insert.x == 6):
+        caja = bbox.extents([nota])
+        assert caja.extmin.y >= 1
+        assert caja.extmax.x < 220 or caja.extmin.y >= 34
+    assert any(e.dxf.linetype in {"CENTER", "DASHED"} for e in modelo)
+
+    caja_modelo = {e: bbox.extents([e]) for e in modelo}
+    asignados = set()
+    por_vista = {}
+    cajas_papel = []
+    medidas_por_vista = {}
+    for ventana, titulo in zip(ventanas, titulos):
+        factor = ventana.dxf.view_height / ventana.dxf.height
+        cx, cy, _ = ventana.dxf.view_center_point
+        semiancho, semialto = factor * ventana.dxf.width / 2, ventana.dxf.view_height / 2
+        # La primera coordenada del contorno identifica la región de modelo de la vista.
+        vista = [e for e in modelo if caja_modelo[e].has_data
+                 and cx - semiancho - 1e-7 <= caja_modelo[e].center.x <= cx + semiancho + 1e-7]
+        assert vista and not asignados.intersection(vista), titulo
+        asignados.update(vista)
+        por_vista[titulo] = vista
+        textos = [e for e in vista if e.dxftype() == "TEXT"]
+        assert any(e.dxf.text == titulo for e in textos), titulo
+        rotulo = next(e.dxf.text for e in textos if e.dxf.text.startswith("Esc. ") or e.dxf.text == "Sin escala")
+        if rotulo != "Sin escala":
+            denominadores = list(map(int, re.findall(r"1:(\d+)", rotulo)))
+            assert denominadores and set(denominadores) <= set(escalas), rotulo
+            assert math.isclose(1 / factor, 1000 / denominadores[0], rel_tol=0, abs_tol=1e-6), rotulo
+        assert all(e.dxf.height / factor >= 2 - 1e-6 for e in textos)
+        for e in vista:
+            caja = caja_modelo[e]
+            for eje, (centro, semi) in enumerate(((cx, semiancho), (cy, semialto))):
+                assert centro - semi - 1e-6 <= caja.extmin[eje] <= caja.extmax[eje] <= centro + semi + 1e-6, (
+                    caso, titulo, e.dxftype(), e.dxf.get("text", "") if e.dxftype() == "TEXT" else e.dxf.layer,
+                    eje, caja.extmin[eje] - centro, caja.extmax[eje] - centro, semi)
+        cortadas = [e for e in vista if e.dxf.layer == "C-CANL-SECT"]
+        if titulo.startswith("PLANTA") or "ELEVACIÓN" in titulo:
+            assert not cortadas, titulo
+        if titulo.startswith("CORTE") and "ELEVACIÓN" not in titulo and not (
+            titulo.startswith("CORTE B") and caso in {"B", "G", "Resalto", "Aforo", "Orificio", "OrificioRect", "Thomson", "Parshall"}
+            or titulo.startswith("CORTE A") and caso in {"B", "G", "D", "E", "H", "Resalto", "Parshall"}
+        ):
+            assert cortadas, titulo
+        for texto in textos:
+            if texto.dxf.text.startswith(("H muro =", "Corona de muro")):
+                assert texto.dxf.layer == "C-ANNO-MURO" and texto.dxf.style == "LiberationSans-Bold"
+        medidas = [e for e in vista if e.has_xdata("FRAVA")]
+        medidas_por_vista[titulo] = medidas
+        for cota in medidas:
+            marca, b = cota.get_xdata("FRAVA")
+            assert marca.value == "b"
+            a, z = cota.get_points("xy")
+            assert math.isclose(math.dist(a, z), b.value, rel_tol=0, abs_tol=0.001), (caso, titulo, b.value)
+        px, py, _ = ventana.dxf.center
+        w, h = ventana.dxf.width / 2, ventana.dxf.height / 2
+        cajas_papel.append((px - w, px + w, py - h, py + h))
+    assert asignados == set(modelo)
+    if caso not in {"E", "F", "I", "TomaGaleria", "Parshall"}:
+        assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith("PLANTA")), caso
+    if caso not in {"E", "F", "I", "TomaGaleria"}:
+        assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
+    for escalada in re.findall(r"(?:Esc\. (?:H )?| · V )1:(\d+)", html):
+        assert int(escalada) in escalas
+    for (x1, x2, y1, y2), (a1, a2, b1, b2) in combinations(cajas_papel, 2):
+        assert x2 <= a1 or a2 <= x1 or y2 <= b1 or b2 <= y1
+
+    rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
+    assert rellenos and all(e.dxf.solid_fill and e.rgb for e in rellenos)
+    contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
+    proyeccion = bbox.extents(contornos)
+    assert proyeccion.has_data
+    ancho, alto, _ = proyeccion.size * (ventanas[0].dxf.height / ventanas[0].dxf.view_height)
+    assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
     if caso == "TomaGaleria":
         curva, = [
             list(linea.get_points("xy"))
@@ -150,46 +216,26 @@ def validar(caso, escala, lamina, zona_isometrica):
         assert all(math.isclose(izq[1], der[1]) for izq, der in zip(curva, reversed(curva)))
         assert curva[10][1] < curva[0][1]
     if caso == "RapidaLisa":
-        contornos = [
-            list(linea.get_points("xy"))
-            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-REVS"]')
-            if len(linea) == 5 and linea[0][:2].tolist() == linea[-1][:2].tolist()
-            and -42 < 1000 * linea[0][1] / escala_h < -18
-        ]
-        assert len(contornos) == 2
-        assert all(poligono[1][1] > poligono[0][1] for poligono in contornos)
-    hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
+        perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
+        bloques = [list(e.get_points("xy")) for e in perfil
+                   if e.dxftype() == "LWPOLYLINE" and e.dxf.layer == "C-CANL-REVS" and len(e) == 5]
+        assert len(bloques) == 2
+        assert all(tuple(p[0]) == tuple(p[-1]) and p[1][1] > p[0][1] for p in bloques)
+    hay_junta = bool(modelo.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:
         assert not modelo.query('*[layer=="C-CANL-HTCH"]')
-        # La planta tiene contornos esquemáticos. Verifica el revestimiento en el corte.
-        techo_corte = -50 * escala_h / 1000
-        trazos_corte = [
-            linea for linea in modelo.query("LWPOLYLINE")
-            if max(y for _, y in linea.get_points("xy")) < techo_corte
-        ]
-        assert not any(linea.dxf.layer == "C-CANL-REVS" for linea in trazos_corte)
-        assert sum(linea.dxf.layer == "C-TOPO-EXST" for linea in trazos_corte) == 3
+        corte = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE B"))
+        assert not any(e.dxf.layer in {"C-CANL-REVS", "C-CANL-SECT"} for e in corte)
+        assert sum(e.dxftype() == "LWPOLYLINE" and e.dxf.layer == "C-TOPO-EXST" for e in corte) == 3
     if caso == "I":
         assert cajetin.get_attrib_text("CONTENIDO") == "SECCIÓN TÍPICA DE CANAL PARABÓLICO · CONCRETO"
         cotas = [texto.dxf.text for texto in modelo.query('TEXT[layer=="C-ANNO-DIMS"]')]
         assert any(texto.startswith("x² = 2p·y, p = ") for texto in cotas)
         assert not any(texto.startswith(("b =", "1 :")) for texto in cotas)
-    limites = bbox.extents(modelo)
-    centro = ventana.dxf.view_center_point
-    semialto = ventana.dxf.view_height / 2
-    semiancho = semialto * ventana.dxf.width / ventana.dxf.height
-    assert limites.has_data
-    for minimo, maximo, coordenada, semilado in zip(
-        limites.extmin, limites.extmax, centro, (semiancho, semialto)
-    ):
-        assert coordenada - semilado - 1e-6 <= minimo <= maximo <= coordenada + semilado + 1e-6, (
-            caso, minimo, maximo, coordenada, semilado
-        )
-
     png = ruta.with_suffix(".png")
     matplotlib.qsave(layout, png, bg="#FFFFFF", dpi=150)
-    print(f"Caso {caso}: {lamina} a {escala_texto}, auditoría sin errores, modelo dentro de la ventana; {png.relative_to(APP)}")
+    print(f"Caso {caso}: {lamina} a {escala_texto}, auditoría sin errores, {len(ventanas)} vistas dentro de sus ventanas; {png.relative_to(APP)}")
 
 
 def main():
@@ -197,7 +243,7 @@ def main():
     datos_generados = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
     for caso, datos in datos_generados["casos"].items():
         (SALIDA / f"caso_{caso}.dxf").write_text(datos["dxf"], encoding="utf-8")
-        validar(caso, datos["escala"], datos["lamina"], datos_generados["zonaIsometrica"])
+        validar(caso, datos["escala"], datos["lamina"], datos["html"], datos_generados["escalas"], datos_generados["zonaIsometrica"])
 
 
 if __name__ == "__main__":
