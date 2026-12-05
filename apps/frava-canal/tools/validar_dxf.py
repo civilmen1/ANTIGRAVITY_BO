@@ -106,7 +106,7 @@ def validar(caso, escala, lamina, zona_isometrica):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
-    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01"}:
+    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01", "TO-01", "RA-01"}:
         assert "C-ANNO-ISOM" in doc.layers
         rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
         assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
@@ -139,6 +139,7 @@ def validar(caso, escala, lamina, zona_isometrica):
             list(linea.get_points("xy"))
             for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-REVS"]')
             if len(linea) == 5 and linea[0][:2].tolist() == linea[-1][:2].tolist()
+            and -42 < 1000 * linea[0][1] / escala_h < -18
         ]
         assert len(contornos) == 2
         assert all(poligono[1][1] > poligono[0][1] for poligono in contornos)
