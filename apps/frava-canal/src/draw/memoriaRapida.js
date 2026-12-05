@@ -10,7 +10,8 @@ const MODELOS = {
     nombre: 'Rápida lisa rectangular',
     entradas: [
       ['n', 'Manning n'], ['S0', 'Pendiente S₀', 'm/m'], ['longitud', 'Longitud horizontal', 'm'],
-      ['cotaInicio', 'Cota de inicio', 'm'], ['dx', 'Paso horizontal dx', 'm'], ['alfa', 'α'],
+      ['cotaInicio', 'Cota de inicio', 'm'], ['cotaFinRapida', 'Cota al final de la rápida', 'm'],
+      ['cotaCanalAbajo', 'Cota del canal aguas abajo', 'm'], ['criterioColchon', 'Criterio de longitud del colchón'], ['dx', 'Paso horizontal dx', 'm'], ['alfa', 'α'],
       ['y0', 'Tirante inicial y₀', 'm'], ['tipoPoza', 'Poza solicitada'], ['criterioBLPoza', 'Criterio de bordo libre de poza'], ['dn', 'Tirante aguas abajo dn', 'm'],
     ],
     ecuaciones: [
@@ -98,12 +99,58 @@ function tablaPerfil(perfil) {
     ['da', 'da (m)'], ['muro', 'Muro (m)'], ['muroAire', 'Muro aire (m)'],
   ];
   if ('cota' in perfil[0]) columnas.splice(1, 0, ['cota', 'Cota (m)']);
-  const encabezados = columnas.map(([, etiqueta]) => `<th scope="col">${etiqueta}</th>`).join('');
   const seleccion = perfil.filter((_, i) => i % 5 === 0 || i === perfil.length - 1);
-  const filasPerfil = seleccion.map((f) => `<tr>${columnas.map(([clave]) =>
-    `<td class="n">${num(f[clave], clave === 'Sf' ? 4 : 3)}</td>`).join('')}</tr>`).join('');
-  return `<table class="perfil"><caption>Perfil hidráulico</caption>
-    <thead><tr>${encabezados}</tr></thead><tbody>${filasPerfil}</tbody></table>`;
+  return tablaNumerica('Perfil hidráulico', seleccion, columnas);
+}
+
+function tablaNumerica(titulo, datos, columnas) {
+  const encabezados = columnas.map(([, etiqueta]) => `<th scope="col">${etiqueta}</th>`).join('');
+  const cuerpo = datos.map((f) => `<tr>${columnas.map(([clave]) =>
+    `<td class="n">${num(f[clave], ['Sf', 'y1', 'y2'].includes(clave) ? 4 : 3)}</td>`).join('')}</tr>`).join('');
+  return `<table class="perfil"><caption>${titulo}</caption>
+    <thead><tr>${encabezados}</tr></thead><tbody>${cuerpo}</tbody></table>`;
+}
+
+function seccionVillon(r) {
+  const { canalNormal, transiciones, colchon } = r;
+  const canal = canalNormal ? `<table><caption>Canal aguas arriba y aguas abajo</caption>
+    ${filas(r.entrada.canal, [['b', 'Ancho de solera', 'm'], ['z', 'Talud'], ['n', 'Manning n'], ['S', 'Pendiente', 'm/m']])}
+    ${filas(canalNormal, [['yn', 'Tirante normal', 'm'], ['vn', 'Velocidad normal', 'm/s'],
+    ['En', 'Energía específica', 'm'], ['Tn', 'Ancho del espejo', 'm']])}
+    </table>
+    <p>L = (Tn − b)/(2·tan 22.5°), Villón, pp. 45 y 56.</p>
+    <table><caption>Transiciones rectas</caption>
+    ${filas({ entrada: transiciones.entrada.L, salida: transiciones.salida.L },
+    [['entrada', 'Longitud de entrada', 'm'], ['salida', 'Longitud de salida', 'm']])}</table>` : '';
+  const resultados = colchon ? `
+    <p>E(y) = y + (q/y)²/(2g). Curva I: cota = EGL₀ − E(y₁).
+      Curva II: cota = EGLn − E(y₂). La intersección fija la elevación del colchón.</p>
+    <table>${filas(colchon, [
+      ['EGL0', 'Gradiente al fin de la rápida EGL₀', 'm'], ['EGLn', 'Gradiente aguas abajo EGLn', 'm'],
+      ['y1', 'Tirante de entrada y₁', 'm'], ['y2', 'Tirante conjugado y₂', 'm'],
+      ['elevColchon', 'Elevación del colchón', 'm'], ['h', 'Profundidad respecto al canal h', 'm'],
+      ['longitudTrayectoria', 'Longitud horizontal de la trayectoria', 'm'],
+      ['longitudSienchin', 'Longitud de Sieñchin, 5·(y₂ − y₁)', 'm'],
+    ])}
+    ${fila('Longitud USBR / SAF', colchon.longitudUSBR == null ? 'Sin poza aplicable' : num(colchon.longitudUSBR, 3), 'm')}
+    ${fila('Criterio de longitud adoptado', colchon.criterioColchon === 'sienchin' ? 'Sieñchin' : 'USBR / SAF')}
+    ${filas(colchon, [['longitud', 'Longitud adoptada del colchón', 'm']])}
+    ${filas(r, [['deltaZ', 'ΔZ por criterio de tirantes USBR / SAF', 'm']])}</table>
+    ${tablaNumerica('Curvas de energía', colchon.tablaCurvas,
+    [['y1', 'y₁ (m)'], ['y2', 'y₂ (m)'], ['elevI', 'Curva I (m)'], ['elevII', 'Curva II (m)']])}
+    <p>y(x) = −[x·S₀ + g·x²·(1 + S₀²)/(4.5·v²)]. Se usa la velocidad al final de la rápida.</p>
+    ${tablaNumerica('Trayectoria parabólica', colchon.trayectoria, [['x', 'x (m)'], ['y', 'y (m)'], ['cota', 'Cota (m)']])}` : '';
+  return `${canal}
+    ${colchon ? '<h3>Colchón según Villón (curvas I y II)</h3>' : ''}
+    ${resultados}
+    <h3>Notas de Villón, capítulo 3</h3>
+    <p>El perfil por paso estándar usa d·cos θ. Las curvas de Villón emplean y vertical en la energía.
+      Con pendientes pequeñas la diferencia es despreciable.</p>
+    <p>La p. 48 imprime √y en el bordo libre, probablemente por errata. Se conserva la raíz cúbica ∛d del criterio USBR.
+      La p. 54 deja el talud de salida como «Z = ?», sin valor de diseño.</p>
+    <p>Las figuras 3.2 y 3.7 están impresas giradas. Los valores de la fig. 3.7 son lecturas gráficas.
+      El ejemplo de la p. 63 omite la rugosidad de la rápida y deja sin precisar si los 106 m se miden
+      en horizontal o sobre la pendiente.</p>`;
 }
 
 function tablaPoza(r) {
@@ -152,7 +199,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
     <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
-    ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) : ''}
+    ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
     ${esquema(r, modelo)}
     ${figuraIsometrica(vista3dRapida(r))}
     <h2>4. Verificaciones</h2>${mensajes ? `<ul>${mensajes}</ul>` : '<p>Cálculo completado.</p>'}
