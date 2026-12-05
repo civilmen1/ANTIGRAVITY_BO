@@ -9,7 +9,11 @@ import re
 import ezdxf
 from ezdxf import bbox
 from ezdxf.addons.drawing import matplotlib
+from ezdxf.math import Vec2
+from ezdxf.math.clipping import ClippingRect2d
 
+
+CAPAS_OBRA = {"C-CANL-REVS", "C-CANL-SECT", "C-TOPO-EXST", "C-CANL-AGUA"}
 
 APP = Path(__file__).resolve().parents[1]
 SALIDA = APP / "tools" / "salida"
@@ -227,6 +231,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
     if caso not in {"E", "F", "I", "TomaGaleria", "AforoParshall1pie"}:
         assert any(cotas for titulo, cotas in medidas_por_vista.items() if titulo.startswith(("CORTE B", "CORTE C"))), caso
     if caso == "AforoParshall1pie":
+        cruces = []
         for titulo, cotas in {
             "PLANTA": ("A", "2/3A", "B", "T", "G", "D", "W", "C"),
             "CORTE A–A · LONGITUDINAL": ("E", "N", "K", "Ha", "X", "Y", "M"),
@@ -239,6 +244,27 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert any(t.startswith("Esc. ") and " · V " not in t for t in textos), titulo
             for cota in cotas:
                 assert any(t.startswith(f"{cota} = ") for t in textos), (titulo, cota)
+            # Las líneas auxiliares de acotación están en capas de anotación.
+            segmentos = [
+                (linea.dxf.layer, Vec2(linea.dxf.start), Vec2(linea.dxf.end))
+                for linea in por_vista[titulo]
+                if linea.dxftype() == "LINE" and linea.dxf.layer in CAPAS_OBRA
+            ]
+            for polilinea in por_vista[titulo]:
+                if polilinea.dxftype() == "LWPOLYLINE" and polilinea.dxf.layer in CAPAS_OBRA:
+                    vertices = list(map(Vec2, polilinea.vertices_in_wcs()))
+                    if polilinea.closed:
+                        vertices.append(vertices[0])
+                    segmentos.extend((polilinea.dxf.layer, a, b) for a, b in zip(vertices, vertices[1:]))
+            for rotulo in rotulos:
+                if not any(rotulo.dxf.text.startswith(f"{cota} = ") for cota in cotas):
+                    continue
+                caja = caja_modelo[rotulo]
+                recorte = ClippingRect2d(Vec2(caja.extmin), Vec2(caja.extmax))
+                for capa, a, b in segmentos:
+                    if recorte.clip_line(a, b):
+                        cruces.append((titulo, rotulo.dxf.text, capa))
+        assert not cruces, cruces
     for escalada in re.findall(r"(?:Esc\. (?:H )?| · V )1:(\d+)", html):
         assert int(escalada) in escalas
     for (x1, x2, y1, y2), (a1, a2, b1, b2) in combinations(cajas_papel, 2):

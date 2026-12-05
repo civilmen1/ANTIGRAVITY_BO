@@ -708,7 +708,7 @@ function parshall(r) {
   const giro = Math.atan2(W - D, 2 * B) * 180 / Math.PI;
   planta.cota([-B, D / 2], cresta, `A = ${metros(A)}`, { dy: 20, giro, rotuloY: 3 });
   planta.cota([xHa, wHa / 2], cresta, `2/3A = ${metros(dosTerciosA)}`, { dy: 9, giro, rotuloY: 2 });
-  for (const [x, ancho, nombre, dx] of [[-B, D, 'D', -9], [fin, C, 'C', 9]]) {
+  for (const [x, ancho, nombre, dx] of [[-B, D, 'D', -15], [fin, C, 'C', 9]]) {
     cotaVertical(planta, x, -ancho / 2, ancho, nombre, dx, 0, dx < 0 ? -2 : 4);
   }
   planta.cota([T / 4, -W / 2], [T / 4, W / 2]);
@@ -748,8 +748,11 @@ function perfilParshall(r, estaciones, xHa, xHb, zHb) {
   cotaVertical(v, T + G, 0, K, 'K', 8, 0, 4);
   v.cota([xHb, zHb], [xHb, zHb + Y], `Y = ${metros(Y)}`, { dx: -8, rotuloX: -9, rotuloY: -11 });
   v.cota([xHb, -N], [T, -N], `X = ${metros(X)}`, { dy: -7, rotuloY: -4 });
-  if (M) v.cota([inicio, zInicio], [inicio + M, zInicio], `M = ${metros(M)} · 1/4`,
-    { dy: -4, rotuloY: -3 });
+  if (M) {
+    v.linea(COTA, [[inicio + M, 0], [inicio + M, zInicio]]);
+    v.cota([inicio, zInicio], [inicio + M, zInicio], `M = ${metros(M)} · 1/4`,
+      { dy: -6, rotuloY: -5 });
+  }
   return v;
 }
 
