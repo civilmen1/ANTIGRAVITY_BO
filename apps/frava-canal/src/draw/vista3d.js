@@ -43,7 +43,7 @@ function sombrear(puntos, color) {
     Math.round(parseInt(canal, 16) * factor).toString(16).padStart(2, '0')).join('');
 }
 
-function escena(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [], desdeAguasAbajo = false } = {}) {
+function escenaDatos(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [], desdeAguasAbajo = false } = {}) {
   // (-1, 1, 1) apunta hacia la cámara y es perpendicular al plano de proyección.
   // Un giro en planta deja que +x descienda hacia la derecha en pantalla.
   const orientar = ([x, y, z]) => desdeAguasAbajo ? [-y, x, z] : [x, y, z];
@@ -72,21 +72,49 @@ function escena(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lin
     (alto - 2 * margen - cabecera) / (vMax - vMin || 1),
   );
   const encajar = ([u, v]) => [
-    num(ancho / 2 + (u - (uMin + uMax) / 2) * k, 2),
-    num((alto + cabecera) / 2 + (v - (vMin + vMax) / 2) * k, 2),
-  ].join(',');
-  const dibujo = elementos.map(({ proyectados, puntos3d, relleno, trazo, opacidad, guiones, parte }) => {
-    const pts = proyectados.map(encajar).join(' ');
+    ancho / 2 + (u - (uMin + uMax) / 2) * k,
+    (alto + cabecera) / 2 + (v - (vMin + vMax) / 2) * k,
+  ];
+  const poligonos = elementos.map(({ proyectados, puntos3d, relleno, trazo, opacidad, guiones, parte }) => ({
+    puntos: proyectados.map(encajar),
+    relleno: relleno ? sombrear(puntos3d, relleno) : relleno,
+    trazo, opacidad, guiones,
+    ...(parte ? { parte } : {}),
+  }));
+  return {
+    ancho, alto, poligonos,
+    rotulos: rotulos.map((texto, i) => ({ p: [margen, margen + i * 13], texto })),
+    flecha: flechaFlujo(agua, (p) => encajar(proyectar(p)), desdeAguasAbajo),
+  };
+}
+
+function svg({ ancho, alto, poligonos, rotulos, flecha }, rotuloAlCostado) {
+  const puntosSvg = (puntos) => puntos.map(([u, v]) => `${num(u, 2)},${num(v, 2)}`).join(' ');
+  const dibujo = poligonos.map(({ puntos, relleno, trazo, opacidad, guiones, parte }) => {
+    const pts = puntosSvg(puntos);
     if (!relleno) {
       return `<polyline points="${pts}" fill="none" stroke="${esc(trazo)}" ${guiones ? `stroke-dasharray="${guiones}"` : 'stroke-width="0.5"'}/>`;
     }
     const atributo = parte ? ` data-parte="${esc(parte)}"` : '';
-    return `<polygon${atributo} points="${pts}" fill="${esc(sombrear(puntos3d, relleno))}" stroke="${esc(trazo)}" stroke-width="0.5" stroke-linejoin="round" fill-opacity="${opacidad}"/>`;
+    return `<polygon${atributo} points="${pts}" fill="${esc(relleno)}" stroke="${esc(trazo)}" stroke-width="0.5" stroke-linejoin="round" fill-opacity="${opacidad}"/>`;
   }).join('');
-  const texto = (s, y) => `<text x="${margen}" y="${y}" fill="${TINTA}" font-family="sans-serif" font-size="11">${esc(s)}</text>`;
-  const flujo = flechaFlujo(agua, (p) => encajar(proyectar(p)), desdeAguasAbajo);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${dibujo}${rotulos.map((s, i) => texto(s, margen + i * 13)).join('')}${flujo}</svg>`;
+  const textos = rotulos.map(({ p: [x, y], texto }) =>
+    `<text x="${x}" y="${y}" fill="${TINTA}" font-family="sans-serif" font-size="11">${esc(texto)}</text>`).join('');
+  let flujo = '';
+  if (flecha) {
+    const { puntos, rotulo: { p: [x, y], texto } } = flecha;
+    const u = rotuloAlCostado ? x : num(x, 2);
+    flujo = `<polygon id="flujo" points="${puntosSvg(puntos)}" fill="#FFFFFF" stroke="${TINTA}" stroke-width="0.75" stroke-linejoin="round"/>`
+      + `<text x="${u}" y="${num(y, 2)}" font-family="sans-serif" font-size="11" fill="${TINTA}" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">${esc(texto)}</text>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${dibujo}${textos}${flujo}</svg>`;
 }
+
+function escena(caras, opciones) {
+  return svg(escenaDatos(caras, opciones), opciones?.desdeAguasAbajo);
+}
+
+const vistaEscena = (caras, opciones) => (opciones.datos === true ? escenaDatos : escena)(caras, opciones);
 
 const seccionEn = (x, puntos) => puntos.map(([y, z]) => [x, y, z]);
 
@@ -124,10 +152,10 @@ function aguaDePoza(estaciones, fondo) {
 
 // Forma la flecha en coordenadas de la lámina y proyecta sus vértices como el resto de la escena.
 function flechaFlujo(estaciones, proyectar, rotuloAlCostado) {
-  if (estaciones.length < 2) return '';
+  if (estaciones.length < 2) return null;
   const x0 = estaciones[0][0][0];
   const largo = estaciones.at(-1)[0][0] - x0;
-  if (largo <= 0) return '';
+  if (largo <= 0) return null;
   const punto = (avance, lateral) => {
     const x = x0 + avance * largo;
     const i = estaciones.findIndex(([p]) => p[0] >= x);
@@ -141,11 +169,10 @@ function flechaFlujo(estaciones, proyectar, rotuloAlCostado) {
   const vertices = [[0.22, 0.46], [0.42, 0.46], [0.42, 0.35], [0.56, 0.5],
     [0.42, 0.65], [0.42, 0.54], [0.22, 0.54]];
   const puntos = vertices.map(([avance, lateral]) => punto(avance, lateral));
-  const pts = puntos.join(' ');
-  const [u, y] = punto(0.34, 0.72).split(',');
-  const x = rotuloAlCostado ? Math.max(...puntos.map((par) => Number(par.split(',')[0]))) + 5 : u;
-  return `<polygon id="flujo" points="${pts}" fill="#FFFFFF" stroke="${TINTA}" stroke-width="0.75" stroke-linejoin="round"/>`
-    + `<text x="${x}" y="${y}" font-family="sans-serif" font-size="11" fill="${TINTA}" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">Flujo</text>`;
+  const [u, v] = punto(0.34, 0.72);
+  // Conserva la separación histórica desde el vértice redondeado del SVG.
+  const x = rotuloAlCostado ? Math.max(...puntos.map(([u]) => Number(num(u, 2)))) + 5 : u;
+  return { puntos, rotulo: { p: [x, v], texto: 'Flujo' } };
 }
 
 function vista3dCanal(r, opciones) {
@@ -204,7 +231,7 @@ function vista3dCanal(r, opciones) {
   const dimension = g.circular ? cota('D', r.diametro) : g.b ? cota('b', g.b) : cota('Tc', r.Tcorona);
   const rotulos = [rotulo(cota('y', r.y), dimension)];
   if (g.perfilMembrana.length) rotulos.push(g.rotulo);
-  return escena(caras, { ...opciones, rotulos, agua, lineas });
+  return vistaEscena(caras, { ...opciones, rotulos, agua, lineas });
 }
 
 function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, referencias = [] } = {}) {
@@ -250,7 +277,7 @@ function vista3dResalto(r, opciones) {
   const H = dims.D ?? 1.2 * y2;
   const { caras, agua } = canalPerfil(seccion, dims, H, estaciones);
   const rotulos = [rotulo(cota('y₁', y1), cota('y₂', y2), L == null ? 'L = —' : cota('L', L)), 'Resalto esquemático'];
-  return escena(caras, { ...opciones, rotulos, agua });
+  return vistaEscena(caras, { ...opciones, rotulos, agua });
 }
 
 function vista3dRemanso(r, opciones) {
@@ -291,7 +318,7 @@ function vista3dRemanso(r, opciones) {
     rotulo(Number.isFinite(r.yn) ? cota('yn', r.yn) : 'yn = —', cota('yc', r.yc), cota('L', largo)),
     `Esc. V = ${num(k / horizontal, 2)} × H${horizontal < 1 ? ` · H comprimida 1:${num(1 / horizontal, 2)}` : ''}`,
   ];
-  return escena(caras, { ...opciones, lineas, rotulos, agua });
+  return vistaEscena(caras, { ...opciones, lineas, rotulos, agua });
 }
 
 function lecho(estaciones, alto, paredCercana = true) {
@@ -524,7 +551,7 @@ const VERTEDEROS = { creager: aforoCimacio, crestaAncha: aforoCrestaAncha, later
 
 function vista3dAforo(r, opciones) {
   const { caras, rotulos, agua } = VERTEDEROS[r.tipo]?.(r) ?? AFOROS[r.tipo](r.entrada);
-  return escena(caras, { ...opciones, rotulos, agua });
+  return vistaEscena(caras, { ...opciones, rotulos, agua });
 }
 
 const RAD = Math.PI / 180;
@@ -688,7 +715,7 @@ const TOMAS = { lateral: tomaLateral, tirolesa: tomaTirolesa, galeria: tomaGaler
 
 function vista3dToma(r, opciones) {
   const { caras, rotulos, agua } = TOMAS[r.tipo](r);
-  return escena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: r.tipo === 'lateral' });
+  return vistaEscena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: r.tipo === 'lateral' });
 }
 
 // Secciones de un canal rectangular con un corte en la pared cercana.
@@ -828,7 +855,7 @@ const RAPIDAS = { rapida: rapidaLisa, escalonada: rapidaEscalonada, caida: rapid
 
 function vista3dRapida(r, opciones) {
   const { caras, rotulos, agua } = RAPIDAS[r.tipo](r);
-  return escena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: true });
+  return vistaEscena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: true });
 }
 
 function figuraIsometrica(svg) {
@@ -836,7 +863,7 @@ function figuraIsometrica(svg) {
 }
 
 module.exports = {
-  isometrica, cara, escena, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral,
 };
