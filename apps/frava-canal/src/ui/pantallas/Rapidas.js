@@ -9,6 +9,7 @@ import {
   TIPOS_POZA, TIPOS_RAPIDA,
 } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
+import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, useHerramienta } from './Resalto';
 import { ResultadosObra } from './Tomas';
@@ -77,11 +78,14 @@ function resultadosRapida(r) {
 }
 
 export default function Rapidas(props) {
-  const { acento, meta } = props;
+  const { acento, cabecera, meta } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_RAPIDA_POR_TIPO.rapida, calcularRapidaUI);
   const generar = (datos) => memoriaRapidaHtml(r, datos);
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRapida(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
+    ]}>
       <Titulo n="01">Datos de la rápida</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_RAPIDA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_RAPIDA_POR_TIPO[tipo])} />
@@ -122,13 +126,12 @@ export default function Rapidas(props) {
       )}
 
       <Titulo n="02">Resultados</Titulo>
-      <ResultadosObra acento={acento} r={r} obtenerValores={resultadosRapida}
-        generarVista={vista3dRapida} generarMemoria={() => generar(meta)} />
+      <ResultadosObra r={r} obtenerValores={resultadosRapida} />
       <BotonesMemoria {...props} accion="memoria-rapida" titulo="Memoria de rápida"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="rapida" titulo="Plano de rápida"
         deshabilitado={!r.ok} generarHtml={(datos) => laminaRapidaHtml(r, datos).html}
         generarDxf={(datos) => dxfRapida(r, datos)} nombreDxf={() => nombreDxf('rapida', 'RA-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }

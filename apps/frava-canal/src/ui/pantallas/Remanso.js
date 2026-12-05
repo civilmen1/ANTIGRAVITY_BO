@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
 import { laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
@@ -7,8 +7,9 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { cambiarUnidadPendiente } from '../formulario';
 import { calcularRemansoUI, camposRemanso, INICIAL_REMANSO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
+import { PanelDiseno } from '../panelEsquema';
 import { C, F } from '../tema';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, formato, Mensajes, OPCIONES_SECCION, Resultados, useHerramienta } from './Resalto';
+import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, OPCIONES_SECCION, Resultados, useHerramienta } from './Resalto';
 
 const SECCIONES = OPCIONES_SECCION.filter(([tipo]) => tipo !== 'parabolica');
 const UNIDADES = ['m/m', '%', '‰'].map((unidad) => [unidad, unidad]);
@@ -40,8 +41,7 @@ function TablaTramos({ filas }) {
 }
 
 export default function Remanso(props) {
-  const { acento } = props;
-  const [vista, setVista] = useState('3d');
+  const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_REMANSO, calcularRemansoUI);
   const campos = camposRemanso(d);
   const cambiarUnidad = (unidad) => setD((prev) => ({
@@ -49,7 +49,10 @@ export default function Remanso(props) {
     S0: cambiarUnidadPendiente({ S: prev.S0, unidadPendiente: prev.unidadPendiente }, unidad).S,
   }));
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRemanso(r, opciones) },
+      { id: 'seccion', etiqueta: 'Perfil', generar: () => svgPerfil(r) },
+    ]}>
       <Titulo n="01">Datos de remanso</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={SECCIONES} />
       <DatosNumericos campos={campos.slice(0, 3)} etiquetas={ETIQUETAS} d={d} set={set} />
@@ -69,8 +72,6 @@ export default function Remanso(props) {
             ['Tirante crítico yc', formato(r.yc), 'm'], ['Longitud L', formato(r.L, 2), 'm'],
           ]} />
           {r.aviso && <Mensajes mensajes={[r.aviso]} />}
-          <Esquema acento={acento} etiqueta="Perfil" vista={vista} setVista={setVista}
-            xml={vista === '3d' ? vista3dRemanso(r) : svgPerfil(r)} />
           <TablaTramos filas={r.filas} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
@@ -79,7 +80,7 @@ export default function Remanso(props) {
       <BotonesPlano {...props} accion="remanso" titulo="Plano de remanso"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaRemansoHtml(r, meta).html}
         generarDxf={(meta) => dxfRemanso(r, meta)} nombreDxf={() => nombreDxf('remanso', 'RM-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }
 

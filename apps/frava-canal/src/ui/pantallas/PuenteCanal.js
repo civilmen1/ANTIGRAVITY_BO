@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { calcularPuenteCanal } from '../../calc/puenteCanal';
 import { TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaPuenteCanalHtml, resultadosPuenteCanal, seccionPuenteCanal } from '../../draw/memoriaPuenteCanal';
@@ -6,7 +6,8 @@ import { laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
 import { vista3dPuenteCanal } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { PanelDiseno } from '../panelEsquema';
+import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const CANAL = ['Q', 'b_canal', 'Z', 'S', 'n'];
 const CONDUCTO = ['L_conducto', 'b', 'n_conducto', 'BL', 'cota1'];
@@ -37,11 +38,13 @@ function calcular(d) {
 }
 
 export default function PuenteCanal(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcular);
-  const [vista, setVista] = useState('3d');
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dPuenteCanal(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección del conducto', generar: () => seccionPuenteCanal(r) },
+    ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Conducto rectangular</Titulo>
@@ -52,14 +55,12 @@ export default function PuenteCanal(props) {
       {r.ok ? <>
         <Resultados valores={resultadosPuenteCanal(r)} />
         <Mensajes mensajes={r.avisos} />
-        <Esquema acento={acento} etiqueta="Sección del conducto" vista={vista} setVista={setVista}
-          xml={vista === '3d' ? vista3dPuenteCanal(r) : seccionPuenteCanal(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-puente-canal" titulo="Memoria de puente canal"
         deshabilitado={!r.ok} generar={(meta) => memoriaPuenteCanalHtml(r, meta)} />
       <BotonesPlano {...props} accion="puente-canal" titulo="Plano de puente canal"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaPuenteCanalHtml(r, meta).html}
         generarDxf={(meta) => dxfPuenteCanal(r, meta)} nombreDxf={() => nombreDxf('puente-canal', 'PC-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }

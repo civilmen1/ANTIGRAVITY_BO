@@ -1,11 +1,14 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { svgSeccion } from '../../draw/seccion';
+import { vista3dCanal } from '../../draw/vista3d';
 import { calcularInfiltracion, comparar, CRITERIOS_R, METODOS_INFILTRACION } from '../../calc/infiltracion';
 import {
   ENCABEZADOS_COMPARACION, filasComparacion, memoriaInfiltracionHtml, resultadosInfiltracion, resultadosRevestimiento,
 } from '../../draw/memoriaInfiltracion';
 import { BotonesMemoria } from '../documento';
 import { Campo, Opciones, Titulo } from '../piezas';
+import { PanelDiseno } from '../panelEsquema';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
@@ -61,7 +64,7 @@ function TablaComparacion({ comparacion }) {
 }
 
 export default function Infiltracion(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   const metodo = METODOS_INFILTRACION[d.metodo];
   const seleccion = d.selecciones[d.metodo];
@@ -74,8 +77,15 @@ export default function Infiltracion(props) {
     ...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`),
   ]);
 
+  const seccion = {
+    seccion: 'trapezoidal', b: r.b, y: r.y, H: r.y, T: r.T, Tcorona: r.T,
+    entrada: { z: r.Z, revestimiento: 'tierra' },
+  };
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(seccion, opciones) },
+      { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(seccion) },
+    ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Método de infiltración</Titulo>
@@ -111,7 +121,7 @@ export default function Infiltracion(props) {
       </>}
       <BotonesMemoria {...props} accion="memoria-infiltracion" titulo="Memoria de pérdidas por infiltración"
         deshabilitado={!r.ok} generar={(meta) => memoriaInfiltracionHtml(r, meta, r.comparacion)} />
-    </>
+    </PanelDiseno>
   );
 }
 

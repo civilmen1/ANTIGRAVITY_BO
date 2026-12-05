@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { geom } from '../../calc/canal';
+import { svgSeccion } from '../../draw/seccion';
 import { calcularTransicion, TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaTransicionHtml, COLUMNAS_SECCIONES } from '../../draw/memoriaTransicion';
 import { laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
 import { vista3dTransicion } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
-import { Boton, Opciones, Titulo } from '../piezas';
+import { Opciones, Titulo } from '../piezas';
+import { PanelDiseno } from '../panelEsquema';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
@@ -64,11 +66,20 @@ function TablaSecciones({ secciones }) {
 }
 
 export default function Transiciones(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcularUI);
-  const [mostrar3d, setMostrar3d] = useState(false);
+  const corte = () => {
+    const { b, y, T, Z: z, altura } = r.corteMedio;
+    return svgSeccion({
+      seccion: 'trapezoidal', b, y, H: altura, T, Tcorona: geom(b, altura, z).T,
+      entrada: { z, revestimiento: 'tierra' },
+    });
+  };
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTransicion(r, opciones) },
+      { id: 'seccion', etiqueta: 'Corte', generar: corte },
+    ]}>
       <Titulo n="01">Datos de la transición</Titulo>
       <Opciones acento={acento} valor={d.tipo}
         opciones={[['expansion', 'Expansión · f a c'], ['contraccion', 'Contracción · c a f']]} onChange={set('tipo')} />
@@ -92,9 +103,6 @@ export default function Transiciones(props) {
           <Mensajes mensajes={r.avisos} />
           <Text style={s.etiqueta}>Secciones en el sentido del flujo</Text>
           <TablaSecciones secciones={r.secciones} />
-          <Boton texto={mostrar3d ? 'Ocultar vista 3D' : 'Ver transición en 3D'} secundario
-            onPress={() => setMostrar3d((visible) => !visible)} />
-          {mostrar3d && <SvgXml xml={vista3dTransicion(r)} width="100%" height={220} />}
         </>
       ) : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-transicion" titulo="Memoria de transición"
@@ -102,7 +110,7 @@ export default function Transiciones(props) {
       <BotonesPlano {...props} accion="transicion" titulo="Plano de transición"
         deshabilitado={!r.ok} generarHtml={(datos) => laminaTransicionHtml(r, datos).html}
         generarDxf={(datos) => dxfTransicion(r, datos)} nombreDxf={() => nombreDxf('transicion', 'TR-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }
 
