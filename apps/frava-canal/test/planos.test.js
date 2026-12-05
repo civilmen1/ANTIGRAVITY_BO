@@ -638,3 +638,11 @@ test('el cajetín HTML usa los valores por omisión ante metadatos inválidos', 
   assert.match(html, /RE-01 · REV\. 0/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
+
+test('RA-01 de USBR III muestra las cotas de longitud, posición y alturas', () => {
+  assert.equal(rapida.poza.tipo, 'USBR III');
+  for (const dibujo of [planos.laminaRapidaHtml(rapida).html, planos.dxfRapida(rapida)]) {
+    assert.doesNotMatch(dibujo, /NaN|undefined/);
+    for (const cota of ['L_III =', '0.8·y₂ =', 'h3 =', 'h4 =']) assert.ok(dibujo.includes(cota), cota);
+  }
+});

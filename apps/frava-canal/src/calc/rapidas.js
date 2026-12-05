@@ -10,11 +10,17 @@ const MURO = `USBR, Design of Small Canal Structures; ${CARABUCO}; verificar`;
 const FRENCH = 'French, Hidráulica de canales abiertos, §9.3';
 const SAF = `Blaisdell, en ${FRENCH}, ecs. 9.3.12–9.3.16; verificar`;
 const II = `Bradley y Peterka (1957), en ${FRENCH}, fig. 9.32; verificar`;
+const EM25 = 'USBR EM-25, §2 (Basin III)';
+const GD = 'USBR, Design of Gravity Dams, §9-21(e), pág. 198';
+const AVISO_BL_CANAL = 'Bordo libre de poza según criterio de canal. USBR (Design of Gravity Dams, §9-21(e)) recomienda 1.5 a 3.0 m en pozas de vertederos de presas; el EM-25 lo deja a criterio.';
+const AVISO_BL_PRESA = 'Valor inferior para pozas pequeñas de baja carga; en vertederos altos usar hasta 3.0 m o modelo hidráulico';
 const IV = `${FRENCH}, fig. 9.33; verificar`;
 const LONGITUD_RESALTO = 'Rocha, ec. 7-95';
 const CHANSON = 'Chanson (1994), planilla del Anexo 3; verificar con Chanson (2001)';
 const RAND = 'Rand (1955), en French, Hidráulica de canales abiertos, §9.4 (error ≤ 5 %)';
 const TABLA_II = [[4, 3.6], [6, 4.0], [8, 4.2], [10, 4.3], [12, 4.3], [14, 4.25]];
+const TABLA_III = [[4.5, 2.22], [5, 2.32], [6, 2.46], [7, 2.56], [8, 2.63],
+  [9, 2.68], [10, 2.71], [12, 2.74], [14, 2.73], [16, 2.71]];
 const SIN_POZA = 'sin poza (resalto ondular)';
 
 const positivo = (v) => Number.isFinite(v) && v > 0;
@@ -24,16 +30,16 @@ const resultado = (tipo, entrada) => ({ ok: true, tipo, entrada, errores: [], av
 const error = (r, mensaje) => ({ ...r, ok: false, errores: [mensaje] });
 const criticoRectangular = (q) => Math.cbrt(q ** 2 / G);
 
-function relacionLongitudII(F1, avisos) {
-  const ultimo = TABLA_II.length - 1;
-  if (F1 < TABLA_II[0][0] || F1 > TABLA_II[ultimo][0]) {
-    avisos.push('F₁ fuera de la tabla USBR II: se usa el valor del extremo (leído de figura, verificar).');
+function interpolarLongitud(F1, tabla, tipo, avisos) {
+  const ultimo = tabla.length - 1;
+  if (F1 < tabla[0][0] || F1 > tabla[ultimo][0]) {
+    avisos.push(`F₁ fuera de la tabla ${tipo}: se usa el valor del extremo (leído de figura, verificar).`);
   }
-  const i = TABLA_II.findIndex(([f]) => f >= F1);
-  if (i === -1) return TABLA_II[ultimo][1];
-  if (i === 0) return TABLA_II[0][1];
-  const [fa, ra] = TABLA_II[i - 1];
-  const [fb, rb] = TABLA_II[i];
+  const i = tabla.findIndex(([f]) => f >= F1);
+  if (i === -1) return tabla[ultimo][1];
+  if (i === 0) return tabla[0][1];
+  const [fa, ra] = tabla[i - 1];
+  const [fb, rb] = tabla[i];
   return ra + (rb - ra) * (F1 - fa) / (fb - fa);
 }
 
@@ -55,7 +61,7 @@ function dimensionesPoza(tipo, b, resalto, avisos, coeficientes) {
     };
   }
   if (tipo === 'USBR II') {
-    const relacionLongitud = relacionLongitudII(F1, avisos);
+    const relacionLongitud = interpolarLongitud(F1, TABLA_II, tipo, avisos);
     coeficientes.push(
       coeficiente('LB/y₂', relacionLongitud, `${II}; leído de figura, verificar`),
       coeficiente('Retiro de bloques/y₁', 0.5, II),
@@ -67,6 +73,40 @@ function dimensionesPoza(tipo, b, resalto, avisos, coeficientes) {
       tipo, LB: relacionLongitud * y2, relacionLongitud, tiranteRequerido: 1.05 * y2,
       bloques: { altura: y1, ancho: y1, separacion: y1, retiroPared: 0.5 * y1 },
       umbral: { altura: 0.2 * y2, ancho: 0.15 * y2, separacion: 0.15 * y2, talud: '2:1' },
+    };
+  }
+  if (tipo === 'USBR III') {
+    const relacionLongitud = interpolarLongitud(F1, TABLA_III, tipo, avisos);
+    const longitud = relacionLongitud * y2;
+    const h3 = y1 * (1.30 + 0.164 * (F1 - 4));
+    const h4 = y1 * (1.25 + 0.056 * (F1 - 4));
+    const fila = (altura, ancho) => {
+      const separacion = ancho;
+      // N anchos, N−1 separaciones interiores y dos medias separaciones:
+      // N = piso(b / (ancho + separación)). El sobrante se reparte entre las paredes.
+      const cantidad = Math.floor(b / (ancho + separacion));
+      return { altura, ancho, separacion, cantidad };
+    };
+    const reglas = [
+      coeficiente('Aplicabilidad III (F₁, V₁, q)', '> 4.5; ≤ 15.2 m/s; ≤ 18.6 m³/s/m', `${EM25}, regla 3; GD §9-21(a)(4)`, 'VERIFICADO'),
+      coeficiente('Tirante requerido/y₂', 1, `${EM25}, regla 1`, 'VERIFICADO'),
+      coeficiente('Bloques de entrada (altura, ancho, separación y retiro)', 'y₁, mínimo 0.20 m; media separación junto a muros', `${EM25}, regla 4`, 'VERIFICADO'),
+      coeficiente('Posición de amortiguadores desde la cara aguas abajo/y₂', 0.8, `${EM25}, regla 6`, 'VERIFICADO'),
+      coeficiente('h₃/y₁ y h₄/y₁', '1.30 + 0.164·(F₁ − 4); 1.25 + 0.056·(F₁ − 4)', `${EM25}, fig. 18; Kamel`, 'VERIFICADO'),
+      coeficiente('Amortiguadores (ancho, separación, corona y talud posterior)', '0.75·h₃, 0.75·h₃, 0.2·h₃, 1:1; cara de entrada vertical y media separación junto a muros', `${EM25}, fig. 17`, 'VERIFICADO'),
+      coeficiente('Umbral macizo (talud)', '2:1', `${EM25}, fig. 17`, 'VERIFICADO'),
+      coeficiente('L_III/y₂', relacionLongitud, `${EM25}, fig. 12; leído de figura, verificar`),
+    ];
+    const entrada = Math.max(y1, 0.20);
+    const bloques = fila(entrada, entrada);
+    const amortiguadores = { ...fila(h3, 0.75 * h3), posicion: 0.8 * y2, corona: 0.2 * h3 };
+    if (!bloques.cantidad || !amortiguadores.cantidad) {
+      avisos.push('El ancho de la poza no permite alojar todas las filas de bloques con las separaciones USBR III.');
+    }
+    coeficientes.push(...reglas);
+    return {
+      tipo, LB: longitud, longitud, relacionLongitud, tiranteRequerido: y2,
+      bloques, amortiguadores, umbral: { altura: h4, talud: 2 }, coeficientes: reglas,
     };
   }
   // Tres bloques y dos separaciones interiores de 2.5 anchos.
@@ -82,8 +122,8 @@ function dimensionesPoza(tipo, b, resalto, avisos, coeficientes) {
   };
 }
 
-function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn } = {}) {
-  const r = resultado('poza', { Q, b, y1, caida, ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }) });
+function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn, criterioBLPoza = 'canal' } = {}) {
+  const r = resultado('poza', { Q, b, y1, caida, ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }), criterioBLPoza });
   if (![Q, b, y1].every(positivo) || !noNegativo(caida) || (dn != null && !noNegativo(dn))) {
     return error(r, 'Q, b e y₁ deben ser positivos y finitos. La caída y dn deben ser no negativos y finitos.');
   }
@@ -94,15 +134,26 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn } = {}) {
   if (resalto && !resalto.ok) return error(r, resalto.errores[0]);
   const q = Q / b;
   const pozasAplicables = [];
+  const motivosIII = [];
+  if (F1 <= 4.5) motivosIII.push('F₁ ≤ 4.5');
+  if (V1 > 15.2) motivosIII.push('V₁ > 15.2 m/s');
+  if (q > 18.6) motivosIII.push('q > 18.6 m³/s/m');
+  if (!motivosIII.length) pozasAplicables.push('USBR III');
   if (F1 > 4.5 && caida <= 61 && q <= 46) pozasAplicables.push('USBR II');
   if (F1 >= 2.5 && F1 <= 4.5) pozasAplicables.push('USBR IV');
   if (F1 >= 1.7 && F1 <= 17) pozasAplicables.push('SAF');
   const pozaRecomendada = pozasAplicables[0] ?? (F1 < 1.7 ? SIN_POZA : null);
-  const solicitada = String(tipoPoza ?? '').trim().toUpperCase();
-  if (solicitada === 'USBR III' || solicitada === 'III') {
-    r.avisos.push('USBR III no implementado: falta la fuente (EM-25)');
-  } else if (solicitada && !pozasAplicables.includes(solicitada)) {
+  const tipoNormalizado = String(tipoPoza ?? '').trim().toUpperCase();
+  const solicitada = tipoNormalizado === 'III' ? 'USBR III' : tipoNormalizado;
+  if (solicitada && !pozasAplicables.includes(solicitada)) {
     r.avisos.push('La poza solicitada no es aplicable. Se usa la recomendación si existe.');
+    if (solicitada === 'USBR III') r.avisos.push(`USBR III fuera de sus límites: ${motivosIII.join(', ')}.`);
+  }
+  if (F1 >= 4 && F1 <= 4.5) {
+    r.avisos.push('USBR III puede servir desde F₁ = 4.0, con incertidumbre (EM-25, regla 3).');
+  }
+  if (q > 18.6 && (F1 > 4.5 || solicitada === 'USBR III')) {
+    r.avisos.push('USBR III: q > 18.6 m³/s/m; hacer modelo hidráulico.');
   }
   if (F1 > 4.5 && !pozasAplicables.includes('USBR II')) {
     r.avisos.push('USBR II fuera de sus límites de caída (≤ 61 m) o caudal unitario (≤ 46 m³/s/m).');
@@ -122,9 +173,14 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn } = {}) {
     if (poza.tipo === 'SAF') {
       const BL = poza.bordo;
       muros.push({ nombre, altura: tirante + BL, tirante, BL, fuente: SAF, estado: 'SELECCIONADO' });
+    } else if (criterioBLPoza === 'presa') {
+      const BL = 1.5;
+      muros.push({ nombre, altura: tirante + BL, tirante, BL, fuente: GD, estado: 'SELECCIONADO' });
+      r.coeficientes.push(coeficiente('Bordo libre de poza de presa', BL, GD));
+      r.avisos.push(AVISO_BL_PRESA);
     } else {
       muros.push({ nombre, ...alturaMuro(Q, tirante), ...DATOS_MURO_USBR });
-      r.avisos.push(AVISO_MURO_POZA);
+      r.avisos.push(AVISO_BL_CANAL);
     }
   }
   const deltaZ = poza && dn != null ? Math.max(0, poza.tiranteRequerido - dn) : null;
@@ -147,10 +203,10 @@ function bisecarCreciente(f, alto) {
 }
 
 function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
-  alfa = 1, y0, tipoPoza, dn } = {}) {
+  alfa = 1, y0, tipoPoza, dn, criterioBLPoza = 'canal' } = {}) {
   const tipo = 'rapida';
   const entrada = { Q, b, n, S0, longitud, dx, alfa, ...(y0 != null && { y0 }),
-    ...(cotaInicio != null && { cotaInicio }), ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }) };
+    ...(cotaInicio != null && { cotaInicio }), ...(tipoPoza != null && { tipoPoza }), ...(dn != null && { dn }), criterioBLPoza };
   const r = resultado(tipo, entrada);
   if (![Q, b, n, S0, longitud, dx, alfa].every(positivo) || (y0 != null && !positivo(y0)) ||
       (cotaInicio != null && !Number.isFinite(cotaInicio)) || (dn != null && !noNegativo(dn))) {
@@ -210,7 +266,7 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
     perfil.push(fila(x, hidraulica(d)));
   }
   if (!perfil.every((f) => Object.values(f).every(Number.isFinite))) return error(r, 'El perfil contiene valores fuera del rango numérico.');
-  const pie = calcularPoza({ Q, b, y1: perfil[perfil.length - 1].d, caida, tipoPoza, dn });
+  const pie = calcularPoza({ Q, b, y1: perfil[perfil.length - 1].d, caida, tipoPoza, dn, criterioBLPoza });
   if (!pie.ok) return error(r, pie.errores[0]);
   const { y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ } = pie;
   r.avisos.push('muroAire usa el tirante aireado como alternativa conservadora; verificar.', ...pie.avisos);

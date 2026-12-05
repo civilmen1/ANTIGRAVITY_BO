@@ -48,6 +48,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
     mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 }), 'TO-01'],
   ['TomaGaleria', 'Toma', calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 }), 'TO-01'],
   ['RapidaLisa', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
+    y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1, tipoPoza: 'USBR II' }), 'RA-01'],
+  ['RapidaUSBRIII', 'Rapida', calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27,
     y0: 0.69, dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 }), 'RA-01'],
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
@@ -250,6 +252,11 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
                    if e.dxftype() == "LWPOLYLINE" and e.dxf.layer == "C-CANL-REVS" and len(e) == 5]
         assert len(bloques) == 2
         assert all(tuple(p[0]) == tuple(p[-1]) and p[1][1] > p[0][1] for p in bloques)
+    if caso == "RapidaUSBRIII":
+        perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
+        cotas = [e.dxf.text for e in perfil if e.dxftype() == "TEXT" and e.dxf.layer == "C-ANNO-DIMS"]
+        for prefijo in ("L_III =", "0.8·y₂ =", "h3 =", "h4 ="):
+            assert any(cota.startswith(prefijo) for cota in cotas), prefijo
     hay_junta = bool(modelo.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:

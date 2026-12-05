@@ -11,7 +11,7 @@ const MODELOS = {
     entradas: [
       ['n', 'Manning n'], ['S0', 'Pendiente S₀', 'm/m'], ['longitud', 'Longitud horizontal', 'm'],
       ['cotaInicio', 'Cota de inicio', 'm'], ['dx', 'Paso horizontal dx', 'm'], ['alfa', 'α'],
-      ['y0', 'Tirante inicial y₀', 'm'], ['tipoPoza', 'Poza solicitada'], ['dn', 'Tirante aguas abajo dn', 'm'],
+      ['y0', 'Tirante inicial y₀', 'm'], ['tipoPoza', 'Poza solicitada'], ['criterioBLPoza', 'Criterio de bordo libre de poza'], ['dn', 'Tirante aguas abajo dn', 'm'],
     ],
     ecuaciones: [
       'θ = atan(S₀)',
@@ -71,12 +71,14 @@ const SALIDAS = [['q', 'Caudal unitario q', 'm³/s/m'], ['yc', 'Tirante crítico
 const DIMENSIONES = [
   ['cantidad', 'Cantidad'], ['altura', 'Altura', 'm'], ['ancho', 'Ancho', 'm'],
   ['anchoMaximo', 'Ancho máximo', 'm'], ['separacion', 'Separación', 'm'], ['retiroPared', 'Retiro de la pared', 'm'],
-  ['posicion', 'Distancia desde la entrada', 'm'], ['talud', 'Talud'],
+  ['posicion', 'Distancia desde la entrada', 'm'], ['corona', 'Corona', 'm'], ['talud', 'Talud'],
 ];
 const ECUACIONES_POZA = {
   SAF: 'LB = 4.5·y₂/F₁^0.76. El factor del tirante requerido es 1.10 − F₁²/120 hasta F₁ = 5.5, ' +
     '0.85 hasta F₁ = 11 y 1.00 − F₁²/800 para valores mayores.',
   'USBR II': 'LB = (LB/y₂)·y₂, con LB/y₂ interpolado de la tabla. Tirante requerido = 1.05·y₂.',
+  'USBR III': 'L_III = (L_III/y₂)·y₂, interpolada en EM-25, fig. 12. Tirante requerido = y₂. ' +
+    'Kamel propone como alternativa conservadora L = y₂·[2.4 + 0.073·(F₁ − 4.5)] y 2.8·y₂ para F₁ > 10.',
   'USBR IV': 'LB = 6.9·(y₂ − y₁). Tirante adoptado = 1.10·y₂ dentro del intervalo 1.05–1.10·y₂.',
 };
 
@@ -110,11 +112,15 @@ function tablaPoza(r) {
   const { poza } = r;
   if (poza) {
     seleccion.push(fila('Poza adoptada', poza.tipo), filas(poza, [
-      ['LB', 'Longitud LB', 'm'], ['relacionLongitud', 'LB/y₂'],
+      poza.tipo === 'USBR III' ? ['longitud', 'Longitud L_III', 'm'] : ['LB', 'Longitud LB', 'm'],
+      ['relacionLongitud', poza.tipo === 'USBR III' ? 'L_III/y₂' : 'LB/y₂'],
       ['tiranteRequerido', 'Tirante requerido aguas abajo', 'm'], ['bordo', 'Bordo libre', 'm'],
     ]));
-    for (const [clave, nombre] of [['bloques', 'Bloques'], ['dentellones', 'Dentellones'], ['umbral', 'Umbral']]) {
-      if (poza[clave]) seleccion.push(filas(poza[clave], DIMENSIONES, `${nombre} · `));
+    for (const [clave, nombre] of [['bloques', 'Bloques'], ['dentellones', 'Dentellones'], ['amortiguadores', 'Amortiguadores'], ['umbral', 'Umbral']]) {
+      const dimensiones = clave === 'amortiguadores'
+        ? DIMENSIONES.map((campo) => campo[0] === 'posicion' ? ['posicion', 'Distancia desde la cara aguas abajo de los bloques de entrada', 'm'] : campo)
+        : DIMENSIONES;
+      if (poza[clave]) seleccion.push(filas(poza[clave], dimensiones, `${nombre} · `));
     }
   }
   return `<table><caption>Poza al pie</caption>${seleccion.join('')}</table>`;
@@ -150,7 +156,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${seccionValidacion('RAP')}
     <h2>7. Alcance y limitaciones</h2>
     <p>El alcance se limita al cálculo hidráulico. El diseño estructural, la subpresión y la socavación quedan fuera del cálculo.
-      USBR III y el disipador de impacto (VI) quedan pendientes de fuente.</p>
+      El disipador de impacto (VI) queda pendiente de fuente.</p>
     ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${mensajes}</ul>`;
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de rápida y caída</title><style>

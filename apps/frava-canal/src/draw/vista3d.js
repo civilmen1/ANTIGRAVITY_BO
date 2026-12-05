@@ -729,22 +729,39 @@ function canalInclinado(estaciones, b, parte) {
   });
 }
 
-function bloquesPoza(bloque, b, x, z, horizontal) {
-  const { ancho, altura, separacion, retiroPared = 0 } = bloque;
+function posicionesBloquesPoza(bloque, b) {
+  const { ancho, separacion, retiroPared = 0 } = bloque;
   const cantidad = bloque.cantidad ?? Math.floor((b - 2 * retiroPared + separacion) / (ancho + separacion));
   if (cantidad <= 0) return [];
   const paso = ancho + separacion;
   const borde = -(ancho + (cantidad - 1) * paso) / 2;
   // En filas muy densas se muestra una muestra repartida por todo el ancho.
   const visibles = Math.min(cantidad, 80);
-  return Array.from({ length: visibles }, (_, i) => {
-    const y = borde + Math.round(i * (cantidad - 1) / Math.max(1, visibles - 1)) * paso;
-    const perfil = [[y, z], [y + ancho, z], [y + ancho, z + altura], [y, z + altura]];
-    return extruir(perfil, x, x + ancho * horizontal, PLACA);
-  }).flat();
+  return Array.from({ length: visibles }, (_, i) =>
+    borde + Math.round(i * (cantidad - 1) / Math.max(1, visibles - 1)) * paso);
 }
 
-function rapidaLisa({ entrada: { b, longitud, S0 }, caida, perfil, poza, deltaZ, y1, y2 }) {
+function perfilesPozaIII({ bloques, amortiguadores, umbral, LB }) {
+  const { altura: h3, corona, posicion } = amortiguadores;
+  const { altura: h4, talud } = umbral;
+  const caraEntrada = bloques.ancho + posicion;
+  const inicioUmbral = LB - talud * h4;
+  return {
+    entrada: [[0, 0], [0, bloques.altura], [bloques.ancho, bloques.altura], [bloques.ancho, 0]],
+    amortiguador: [[caraEntrada, 0], [caraEntrada, h3], [caraEntrada + corona, h3], [caraEntrada + corona + h3, 0]],
+    umbral: [[inicioUmbral, 0], [inicioUmbral, h4], [LB, 0]],
+  };
+}
+
+function bloquesPoza(bloque, b, x, z, horizontal) {
+  const { ancho, altura } = bloque;
+  return posicionesBloquesPoza(bloque, b).flatMap((y) => {
+    const perfil = [[y, z], [y + ancho, z], [y + ancho, z + altura], [y, z + altura]];
+    return extruir(perfil, x, x + ancho * horizontal, PLACA);
+  });
+}
+
+function rapidaLisa({ entrada: { b, longitud, S0, criterioBLPoza }, caida, perfil, poza, deltaZ, y1, y2, muros }) {
   const horizontal = Math.min(1, 2.5 * Math.max(b, caida, perfil[0].d) / longitud);
   const estaciones = perfil.map(({ x, d, muro }) => ({ x: x * horizontal, z: caida - S0 * x, d, muro }));
   const agua = estaciones.map(({ x, z, d }) => espejo(x, b, z + d));
@@ -759,23 +776,38 @@ function rapidaLisa({ entrada: { b, longitud, S0 }, caida, perfil, poza, deltaZ,
     const fin = inicio + largo;
     const z = -(deltaZ ?? 0);
     const tirante = Math.max(y2, poza.tiranteRequerido);
-    const muro = tirante + (poza.bordo ?? 0);
+    const esIII = poza.tipo === 'USBR III';
+    const muro = esIII || (poza.tipo !== 'SAF' && criterioBLPoza === 'presa')
+      ? muros.at(-1).altura : tirante + (poza.bordo ?? 0);
     caras.push(...canalInclinado([{ x: inicio, z, muro }, { x: fin, z, muro }], b),
       ...aguaDePoza([agua.at(-1), espejo(inicio + largo / 4, b, z + y1),
         espejo(inicio + largo * 0.7, b, z + tirante), espejo(fin, b, z + tirante)], z));
     if (z < 0) caras.push(cara(plano(inicio, -b / 2, b / 2, z, 0), CONCRETO));
-    for (const fila of [poza.bloques, poza.dentellones].filter(Boolean)) {
-      caras.push(...bloquesPoza(fila, b, inicio + (fila.posicion ?? 0) * horizontal, z, horizontal));
+    if (esIII) {
+      const perfiles = perfilesPozaIII(poza);
+      const extruirPieza = (perfil, y0, y1) => extruirTransversal(
+        perfil.map(([x, altura]) => [inicio + x * horizontal, z + altura]), y0, y1, PLACA);
+      for (const [fila, perfil] of [[poza.bloques, perfiles.entrada], [poza.amortiguadores, perfiles.amortiguador]]) {
+        for (const y of posicionesBloquesPoza(fila, b)) caras.push(...extruirPieza(perfil, y, y + fila.ancho));
+      }
+      caras.push(...extruirPieza(perfiles.umbral, -b / 2, b / 2));
+      rotulos.push(rotulo(poza.tipo, cota('L_III', poza.LB), cota('y₂', y2)),
+        rotulo(cota('0.8·y₂', poza.amortiguadores.posicion), cota('h3', poza.amortiguadores.altura),
+          cota('h4', poza.umbral.altura)));
+    } else {
+      for (const fila of [poza.bloques, poza.dentellones].filter(Boolean)) {
+        caras.push(...bloquesPoza(fila, b, inicio + (fila.posicion ?? 0) * horizontal, z, horizontal));
+      }
+      const umbral = poza.umbral;
+      if (umbral?.ancho) {
+        caras.push(...bloquesPoza(umbral, b, fin - umbral.ancho * horizontal, z, horizontal));
+      } else if (umbral) {
+        caras.push(...extruirTransversal([[fin - umbral.altura * horizontal, z],
+          [fin, z], [fin, z + umbral.altura], [fin - umbral.altura * horizontal, z + umbral.altura]],
+        -b / 2, b / 2, PLACA));
+      }
+      rotulos.push(rotulo(poza.tipo, cota('LB', poza.LB), cota('y₂', y2)));
     }
-    const umbral = poza.umbral;
-    if (umbral?.ancho) {
-      caras.push(...bloquesPoza(umbral, b, fin - umbral.ancho * horizontal, z, horizontal));
-    } else if (umbral) {
-      caras.push(...extruirTransversal([[fin - umbral.altura * horizontal, z],
-        [fin, z], [fin, z + umbral.altura], [fin - umbral.altura * horizontal, z + umbral.altura]],
-      -b / 2, b / 2, PLACA));
-    }
-    rotulos.push(rotulo(poza.tipo, cota('LB', poza.LB), cota('y₂', y2)));
   }
   if (horizontal < 1) rotulos.push(`Esc. V = ${num(1 / horizontal, 2)} × H · Longitud comprimida`);
   return { caras, agua, rotulos };
@@ -865,5 +897,5 @@ function figuraIsometrica(svg) {
 module.exports = {
   isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, figuraIsometrica,
-  perfilCimacio, perfilCrestaAncha, perfilLateral,
+  perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza,
 };

@@ -71,7 +71,7 @@ const pozaConFroude = (F, opciones) => calcularPoza({ Q: F * Math.sqrt(G), b: 1,
 
 test('USBR II: lectura e interpolación, tirante requerido y extremos', () => {
   for (const [F, relacion] of [[8, 4.2], [9, 4.25], [14.5, 4.25]]) {
-    const r = pozaConFroude(F, { dn: 1 });
+    const r = pozaConFroude(F, { dn: 1, tipoPoza: 'USBR II' });
     assert.ok(r.ok, r.errores.join('; '));
     assert.equal(r.pozaRecomendada, 'USBR II');
     cerca(r.poza.LB / r.y2, relacion, 1e-12);
@@ -100,8 +100,14 @@ test('Selección de poza según aplicabilidad, preferencia y límites', () => {
   assert.equal(ondular.pozaRecomendada, 'sin poza (resalto ondular)');
   assert.equal(ondular.poza, null);
   assert.ok(ondular.y2 > ondular.y1);
-  assert.ok(pozaConFroude(5, { tipoPoza: 'USBR III' }).avisos
-    .includes('USBR III no implementado: falta la fuente (EM-25)'));
+  const iii = pozaConFroude(3, { tipoPoza: 'USBR III' });
+  assert.equal(iii.poza.tipo, 'USBR IV');
+  assert.ok(iii.avisos.some((aviso) => aviso.includes('no es aplicable')));
+  assert.ok(iii.avisos.some((aviso) => aviso.includes('F₁ ≤ 4.5')));
+  const veloz = pozaConFroude(5);
+  assert.ok(veloz.V1 > 15.2);
+  assert.equal(veloz.pozaRecomendada, 'USBR II');
+  assert.ok(!veloz.pozasAplicables.includes('USBR III'));
 });
 
 test('Caída vertical: ecuaciones de Rand, longitud de resalto y escalón final', () => {
@@ -169,9 +175,54 @@ test('las rápidas y la caída entregan alturas de muro según la fuente de cada
     const { altura, fuente } = r.muros.at(-1);
     assert.match(fuente, /Linings for Irrigation Canals/);
     assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
-    assert.ok(r.avisos.includes(AVISO_MURO_POZA));
+    assert.ok(r === caida ? r.avisos.includes(AVISO_MURO_POZA) :
+      r.avisos.some((aviso) => aviso.startsWith('Bordo libre de poza según criterio de canal.')));
   }
   for (const r of [lisa, saf, escalonada, caida, usbrIV]) {
     assert.ok(r.muros.every(({ altura, tirante }) => Number.isFinite(altura) && altura > tirante));
   }
+});
+
+test('USBR III en Carabuco y bordo para vertederos de presas', () => {
+  const r = calcularRapida({ ...CARABUCO, criterioBLPoza: 'presa' });
+  const { y1, y2, F1, poza } = r;
+  assert.equal(r.pozaRecomendada, 'USBR III');
+  assert.equal(poza.tipo, 'USBR III');
+  cerca(poza.amortiguadores.altura, y1 * (1.30 + 0.164 * (F1 - 4)), 1e-9);
+  cerca(poza.umbral.altura, y1 * (1.25 + 0.056 * (F1 - 4)), 1e-9);
+  cerca(poza.longitud, y2 * (2.32 + (F1 - 5) * 0.14), 1e-9);
+  cerca(poza.amortiguadores.posicion, 0.8 * y2, 1e-9);
+  assert.equal(poza.tiranteRequerido, y2);
+  assert.equal(poza.umbral.talud, 2);
+  assert.equal(poza.bloques.cantidad, Math.floor(CARABUCO.b / (2 * y1)));
+  const muro = r.muros.at(-1);
+  assert.equal(muro.BL, 1.5);
+  assert.equal(muro.altura, y2 + 1.5);
+  assert.match(muro.fuente, /§9-21\(e\)/);
+  assert.equal(muro.estado, 'SELECCIONADO');
+  for (const tipoPoza of ['USBR II', 'USBR IV', 'SAF']) {
+    const caso = pozaConFroude(tipoPoza === 'USBR II' ? 5 : 3, { tipoPoza, criterioBLPoza: 'presa' });
+    assert.equal(caso.poza.tipo, tipoPoza);
+    assert.equal(caso.muros.at(-1).BL, tipoPoza === 'SAF' ? caso.y2 / 3 : 1.5);
+  }
+});
+
+test('USBR III interpola y conserva los extremos de la figura 12', () => {
+  for (const [F1, relacion] of [[8, 2.63], [11, 2.725], [20, 2.71]]) {
+    const b = 2.5;
+    const y1 = F1 === 20 ? 0.05 : 0.12;
+    const r = calcularPoza({ y1, b, Q: F1 * b * y1 * Math.sqrt(G * y1) });
+    assert.equal(r.poza.tipo, 'USBR III');
+    cerca(r.poza.longitud / r.y2, relacion, 1e-9);
+    assert.equal(r.poza.bloques.altura, 0.20);
+    assert.equal(r.avisos.some((aviso) => aviso.includes('fuera de la tabla USBR III')), F1 === 20);
+  }
+});
+
+test('USBR III advierte por caudal unitario alto y por Froude marginal', () => {
+  const r = calcularPoza({ Q: 20, b: 1, y1: 1, tipoPoza: 'USBR III' });
+  assert.ok(r.F1 > 4.5 && r.V1 > 15.2);
+  assert.equal(r.poza.tipo, 'USBR II');
+  assert.ok(r.avisos.some((aviso) => aviso.includes('q > 18.6') && aviso.includes('hacer modelo')));
+  assert.ok(pozaConFroude(4.25).avisos.some((aviso) => aviso.includes('con incertidumbre')));
 });
