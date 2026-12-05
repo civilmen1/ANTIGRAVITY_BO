@@ -98,3 +98,6 @@ npx expo export --platform android --output-dir /tmp/exp-check
 - `src/calc/`, las memorias, `vista3d.js` (028) y `src/ui/` (029).
 - Planos estructurales (armaduras) y planos de detalle de compuertas.
 - No agregar dependencias.
+
+## Continuación
+Esta tarea ya tiene una revisión con veredicto CAMBIOS en `codex/revisiones/027.md`. Corrige **todos** sus puntos sobre el trabajo que ya está en la rama, y mira los PNG de `tools/validar_dxf.py` antes de entregar.
