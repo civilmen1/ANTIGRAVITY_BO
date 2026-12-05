@@ -1,5 +1,5 @@
 // Aforos en SI: m, s y m³/s.
-const { G } = require('./canal');
+const { G, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 
 const PIE = 0.3048;
 const PIE_CUBICO = 0.0283168;
@@ -344,7 +344,24 @@ function calcularAforo(entrada = {}) {
   if (resultado.error) return error(tipo, resultado.error);
   if (tipo === 'francis' && resultado.Le <= 0) return error(tipo, 'La longitud efectiva de cresta debe ser mayor que cero.');
   if (!positivo(resultado.Q)) return error(tipo, 'El caudal calculado debe ser positivo y finito.');
-  return { ok: true, errores: [], tipo, avisos: [], ...resultado };
+  const r = { ok: true, errores: [], tipo, avisos: [], ...resultado, muros: [] };
+  if (tipo === 'parshall' || tipo === 'orificio') return r;
+
+  let tirante = r.entrada.y1;
+  if (tirante === undefined) {
+    const P = opcional(entrada.P);
+    if (P === undefined) {
+      r.avisos.push('Sin P no se calcula el muro aguas arriba');
+      return r;
+    }
+    tirante = P + (r.He ?? r.h);
+    if (!noNegativo(P) || !positivo(tirante)) {
+      r.avisos.push('P o el tirante quedan fuera del rango para calcular el muro aguas arriba');
+      return r;
+    }
+  }
+  r.muros.push({ nombre: 'Muro aguas arriba', ...alturaMuro(r.Q1 ?? r.Q, tirante), ...DATOS_MURO_USBR });
+  return r;
 }
 
 function resolverAforo(entrada, variable) {

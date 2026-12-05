@@ -90,7 +90,8 @@ test('Dupuit: aporte bilateral, longitud requerida y validación del tirante', (
   cerca(r.Q, 0.006, 1e-12);
   cerca(r.Lnecesaria, 40, 1e-12);
   assert.deepEqual(r.avisos, ['K y R deben salir de una prueba de bombeo',
-    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base']);
+    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base',
+    'La galería filtrante no tiene muros: no aplica']);
   assert.equal(calcularToma({ ...galeria, h: 4 }).ok, false);
   assert.equal(calcularToma({ ...galeria, h: 5 }).ok, false);
 });
@@ -109,4 +110,19 @@ test('las tres memorias tienen ocho secciones, trazabilidad y esquema SVG', () =
     assert.match(html, /&lt;Obra&gt;/);
     assert.doesNotMatch(html, /undefined|NaN|null/);
   }
+});
+
+test('las tomas usan el tirante del canal, del azud, del colchón y de la galería colectora', () => {
+  const r = calcularToma({ ...lateral, azud });
+  const t = calcularToma(tirolesa);
+  assert.deepEqual(r.muros.map(({ tirante }) => tirante),
+    [azud.P + r.azud.H0, lateral.H - lateral.Z, r.azud.colchon.segunda.d2]);
+  assert.equal(t.muros[0].tirante, Math.max(...t.galeria.map(({ d }) => d)));
+  for (const { altura, tirante } of [...r.muros, ...t.muros]) {
+    assert.ok(Number.isFinite(altura) && altura > tirante);
+    assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
+  }
+  const g = calcularToma(galeria);
+  assert.deepEqual(g.muros, []);
+  assert.ok(g.avisos.includes('La galería filtrante no tiene muros: no aplica'));
 });

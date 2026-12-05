@@ -116,7 +116,8 @@ test('las cuatro secciones calculan M1 y M2 con ambos métodos y filas finitas',
       for (const r of [directo, fijo]) {
         assert.deepEqual(r.perfil, { tipo: 'M', zona }, seccion);
         assert.equal(r.filas.length, tramos + 1, seccion);
-        assert.ok(r.filas.every((f) => Object.values(f).every(Number.isFinite)), seccion);
+        assert.ok(r.filas.every(({ muro, ...numericos }) =>
+          Object.values(numericos).every(Number.isFinite) && Number.isFinite(muro.altura)), seccion);
       }
     }
   }
@@ -158,5 +159,23 @@ test('el SVG y la memoria incluyen el perfil, las referencias y la tabla complet
     assert.match(html, /A &lt; B/);
     assert.equal(html.match(/<th scope="row">\d+<\/th>/g).length, r.filas.length);
     assert.doesNotMatch(svg + html, /undefined|NaN|null/);
+  }
+});
+
+test('ambos métodos de remanso entregan el muro de cada fila y localizan el máximo', () => {
+  const { alturaMuro } = require('../src/calc/canal');
+  const yn = normal(base);
+  const entrada = { ...base, y1: 1.5 * yn, tramos: 20 };
+  const directo = metodoDirecto({ ...entrada, y2: 1.2 * yn });
+  const fijo = metodoTramosFijos({ ...entrada, dx: directo.filas.at(-1).x / entrada.tramos });
+  for (const r of [directo, fijo]) {
+    for (const { y, muro } of r.filas) {
+      assert.deepEqual(muro, alturaMuro(base.Q, y));
+      assert.ok(Number.isFinite(muro.altura) && muro.altura > y);
+      assert.ok(Math.abs(muro.altura * 20 - Math.round(muro.altura * 20)) < 1e-9);
+    }
+    const [maximo] = r.muros;
+    assert.equal(maximo.altura, Math.max(...r.filas.map(({ muro }) => muro.altura)));
+    assert.equal(r.filas.find(({ x }) => x === maximo.x).muro.altura, maximo.altura);
   }
 });

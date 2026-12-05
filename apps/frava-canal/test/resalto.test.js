@@ -118,3 +118,15 @@ test('Memoria A4 y esquema muestran cotas, avisos y longitud sin valores inváli
     }
   }
 });
+
+test('el resalto entrega los dos muros USBR en orden hidráulico', () => {
+  const r = calcularResalto({ ...rectangular, y1: 0.4 });
+  assert.deepEqual(r.muros.map(({ nombre, tirante }) => [nombre, tirante]), [
+    ['Muro aguas arriba (y1)', r.y1], ['Muro de la poza (y2)', r.y2],
+  ]);
+  for (const { altura, tirante } of r.muros) {
+    assert.ok(Number.isFinite(altura) && altura > tirante);
+    assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
+  }
+  assert.ok(r.avisos.includes('Bordo libre de poza según criterio de canal; verificar con USBR EM-25'));
+});
