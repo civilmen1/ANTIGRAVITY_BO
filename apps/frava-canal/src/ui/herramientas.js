@@ -2,7 +2,7 @@ const { pendienteAmm } = require('../calc/canal');
 const { calcularResalto } = require('../calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../calc/remanso');
 const { calcularAforo, disenarParshall, resolverCarga, resolverAbertura, resolverLongitud } = require('../calc/aforos');
-const { calcularToma } = require('../calc/tomas');
+const { calcularToma, CASOS_GALERIA } = require('../calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../calc/rapidas');
 const { camposVisibles } = require('./formulario');
 
@@ -34,6 +34,12 @@ const INICIAL_POR_TIPO = {
 const TIPOS_TOMA = [
   ['lateral', 'Lateral con azud'], ['tirolesa', 'Tirolesa'], ['galeria', 'Galería filtrante'],
 ];
+const TIPOS_CAPTACION = Object.entries(CASOS_GALERIA).map(([caso, [nombre]]) => [caso, nombre]);
+const DIAMETROS_MINIMOS_GALERIA = [['0.15', '0,15 m'], ['0.20', '0,20 m']];
+const CAMPOS_COMUNES_GALERIA = ['K', 'Lgaleria', 'Qdis', 'S', 'n', 'Dmin', 'Ve', 'NEestiaje', 'anchoZanja', 'D85acuifero'];
+const CAMPOS_ADICIONALES_GALERIA = {
+  dosCaras: ['R'], unaCara: ['R'], lecho: ['b'], moodyRibbens: ['pd', 't', 'porosidad'],
+};
 const TIPOS_RAPIDA = [
   ['rapida', 'Rápida lisa'], ['escalonada', 'Escalonada'], ['caida', 'Caída vertical'],
 ];
@@ -48,7 +54,7 @@ const INICIAL_TOMA_POR_TIPO = {
     tipo: 'tirolesa', a: '0.02', t: '0.0254', alfa: '20', mu: '0.62',
     b: '5', L: '0.30', Qmax: '0.15', Brio: '5', Qdis: '0.20',
   },
-  galeria: { tipo: 'galeria', K: '0.001', H: '4', h: '1', R: '50', Lgaleria: '20' },
+  galeria: { tipo: 'galeria', caso: 'dosCaras', K: '0.001', H: '4', h: '1', R: '50', Lgaleria: '20' },
 };
 const INICIAL_RAPIDA_POR_TIPO = {
   rapida: {
@@ -62,7 +68,7 @@ const CAMPOS_AZUD = ['L', 'P', 'Qcrecida', 'dn'];
 const OPCIONALES_TOMA = {
   lateral: ['K', 'Vr', 'Vc', 'anchoCanal'],
   tirolesa: ['alfa', 'mu'],
-  galeria: [],
+  galeria: [...CAMPOS_COMUNES_GALERIA.slice(1), 'R', 'b', 'pd', 'z', 'a', 't', 's', 'tEquilibrio', 'porosidad'],
 };
 const OPCIONALES_RAPIDA = {
   rapida: ['y0', 'dx', 'dn'],
@@ -169,7 +175,16 @@ function calcularAforoUI(d) {
 
 const camposPorTipo = (d, iniciales) => Object.hasOwn(iniciales, d.tipo)
   ? Object.keys(iniciales[d.tipo]).filter((clave) => clave !== 'tipo') : [];
-const camposToma = (d) => camposPorTipo(d, INICIAL_TOMA_POR_TIPO);
+// Tomas.js aún presenta los campos del ejemplo bilateral.
+const camposToma = (d) => camposPorTipo(d, INICIAL_TOMA_POR_TIPO).filter((clave) => clave !== 'caso');
+
+function camposGaleria(d) {
+  const caso = d.caso ?? 'dosCaras';
+  const campos = [...(CASOS_GALERIA[caso]?.[3] ?? []), ...(CAMPOS_ADICIONALES_GALERIA[caso] ?? [])];
+  if (campos.includes('R') && !tieneDato(d.R)) campos.push('s', 'tEquilibrio', 'porosidad');
+  if (caso === 'moodyRibbens' && !tieneDato(d.pd)) campos.push('z', 'a');
+  return ['K', ...campos, ...CAMPOS_COMUNES_GALERIA.slice(1)];
+}
 const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO);
 const tieneDato = (texto) => String(texto ?? '').trim() !== '';
 
@@ -179,8 +194,10 @@ function numerosConOpcionales(d, campos, opcionales) {
 
 function entradaToma(d) {
   const esLateral = d.tipo === 'lateral';
-  const campos = camposToma(d).filter((clave) => !esLateral || !CAMPOS_AZUD.includes(clave));
+  const camposPorCaptacion = d.tipo === 'galeria' ? camposGaleria(d) : camposToma(d);
+  const campos = camposPorCaptacion.filter((clave) => !esLateral || !CAMPOS_AZUD.includes(clave));
   const entrada = { tipo: d.tipo, ...numerosConOpcionales(d, campos, OPCIONALES_TOMA[d.tipo] ?? []) };
+  if (d.tipo === 'galeria') entrada.caso = d.caso ?? 'dosCaras';
   if (esLateral && tieneDato(d.L)) {
     entrada.azud = numerosConOpcionales(d, CAMPOS_AZUD, ['dn']);
   }
@@ -211,5 +228,5 @@ module.exports = {
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
   calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
   TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
-  camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
+  TIPOS_CAPTACION, DIAMETROS_MINIMOS_GALERIA, camposGaleria, camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
 };

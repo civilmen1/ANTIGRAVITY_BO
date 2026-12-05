@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularToma, calcularColchon } = require('../src/calc/tomas');
+const { calcularToma, calcularColchon, conductividadGaleria } = require('../src/calc/tomas');
 const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
 
 const lateral = { tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037, K: 0.85, Vr: 0.218, Vc: 1 };
@@ -89,9 +89,7 @@ test('Dupuit: aporte bilateral, longitud requerida y validación del tirante', (
   cerca(r.q, 3e-4, 1e-12);
   cerca(r.Q, 0.006, 1e-12);
   cerca(r.Lnecesaria, 40, 1e-12);
-  assert.deepEqual(r.avisos, ['K y R deben salir de una prueba de bombeo',
-    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base',
-    'La galería filtrante no tiene muros: no aplica']);
+  assert.ok(r.avisos.some((aviso) => aviso.includes('suministra el acuífero')));
   assert.equal(calcularToma({ ...galeria, h: 4 }).ok, false);
   assert.equal(calcularToma({ ...galeria, h: 5 }).ok, false);
 });
@@ -122,7 +120,106 @@ test('las tomas usan el tirante del canal, del azud, del colchón y de la galer�
     assert.ok(Number.isFinite(altura) && altura > tirante);
     assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
   }
-  const g = calcularToma(galeria);
-  assert.deepEqual(g.muros, []);
-  assert.ok(g.avisos.includes('La galería filtrante no tiene muros: no aplica'));
+  const g = calcularToma({ ...galeria, NEestiaje: 1 });
+  assert.deepEqual(g.muros.map(({ estado }) => estado), ['SELECCIONADO', 'SELECCIONADO']);
+  cerca(g.muros[0].altura, 2.6, 1e-12);
+  cerca(g.muros[1].altura, 2.64, 1e-12);
+});
+
+test('CEPIS M1 Anexo II: caudales unitarios y totales de los ejemplos 1 a 5', () => {
+  const caso1 = { H: 8, h: 6, i: 0.106, s: 2, S: 0.3, tEquilibrio: 86400 };
+  const caso3 = { H: 15, s: 2, r: 0.10, i: 0.112 };
+  const caso5 = { H: 25, r: 0.10, z: 2, a: 0.2 };
+  const datos = [
+    ['maximo', caso1, { q: 0.000424, Q: 0.0424 }],
+    ['dosCaras', caso1, { R: 50.91, Q: 0.02750 }],
+    ['unaCara', caso1, { R: 50.91, Q: 0.01375 }],
+    ['ribera', { ...caso1, D: 25, S: undefined }, { Q: 0.028 }],
+    ['superior', caso3, { q: 0.0007076, Q: 0.07076, R: 8.475 }],
+    ['hooghoudt', { ...caso3, Dd: 10, Lgaleria: 50 }, { Hd: 3.1447, d: 1.1263, qPrima: 0.00017010, Q: 0.08505 }],
+    ['superiorRibera', { ...caso3, D: 20 }, { q: 0.0005929 }],
+    ['lecho', caso5, { q: 0.0005590, qTeorico: 0.0018736 }],
+    ['moodyRibbens', { ...caso5, S: 0.3 }, { q: 0.0007871 }],
+  ];
+  for (const [caso, entrada, esperado] of datos) {
+    const r = calcularToma({ tipo: 'galeria', caso, K: 0.0005, Lgaleria: 100, ...entrada });
+    assert.ok(r.ok, r.errores.join(' '));
+    for (const [clave, valor] of Object.entries(esperado)) cerca(r[clave], valor, 0.005 * valor);
+  }
+});
+
+test('CEPIS M1 Anexo III: estimación de conductividad en SI', () => {
+  const ensayos = [
+    ['thiem', { Q: 0.0001, R: 1.5, r: 0.50, H_lejano: 1.44, H_cercano: 0.98 }, 3.14e-5],
+    ['imagenes', { Q: 0.0005, rImagen: 7.934, r: 2.5, H: 3.5, Ha: 2.6 }, 2.92e-5],
+    ['tuboAbierto', { r: 0.025, ho: 0.55, h1: 0.53, dt: 6 }, 7.54e-5],
+    ['kirkham', { r: 0.025, h1: 1.61, h2: 1.44, t1: 0, t2: 16, A: 35.7 }, 3.83e-5],
+    ['piloto', { Q: 1.4e-6, X: 1.22, L: 15.2, ha: 1.4, hd: 0.98 }, 2.248e-7],
+  ];
+  for (const [metodo, entrada, valor] of ensayos) {
+    const r = conductividadGaleria({ metodo, ...entrada });
+    assert.ok(r.ok, r.errores.join(' '));
+    cerca(r.kf, valor, 0.005 * valor);
+    cerca(r.kfMd, valor * 86400, 0.005 * valor * 86400);
+    assert.equal(r.calificacion, metodo === 'piloto' ? 'Acuífero pobre' : 'Acuífero de regular a bueno');
+  }
+});
+
+test('galería: conducto, orificios, zanja, cámaras, pozo y memoria CEPIS', () => {
+  const entrada = { ...galeria, Lgaleria: 100, K: 0.02 / 30, S: 0.002, n: 0.010, NEestiaje: 1 };
+  const r = calcularToma(entrada);
+  assert.ok(r.ok, r.errores.join(' '));
+  cerca(r.Q, 0.02, 1e-12);
+  assert.equal(r.conducto.D, 0.30);
+  assert.ok(r.conducto.ySobreD <= 0.50);
+  const A = r.Qu / (0.03 * 0.55);
+  cerca(r.orificios.A, A, 1e-12);
+  assert.equal(r.orificios.nPorMetro, Math.ceil(A / (Math.PI * 0.010 ** 2 / 4)));
+  const menor = calcularToma({ ...entrada, K: 0.006 / 30 });
+  assert.equal(menor.conducto.D, 0.20);
+  assert.equal(menor.zanja.anchoZanja, 0.50);
+  assert.deepEqual(menor.camaras.inspeccion.map(({ progresiva }) => progresiva), [0, 50]);
+  cerca(menor.camaras.inspeccion[1].profundidad, 2.20, 1e-12);
+  cerca(menor.pozo.profundidad, 2.30, 1e-12);
+  const errata = calcularToma({ ...entrada, K: 0.17 / 30 });
+  assert.equal(errata.conducto.D, 0.60);
+  assert.equal(errata.ok, false);
+  assert.match(errata.errores[0], /anchoZanja/);
+  assert.ok(calcularToma({ ...entrada, K: 0.17 / 30, anchoZanja: 1.2 }).ok);
+  const html = memoriaTomaHtml(r);
+  assert.match(html, /OPS\/CEPIS\/02\.61/);
+  assert.match(html, /OPS\/CEPIS\/03\.78/);
+  assert.match(html, /Cc = 0,55/);
+});
+
+test('galería: la longitud puede salir del caudal solicitado y se admite tapón inicial', () => {
+  const r = calcularToma({ ...galeria, Lgaleria: undefined, Qdis: 0.002, NEestiaje: 0 });
+  assert.ok(r.ok, r.errores.join(' '));
+  cerca(r.Q, 0.002, 1e-12);
+  assert.equal(r.Ldis, r.Lnecesaria);
+  assert.equal(r.camaras.tapónInicial, true);
+  assert.deepEqual(r.camaras.inspeccion, []);
+});
+
+test('formulario de galería: lee solo campos del caso y distingue porosidad de pendiente', () => {
+  const { entradaToma, camposGaleria, INICIAL_TOMA_POR_TIPO, TIPOS_CAPTACION } = require('../src/ui/herramientas');
+  const ejemplo = INICIAL_TOMA_POR_TIPO.galeria;
+  const formulario = { ...ejemplo, caso: 'moodyRibbens', r: '0,10', z: '2', a: '0,2',
+    H: '25', K: '0,0005', porosidad: '0,3', S: '0,002' };
+  assert.equal(TIPOS_CAPTACION.length, 9);
+  assert.ok(camposGaleria(formulario).includes('porosidad'));
+  const entrada = entradaToma(formulario);
+  assert.equal(entrada.R, undefined);
+  const r = calcularToma(entrada);
+  assert.ok(r.ok, r.errores.join(' '));
+  cerca(r.q, 0.0007871, 0.0007871 * 0.005);
+  assert.equal(r.conducto.S, 0.002);
+});
+
+test('lecho de poco espesor: aplica el factor geométrico del caso C2', () => {
+  const r = calcularToma({ tipo: 'galeria', caso: 'lecho', K: 0.0005, z: 2, a: 0.2, b: 2.5, r: 0.1, Lgaleria: 50 });
+  assert.ok(r.ok, r.errores.join(' '));
+  assert.equal(r.bSobreZ, 1.25);
+  cerca(r.q, 2 * Math.PI * 0.0005 * 2.2 / (4 * Math.log(39.6)), 1e-12);
+  assert.match(memoriaTomaHtml(r), /Acuífero de poco espesor/);
 });
