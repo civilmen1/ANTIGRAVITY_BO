@@ -92,6 +92,22 @@ def validar(caso, escala, lamina):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
+    if caso == "TomaGaleria":
+        curva, = [
+            list(linea.get_points("xy"))
+            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-AGUA"]')
+            if len(linea) == 21
+        ]
+        assert all(math.isclose(izq[1], der[1]) for izq, der in zip(curva, reversed(curva)))
+        assert curva[10][1] < curva[0][1]
+    if caso == "RapidaLisa":
+        contornos = [
+            list(linea.get_points("xy"))
+            for linea in modelo.query('LWPOLYLINE[layer=="C-CANL-REVS"]')
+            if len(linea) == 5 and linea[0][:2].tolist() == linea[-1][:2].tolist()
+        ]
+        assert len(contornos) == 2
+        assert all(poligono[1][1] > poligono[0][1] for poligono in contornos)
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:

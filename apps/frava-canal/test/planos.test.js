@@ -208,3 +208,23 @@ test('TO-01 y RA-01 admiten resultados con datos opcionales ausentes', () => {
     }
   }
 });
+
+for (const [exportar, r, figuras] of [
+  [planos.dxfToma, tomaLateral, [['C-CANL-REVS', 2, 'azud-en-planta'], ['C-CANL-AGUA', null, 'agua-azud']]],
+  [planos.dxfToma, tirolesa, [['C-CANL-REVS', 3, 'contorno-azud'], ['C-CANL-REVS', 6, 'fondo-colector']]],
+  [planos.dxfToma, galeria, [['C-CANL-AGUA', 21, 'curva-dupuit']]],
+  [planos.dxfRapida, rapida, [['C-CANL-REVS', 5, 'bloques-poza'], ['C-CANL-REVS', 5, 'umbral-poza']]],
+  [planos.dxfRapida, escalonada, [['C-CANL-REVS', 6, 'escalones'], ['C-ANNO-DIMS', null, 'pseudo-solera']]],
+  [planos.dxfRapida, caida, [['C-CANL-AGUA', 20, 'chorro y resalto']]],
+]) {
+  test(`DXF de ${r.tipo} contiene las geometrías en sus capas`, () => {
+    const dxf = exportar(r);
+    const polilineas = [...dxf.matchAll(/  0\nLWPOLYLINE\n[^]*?  8\n([^\n]+)\n100\nAcDbPolyline\n 90\n(\d+)\n/g)];
+    const restantes = polilineas.map(([, capa, vertices]) => [capa, Number(vertices)]);
+    for (const [capa, vertices, figura] of figuras) {
+      const indice = restantes.findIndex(([c, n]) => c === capa && (vertices === null || vertices === n));
+      assert.ok(indice >= 0, figura);
+      restantes.splice(indice, 1);
+    }
+  });
+}
