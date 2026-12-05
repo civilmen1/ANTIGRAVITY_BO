@@ -39,7 +39,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 027 | [Planos TO-01 y RA-01 (PDF y DXF) de tomas y rápidas](027-planos-tomas-rapidas.md) | codex | `src/draw/planos.js`, `tools/validar_dxf.py`, `test/planos.test.js` | ACEPTADA · integrada (5 rondas) |
 | 028 | [Vistas 3D de tomas y rápidas y en sus memorias](028-3d-tomas-rapidas.md) | codex | `src/draw/vista3d.js`, `memoriaToma.js`, `memoriaRapida.js`, `test/vista3d.test.js` | ACEPTADA · integrada (revisión manual + 2 rondas) |
 | 029 | [Pantallas de obras de toma y de rápidas](029-pantallas-tomas-rapidas.md) | codex | `App.js`, `src/ui/herramientas.js`, `src/ui/pantallas/Tomas.js`, `Rapidas.js`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
-| 030 | [Vista 3D como datos para las láminas](030-3d-para-laminas.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | EN CURSO |
+| 030 | [Vista 3D como datos para las láminas](030-3d-para-laminas.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
 | 031 | [Altura de muros en todos los motores](031-altura-de-muros.md) | codex | `src/calc/*` (canal, resalto, remanso, aforos, tomas, rápidas) y sus pruebas | EN CURSO |
 
 ## Ciclo automático
