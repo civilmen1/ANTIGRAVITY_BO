@@ -53,7 +53,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 041 | [Menú principal y rediseño «2030»](041-menu-principal-y-rediseno.md) | codex | `App.js`, `menu.js`, `Inicio.js`, `iconos.js`, `tema.js`, `piezas.js`, `herramientas.js`, `planos.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 042 | [Girar vistas 3D 100° horario sobre Z](042-giro-vistas-3d-100.md) | codex | `vista3d.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 043 | [Corregir caída vertical (Ld de Rand) según Villón](043-correccion-caida-vertical-villon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `planos.js`, `vista3d.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (2 rondas) |
-| 044 | [Galería filtrante CEPIS/OPS: casos y componentes](044-galeria-filtrante-cepis.md) | codex | `tomas.js`, `memoriaToma.js`, `herramientas.js`, pruebas | EN CURSO |
+| 044 | [Galería filtrante CEPIS/OPS: casos y componentes](044-galeria-filtrante-cepis.md) | codex | `tomas.js`, `memoriaToma.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 045 | [Lámina y pantalla de la galería filtrante](045-planos-galeria-filtrante.md) | codex | `planos.js`, `vista3d.js`, `Tomas.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 

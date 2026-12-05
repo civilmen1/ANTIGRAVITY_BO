@@ -1,6 +1,6 @@
 # 045 · Lámina de la galería filtrante: planta, perfil, cortes, detalles y 3D
 Agente: codex
-Archivos: apps/frava-canal/src/draw/planos.js, apps/frava-canal/src/draw/vista3d.js, apps/frava-canal/test/planos.test.js, apps/frava-canal/test/vista3d.test.js, apps/frava-canal/tools/validar_dxf.py
+Archivos: apps/frava-canal/src/draw/planos.js, apps/frava-canal/src/draw/vista3d.js, apps/frava-canal/src/ui/pantallas/Tomas.js, apps/frava-canal/test/planos.test.js, apps/frava-canal/test/vista3d.test.js, apps/frava-canal/tools/validar_dxf.py
 Depende de: 043 y 044 (integradas).
 
 Pruebas: `codex/tareas/045.pruebas.sh`
@@ -53,6 +53,22 @@ Reglas de lámina del usuario:
    - Zanja con la sección del forro, tubo, cámaras como prismas y pozo.
    - Terreno cortado para ver el interior.
 7. **Cuadro de resultados:** caso de acuífero, q, Q, Ldis, D, V, Ve, A, capas y cámaras.
+
+## Pantalla (`src/ui/pantallas/Tomas.js`)
+La tarea 044 dejó en `herramientas.js` estas piezas, que la pantalla todavía no usa:
+- `TIPOS_CAPTACION`
+- `DIAMETROS_MINIMOS_GALERIA`
+- `camposGaleria(d)`
+
+Para que el usuario las vea, en la galería:
+- Muestra el selector «Tipo de captación».
+- Muestra solo los campos del caso elegido.
+- Muestra los opcionales: S, n, Dmin, Ve, NEestiaje, anchoZanja y D85acuifero.
+- Muestra los resultados de conducto, orificios, forro, zanja, cámaras y pozo.
+- Reutiliza los componentes de `piezas.js`. No crees componentes nuevos si ya existe uno equivalente.
+
+En la lámina de prueba de `validar_dxf.py`, agrega un caso `TomaGaleriaCepis` con el Ej. 3 `superior` (K = 0.0005,
+H = 15, s = 2, r = 0.1, i = 0.112, Lgaleria = 100, NEestiaje = 1.5), además del caso existente.
 
 ## Pruebas
 - `planos.test.js`:
