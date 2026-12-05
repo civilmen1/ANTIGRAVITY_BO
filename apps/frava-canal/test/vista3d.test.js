@@ -15,8 +15,16 @@ const { memoriaTomaHtml } = require('../src/draw/memoriaToma');
 const { memoriaRapidaHtml } = require('../src/draw/memoriaRapida');
 const {
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
-  vista3dToma, vista3dRapida,
+  vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, vista3dPuenteCanal,
+  vista3dSifon, vista3dAlcantarilla, vista3dTomaCanal,
 } = require('../src/draw/vista3d');
+const { calcularTransicion } = require('../src/calc/transiciones');
+const { calcularDesarenador } = require('../src/calc/desarenador');
+const { calcularPuenteCanal } = require('../src/calc/puenteCanal');
+const { calcularSifon } = require('../src/calc/sifon');
+const { calcularAlcantarilla } = require('../src/calc/alcantarilla');
+const { calcularTomaCanal, REFERENCIA_TOMA_CANAL } = require('../src/calc/tomaCanal');
+const { vista3dLateralVillon } = require('../src/draw/planos');
 const { todos } = require('./casosDxf');
 
 test('proyección a 30° y desplazamiento vertical', () => {
@@ -433,3 +441,87 @@ test('la caída Villón representa los dados a 0.4·yc de ancho y separación', 
     assert.ok(poligonos.some((poligono) => poligono.parte === parte), parte);
   }
 });
+
+// SVG del caso A capturado antes de modificar la cámara.
+const svgCanalBase = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220">
+<polygon points="334.83,121.89 346.67,112.13 131.14,25.00 119.30,34.76" fill="#a8571b" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="0.6"/>
+<polygon points="290.44,157.22 334.83,121.89 119.30,34.76 74.92,70.09" fill="#a8571b" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="0.6"/>
+<polygon points="288.87,158.52 290.44,157.22 74.92,70.09 73.35,71.39" fill="#c5d1cf" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="273.80,194.64 290.44,157.22 74.92,70.09 58.27,107.51" fill="#c1cccb" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="273.34,193.44 288.87,158.52 73.35,71.39 57.81,106.31" fill="#c1cccb" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="266.22,200.89 273.80,194.64 58.27,107.51 50.69,113.76" fill="#c5d1cf" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="266.68,198.93 273.34,193.44 57.81,106.31 51.15,111.80" fill="#c5d1cf" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="258.73,194.17 281.29,175.57 65.76,88.44 43.20,107.04" fill="#0b6aa8" stroke="#0B6AA8" stroke-width="0.5" stroke-linejoin="round" fill-opacity="0.75"/>
+<polygon points="251.14,189.63 266.68,198.93 51.15,111.80 35.62,102.50" fill="#9da7a5" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="249.58,190.92 266.22,200.89 50.69,113.76 34.05,103.79" fill="#9da7a5" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="251.14,189.63 249.58,190.92 34.05,103.79 35.62,102.50" fill="#c5d1cf" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="228.86,208.00 249.58,190.92 34.05,103.79 13.33,120.87" fill="#a8571b" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="0.6"/>
+<polygon points="258.73,194.17 266.68,198.93 273.34,193.44 281.29,175.57" fill="#a1afb8" stroke="#0B6AA8" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<polygon points="249.58,190.92 266.22,200.89 273.80,194.64 290.44,157.22 288.87,158.52 273.34,193.44 266.68,198.93 251.14,189.63" fill="#939c9b" stroke="#0E1B26" stroke-width="0.5" stroke-linejoin="round" fill-opacity="1"/>
+<text x="12" y="12" fill="#0E1B26" font-family="sans-serif" font-size="11">y = 0.54 m · b = 0.45 m</text>
+<polygon id="flujo" points="221.69,166.44 178.59,149.02 176.10,151.06 149.31,136.07 182.87,145.48 180.39,147.53 223.50,164.95" fill="#FFFFFF" stroke="#0E1B26" stroke-width="0.75" stroke-linejoin="round"/>
+<text x="201.69" y="151.15" font-family="sans-serif" font-size="11" fill="#0E1B26" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">Flujo</text>
+</svg>`;
+
+test('la cámara predeterminada conserva los elementos y las coordenadas del canal', () => {
+  const coordenadas = /\b(points|x|y)="([^"]*)"/g;
+  const comparar = (svg) => {
+    const valores = [];
+    const estructura = svg.replace(coordenadas, (_, atributo, valor) => {
+      valores.push(...valor.split(/[ ,]+/).map(Number));
+      return atributo;
+    });
+    return { estructura, valores };
+  };
+  const r = calcularCanal(todos.A);
+  const base = comparar(svgCanalBase.replace(/>\n</g, '><'));
+  const actual = comparar(vista3dCanal(r));
+  assert.equal(actual.estructura, base.estructura);
+  assert.equal(actual.valores.length, base.valores.length);
+  actual.valores.forEach((valor, i) => assert.ok(Math.abs(valor - base.valores[i]) <= 0.010000000001));
+
+  const girado = vista3dCanal(r, { giro: -10 });
+  assert.notEqual(girado, vista3dCanal(r));
+  comprobarSvg(girado);
+});
+
+test('la elevación de 89.9° proyecta casi en planta', () => {
+  const giro = 20;
+  const entrada = [3, 1, 0];
+  const puntos = [entrada.map((v) => -v), entrada];
+  const [x, y] = girarZ(entrada, giro);
+  const { poligonos } = escenaDatos([cara(puntos)], { giro, elevacion: 89.9 });
+  const [u, v] = poligonos[0].puntos[1];
+  const escala = (u - 180) / ((x + y) / Math.SQRT2);
+  // v crece hacia abajo en el SVG.
+  assert.ok(Math.abs((v - 110) / escala - (y - x) / Math.SQRT2) < 1e-5);
+});
+
+const casosOrbitales = new Map(casosDatos.map(([, vista, r]) => [vista, r]));
+for (const [vista, r] of [
+  [vista3dTransicion, calcularTransicion({ Q: 5, bf: 3, nf: 0.015, bc: 5, Zc: 1.5,
+    S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 })],
+  [vista3dDesarenador, calcularDesarenador({ Q: 1, rhoS: 2.43, llegada: { b: 1.1, z: 0.5, n: 0.025, S: 0.002 } })],
+  [vista3dPuenteCanal, calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5, S: 0.0005, n: 0.025, L_conducto: 25 })],
+  [vista3dSifon, calcularSifon({ Q: 1, b: 1, Z: 1, n: 0.025, S: 0.0005, Z6: 81.3, Z5: 80.8,
+    Z2: 80.1, Z1: 80.6, L: 80, cotaTerreno: 81.2, cotaCauce: 81.0, fondoBarril: 78.6 })],
+  [vista3dAlcantarilla, calcularAlcantarilla({ Q: 0.5, b: 0.8, zCanal: 1, n: 0.025,
+    S: 0.0005, cotaA: 105.50, H: 1, anchoCamino: 6 })],
+  [vista3dTomaCanal, calcularTomaCanal(REFERENCIA_TOMA_CANAL)],
+  [vista3dLateralVillon, calcularAforo({ tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05 })],
+]) casosOrbitales.set(vista, r);
+
+for (const [vista, r] of casosOrbitales) {
+  test(`${vista.name} propaga el giro y la elevación`, () => {
+    assert.notEqual(r.ok, false, r.errores?.join(' '));
+    const inicial = vista(r);
+    const conGiro = vista(r, { giro: 20 });
+    const orbital = vista(r, { giro: 20, elevacion: 60 });
+    assert.notEqual(conGiro, inicial);
+    assert.notEqual(orbital, conGiro);
+    assert.match(orbital, /^<svg.*<polygon/);
+    assert.doesNotMatch(orbital, /NaN|undefined|null|Infinity/);
+    if (inicial.includes('id="flujo"')) assert.match(orbital, /id="flujo"/);
+    assert.deepEqual(orbital.match(/>[^<]*<\/text>/g), inicial.match(/>[^<]*<\/text>/g));
+  });
+}

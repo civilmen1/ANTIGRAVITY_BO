@@ -29,7 +29,8 @@ import { abrirDocumento, compartirDxf } from './src/ui/documento';
 import Inicio from './src/ui/Inicio';
 import { SECCION_TRAPECIAL } from './src/ui/iconos';
 import { OBRAS, estadoInicial, abrir, volver, recientes } from './src/ui/menu';
-import Resalto, { Esquema, Mensajes } from './src/ui/pantallas/Resalto';
+import { PanelDiseno } from './src/ui/panelEsquema';
+import Resalto, { Mensajes } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import Desarenador from './src/ui/pantallas/Desarenador';
@@ -75,7 +76,6 @@ function Pantalla() {
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [visitadas, setVisitadas] = useState([]);
   const [ultimas, setUltimas] = useState([]);
-  const [vista, setVista] = useState('3d');
   const [listo, setListo] = useState(false);
   const [depto, setDepto] = useState(null);
   const [d, setD] = useState(INICIAL);
@@ -200,8 +200,18 @@ function Pantalla() {
   const obraActual = OBRAS.find(({ id }) => id === herramienta);
   const metaActual = meta(perfil);
 
-  const contenidoCanal = visitadas.includes('canal') && (
+  const cabecera = (
     <>
+      <Text style={s.etq}>Proyecto · {metaActual.proyecto}</Text>
+      <Revision estado={estadoRevision} acento={region.color} onNuevaRevision={registrarRevision} />
+    </>
+  );
+
+  const contenidoCanal = visitadas.includes('canal') && (
+    <PanelDiseno acento={region.color} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(r, { ancho: 360, alto: 200 }) },
+    ]}>
       <Titulo n="01">Tipo de sección</Titulo>
       <Opciones acento={region.color} valor={d.seccion} onChange={set('seccion')}
         opciones={SECCIONES.map((tipo) => [
@@ -302,8 +312,6 @@ function Pantalla() {
               </View>
             ))}
           </View>
-          <Esquema acento={region.color} etiqueta="Sección" vista={vista} setVista={setVista}
-            xml={vista === '3d' ? vista3dCanal(r) : svgSeccion(r, { ancho: 360, alto: 200 })} />
           {r.verificaciones.map((v) => (
             <View key={v.id} style={s.ver}>
               <Text style={[s.verMarca, { backgroundColor: v.ok ? C.ok : v.id === 'talud' ? C.aviso : C.mal }]}>
@@ -346,7 +354,7 @@ function Pantalla() {
         Cálculo de flujo uniforme (Manning) en tramo recto. No reemplaza la firma de un ingeniero civil.
         FRAVA regala 10 apps de ingeniería: esta es la primera.
       </Text>
-    </>
+    </PanelDiseno>
   );
 
   return (
@@ -367,16 +375,13 @@ function Pantalla() {
       {visitadas.map((id) => {
         const VistaHerramienta = PANTALLAS[id];
         return (
-          <ScrollView key={id} style={id === herramienta ? s.raiz : s.oculta}
-            contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-            <Text style={s.etq}>Proyecto · {metaActual.proyecto}</Text>
-            <Revision estado={estadoRevision} acento={region.color} onNuevaRevision={registrarRevision} />
+          <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
             {VistaHerramienta ? (
-              <VistaHerramienta acento={region.color} meta={metaActual} ocupado={ocupado}
+              <VistaHerramienta cabecera={cabecera} acento={region.color} meta={metaActual} ocupado={ocupado}
                 pedirDescarga={(abrirArchivo, accion) => pedirDocumento({ accion, abrir: abrirArchivo })}
                 verMemoria={(abrirArchivo) => pedirDocumento({ abrir: abrirArchivo }, true)} />
             ) : contenidoCanal}
-          </ScrollView>
+          </View>
         );
       })}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { calcularTomaCanal, CRITERIOS_SME, REFERENCIA_TOMA_CANAL } from '../../calc/tomaCanal';
 import { memoriaTomaCanalHtml, resultadosTomaCanal } from '../../draw/memoriaTomaCanal';
 import { dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
@@ -6,7 +6,8 @@ import { svgSeccion } from '../../draw/seccion';
 import { vista3dTomaCanal } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { PanelDiseno } from '../panelEsquema';
+import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETAS = {
   Q: CAMPOS_CANAL.Q, b: CAMPOS_CANAL.b, z: CAMPOS_CANAL.z,
@@ -34,11 +35,17 @@ function calcular(d) {
 }
 
 export default function TomaCanal(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcular);
-  const [vista, setVista] = useState('3d');
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTomaCanal(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección del lateral', generar: () => svgSeccion({
+        b: r.entrada.lateral.b, y: r.y2, H: r.muros[1].altura, seccion: 'trapezoidal',
+        T: r.T2, Tcorona: r.T2 + 2 * r.entrada.lateral.z * r.BL2,
+        entrada: { z: r.entrada.lateral.z, revestimiento: 'tierra' },
+      }) },
+    ]}>
       <Titulo n="01">Canal principal</Titulo>
       <DatosNumericos campos={CANALES[0].campos} etiquetas={ETIQUETAS_CANALES} d={d} set={set} />
       <Titulo n="02">Canal lateral</Titulo>
@@ -50,12 +57,6 @@ export default function TomaCanal(props) {
       <Titulo n="05">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosTomaCanal(r)} />
-        <Esquema acento={acento} etiqueta="Sección del lateral" vista={vista} setVista={setVista}
-          xml={vista === '3d' ? vista3dTomaCanal(r) : svgSeccion({
-            b: r.entrada.lateral.b, y: r.y2, H: r.muros[1].altura, seccion: 'trapezoidal',
-            T: r.T2, Tcorona: r.T2 + 2 * r.entrada.lateral.z * r.BL2,
-            entrada: { z: r.entrada.lateral.z, revestimiento: 'tierra' },
-          })} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
       <BotonesMemoria {...props} accion="memoria-tomaCanal" titulo="Memoria de toma de canal a canal"
@@ -63,6 +64,6 @@ export default function TomaCanal(props) {
       <BotonesPlano {...props} accion="tomaCanal" titulo="Plano de toma de canal a canal"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaTomaCanalHtml(r, meta).html}
         generarDxf={(meta) => dxfTomaCanal(r, meta)} nombreDxf={() => nombreDxf('tomaCanal', 'TC-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }

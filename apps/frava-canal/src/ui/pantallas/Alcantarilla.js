@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { geom } from '../../calc/canal';
 import { calcularAlcantarilla, ENTRADAS_ALCANTARILLA, TIPOS_CRUCE } from '../../calc/alcantarilla';
 import { memoriaAlcantarillaHtml, resultadosAlcantarilla } from '../../draw/memoriaAlcantarilla';
 import { laminaAlcantarillaHtml, dxfAlcantarilla } from '../../draw/planos';
@@ -6,7 +7,8 @@ import { svgSeccion } from '../../draw/seccion';
 import { vista3dAlcantarilla } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { PanelDiseno } from '../panelEsquema';
+import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const CANAL = ['Q', 'b', 'zCanal', 'n', 'S', 'cotaA', 'H'];
 const CAMINO = ['anchoCamino', 'zCamino', 'cobertura'];
@@ -37,11 +39,19 @@ function calcular(d) {
 }
 
 export default function Alcantarilla(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcular);
-  const [vista, setVista] = useState('3d');
+  const corte = () => {
+    const { b, zCanal: z } = r.entrada;
+    return svgSeccion({
+      ...r, b, seccion: 'trapezoidal', Tcorona: geom(b, r.H, z).T, entrada: { z, revestimiento: 'tierra' },
+    });
+  };
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAlcantarilla(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección del canal', generar: corte },
+    ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Camino</Titulo>
@@ -57,9 +67,6 @@ export default function Alcantarilla(props) {
       <Titulo n="06">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosAlcantarilla(r)} />
-        <Esquema acento={acento} etiqueta="Sección del canal" vista={vista} setVista={setVista}
-          xml={vista === '3d' ? vista3dAlcantarilla(r) : svgSeccion({ ...r, b: r.entrada.b, seccion: 'trapezoidal',
-            entrada: { z: r.entrada.zCanal, revestimiento: 'tierra' } })} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
       <BotonesMemoria {...props} accion="memoria-alcantarilla" titulo="Memoria de alcantarilla"
@@ -67,6 +74,6 @@ export default function Alcantarilla(props) {
       <BotonesPlano {...props} accion="alcantarilla" titulo="Plano de alcantarilla"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaAlcantarillaHtml(r, meta).html}
         generarDxf={(meta) => dxfAlcantarilla(r, meta)} nombreDxf={() => nombreDxf('alcantarilla', 'AL-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }

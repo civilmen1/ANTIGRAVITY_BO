@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Text } from 'react-native';
 import { calcularDesarenador } from '../../calc/desarenador';
 import { memoriaDesarenadorHtml, resultadosDesarenador, seccionDesarenador, METODOS_LONGITUD } from '../../draw/memoriaDesarenador';
@@ -6,8 +6,9 @@ import { laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
 import { vista3dDesarenador } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
+import { PanelDiseno } from '../panelEsquema';
 import { C, F } from '../tema';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const INICIAL = {
   Q: '1', d: '0.5', rhoS: '2.65', h: '1.50', S: '0.02', v: '', C: '2',
@@ -44,11 +45,13 @@ function calcular(d) {
 }
 
 export default function Desarenador(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcular);
-  const [vista, setVista] = useState('3d');
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dDesarenador(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección', generar: () => seccionDesarenador(r) },
+    ]}>
       <Titulo n="01">Datos del desarenador</Titulo>
       <DatosNumericos campos={DATOS} etiquetas={ETIQUETAS} d={d} set={set} />
       <Text style={estiloTexto}>Referencia para elegir d en hidroeléctricas · Villón, p. 104</Text>
@@ -71,14 +74,12 @@ export default function Desarenador(props) {
       {r.ok ? <>
         <Resultados valores={resultadosDesarenador(r)} />
         <Mensajes mensajes={r.avisos} />
-        <Esquema acento={acento} etiqueta="Sección" vista={vista} setVista={setVista}
-          xml={vista === '3d' ? vista3dDesarenador(r) : seccionDesarenador(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-desarenador" titulo="Memoria de desarenador"
         deshabilitado={!r.ok} generar={(meta) => memoriaDesarenadorHtml(r, meta)} />
       <BotonesPlano {...props} accion="desarenador" titulo="Plano de desarenador"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaDesarenadorHtml(r, meta).html}
         generarDxf={(meta) => dxfDesarenador(r, meta)} nombreDxf={() => nombreDxf('desarenador', 'DS-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }
