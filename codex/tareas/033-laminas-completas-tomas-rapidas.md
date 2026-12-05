@@ -29,6 +29,13 @@ Las vistas que existen se conservan y se reubican.
 | Escalonada | escalones vistos desde arriba, con el ancho b | el perfil de escalones (todos, o el tramo con línea de corte si son muchos; hoy se ve uno solo) | B–B sección típica con `y90` y `H muro` |
 | Caída vertical | canal de llegada, muro de caída y poza | el perfil actual | B–B canal de llegada; C–C poza; cada uno con `H muro` |
 
+## Pendiente de la 032 (corregir aquí)
+- **Creager (`AF-01`):** la vista isométrica agrandada invade el corte A–A, porque la cota `H muro` y la `Corona de muro`
+  la tocan. La isométrica tiene que quedar dentro de su zona, sin tocar ninguna otra vista. Comprueba lo mismo en todos los
+  aforos y en las 6 láminas nuevas.
+- **Canal, corte B–B:** el rótulo `y = 0.19 m` se monta con la línea del agua. Sepáralo.
+- Agrega una prueba que falle si la caja de la isométrica se cruza con la caja de otra vista.
+
 ## `tools/validar_dxf.py`
 - Los 6 casos de tomas y rápidas pasan `audit` sin errores, con la capa `C-ANNO-ISOM`.
 - Deja los PNG.

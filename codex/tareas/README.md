@@ -41,7 +41,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 029 | [Pantallas de obras de toma y de rápidas](029-pantallas-tomas-rapidas.md) | codex | `App.js`, `src/ui/herramientas.js`, `src/ui/pantallas/Tomas.js`, `Rapidas.js`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
 | 030 | [Vista 3D como datos para las láminas](030-3d-para-laminas.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
 | 031 | [Altura de muros en todos los motores](031-altura-de-muros.md) | codex | `src/calc/*` (canal, resalto, remanso, aforos, tomas, rápidas) y sus pruebas | ACEPTADA · integrada (2 rondas) |
-| 032 | [Láminas completas: canal, resalto, remanso y aforos](032-laminas-completas-canal-resalto-remanso-aforo.md) | codex | `planos.js`, `seccion.js`, `laminaA3.js`, `dxfLamina.js`, `validar_dxf.py`, pruebas | EN CURSO |
+| 032 | [Láminas completas: canal, resalto, remanso y aforos](032-laminas-completas-canal-resalto-remanso-aforo.md) | codex | `planos.js`, `seccion.js`, `laminaA3.js`, `dxfLamina.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (revisión manual + 3 rondas) |
+| 033 | [Láminas completas: tomas y rápidas](033-laminas-completas-tomas-rapidas.md) | codex | `planos.js`, `validar_dxf.py`, `test/planos.test.js` | EN CURSO |
 
 ## Ciclo automático
 
