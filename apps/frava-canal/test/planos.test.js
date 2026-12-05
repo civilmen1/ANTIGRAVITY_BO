@@ -960,3 +960,60 @@ test('RA-01 trapezoidal acota talud y ancho superior con colchón rectangular', 
     }
   }
 });
+
+const { calcularInfiltracion } = require('../src/calc/infiltracion');
+const { calcularTransicion } = require('../src/calc/transiciones');
+const { calcularDesarenador } = require('../src/calc/desarenador');
+const { calcularPuenteCanal } = require('../src/calc/puenteCanal');
+const { calcularSifon } = require('../src/calc/sifon');
+const { calcularAlcantarilla } = require('../src/calc/alcantarilla');
+const { calcularTomaCanal, REFERENCIA_TOMA_CANAL } = require('../src/calc/tomaCanal');
+const bagatzi = { Q0: 2, b: 1, Z: 1.5, n: 0.025, S: 0.0008, L: 9 };
+const transicion = { Q: 5, bf: 3, nf: 0.015, bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 };
+
+for (const [nombre, resultados] of [
+  ['Canal', Object.values(canales).map(calcularCanal)],
+  ['Resalto', [resalto]],
+  ['Remanso', [remanso]],
+  ['Aforo', [...aforos.map(([r]) => r), calcularAforo({
+    tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, L: 6, y1: 1.05,
+  })]],
+  ['Toma', [tomaLateral, tirolesa, galeria, galeriaCepis]],
+  ['Rapida', [rapida, escalonada, caida]],
+  ['Transicion', [
+    calcularTransicion({ ...transicion, tipo: 'expansion' }),
+    calcularTransicion({ ...transicion, dh: -0.10, tipo: 'contraccion', tipoPerdida: 'cuadrante' }),
+  ]],
+  ['Desarenador', [calcularDesarenador({ Q: 1, rhoS: 2.43, llegada: { b: 1.1, z: 0.5, n: 0.025, S: 0.002 } })]],
+  ['PuenteCanal', [calcularPuenteCanal({ Q: 0.8, b_canal: 1, Z: 1.5, S: 0.0005, n: 0.025, L_conducto: 25 })]],
+  ['Sifon', [calcularSifon({ Q: 1, b: 1, Z: 1, n: 0.025, S: 0.0005, Z6: 81.3, Z5: 80.8,
+    Z2: 80.1, Z1: 80.6, L: 80, cotaTerreno: 81.2, cotaCauce: 81.0, fondoBarril: 78.6 })]],
+  ['Alcantarilla', [calcularAlcantarilla({ Q: 0.5, b: 0.8, zCanal: 1, n: 0.025, S: 0.0005,
+    cotaA: 105.5, H: 1, anchoCamino: 6 })]],
+  ['TomaCanal', [calcularTomaCanal(REFERENCIA_TOMA_CANAL)]],
+  ['Infiltracion', [
+    calcularInfiltracion(bagatzi),
+    calcularInfiltracion({ ...bagatzi, espesor: 0.10, kRevestimiento: 2e-6 }),
+    calcularInfiltracion({ ...bagatzi, L: 0 }),
+  ]],
+]) {
+  test(`la planta del panel de ${nombre} incluye geometría y flujo`, () => {
+    for (const r of resultados) {
+      assert.notEqual(r.ok, false, r.errores?.join(', '));
+      const svg = planos[`svgPlanta${nombre}`](r);
+      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="360" height="220" viewBox="0 0 360 220">.*<\/svg>$/s);
+      assert.match(svg, /<(?:polygon|polyline) points="[-\d., e]+"[^>]*\/>/);
+      assert.match(svg, /<polyline [^>]*id="flujo"[^>]*\/>/);
+      assert.match(svg, /stroke-width="(?:0\.13|0\.18|0\.35|0\.7)"/);
+      assert.doesNotMatch(svg, /preliminar|NaN|Infinity|undefined|cajetín/i);
+    }
+  });
+}
+
+test('la planta de Bagatzi acota L y muestra el caudal al inicio y al final del tramo', () => {
+  const r = calcularInfiltracion({ ...bagatzi, espesor: 0.10, kRevestimiento: 2e-6 });
+  const svg = planos.svgPlantaInfiltracion(r);
+  assert.match(svg, /Q₀ = 2\.000 m³\/s/);
+  assert.match(svg, new RegExp(`Q final = ${r.revestimiento.Qf.toFixed(3).replace('.', '\\.')} m³/s`));
+  assert.match(svg, /L = 9\.000 km/);
+});

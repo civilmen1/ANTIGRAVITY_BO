@@ -2,7 +2,7 @@ import React from 'react';
 import { geom } from '../../calc/canal';
 import { calcularAlcantarilla, ENTRADAS_ALCANTARILLA, TIPOS_CRUCE } from '../../calc/alcantarilla';
 import { memoriaAlcantarillaHtml, resultadosAlcantarilla } from '../../draw/memoriaAlcantarilla';
-import { laminaAlcantarillaHtml, dxfAlcantarilla } from '../../draw/planos';
+import { svgPlantaAlcantarilla, laminaAlcantarillaHtml, dxfAlcantarilla } from '../../draw/planos';
 import { svgSeccion } from '../../draw/seccion';
 import { vista3dAlcantarilla } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -50,6 +50,7 @@ export default function Alcantarilla(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAlcantarilla(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaAlcantarilla(r) },
       { id: 'seccion', etiqueta: 'Sección del canal', generar: corte },
     ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>

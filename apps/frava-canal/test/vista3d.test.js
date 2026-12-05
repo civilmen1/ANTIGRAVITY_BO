@@ -525,3 +525,21 @@ for (const [vista, r] of casosOrbitales) {
     assert.deepEqual(orbital.match(/>[^<]*<\/text>/g), inicial.match(/>[^<]*<\/text>/g));
   });
 }
+
+test('el 3D y el corte de Bagatzi muestran filtración por el fondo y los dos taludes', () => {
+  const { calcularInfiltracion } = require('../src/calc/infiltracion');
+  const { seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion } = require('../src/draw/vista3d');
+  const datos = { Q0: 2, b: 1, Z: 1.5, n: 0.025, S: 0.0008, L: 9 };
+  for (const entrada of [datos, { ...datos, espesor: 0.10, kRevestimiento: 2e-6 }]) {
+    const r = calcularInfiltracion(entrada);
+    assert.ok(r.ok);
+    assert.equal(seccionInfiltracion(r).entrada.espesor, entrada.espesor ?? 0);
+    const corte = svgCorteInfiltracion(r);
+    assert.match(corte, /Pérdida por infiltración · [^<]+ m³\/s por km/);
+    for (const svg of [vista3dInfiltracion(r), vista3dInfiltracion(r, { giro: 95, elevacion: 50 }), corte]) {
+      assert.match(svg, /^<svg[\s\S]+<\/svg>$/);
+      assert.equal([...svg.matchAll(/data-parte="filtracion"/g)].length, 3);
+      assert.doesNotMatch(svg, /NaN|Infinity|undefined/);
+    }
+  }
+});

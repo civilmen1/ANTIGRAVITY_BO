@@ -2,7 +2,7 @@ import React from 'react';
 import { calcularPuenteCanal } from '../../calc/puenteCanal';
 import { TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaPuenteCanalHtml, resultadosPuenteCanal, seccionPuenteCanal } from '../../draw/memoriaPuenteCanal';
-import { laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
+import { svgPlantaPuenteCanal, laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
 import { vista3dPuenteCanal } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
@@ -43,6 +43,7 @@ export default function PuenteCanal(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dPuenteCanal(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaPuenteCanal(r) },
       { id: 'seccion', etiqueta: 'Sección del conducto', generar: () => seccionPuenteCanal(r) },
     ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { memoriaRapidaHtml } from '../../draw/memoriaRapida';
-import { laminaRapidaHtml, dxfRapida } from '../../draw/planos';
+import { svgPlantaRapida, laminaRapidaHtml, dxfRapida } from '../../draw/planos';
 import { vista3dRapida } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import {
@@ -84,6 +84,7 @@ export default function Rapidas(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRapida(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaRapida(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
     ]}>
       <Titulo n="01">Datos de la rápida</Titulo>
