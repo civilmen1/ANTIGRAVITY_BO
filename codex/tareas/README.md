@@ -58,6 +58,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 046 | [Lámina de galería a escala H/V](046-galeria-lamina-a-escala.md) | codex | `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 047 | [Módulo Transiciones (Villón cap. 1)](047-transiciones-villon.md) | codex | `transiciones.js`, `memoriaTransicion.js`, `Transiciones.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 048 | [Módulo Desarenador (Villón cap. 6)](048-desarenador-villon.md) | codex | `desarenador.js`, `memoriaDesarenador.js`, `Desarenador.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 049 | [Módulo Puente canal (Villón cap. 7)](049-puente-canal-villon.md) | codex | `puenteCanal.js`, `memoriaPuenteCanal.js`, `PuenteCanal.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
