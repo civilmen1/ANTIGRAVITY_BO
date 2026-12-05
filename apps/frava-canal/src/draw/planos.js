@@ -1,7 +1,7 @@
 const { bordoLibreUSBR } = require('../calc/canal');
 const { ANGULO_HINDS } = require('../calc/tomaCanal');
 const { perfilCreager } = require('../calc/aforos');
-const { cara, escena, escenaDatos, extruir, geometriaCaidaVillon, perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
+const { seccionInfiltracion, cara, escena, escenaDatos, extruir, geometriaCaidaVillon, perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
 const { geometriaRapidaVillon, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
@@ -85,7 +85,7 @@ function ajustarRotulo(rotulo, ventana) {
   ] };
 }
 
-function componer(vistas) {
+function componer(vistas, { panel = false } = {}) {
   const trazos = [], rotulos = [], grupos = [];
   for (const v of vistas) {
     const inicioTrazos = trazos.length, inicioRotulos = rotulos.length;
@@ -105,18 +105,21 @@ function componer(vistas) {
     if (v.sinEscala) v.factorPapel = kx;
     const P = ([x, y], dx = 0, dy = 0) => [
       centro + (v.desplazamientoX ?? 0) + (x - xmin - w / 2) * kx + dx,
-      centroY - 6 + (v.desplazamientoY ?? 0) + (y - ymin - h / 2) * ky + dy,
+      centroY - (panel ? 0 : 6) + (v.desplazamientoY ?? 0) + (y - ymin - h / 2) * ky + dy,
     ];
     v.anotar?.(local);
     const exageracion = ky / kx;
     const escalaVista = !v.rotularEjes && local.escalaV === local.escalaH ? local.escalaH : local;
-    const rotuloEscala = v.sinEscala ? 'Sin escala' : `Esc. ${textoEscala(escalaVista)}`;
-    const tituloY = ventana.ymax - 5;
-    rotulos.push({ p: [centro, tituloY], valor: v.titulo, h: 2.5, capa: TEXTO });
-    rotulos.push({ p: [centro, tituloY - 4.5],
-      valor: exageracion > 1 ? `${rotuloEscala} · Ordenadas exageradas ×${Number(exageracion.toFixed(3))} en el modelo` : rotuloEscala,
-      h: 2, capa: TEXTO });
+    if (!panel) {
+      const rotuloEscala = v.sinEscala ? 'Sin escala' : `Esc. ${textoEscala(escalaVista)}`;
+      const tituloY = ventana.ymax - 5;
+      rotulos.push({ p: [centro, tituloY], valor: v.titulo, h: 2.5, capa: TEXTO });
+      rotulos.push({ p: [centro, tituloY - 4.5],
+        valor: exageracion > 1 ? `${rotuloEscala} · Ordenadas exageradas ×${Number(exageracion.toFixed(3))} en el modelo` : rotuloEscala,
+        h: 2, capa: TEXTO });
+    }
     for (const { puntos, capa, trazo, dx, dy, cota, auxiliares, relleno, id, nivel, color, contorno, opacidad, hueco, marcaCorte, linetype, medida, corte } of v.trazos) {
+      if (panel && marcaCorte) continue;
       const papel = puntos.map((p) => P(p, dx, dy));
       if (marcaCorte) {
         const [[x, y]] = papel;
@@ -141,7 +144,12 @@ function componer(vistas) {
       }
     }
     for (const { p, dx, dy, ...rotulo } of v.rotulos) {
-      rotulos.push(ajustarRotulo({ ...rotulo, p: P(p, dx, dy) }, { ...ventana, ymax: ventana.ymax - 13 }));
+      // El panel muestra la planta sin los llamados a otras vistas de la lámina.
+      if (panel && (
+        (rotulo.capa === COTA && /^[A-Z]–[A-Z](?: \/ [A-Z]–[A-Z])*$/.test(rotulo.valor))
+        || /^(Flujo →|← Flujo)$/.test(rotulo.valor)
+      )) continue;
+      rotulos.push(ajustarRotulo({ ...rotulo, p: P(p, dx, dy) }, { ...ventana, ymax: ventana.ymax - (panel ? 0 : 13) }));
     }
     grupos.push({ titulo: v.titulo, ventana, centro: [centro, centroY], ancho: anchoCaja, alto: altoCaja,
       escala: v.sinEscala ? 'S/E' : local, factor: v.sinEscala ? (v.metrosPorUnidad ?? 0.001 * kx) / kx : 1 / kx, exageracion,
@@ -491,7 +499,7 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
       notaEspesor, ...datos.notas.filter((texto) => !nota.includes(texto))].filter(Boolean) };
 }
 
-function resalto(r) {
+function resalto(r, soloPlanta = false) {
   if (!r.ok) throw new RangeError('Se requiere un resalto calculado.');
   const { seccion, dims, Q } = r.entrada;
   const L = r.L ?? 10 * (r.y2 - r.y1);
@@ -515,6 +523,7 @@ function resalto(r) {
   const g2 = geometriaCorte(seccion, dims, r.y2, muro2.altura);
   const estaciones = [estacionCanal(antes, g1), estacionCanal(0, g1), estacionCanal(L, g2), estacionCanal(despues, g2)];
   const planta = plantaCanal(estaciones, [[0, 'B', -antes], [L, 'C', L - antes]], ESPESOR_ESQUEMATICO);
+  if (soloPlanta) return planta;
   coronaMuro(perfil, [[antes, muro1.altura], [0, muro1.altura], [L, muro2.altura], [despues, muro2.altura]],
     [L * 0.85, muro2.altura]);
   perfil.texto([antes, 0], '0+000', { dy: -7, h: 2 });
@@ -534,7 +543,7 @@ function resalto(r) {
   [corteCanal(g1, 'B', 'LLEGADA (y₁)', muro1), corteCanal(g2, 'C', 'POZA (y₂)', muro2)], NOTA_ESPESOR);
 }
 
-function remanso(r) {
+function remanso(r, soloPlanta = false) {
   const { entrada: e, filas, yn, yc, L } = r;
   const final = filas.at(-1);
   const directo = r.metodo === 'directo';
@@ -592,6 +601,7 @@ function remanso(r) {
   if (final !== inicio) secciones.push([final, 'D', maximo === final ? 'FINAL · MURO MÁXIMO' : 'FINAL']);
   const estacionesPlanta = [...geometrias].map(([f, g]) => estacionCanal(f.x, g)).sort((a, b) => a.x - b.x);
   const planta = plantaCanal(estacionesPlanta, secciones.map(([f, letra]) => [f.x, letra, maxX - f.x]), ESPESOR_ESQUEMATICO);
+  if (soloPlanta) return planta;
   return laminaCompleta(r, {
     titulo: 'PERFIL DE FLUJO GRADUALMENTE VARIADO', lamina: 'RM-01',
     filas: [['Perfil', `${r.perfil.tipo}${r.perfil.zona}`],
@@ -899,6 +909,7 @@ function flecha(v, inicio, fin, etiqueta, rotulo, dyRotulo = 3, dxRotulo = 0) {
   const [x, y] = fin;
   const dx = (x - inicio[0]) * 0.25, dy = (y - inicio[1]) * 0.25;
   v.linea(AGUA, [inicio, fin]);
+  if (etiqueta.startsWith('Flujo') || etiqueta === 'Q₁') v.trazoFlujo = v.trazos.at(-1);
   v.linea(AGUA, [[x - dx + dy / 2, y - dy - dx / 2], fin, [x - dx - dy / 2, y - dy + dx / 2]]);
   v.texto(rotulo, etiqueta, { dy: dyRotulo, dx: dxRotulo });
 }
@@ -979,7 +990,7 @@ function vista3dLateralVillon(r, opciones = {}) {
   return (opciones.datos ? escenaDatos : escena)(caras, { ...opciones, agua });
 }
 
-function lateralVillon(r) {
+function lateralVillon(r, soloPlanta = false) {
   const { L, Q0, Q1, Qv, y0, y1, m, k } = r;
   const { b, z, a, taludCresta } = r.entrada;
   const muro = muroLateralVillon(r);
@@ -1002,6 +1013,7 @@ function lateralVillon(r) {
   flecha(planta, [L * 0.2, 0], [L * 0.7, 0], 'Flujo', [L * 0.44, 0], -4);
   planta.texto([L / 2, cresta], 'Cresta', { dy: 3 });
 
+  if (soloPlanta) return planta;
   const perfil = vista('PERFIL DE LA CRESTA');
   const supercritico = r.regimen === 'supercritico';
   const superficie = supercritico ? r.perfil.map(({ x, y }) => [x, y])
@@ -1053,10 +1065,10 @@ const CAMPOS_AFORO = {
   forma: 'Forma', diametro: 'Diámetro', ancho: 'Ancho', alto: 'Alto',
 };
 
-function caudales(r) {
+function caudales(r, soloPlanta = false) {
   if (!r.ok) throw new RangeError('Se requiere un aforo calculado.');
   const { tipo, entrada, variableResuelta } = r;
-  if (tipo === 'lateralVillon') return lateralVillon(r);
+  if (tipo === 'lateralVillon') return lateralVillon(r, soloPlanta);
   const titulo = TITULOS_AFORO[tipo];
   const esParshall = tipo === 'parshall';
   const especial = LAMINAS_VERTEDEROS[tipo]?.(r);
@@ -1080,6 +1092,7 @@ function caudales(r) {
   };
   if (esParshall) {
     const { planta, longitudinal, corte } = parshall(r);
+    if (soloPlanta) return planta;
     return laminaCompleta(r, datos, vista3dAforo, planta, longitudinal, [corte]);
   }
   const plantaExistente = vistas.find((v) => v.titulo.startsWith('PLANTA'));
@@ -1108,6 +1121,7 @@ function caudales(r) {
     if (limite) puntos.push([limite, ancho / 2], [limite, -ancho / 2], puntos[0]);
     planta.linea(OBRA, puntos);
   }
+  if (soloPlanta) return planta;
   const base = tipo === 'francis' || tipo === 'thomson' ? -P : 0;
   if (muro) {
     const corona = base + muro.altura;
@@ -1177,7 +1191,7 @@ function corteEstructuraAforo(r) {
   }
 }
 
-function datosCanal(r, meta) {
+function datosCanal(r, meta, soloPlanta = false) {
   const g = geometria(r);
   const { longitud, S, revestimiento, espesor } = r.entrada;
   const L = longitud > 0 ? longitud : 100;
@@ -1213,6 +1227,7 @@ function datosCanal(r, meta) {
   for (const { x, y, distancia } of extremos) perfil.texto([x, y], progresiva(distancia), { dy: -6 });
   const planta = plantaCanal(estaciones.map(({ x }) => estacionCanal(x, g)), [[xCorte, 'B', xCorte]],
     espesorPlanta, { circular: g.circular, discontinuidad: abreviar });
+  if (soloPlanta) return planta;
   const filas = filasLamina(r).filter(([nombre]) => nombre !== 'Altura total H' && (!g.circular || nombre !== 'Régimen'))
     .map(([nombre, valor]) => g.circular && nombre === 'Froude Fr' ? [nombre, `${valor} · ${r.regimen}`] : [nombre, valor]);
   const datos = laminaCompleta(r, {
@@ -1571,7 +1586,7 @@ const circuloGaleria = (x, y, radio) => Array.from({ length: 25 }, (_, i) => {
   return [x + radio * Math.cos(angulo), y + radio * Math.sin(angulo)];
 });
 
-function plantaGaleria({ Ldis, zanja, conducto, camaras, pozo }, estructuras, escalaH, corte) {
+function plantaGaleria({ Ldis, zanja, conducto, camaras, pozo }, estructuras, escalaH, corte, panel = false) {
   const v = vista('PLANTA · ESQUEMA');
   const mm = escalaH / 1000;
   const ancho = 4 * mm;
@@ -1589,7 +1604,7 @@ function plantaGaleria({ Ldis, zanja, conducto, camaras, pozo }, estructuras, es
       undefined, `estructura-${nombre}`);
     v.texto([estacion, Math.max(5 * mm, membrana)], esPozo ? 'Pozo colector' : nombre, { dy: 2 });
   }
-  v.texto([Ldis / 2, 0], 'Distancia ≥ 15 m a fuentes de contaminación', { dy: 24 });
+  if (!panel) v.texto([Ldis / 2, 0], 'Distancia ≥ 15 m a fuentes de contaminación', { dy: 24 });
   v.cota([0, -membrana], [Ldis, -membrana], `Ldis = ${metrosGaleria(Ldis)}`, { dy: -12, rotuloY: -4 });
   v.texto([Ldis / 2, 0], 'ancho exagerado', { dy: 29 });
   v.texto([Ldis / 2, -membrana], `Zanja ${metrosGaleria(zanja.anchoZanja)} · S = ${conducto.S} m/m`, { dy: -22 });
@@ -1747,12 +1762,13 @@ function detalleEstructuraGaleria(r, estructura, esPozo) {
   return v;
 }
 
-function tomaGaleria(r) {
+function tomaGaleria(r, soloPlanta = false) {
   const geometria = geometriaGaleria(r);
   const { estructuras } = geometria;
   const escalaH = elegirEscala(1000 * r.Ldis / 137);
   const progresivaCorte = ((estructuras.at(-2)?.progresiva ?? 0) + r.Ldis) / 2;
-  const planta = plantaGaleria(r, estructuras, escalaH, progresivaCorte);
+  const planta = plantaGaleria(r, estructuras, escalaH, progresivaCorte, soloPlanta);
+  if (soloPlanta) return planta;
   const perfil = perfilGaleria(r, geometria, escalaH);
   const corte = corteGaleria(r, geometria.fondoDren(progresivaCorte));
   const dren = detalleDrenGaleria(r);
@@ -2437,7 +2453,7 @@ function plantaTransicion(titulo, estaciones, L, tipo, { anotar = true } = {}) {
   return v;
 }
 
-function datosTransicion(r, meta) {
+function datosTransicion(r, meta, soloPlanta = false) {
   if (!r?.ok) throw new RangeError('Se requiere una transición calculada.');
   const { tipo, entrada, alabeada, secciones, corteMedio, recta, Tf, Tc, Q, K } = r;
   const estaciones = tipo === 'expansion' ? secciones : secciones.slice().reverse();
@@ -2445,6 +2461,7 @@ function datosTransicion(r, meta) {
   const c = estaciones.at(-1);
   const planta = plantaTransicion('PLANTA · ALABEADA', [...estaciones.filter(({ x }) => x < corteMedio.x), corteMedio,
     ...estaciones.filter(({ x }) => x > corteMedio.x)], alabeada.L, tipo);
+  if (soloPlanta) return planta;
   const plantaRecta = plantaTransicion('PLANTA · RECTA', [
     { x: 0, b: entrada.bf, T: Tf }, { x: recta.L, b: entrada.bc, T: Tc },
   ], recta.L, tipo);
@@ -2632,7 +2649,7 @@ function dxfDesarenador(r, meta = {}) {
     .replace(/(  1\n)S\/E(\n(?:(?!  0\n)[^\n]*\n)*?  2\nESCALA\n)/, '$1Indicadas$2');
 }
 
-function datosPuenteCanal(r, meta) {
+function datosPuenteCanal(r, meta, soloPlanta = false) {
   if (!r?.ok) throw new RangeError('Se requiere un puente canal calculado.');
   const { b, T1, Lt, secciones, muros, BLcanal, entrada: { S, L_conducto, b_canal, Z, cota1 } } = r;
   const [s1, s2, s3, s4] = secciones;
@@ -2658,6 +2675,8 @@ function datosPuenteCanal(r, meta) {
     planta.cota([s2.x + L_conducto / 2, -b / 2], [s2.x + L_conducto / 2, b / 2],
       `b = ${metros(b)}`, { rotuloX: 12, rotuloY: 4 });
   };
+
+  if (soloPlanta) return planta;
 
   const perfil = vista('PERFIL LONGITUDINAL');
   const fondo = (x) => -S * x;
@@ -2721,7 +2740,7 @@ function dxfEscalasIndicadas(datos) {
 function laminaPuenteCanalHtml(r, meta = {}) { return laminaEscalasIndicadas(datosPuenteCanal(r, meta)); }
 function dxfPuenteCanal(r, meta = {}) { return dxfEscalasIndicadas(datosPuenteCanal(r, meta)); }
 
-function datosSifon(r, meta) {
+function datosSifon(r, meta, soloPlanta = false) {
   if (!r?.ok) throw new RangeError('Se requiere un sifón calculado.');
   const { D, T, d, perfilBarril, secciones, recubrimiento, muros, entrada: { b, L, talud, cotaCauce, cotaTerreno } } = r;
   const [s1, s2, s3, s4, s5, s6] = secciones;
@@ -2759,6 +2778,8 @@ function datosSifon(r, meta) {
         { marcas: [true, false], rotuloX: letra === 'D' ? -13 : 6, rotuloY: letra === 'D' ? -3 : 1 });
     }
   };
+
+  if (soloPlanta) return planta;
 
   const perfil = vista('PERFIL LONGITUDINAL');
   perfil.rotularEjes = true;
@@ -2864,7 +2885,7 @@ function dxfSifon(r, meta = {}) {
     .replace(/(  1\n)S\/E(\n(?:(?!  0\n)[^\n]*\n)*?  2\nESCALA\n)/, '$1Indicadas$2');
 }
 
-function datosAlcantarilla(r, meta) {
+function datosAlcantarilla(r, meta, soloPlanta = false) {
   if (!r?.ok) throw new RangeError('Se requiere una alcantarilla calculada.');
   const { D, L, L1, L2, H, y, cotaA, cotaB, cotaC, cotaD, cotaE, cotaF, NAEA, NASA, muros,
     entrada: { b, zCanal, anchoCamino, zCamino, So, cobertura } } = r;
@@ -2911,6 +2932,8 @@ function datosAlcantarilla(r, meta) {
     planta.cota([xA, 0], [0, 0], `L1 = ${metros(L1)}`, { dy: -14, rotuloY: -4 });
     planta.cota([L, 0], [xD, 0], `L2 = ${metros(L2)}`, { dy: -14, rotuloY: -4 });
   };
+
+  if (soloPlanta) return planta;
 
   const perfil = vista('PERFIL LONGITUDINAL');
   perfil.linea(OBRA, [[inicio, cotaA], [xA, cotaA], [0, cotaB], [L, cotaC], [xD, cotaD], [fin, cotaD]]);
@@ -3178,6 +3201,69 @@ function dxfAforo(r, meta = {}) {
   return dxfLaminaComun(entrada).dxf;
 }
 
-module.exports = { vista3dLateralVillon, laminaTomaCanalHtml, dxfTomaCanal, laminaAlcantarillaHtml, dxfAlcantarilla, laminaSifonHtml, dxfSifon, laminaPuenteCanalHtml, dxfPuenteCanal, laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
+// Compone la planta con las mismas cotas y grosores ISO de la lámina.
+function svgPlanta(planta, direccion = [1, 0]) {
+  const ancho = 360, alto = 220;
+  const pxPorMm = 3.6;
+  const w = ancho / pxPorMm, h = alto / pxPorMm;
+  ubicar(planta, w - 4, h - 8, [0, 3], 64, 23);
+  delete planta.escalaFija;
+  planta.factorPapel = Infinity;
+
+  const anotar = planta.anotar;
+  planta.anotar = (escala) => {
+    anotar?.(escala);
+    if (!planta.trazoFlujo) {
+      const { xmin, ymin, w, h } = limites(planta.trazos);
+      const mm = planta.sinEscala ? 1 / planta.factorPapel : escala.escalaH / 1000;
+      const [dx, dy] = direccion.map((d) => d * 6 * mm);
+      const centro = xmin + w / 2;
+      const y = ymin + h / 2;
+      flecha(planta, [centro - dx, y - dy], [centro + dx, y + dy], 'Flujo',
+        [centro, y], dy ? 0 : 3, dy ? 9 : 0);
+    }
+    planta.trazoFlujo.id = 'flujo';
+  };
+  const [grupo] = componer([planta], { panel: true });
+  const figura = figuraSvg(grupo, () => [w / 2, h / 2]);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}"><g transform="scale(${pxPorMm})" font-family="sans-serif">${figura}</g></svg>`;
+}
+
+const svgPlantaCanal = (r) => svgPlanta(datosCanal(r, undefined, true));
+const svgPlantaResalto = (r) => svgPlanta(resalto(r, true));
+const svgPlantaRemanso = (r) => svgPlanta(remanso(r, true));
+const svgPlantaAforo = (r) => svgPlanta(caudales(r, true));
+const svgPlantaToma = (r) => svgPlanta(r.tipo === 'galeria' ? tomaGaleria(r, true) : TOMAS[r.tipo](r).planta,
+  r.tipo === 'tirolesa' ? [0, 1] : undefined);
+const svgPlantaRapida = (r) => svgPlanta(RAPIDAS[r.tipo](r).planta);
+const svgPlantaTransicion = (r) => svgPlanta(datosTransicion(r, undefined, true),
+  [r.tipo === 'expansion' ? 1 : -1, 0]);
+const svgPlantaDesarenador = (r) => svgPlanta(plantaDesarenador(r));
+const svgPlantaPuenteCanal = (r) => svgPlanta(datosPuenteCanal(r, undefined, true));
+const svgPlantaSifon = (r) => svgPlanta(datosSifon(r, undefined, true));
+const svgPlantaAlcantarilla = (r) => svgPlanta(datosAlcantarilla(r, undefined, true));
+const svgPlantaTomaCanal = (r) => svgPlanta(plantaTomaCanal(r, geometriaTomaCanal(r)));
+
+function svgPlantaInfiltracion(r) {
+  const g = geometria(seccionInfiltracion(r));
+  const { L, Q0 } = r.entrada;
+  const Qf = r.revestimiento?.Qf ?? r.Qf;
+  // Abrevia el tramo para que el ancho de la sección siga siendo visible.
+  const fin = Math.min(1000 * L, 8 * g.T);
+  const planta = plantaCanal([estacionCanal(0, g), estacionCanal(fin, g)], [], g.e);
+  const y = g.T / 2 + g.e;
+  if (fin > 0) {
+    planta.trazos.unshift({ capa: AGUA, puntos: rectanguloGaleria(0, -g.T / 2, fin, g.T / 2), relleno: true });
+  }
+  planta.texto([0, y], `Q₀ = ${caudal(Q0)}`, { dy: 5, dx: fin ? 0 : -25, alineacion: fin ? 0 : 1 });
+  planta.texto([fin, y], `Q final = ${caudal(Qf)}`, { dy: 5, dx: fin ? 0 : 25, alineacion: fin ? 2 : 1 });
+  planta.cota([0, y], [fin, y], `L = ${num(L)} km${fin < 1000 * L ? ' · tramo abreviado' : ''}`, { dy: 12 });
+  return svgPlanta(planta);
+}
+
+module.exports = {
+  svgPlantaCanal, svgPlantaResalto, svgPlantaRemanso, svgPlantaAforo, svgPlantaToma, svgPlantaRapida,
+  svgPlantaTransicion, svgPlantaDesarenador, svgPlantaPuenteCanal, svgPlantaSifon, svgPlantaAlcantarilla,
+  svgPlantaTomaCanal, svgPlantaInfiltracion, vista3dLateralVillon, laminaTomaCanalHtml, dxfTomaCanal, laminaAlcantarillaHtml, dxfAlcantarilla, laminaSifonHtml, dxfSifon, laminaPuenteCanalHtml, dxfPuenteCanal, laminaDesarenadorHtml, dxfDesarenador, laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
   laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, laminaTransicionHtml, dxfTransicion, datosCanal,
   vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

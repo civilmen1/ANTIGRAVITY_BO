@@ -2,7 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { calcularDesarenador } from '../../calc/desarenador';
 import { memoriaDesarenadorHtml, resultadosDesarenador, seccionDesarenador, METODOS_LONGITUD } from '../../draw/memoriaDesarenador';
-import { laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
+import { svgPlantaDesarenador, laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
 import { vista3dDesarenador } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
@@ -50,6 +50,7 @@ export default function Desarenador(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dDesarenador(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaDesarenador(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => seccionDesarenador(r) },
     ]}>
       <Titulo n="01">Datos del desarenador</Titulo>

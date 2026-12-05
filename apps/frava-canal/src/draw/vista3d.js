@@ -1,6 +1,7 @@
 const { alturaMuro } = require('../calc/canal');
 /* Vistas esquemáticas en SVG, compartidas por la vista previa y el PDF. */
-const { geometria } = require('./seccion');
+const { geometria, extension, svgSeccion } = require('./seccion');
+const { resultadosInfiltracion, resultadosRevestimiento } = require('./memoriaInfiltracion');
 const { perfilCreager } = require('../calc/aforos');
 const { propiedades } = require('../calc/secciones');
 const { esc, num } = require('./controlDocumento');
@@ -113,10 +114,11 @@ function svg({ ancho, alto, poligonos, rotulos, flecha }, rotuloAlCostado) {
   const puntosSvg = (puntos) => puntos.map(([u, v]) => `${num(u, 2)},${num(v, 2)}`).join(' ');
   const dibujo = poligonos.map(({ puntos, relleno, trazo, opacidad, guiones, parte }) => {
     const pts = puntosSvg(puntos);
-    if (!relleno) {
-      return `<polyline points="${pts}" fill="none" stroke="${esc(trazo)}" ${guiones ? `stroke-dasharray="${guiones}"` : 'stroke-width="0.5"'}/>`;
-    }
     const atributo = parte ? ` data-parte="${esc(parte)}"` : '';
+    if (!relleno) {
+      const estilo = guiones ? `stroke-dasharray="${guiones}"` : `stroke-width="${parte === 'filtracion' ? 1.5 : 0.5}"`;
+      return `<polyline${atributo} points="${pts}" fill="none" stroke="${esc(trazo)}" ${estilo}/>`;
+    }
     return `<polygon${atributo} points="${pts}" fill="${esc(relleno)}" stroke="${esc(trazo)}" stroke-width="0.5" stroke-linejoin="round" fill-opacity="${opacidad}"/>`;
   }).join('');
   const textos = rotulos.map(({ p: [x, y], texto }) =>
@@ -252,7 +254,67 @@ function vista3dCanal(r, opciones) {
   const dimension = g.circular ? cota('D', r.diametro) : g.b ? cota('b', g.b) : cota('Tc', r.Tcorona);
   const rotulos = [rotulo(cota('y', r.y), dimension)];
   if (g.perfilMembrana.length) rotulos.push(g.rotulo);
+  if (opciones?.infiltracion) {
+    for (const puntos of flechasInfiltracion(g)) {
+      lineas.push({ puntos3d: seccionEn(0, puntos), trazo: AGUA, orden: 2, parte: 'filtracion' });
+    }
+  }
   return vistaEscena(caras, { ...opciones, rotulos, agua, lineas });
+}
+
+function seccionInfiltracion({ b, y, T, Z, revestimiento }) {
+  const espesor = revestimiento?.espesor ?? 0;
+  return {
+    seccion: b > 0 ? 'trapezoidal' : 'triangular',
+    b, y, H: y, T, Tcorona: T,
+    entrada: { z: Z, espesor, revestimiento: espesor ? 'concreto' : 'tierra' },
+    revestimiento: espesor ? { nombre: 'Hormigón' } : undefined,
+  };
+}
+
+function flechasInfiltracion(g) {
+  const flechas = [];
+  for (let i = 1; i < g.mojada.length; i++) {
+    const [a, b] = [g.mojada[i - 1], g.mojada[i]];
+    const tramo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!tramo) continue;
+    const nx = (b[1] - a[1]) / tramo;
+    const ny = (a[0] - b[0]) / tramo;
+    const cola = g.e + 0.55 * g.y;
+    const punta = Math.min(cola / 2, 0.12 * g.y);
+    const centro = a.map((v, j) => (v + b[j]) / 2);
+    const punto = (avance, lateral = 0) => [
+      centro[0] + avance * nx - lateral * ny,
+      centro[1] + avance * ny + lateral * nx,
+    ];
+    flechas.push([centro, punto(cola), punto(cola - punta, punta / 2),
+      punto(cola), punto(cola - punta, -punta / 2)]);
+  }
+  return flechas;
+}
+
+function vista3dInfiltracion(r, opciones) {
+  return vista3dCanal(seccionInfiltracion(r), { ...opciones, infiltracion: true });
+}
+
+function svgCorteInfiltracion(r) {
+  const seccion = seccionInfiltracion(r);
+  const g = geometria(seccion);
+  const ancho = 360, alto = 210;
+  // Misma ventana compacta que svgSeccion para superponer las flechas en metros.
+  const ex = extension(seccion, { camino: 1.2, banqueta: 0.4 });
+  const k = Math.min((ancho - 34 - 78) / ex.w, (alto - 26 - 34) / ex.h);
+  const x0 = 34 - ex.xmin * k;
+  const y0 = (alto + 26 - 34) / 2 + (ex.ymin + ex.h / 2) * k;
+  const flechas = flechasInfiltracion(g).map((puntos) => {
+    const pts = puntos.map(([x, y]) => `${num(x0 + k * x, 2)},${num(y0 - k * y, 2)}`).join(' ');
+    return `<polyline data-parte="filtracion" points="${pts}" fill="none" stroke="${AGUA}" stroke-width="1.5"/>`;
+  }).join('');
+  const [[, perdida, unidad]] = r.revestimiento
+    ? resultadosRevestimiento(r.revestimiento) : resultadosInfiltracion(r);
+  const rotulo = `<text x="180" y="230" text-anchor="middle" font-family="sans-serif" font-size="11" fill="${TINTA}">Pérdida por infiltración · ${esc(perdida)} ${unidad}</text>`;
+  return svgSeccion(seccion, { ancho, alto }).replace('0 0 360 210', '0 0 360 240')
+    .replace('</svg>', flechas + rotulo + '</svg>');
 }
 
 function canalPerfil(seccion, dims, H, estaciones, { vertical = 1, referencias = [] } = {}) {
@@ -1362,7 +1424,7 @@ function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
+module.exports = { seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion, geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, ELEVACION_ISO, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,

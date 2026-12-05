@@ -14,6 +14,7 @@ const JetBrainsMono_700Bold = require('@expo-google-fonts/jetbrains-mono/700Bold
 import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
 import { REVESTIMIENTOS, SECCIONES, SUELOS } from './src/calc/revestimientos';
 import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
+import { svgPlantaCanal } from './src/draw/planos';
 import { vista3dCanal } from './src/draw/vista3d';
 import { memoriaHtml } from './src/draw/memoria';
 import { REGIONES, DEPARTAMENTOS, regionDe } from './src/data/region';
@@ -210,6 +211,7 @@ function Pantalla() {
   const contenidoCanal = visitadas.includes('canal') && (
     <PanelDiseno acento={region.color} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaCanal(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(r, { ancho: 360, alto: 200 }) },
     ]}>
       <Titulo n="01">Tipo de sección</Titulo>

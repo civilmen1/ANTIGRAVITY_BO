@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
-import { laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
+import { svgPlantaAforo, laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
 import { vista3dAforo } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
@@ -158,6 +158,7 @@ export default function Caudales(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       ...(dibujoPendiente ? [] : [{ id: '3d', etiqueta: '3D', generar: generar3d }]),
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaAforo(r) },
       { id: 'seccion', etiqueta: 'Esquema', generar: () => svgDeMemoria(generar(meta)) },
     ]}>
       <Titulo n="01">Datos de aforo</Titulo>

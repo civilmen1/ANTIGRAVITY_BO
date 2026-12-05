@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { memoriaTomaHtml } from '../../draw/memoriaToma';
-import { laminaTomaHtml, dxfToma } from '../../draw/planos';
+import { svgPlantaToma, laminaTomaHtml, dxfToma } from '../../draw/planos';
 import { vista3dToma } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
@@ -138,6 +138,7 @@ export default function Tomas(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dToma(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaToma(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
     ]}>
       <Titulo n="01">Datos de la toma</Titulo>

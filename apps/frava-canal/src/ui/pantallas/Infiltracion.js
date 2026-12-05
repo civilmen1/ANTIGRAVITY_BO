@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { svgSeccion } from '../../draw/seccion';
-import { vista3dCanal } from '../../draw/vista3d';
+import { svgPlantaInfiltracion } from '../../draw/planos';
+import { vista3dInfiltracion, svgCorteInfiltracion } from '../../draw/vista3d';
 import { calcularInfiltracion, comparar, CRITERIOS_R, METODOS_INFILTRACION } from '../../calc/infiltracion';
 import {
   ENCABEZADOS_COMPARACION, filasComparacion, memoriaInfiltracionHtml, resultadosInfiltracion, resultadosRevestimiento,
@@ -77,14 +77,11 @@ export default function Infiltracion(props) {
     ...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`),
   ]);
 
-  const seccion = {
-    seccion: 'trapezoidal', b: r.b, y: r.y, H: r.y, T: r.T, Tcorona: r.T,
-    entrada: { z: r.Z, revestimiento: 'tierra' },
-  };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(seccion, opciones) },
-      { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(seccion) },
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dInfiltracion(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaInfiltracion(r) },
+      { id: 'seccion', etiqueta: 'Corte', generar: () => svgCorteInfiltracion(r) },
     ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />

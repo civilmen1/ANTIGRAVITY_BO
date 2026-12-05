@@ -1,7 +1,7 @@
 import React from 'react';
 import { calcularTomaCanal, CRITERIOS_SME, REFERENCIA_TOMA_CANAL } from '../../calc/tomaCanal';
 import { memoriaTomaCanalHtml, resultadosTomaCanal } from '../../draw/memoriaTomaCanal';
-import { dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
+import { svgPlantaTomaCanal, dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
 import { svgSeccion } from '../../draw/seccion';
 import { vista3dTomaCanal } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -40,6 +40,7 @@ export default function TomaCanal(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTomaCanal(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaTomaCanal(r) },
       { id: 'seccion', etiqueta: 'Sección del lateral', generar: () => svgSeccion({
         b: r.entrada.lateral.b, y: r.y2, H: r.muros[1].altura, seccion: 'trapezoidal',
         T: r.T2, Tcorona: r.T2 + 2 * r.entrada.lateral.z * r.BL2,

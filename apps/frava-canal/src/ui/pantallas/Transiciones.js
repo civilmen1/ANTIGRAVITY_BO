@@ -4,7 +4,7 @@ import { geom } from '../../calc/canal';
 import { svgSeccion } from '../../draw/seccion';
 import { calcularTransicion, TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaTransicionHtml, COLUMNAS_SECCIONES } from '../../draw/memoriaTransicion';
-import { laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
+import { svgPlantaTransicion, laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
 import { vista3dTransicion } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
@@ -78,6 +78,7 @@ export default function Transiciones(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTransicion(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaTransicion(r) },
       { id: 'seccion', etiqueta: 'Corte', generar: corte },
     ]}>
       <Titulo n="01">Datos de la transición</Titulo>

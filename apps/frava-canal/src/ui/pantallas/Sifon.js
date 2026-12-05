@@ -1,7 +1,7 @@
 import React from 'react';
 import { calcularSifon, ENTRADAS_SIFON } from '../../calc/sifon';
 import { memoriaSifonHtml, resultadosSifon, seccionSifon } from '../../draw/memoriaSifon';
-import { laminaSifonHtml, dxfSifon } from '../../draw/planos';
+import { svgPlantaSifon, laminaSifonHtml, dxfSifon } from '../../draw/planos';
 import { vista3dSifon } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
@@ -46,6 +46,7 @@ export default function Sifon(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dSifon(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaSifon(r) },
       { id: 'seccion', etiqueta: 'Sección del barril', generar: () => seccionSifon(r) },
     ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>

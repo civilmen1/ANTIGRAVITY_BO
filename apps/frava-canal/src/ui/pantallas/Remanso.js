@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
-import { laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
+import { svgPlantaRemanso, laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
 import { vista3dRemanso } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { cambiarUnidadPendiente } from '../formulario';
@@ -51,6 +51,7 @@ export default function Remanso(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRemanso(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaRemanso(r) },
       { id: 'seccion', etiqueta: 'Perfil', generar: () => svgPerfil(r) },
     ]}>
       <Titulo n="01">Datos de remanso</Titulo>

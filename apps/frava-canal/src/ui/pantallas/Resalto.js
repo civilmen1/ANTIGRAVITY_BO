@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SECCIONES } from '../../calc/revestimientos';
 import { NOMBRES_SECCION } from '../../draw/seccion';
 import { svgResalto, memoriaResaltoHtml } from '../../draw/memoriaResalto';
-import { laminaResaltoHtml, dxfResalto } from '../../draw/planos';
+import { svgPlantaResalto, laminaResaltoHtml, dxfResalto } from '../../draw/planos';
 import { vista3dResalto } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularResaltoUI, camposResalto, INICIAL_RESALTO } from '../herramientas';
@@ -63,6 +63,7 @@ export default function Resalto(props) {
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dResalto(r, opciones) },
+      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaResalto(r) },
       { id: 'seccion', etiqueta: 'Perfil', generar: () => svgResalto(r) },
     ]}>
       <Titulo n="01">Datos del resalto hidráulico</Titulo>
