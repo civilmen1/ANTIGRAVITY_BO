@@ -66,12 +66,15 @@ for ronda in $(seq 1 "$MAX_RONDAS"); do
   fi
   env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN -u OPENAI_API_KEY -u GH_TOKEN -u GITHUB_TOKEN \
     codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \
-      -o "$CICLO/codex_ronda_${ronda}.md" "$pedido" || {
-        echo "::warning::Codex terminó con error en la ronda $ronda"
+      -o "$CICLO/codex_ronda_${ronda}.md" "$pedido" < /dev/null > "$CICLO/codex_log_${ronda}.txt" 2>&1 || {
+        # La salida va a un archivo: con mucha salida, Codex se caía al escribir en el pipe no bloqueante del runner
+        # ("failed printing to stderr: Resource temporarily unavailable").
+        echo "::warning::Codex terminó con error en la ronda $ronda"; tail -n 40 "$CICLO/codex_log_${ronda}.txt"
         if [ ! -s "$CICLO/codex_ronda_${ronda}.md" ] && git diff --quiet "$PRE" && [ -z "$(git ls-files -o --exclude-standard)" ]; then
           echo "::error::Codex no produjo nada (¿clave de OpenAI?). Se corta el ciclo."; veredicto="ERROR-CODEX"
           { echo "veredicto=$veredicto"; echo "rondas=$ronda"; echo "num=$NUM"; } >> "${GITHUB_OUTPUT:-/dev/null}"; exit 1
         fi; }
+  tail -n 15 "$CICLO/codex_log_${ronda}.txt" 2>/dev/null || true
   revertir "$PRE" Codex prohibido '^(\.github/|codex/revisiones/|AGENTS\.md$|\.claude/)'
   git add -A   # .ciclo/ está en .git/info/exclude
   git commit -q -m "codex: tarea $NUM, ronda $ronda" || echo "Codex no cambió archivos en la ronda $ronda"
