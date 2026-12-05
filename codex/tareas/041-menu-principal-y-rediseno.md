@@ -51,9 +51,17 @@ Exporta también `recientes(lista, id)`: lleva `id` al frente, sin repetidos, co
   está en la cabecera de `App.js`.
 - **«Continuar»:** las últimas obras abiertas (`recientes`). Se guardan en `menu.json` con el mismo mecanismo de
   archivo que ya usa `revision.json`.
-- **Tarjetas por grupo:** cada tarjeta muestra el icono, el título, la descripción y los entregables como etiquetas
-  pequeñas. Toda la tarjeta es tocable, con área mínima de 48 dp, `accessibilityRole="button"` y
-  `accessibilityLabel` con título y descripción.
+- **Cuadrícula de módulos con iconos medianos** (pedido del usuario: «menú principal con iconos medianos de los
+  módulos»):
+  - cada módulo es una baldosa con su icono de **48 dp** arriba y el título debajo, en dos líneas como máximo;
+  - **3 columnas** en un teléfono vertical. El ancho de cada baldosa se calcula con `useWindowDimensions` y pasa a
+    4 columnas si el ancho es de 600 dp o más;
+  - las baldosas se agrupan bajo el título de cada grupo;
+  - en la baldosa no van ni la descripción ni los entregables;
+  - al **mantener presionada** una baldosa se ve la descripción y los entregables, en un aviso o en una línea debajo
+    del grupo. El toque normal abre el módulo;
+  - toda la baldosa es tocable (mínimo 96 × 96 dp), con `accessibilityRole="button"` y `accessibilityLabel` con el
+    título y la descripción.
 - **Pie:** «Unidades SI · Fuentes citadas en cada memoria».
 
 ### 3. Iconos (`src/ui/iconos.js`)
@@ -79,7 +87,7 @@ Trazo de 2 px y viewBox de 24 × 24.
 Sin dependencias nuevas.
 - Agrega a `tema.js` los tokens `R` (radios: 8, 12, 16), `E` (espaciado: 4, 8, 12, 16, 24) y `sombra`
   (`elevation: 2` en Android y su equivalente en iOS).
-- Tarjetas con fondo `C.blanco`, borde `C.linea`, radio 16 y sombra suave.
+- Baldosas con fondo `C.blanco`, borde `C.linea`, radio 16 y sombra suave. El icono va en el color de acento de la región, sobre un círculo `C.papel2`.
 - Contraste de texto AA (4.5:1) sobre los fondos. `tema.test.js` ya verifica contrastes: agrega los pares nuevos.
 - `Opciones` y `Campo` usan los tokens nuevos. Los colores y las fuentes que ya existen no cambian.
 
