@@ -1,0 +1,83 @@
+# Tareas para Codex
+
+Flujo: Claude escribe la tarea → Codex la implementa en `codex/NNN-*` con PR en borrador → Claude
+revisa y deja el resultado en `codex/revisiones/NNN.md`. Detalle en
+`.claude/skills/colega-civil/references/codex.md`.
+
+Para lanzar una tarea en Codex: `Ejecuta codex/tareas/NNN-nombre.md`.
+
+Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
+
+| N.º | Tarea | Agente | Archivos | Estado |
+|---|---|---|---|---|
+| 001 | [Lámina DXF R2010 de FRAVA Canal](001-lamina-dxf-frava-canal.md) | codex | `src/draw/dxfLamina.js`, `seccion.js` (dxfSeccion), `App.js` (descarga DXF), pruebas y `tools/` del DXF | ACEPTADA · integrada (1 ronda) |
+| 002 | [Canal de tierra sin revestimiento](002-canal-tierra-sin-revestimiento.md) | codex | `calc/canal.js`, `draw/` (seccion, dxfLamina, memoria, plantilla), `App.js` (espesor y cómputos), pruebas | ACEPTADA · integrada (1 ronda) |
+| 003 | [Motor: 4 secciones, revestimientos y criterio automático](003-motor-secciones-revestimientos.md) | codex | `src/calc/` (canal, secciones, revestimientos), `test/canal.test.js`, `test/secciones.test.js` | ACEPTADA · integrada (1 ronda) |
+| 004 | [Paleta de colores](004-paleta-de-colores.md) | codex | `src/ui/tema.js`, `piezas.js`, `Registro.js`, `test/tema.test.js` | ACEPTADA · integrada (1 ronda) |
+| 005 | [Dibujo de las 4 secciones y revestimientos](005-dibujo-secciones-revestimientos.md) | codex | `src/draw/`, `tools/` del DXF, `test/dxf.test.js`, `casosDxf.js`, `memoria.test.js` | ACEPTADA · integrada (2 rondas) |
+| 006 | [Pantalla: sección primero, unidad de pendiente y vista previa](006-pantalla-secciones-pendiente-vista-previa.md) | codex | `App.js`, `src/ui/formulario.js`, `test/formulario.test.js` | ACEPTADA · integrada (1 ronda) |
+| 007 | [Criterios de Villón: taludes, solera sugerida, n de mampostería](007-criterios-villon.md) | codex | `src/calc/` (revestimientos, criterios, canal), `src/ui/formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 008 | [Sección parabólica (tirante normal, dibujo, pantalla)](008-seccion-parabolica.md) | codex | `src/calc/secciones.js`, `canal.js`, `revestimientos.js`, `src/draw/`, `formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 009 | [Resalto hidráulico en las 5 secciones](009-resalto-hidraulico.md) | codex | `src/calc/resalto.js`, `src/draw/memoriaResalto.js`, `test/resalto.test.js` | ACEPTADA · integrada (1 ronda) |
+| 010 | [Curva de remanso: directo por tramos y tramos fijos, perfil y memoria](010-curva-de-remanso.md) | codex | `src/calc/remanso.js`, `src/draw/perfilRemanso.js`, `test/remanso.test.js` | ACEPTADA · integrada (3 rondas) |
+| 011 | [Medición de caudales: orificio, compuerta, Francis, Thomson, Parshall](011-medicion-de-caudales.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
+| 012 | [Pantallas y navegación: Canal · Resalto · Remanso · Caudales](012-pantallas-y-navegacion.md) | codex | `App.js`, `src/ui/herramientas.js`, `documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
+| 013 | [Cotas coherentes: Tc corona y T espejo](013-cotas-espejo-y-corona.md) | codex | `src/draw/seccion.js`, `dxfLamina.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
+| 014 | [Validación contra los 8 problemas del manual de HCanales](014-validacion-contra-hcanales.md) | codex | `test/hcanales.test.js` | ACEPTADA · integrada (1 ronda) |
+| 015 | [Memorias con control documental ISO 9001 y módulo común](015-memorias-control-documental-iso.md) | codex | `src/draw/controlDocumento.js`, las 4 memorias, `App.js` (meta), `test/controlDocumento.test.js`, `test/memoria.test.js` | ACEPTADA · integrada (1 ronda) |
+| 016 | [Vistas 3D isométricas de las 4 herramientas y en las memorias](016-vistas-3d.md) | codex | `src/draw/vista3d.js`, las 4 memorias, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
+| 017 | [Planos A3 y DXF para Resalto, Remanso y Caudales con lámina común](017-planos-todos-los-modulos.md) | codex | `src/draw/laminaA3.js`, `planos.js`, `seccion.js`, `dxfLamina.js`, plantilla y `tools/`, `test/planos.test.js`, `test/dxf.test.js` | ACEPTADA · integrada (1 ronda) |
+| 018 | [Pantallas: vista 3D en la previsualización y planos PDF/DXF en todos los módulos](018-pantallas-3d-y-planos.md) | codex | `App.js`, `src/ui/documento.js`, `src/ui/pantallas/`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
+| 019 | [Quitar el sello PRELIMINAR de las memorias](019-quitar-sello-preliminar.md) | codex | `src/draw/controlDocumento.js`, `test/controlDocumento.test.js` | ACEPTADA · integrada (1 ronda) |
+| 020 | [Pulir vistas 3D: tubo circular, remanso legible, flecha de flujo](020-pulir-vistas-3d.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
+| 021 | [Pulir planos RH-01, RM-01 y AF-01](021-pulir-planos.md) | codex | `src/draw/planos.js`, `test/planos.test.js`, `tools/validar_dxf.py` | ACEPTADA · integrada (2 rondas) |
+| 022 | [Vertederos Creager (WES), cresta ancha y lateral (De Marchi): motor y memoria](022-vertederos-creager-cresta-ancha-lateral.md) | codex | `src/calc/aforos.js`, `src/draw/memoriaAforo.js`, `test/aforos.test.js` | ACEPTADA · integrada (1 ronda) |
+| 023 | [Plano AF-01 y vista 3D de los vertederos nuevos](023-dibujo-vertederos-nuevos.md) | codex | `src/draw/planos.js`, `vista3d.js`, `tools/validar_dxf.py`, `test/planos.test.js`, `test/vista3d.test.js` | ACEPTADA · integrada (2 corridas) |
+| 024 | [Pantalla Caudales: vertederos nuevos](024-pantalla-vertederos-nuevos.md) | codex | `src/ui/herramientas.js`, `src/ui/pantallas/Caudales.js`, `test/herramientas.test.js` | ACEPTADA · integrada (2 rondas) |
+| 025 | [Obras de toma: lateral con azud, tirolesa y galería filtrante (motor y memoria)](025-obras-de-toma.md) | codex | `src/calc/tomas.js`, `src/draw/memoriaToma.js`, `test/tomas.test.js` | ACEPTADA · integrada (1 ronda) |
+| 026 | [Rápidas: lisa, pozas SAF/USBR II/IV, escalonada y caída (motor y memoria)](026-rapidas.md) | codex | `src/calc/rapidas.js`, `src/draw/memoriaRapida.js`, `test/rapidas.test.js` | ACEPTADA · integrada (1 ronda) |
+| 027 | [Planos TO-01 y RA-01 (PDF y DXF) de tomas y rápidas](027-planos-tomas-rapidas.md) | codex | `src/draw/planos.js`, `tools/validar_dxf.py`, `test/planos.test.js` | ACEPTADA · integrada (5 rondas) |
+| 028 | [Vistas 3D de tomas y rápidas y en sus memorias](028-3d-tomas-rapidas.md) | codex | `src/draw/vista3d.js`, `memoriaToma.js`, `memoriaRapida.js`, `test/vista3d.test.js` | ACEPTADA · integrada (revisión manual + 2 rondas) |
+| 029 | [Pantallas de obras de toma y de rápidas](029-pantallas-tomas-rapidas.md) | codex | `App.js`, `src/ui/herramientas.js`, `src/ui/pantallas/Tomas.js`, `Rapidas.js`, `test/herramientas.test.js` | ACEPTADA · integrada (1 ronda) |
+| 030 | [Vista 3D como datos para las láminas](030-3d-para-laminas.md) | codex | `src/draw/vista3d.js`, `test/vista3d.test.js` | ACEPTADA · integrada (1 ronda) |
+| 031 | [Altura de muros en todos los motores](031-altura-de-muros.md) | codex | `src/calc/*` (canal, resalto, remanso, aforos, tomas, rápidas) y sus pruebas | ACEPTADA · integrada (2 rondas) |
+| 032 | [Láminas completas: canal, resalto, remanso y aforos](032-laminas-completas-canal-resalto-remanso-aforo.md) | codex | `planos.js`, `seccion.js`, `laminaA3.js`, `dxfLamina.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (revisión manual + 3 rondas) |
+| 033 | [Láminas completas: tomas y rápidas](033-laminas-completas-tomas-rapidas.md) | codex | `planos.js`, `validar_dxf.py`, `test/planos.test.js` | ACEPTADA · integrada (4 rondas) |
+| 034 | [DXF de calidad entregable: viewports, escalas normalizadas, grosores ISO 128 y tipos de línea](034-dxf-calidad-entregable.md) | codex | `dxfLamina.js`, `planos.js`, `laminaA3.js`, `seccion.js`, `plantilla_dxf.py`, `plantillaLamina.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 035 | [Cajetín: número de hoja, revisión e historial de revisiones](035-cajetin-hoja-y-revision.md) | codex | `laminaA3.js`, `planos.js`, `dxfLamina.js`, `plantilla_dxf.py`, `plantillaLamina.js`, `controlDocumento.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 036 | [Revisión del documento en el teléfono](036-revision-en-pantalla.md) | codex | `App.js`, `src/ui/Revision.js`, `src/ui/revisiones.js`, `test/revision.test.js` | ACEPTADA · integrada (1 ronda) |
+| 037 | [Velocidades permisibles (French / Fortier y Scobey) y parábola por espejo T](037-velocidades-y-parabola-por-T.md) | codex | `revestimientos.js`, `canal.js`, `formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 038 | [Poza USBR III (EM-25) y bordo libre de pozas con fuente](038-poza-usbr-iii-y-bordo-de-pozas.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 039 | [Parshall a escala (USBR Fig. 8-9) y selector de bordo de poza](039-parshall-a-escala-y-selector-bl.md) | codex | `aforos.js`, `planos.js`, `vista3d.js`, `memoriaAforo.js`, `Rapidas.js`, `herramientas.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (3 rondas) |
+| 040 | [Diseño de aforador Parshall en canal](040-diseno-parshall-en-canal.md) | codex | `aforos.js`, `herramientas.js`, `Caudales.js`, `planos.js`, `memoriaAforo.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 041 | [Menú principal y rediseño «2030»](041-menu-principal-y-rediseno.md) | codex | `App.js`, `menu.js`, `Inicio.js`, `iconos.js`, `tema.js`, `piezas.js`, `herramientas.js`, `planos.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 042 | [Girar vistas 3D 100° horario sobre Z](042-giro-vistas-3d-100.md) | codex | `vista3d.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 043 | [Corregir caída vertical (Ld de Rand) según Villón](043-correccion-caida-vertical-villon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `planos.js`, `vista3d.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 044 | [Galería filtrante CEPIS/OPS: casos y componentes](044-galeria-filtrante-cepis.md) | codex | `tomas.js`, `memoriaToma.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 045 | [Lámina y pantalla de la galería filtrante](045-planos-galeria-filtrante.md) | codex | `planos.js`, `vista3d.js`, `Tomas.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 046 | [Lámina de galería a escala H/V](046-galeria-lamina-a-escala.md) | codex | `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 047 | [Módulo Transiciones (Villón cap. 1)](047-transiciones-villon.md) | codex | `transiciones.js`, `memoriaTransicion.js`, `Transiciones.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 048 | [Módulo Desarenador (Villón cap. 6)](048-desarenador-villon.md) | codex | `desarenador.js`, `memoriaDesarenador.js`, `Desarenador.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 049 | [Módulo Puente canal (Villón cap. 7)](049-puente-canal-villon.md) | codex | `puenteCanal.js`, `memoriaPuenteCanal.js`, `PuenteCanal.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 050 | [Módulo Sifón invertido (Villón cap. 8)](050-sifon-invertido-villon.md) | codex | `sifon.js`, `memoriaSifon.js`, `Sifon.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 051 | [Módulo Alcantarilla (Villón cap. 9)](051-alcantarilla-villon.md) | codex | `alcantarilla.js`, `memoriaAlcantarilla.js`, `Alcantarilla.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (3 rondas) |
+| 052 | [Pulido de láminas de obras de arte](052-pulido-laminas-obras-de-arte.md) | codex | planos.js, planos.test.js, validar_dxf.py | ACEPTADA · integrada (1 ronda) |
+| 053 | [Pérdidas por infiltración (Villón cap. 2)](053-perdidas-infiltracion-villon.md) | codex | `infiltracion.js`, `memoriaInfiltracion.js`, `Infiltracion.js`, `menu.js`, `iconos.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 054 | [Toma de canal a canal (Villón cap. 10)](054-toma-canal-a-canal-villon.md) | codex | `tomaCanal.js`, `memoriaTomaCanal.js`, `TomaCanal.js`, `sifon.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 055 | [Rápida: curvas I-II, trayectoria y colchón (Villón cap. 3)](055-rapida-villon-colchon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `Rapidas.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 056 | [Lámina de la rápida según Villón](056-lamina-rapida-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 057 | [Vertedero lateral según Villón](057-vertedero-lateral-villon.md) | codex | `aforos.js`, `herramientas.js`, `memoriaAforo.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 058 | [Caída vertical completa según Villón](058-caida-vertical-completa-villon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 059 | [Vertedero lateral (Villón): pantalla y lámina](059-vertedero-lateral-villon-pantalla-lamina.md) | codex | `Caudales.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 060 | [Lámina de la caída vertical según Villón](060-lamina-caida-vertical-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 061 | [Vertedero lateral (Villón): régimen supercrítico](061-vertedero-lateral-supercritico.md) | codex | `aforos.js`, `herramientas.js`, `Caudales.js`, `memoriaAforo.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 062 | [Rápida trapezoidal](062-rapida-trapezoidal.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 063 | [Esquema fijo y 3D girable](063-esquema-fijo-3d-girable.md) | codex | `App.js`, `panelEsquema.js`, pantallas, `vista3d.js`, `encuadre.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 064 | [Planta en el panel, todas las estructuras](064-planta-en-panel-todas.md) | codex | `planos.js`, `vista3d.js`, pantallas, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 065 | [Rótulos de planta en el panel](065-rotulos-planta-panel.md) | codex | `planos.js` (svgPlanta), pruebas | ACEPTADA · integrada (1 ronda) |
+
+## Ciclo automático
+
+Subir `codex/tareas/NNN-nombre.md` + `codex/tareas/NNN.pruebas.sh` a `cl_lfg/exciting-allen-0yl9w5` dispara
+`.github/workflows/ciclo-codex-claude.yml`: Codex implementa → pruebas → Claude revisa → repite hasta
+ACEPTADA (máx. 5 rondas). También se lanza a mano: Actions → ciclo-codex-claude → Run workflow.
