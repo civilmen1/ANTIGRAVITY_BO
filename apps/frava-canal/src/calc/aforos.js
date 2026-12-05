@@ -1,5 +1,5 @@
 // Aforos en SI: m, s y m³/s.
-const { G, tiranteNormal, bordoLibreUSBR, alturaMuro, DATOS_MURO_USBR } = require('./canal');
+const { G, geom, tiranteNormal, bordoLibreUSBR, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 
 const PIE = 0.3048;
 const PIE_CUBICO = 0.0283168;
@@ -350,6 +350,9 @@ function lateral(e) {
       const y2 = E - d;
       const Q2 = caudalRestante(d);
       return {
+        avisos: CmUsuario === undefined ? [
+          'Cm por defecto según Subramanya y Awasthy; con el m teórico de Villón (p. 78) el caudal vertido resulta mayor. Para canal trapezoidal o control aguas abajo use "Vertedero lateral (Villón)". Equivalencia: m = (2/3)·Cm.',
+        ] : [],
         Q: Q1 - Q2, Q1, Q2, y1, y2, E, F1, Cm, L,
         entrada: { B, P, Q1, y1, L, ...(CmUsuario !== undefined && { Cm: CmUsuario }) },
         coeficientes: [coeficiente('Cm', Cm, CmUsuario === undefined
@@ -359,7 +362,147 @@ function lateral(e) {
   };
 }
 
-const MODELOS = { orificio, compuerta, francis, thomson, parshall, creager, crestaAncha, lateral };
+const TABLA_CRESTA_VILLON = [[0, 1], [1 / 3, 1.05], [2 / 3, 1.09], [1, 1.12], [2, 1.14], [4, 1.16]];
+const FUENTE_LATERAL_VILLON = 'Villón, Diseño de Estructuras Hidráulicas, cap. 5';
+const ERROR_SUPERCRITICO = 'Régimen supercrítico: no cubierto por esta versión';
+const MAX_PASOS_VILLON = 1000000;
+const TOLERANCIA_QV = 1e-6;
+
+function lateralVillon(e) {
+  const { b, z, n, S } = Object.fromEntries(['b', 'z', 'n', 'S'].map((clave) => [clave, opcional(e[clave])]));
+  const taludCresta = opcional(e.taludCresta) ?? 0;
+  const dL = opcional(e.dL) ?? 0.01;
+  const yDato = opcional(e.y1);
+  const qDato = opcional(e.Q1);
+  const aDato = opcional(e.a);
+  const seleccion = e.coeficienteM;
+  const coeficienteM = seleccion === 'bazin' || seleccion === 'teorica'
+    ? seleccion : opcional(seleccion) ?? 'teorica';
+  if (![b, z].every(noNegativo) || !(b > 0 || z > 0) || ![n, S, dL].every(positivo)) {
+    return { error: 'Ingresa una sección válida y n, S y dL positivos y finitos.' };
+  }
+  if (!noNegativo(taludCresta) || taludCresta > 4) return { error: 'El talud de cresta debe estar entre 0 y 4.' };
+  if (typeof coeficienteM === 'number' && !positivo(coeficienteM)) {
+    return { error: 'El coeficiente m debe ser teórica, Bazin o un número positivo y finito.' };
+  }
+  if (aDato !== undefined && !noNegativo(aDato)) return { error: 'a debe ser no negativa y finita.' };
+  if (yDato === undefined && qDato === undefined) {
+    return { error: 'Ingresa y1 o Q1 aguas abajo para determinar el tirante normal.' };
+  }
+  if ((yDato !== undefined && !positivo(yDato)) || (qDato !== undefined && !positivo(qDato))) {
+    return { error: 'y1 y Q1 deben ser positivos y finitos.' };
+  }
+
+  const manning = (y) => {
+    const { A, R } = geom(b, y, z);
+    return A * R ** (2 / 3) * Math.sqrt(S) / n;
+  };
+  const Q1 = qDato ?? manning(yDato);
+  if (!positivo(Q1)) return { error: 'No se pudo calcular Q1 con Manning.' };
+  const yn = qDato === undefined ? yDato : tiranteNormal({ Q: Q1, b, z, n, S });
+  const y1 = yDato ?? yn;
+  const a = aDato ?? yn;
+  const i = TABLA_CRESTA_VILLON.findIndex(([Z], i) => i > 0 && Z >= taludCresta);
+  const [z0, k0] = TABLA_CRESTA_VILLON[i - 1];
+  const [z1, k1] = TABLA_CRESTA_VILLON[i];
+  const k = k0 + (k1 - k0) * (taludCresta - z0) / (z1 - z0);
+  const mDeH = (h, y) => {
+    const razon = (h / y) ** 2;
+    if (coeficienteM === 'teorica') return 0.434 + 0.21 * razon;
+    if (coeficienteM === 'bazin') return (0.405 + 0.003 / h) * (1 + 0.55 * razon);
+    return coeficienteM;
+  };
+
+  function integrar(L, paso, guardarPerfil = false) {
+    const N = Math.round(L / paso);
+    if (N > MAX_PASOS_VILLON || (guardarPerfil && N * paso > MAX_PASOS_VILLON / 2)) return { error: 'Demasiados pasos de integración; aumenta dL o reduce L.' };
+    let y = y1, Q = Q1, sumaM = 0, pasos = 0;
+    const perfil = guardarPerfil ? [{ x: 0, y, Q }] : [];
+    let xPerfil = 0.5;
+    for (let j = 0; j <= N; j++) {
+      const { A, T, D } = geom(b, y, z);
+      if (!positivo(y) || !Number.isFinite(Q) || !(Q / A / Math.sqrt(G * D) < 1)) {
+        return { error: ERROR_SUPERCRITICO };
+      }
+      const h = y - a;
+      if (j === N || h <= 0) break;
+      const m = mDeH(h, y);
+      const dQ = k * (m * h) * Math.sqrt(2 * G * h) * paso;
+      const dy = Q * dQ / (Q ** 2 * T / A - G * A ** 2);
+      if (guardarPerfil) {
+        const x = j * paso;
+        while (xPerfil <= (j + 1) * paso) {
+          const fraccion = (xPerfil - x) / paso;
+          perfil.push({ x: xPerfil, y: y + fraccion * dy, Q: Q + fraccion * dQ });
+          xPerfil += 0.5;
+        }
+      }
+      y += dy;
+      Q += dQ;
+      sumaM += m;
+      pasos++;
+    }
+    const x = pasos * paso;
+    if (guardarPerfil && x > perfil[perfil.length - 1].x) perfil.push({ x, y, Q });
+    return { Q0: Q, y0: y, Qv: Q - Q1, perfil, m: pasos ? sumaM / pasos : null, sinVertido: y <= a };
+  }
+
+  return {
+    resolver(Qv) {
+      const control = integrar(0, dL);
+      if (control.error) return control;
+      // Qv es escalonado porque cada longitud se redondea a un número entero de pasos.
+      const caudal = (pasos) => {
+        const resultado = integrar(pasos * dL, dL);
+        return resultado.error ? Infinity : resultado.Qv;
+      };
+      let inferior = 0;
+      let superior = 1;
+      const inalcanzable = { error: 'No se alcanza el caudal solicitado dentro del régimen subcrítico con este dL. Prueba con un paso menor.' };
+      while (true) {
+        const prueba = integrar(superior * dL, dL);
+        if (prueba.error || prueba.Qv >= Qv) break;
+        if (Qv - prueba.Qv < TOLERANCIA_QV) return superior * dL;
+        if (prueba.sinVertido || superior === MAX_PASOS_VILLON) return inalcanzable;
+        inferior = superior;
+        superior = Math.min(2 * superior, MAX_PASOS_VILLON);
+      }
+      while (superior - inferior > 1) {
+        const medio = Math.floor((inferior + superior) / 2);
+        if (caudal(medio) < Qv) inferior = medio;
+        else superior = medio;
+      }
+      for (const pasos of [superior, inferior]) {
+        if (pasos && Math.abs(caudal(pasos) - Qv) < TOLERANCIA_QV) return pasos * dL;
+      }
+      return inalcanzable;
+    },
+    evaluar(L) {
+      const resultado = integrar(L, dL, true);
+      if (resultado.error) return resultado;
+      const avisos = ['El libro recomienda Qpasa = 1.2–1.3·Qd (p. 75); verificar el caudal de diseño'];
+      if (Math.abs(a - yn) / yn > 0.05) {
+        avisos.push('La cresta se recomienda a la altura del tirante normal (p. 79)');
+      }
+      if (resultado.sinVertido) avisos.push('El tirante alcanza o baja de la cresta; el vertedero deja de verter.');
+      const comparacion = integrar(L, 0.5);
+      return {
+        ...resultado, Q: resultado.Qv, Q1, y1, L, yn, k, coeficienteM, comparacion, avisos,
+        entrada: { b, z, n, S, a, y1, Q1, L, coeficienteM, taludCresta, dL },
+        coeficientes: [
+          ...(resultado.m === null ? [] : [coeficiente('m promedio', resultado.m,
+            typeof coeficienteM === 'number' ? USUARIO : FUENTE_LATERAL_VILLON + ', p. 78 (' + coeficienteM + ')')]),
+          coeficiente('k', k, FUENTE_LATERAL_VILLON + ', tabla 5.1, pp. 78–79'),
+          ...(aDato === undefined ? [coeficiente('a (m)', a, FUENTE_LATERAL_VILLON + ', p. 79 (a = yn)')] : []),
+          ...(qDato === undefined ? [coeficiente('Q1 (m³/s)', Q1, 'Manning aplicado al tirante y1 aguas abajo')] : []),
+          ...(opcional(e.dL) === undefined ? [coeficiente('dL (m)', dL, 'Paso de integración adoptado')] : []),
+        ],
+      };
+    },
+  };
+}
+
+const MODELOS = { orificio, compuerta, francis, thomson, parshall, creager, crestaAncha, lateral, lateralVillon };
 
 function calcularAforo(entrada = {}) {
   const { tipo } = entrada;
@@ -368,7 +511,7 @@ function calcularAforo(entrada = {}) {
   if (modelo.error) return error(tipo, modelo.error);
 
   const carga = Number(tipo === 'parshall' ? entrada.Ha ?? entrada.h : entrada.h);
-  const variable = tipo === 'compuerta' ? 'a' : tipo === 'parshall' ? 'Ha' : tipo === 'lateral' ? 'L' : 'h';
+  const variable = tipo === 'compuerta' ? 'a' : tipo === 'parshall' ? 'Ha' : (tipo === 'lateral' || tipo === 'lateralVillon') ? 'L' : 'h';
   const valor = variable === 'h' || variable === 'Ha' ? carga : Number(entrada[variable]);
   if (!positivo(valor)) return error(tipo, variable + ' debe ser mayor que cero y finita.');
   if (tipo === 'compuerta' && valor >= modelo.maximo) return error(tipo, 'a debe ser menor que y1.');
@@ -379,11 +522,11 @@ function calcularAforo(entrada = {}) {
   const resultado = modelo.evaluar(valor);
   if (resultado.error) return error(tipo, resultado.error);
   if (tipo === 'francis' && resultado.Le <= 0) return error(tipo, 'La longitud efectiva de cresta debe ser mayor que cero.');
-  if (!positivo(resultado.Q)) return error(tipo, 'El caudal calculado debe ser positivo y finito.');
+  if (!(tipo === 'lateralVillon' ? noNegativo(resultado.Q) : positivo(resultado.Q))) return error(tipo, 'El caudal calculado debe ser positivo y finito.');
   const r = { ok: true, errores: [], tipo, avisos: [], muros: [], ...resultado };
   if (tipo === 'parshall' || tipo === 'orificio') return r;
 
-  let tirante = r.entrada.y1;
+  let tirante = r.y0 ?? r.entrada.y1;
   if (tirante === undefined) {
     const P = opcional(entrada.P);
     if (P === undefined) {
@@ -396,7 +539,7 @@ function calcularAforo(entrada = {}) {
       return r;
     }
   }
-  r.muros.push({ nombre: 'Muro aguas arriba', ...alturaMuro(r.Q1 ?? r.Q, tirante), ...DATOS_MURO_USBR });
+  r.muros.push({ nombre: 'Muro aguas arriba', ...alturaMuro(r.Q0 ?? r.Q1 ?? r.Q, tirante), ...DATOS_MURO_USBR });
   return r;
 }
 
@@ -439,7 +582,7 @@ function resolverAforo(entrada, variable) {
 
 function resolverCarga(entrada = {}) {
   const { tipo } = entrada;
-  if (!Object.hasOwn(MODELOS, tipo) || tipo === 'compuerta' || tipo === 'lateral') return error(tipo, 'Tipo de aforo incompatible con el cálculo de carga.');
+  if (!Object.hasOwn(MODELOS, tipo) || tipo === 'compuerta' || tipo === 'lateral' || tipo === 'lateralVillon') return error(tipo, 'Tipo de aforo incompatible con el cálculo de carga.');
   return resolverAforo(entrada, tipo === 'parshall' ? 'Ha' : 'h');
 }
 
@@ -460,12 +603,17 @@ function bisecarCreciente(evaluar, objetivo, inferior, superior) {
 
 function resolverLongitud(entrada = {}) {
   const { tipo } = entrada;
-  if (tipo !== 'lateral') return error(tipo, 'Tipo de aforo incompatible con el cálculo de longitud.');
+  if (tipo !== 'lateral' && tipo !== 'lateralVillon') return error(tipo, 'Tipo de aforo incompatible con el cálculo de longitud.');
   const modelo = MODELOS[tipo](entrada);
   if (modelo.error) return error(tipo, modelo.error);
-  const Q = Number(entrada.Q);
-  if (!positivo(Q) || Q >= Number(entrada.Q1)) return error(tipo, 'Q debe ser mayor que cero y menor que Q1.');
-  const resultado = calcularAforo({ ...entrada, L: modelo.resolver(Q) });
+  const Q = Number(tipo === 'lateralVillon' ? entrada.Qv ?? entrada.Q : entrada.Q);
+  if (tipo === 'lateral' && (!positivo(Q) || Q >= Number(entrada.Q1))) {
+    return error(tipo, 'Q debe ser mayor que cero y menor que Q1.');
+  }
+  if (!positivo(Q)) return error(tipo, 'El caudal solicitado debe ser positivo y finito.');
+  const L = modelo.resolver(Q);
+  if (L.error) return error(tipo, L.error);
+  const resultado = calcularAforo({ ...entrada, L });
   return resultado.ok ? { ...resultado, variableResuelta: 'L', Qobjetivo: Q } : resultado;
 }
 

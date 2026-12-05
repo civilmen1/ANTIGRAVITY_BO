@@ -283,3 +283,19 @@ test('Rápida lisa: permite omitir b y convierte los datos del canal y del colch
   assert.equal(entradaRapida({ ...datos, zCanal: '0' }).canal.z, 0);
   assert.ok(!camposRapida(INICIAL_RAPIDA_POR_TIPO.caida).includes('cotaFinRapida'));
 });
+
+test('Villón convierte entradas, omite opcionales en blanco y resuelve ambos modos', () => {
+  const d = INICIAL_POR_TIPO.lateralVillon;
+  assert.deepEqual(entradaAforo({ ...d, Q1: ' ', taludCresta: '  ' }), {
+    tipo: 'lateralVillon', b: 2, z: 1, n: 0.015, S: 0.001, a: 0.85, y1: 1.05,
+    coeficienteM: 'teorica', L: 6,
+  });
+  const usuario = { ...d, coeficienteM: 'usuario', mUsuario: '0,44' };
+  assert.equal(entradaAforo(usuario).coeficienteM, 0.44);
+  assert.ok(camposAforo(usuario).includes('mUsuario'));
+  assert.ok(!camposAforo(d).includes('mUsuario'));
+  assert.ok(calcularAforoUI({ ...d, coeficienteM: 'bazin' }).ok);
+  const inverso = calcularAforoUI({ ...d, modo: 'L' });
+  assert.equal(inverso.ok, true);
+  assert.equal(inverso.L, 6);
+});

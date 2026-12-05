@@ -29,6 +29,11 @@ const INICIAL_POR_TIPO = {
   creager: { ...INICIAL_AFORO, tipo: 'creager', L: '10', h: '1' },
   crestaAncha: { ...INICIAL_AFORO, tipo: 'crestaAncha', b: '2', h: '0.30', Cd: '' },
   lateral: { ...INICIAL_AFORO, tipo: 'lateral', P: '0.5' },
+  lateralVillon: {
+    tipo: 'lateralVillon', modo: 'Q', b: '2', z: '1', n: '0.015', S: '0.001',
+    a: '0.85', y1: '1.05', Q1: '', L: '6', Qv: '0.755400',
+    coeficienteM: 'teorica', mUsuario: '', taludCresta: '', dL: '',
+  },
 };
 
 const TIPOS_TOMA = [
@@ -89,6 +94,9 @@ const TIPOS_AFORO = [
   ['creager', 'Vertedero Creager'], ['crestaAncha', 'Vertedero de cresta ancha'],
   ['lateral', 'Vertedero lateral'],
 ];
+const OPCION_LATERAL_VILLON = ['lateralVillon', 'Vertedero lateral (Villón)'];
+const COEFICIENTES_M_VILLON = [['teorica', 'Teórica'], ['bazin', 'Bazin'], ['usuario', 'Valor propio']];
+const OPCIONALES_VILLON = ['a', 'y1', 'Q1', 'taludCresta', 'dL'];
 const CAMPOS_AFORO = {
   orificio: ['Cd'], compuerta: ['b', 'y1', 'Cc'], francis: ['L', 'N'], thomson: [], parshall: ['W', 'Hb'],
   creager: ['L', 'P', 'Hd', 'N', 'Kp', 'Ka', 'C'],
@@ -111,6 +119,10 @@ function camposRemanso(d) {
 }
 
 function camposAforo(d) {
+  if (d.tipo === 'lateralVillon') {
+    return ['b', 'z', 'n', 'S', ...OPCIONALES_VILLON, 'coeficienteM',
+      ...(d.coeficienteM === 'usuario' ? ['mUsuario'] : []), d.modo === 'Q' ? 'L' : 'Qv'];
+  }
   if (d.tipo === 'parshall' && d.modo === 'diseno') return ['Q', 'Qmin', 'b', 'z', 'S', 'n', 'H', 'St', 'E1'];
   if (!Object.hasOwn(CAMPOS_AFORO, d.tipo)) return [];
   const forma = d.tipo === 'orificio'
@@ -138,9 +150,13 @@ function entradaRemanso(d) {
 function entradaAforo(d) {
   const entrada = { tipo: d.tipo };
   for (const campo of camposAforo(d)) {
-    const opcional = OPCIONALES_AFORO.includes(campo) && !(d.tipo === 'lateral' && campo === 'P');
+    const opcional = d.tipo === 'lateralVillon' ? OPCIONALES_VILLON.includes(campo)
+      : OPCIONALES_AFORO.includes(campo) && !(d.tipo === 'lateral' && campo === 'P');
     if (opcional && !String(d[campo] ?? '').trim()) continue;
     if (campo === 'forma') entrada.forma = d.forma;
+    else if (campo === 'coeficienteM') {
+      if (d.coeficienteM !== 'usuario') entrada.coeficienteM = d.coeficienteM;
+    } else if (campo === 'mUsuario') entrada.coeficienteM = num(d.mUsuario);
     else if (campo === 'W') {
       const rotulo = String(d.W);
       entrada.W = GARGANTAS.includes(rotulo)
@@ -174,7 +190,7 @@ function calcularAforoUI(d) {
   const entrada = entradaAforo(d);
   if (d.tipo === 'parshall' && d.modo === 'diseno') return disenarParshall(entrada);
   if (d.modo === 'Q') return calcularAforo(entrada);
-  if (d.tipo === 'lateral' && d.modo === 'L') return resolverLongitud(entrada);
+  if (['lateral', 'lateralVillon'].includes(d.tipo) && d.modo === 'L') return resolverLongitud(entrada);
   if (d.tipo === 'compuerta') return resolverAbertura(entrada);
   return resolverCarga(entrada);
 }
@@ -244,7 +260,7 @@ function calcularRapidaUI(d) {
 module.exports = {
   HERRAMIENTAS, INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS, TIPOS_AFORO,
   entradaResalto, entradaRemanso, entradaAforo, camposResalto, camposRemanso, camposAforo,
-  calcularResaltoUI, calcularRemansoUI, calcularAforoUI,
+  calcularResaltoUI, calcularRemansoUI, calcularAforoUI, OPCION_LATERAL_VILLON, COEFICIENTES_M_VILLON,
   TIPOS_TOMA, TIPOS_RAPIDA, TIPOS_POZA, CRITERIOS_BL_POZA, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   CRITERIOS_RESALTO, CRITERIOS_COLCHON,
   TIPOS_CAPTACION, DIAMETROS_MINIMOS_GALERIA, camposGaleria, camposToma, camposRapida, entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI,
