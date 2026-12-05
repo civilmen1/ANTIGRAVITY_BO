@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
-import { C, F } from './tema';
+import { C, E, F, R } from './tema';
 
 export function Campo({ etiqueta, unidad, valor, onChange, ayuda, teclado = 'decimal-pad', ...resto }) {
   return (
@@ -75,16 +75,16 @@ export function Titulo({ n, children }) {
 }
 
 const s = StyleSheet.create({
-  campo: { marginBottom: 12, flex: 1 },
-  etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 },
-  cajaInput: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
-  input: { flex: 1, minWidth: 0, fontFamily: F.monoB, fontSize: 18, color: C.tinta, paddingHorizontal: 10, paddingVertical: 8 },
-  unidad: { fontFamily: F.mono, fontSize: 13, color: C.gris, paddingRight: 10 },
-  ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: 3 },
-  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  opcion: { borderWidth: 2, borderColor: C.tinta, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: C.blanco },
+  campo: { marginBottom: E.medio, flex: 1 },
+  etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: E.minimo },
+  cajaInput: { borderRadius: R.medio, flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
+  input: { flex: 1, minWidth: 0, fontFamily: F.monoB, fontSize: 18, color: C.tinta, paddingHorizontal: E.medio, paddingVertical: E.pequeno },
+  unidad: { fontFamily: F.mono, fontSize: 13, color: C.gris, paddingRight: E.medio },
+  ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: E.minimo },
+  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: E.pequeno, marginBottom: E.medio },
+  opcion: { borderRadius: R.pequeno, borderWidth: 2, borderColor: C.tinta, paddingHorizontal: E.medio, paddingVertical: E.pequeno, backgroundColor: C.blanco },
   opcionTxt: { fontFamily: F.textoB, fontSize: 13, color: C.tinta },
-  marca: { position: 'absolute', left: -2, right: -2, bottom: -6, height: 4 },
+  marca: { position: 'absolute', left: E.pequeno, right: E.pequeno, bottom: -E.minimo, height: E.minimo, borderRadius: R.pequeno },
   botonCaja: { marginBottom: 16, marginRight: 4 },
   botonSombra: { position: 'absolute', top: 4, left: 4, right: -4, bottom: -4, backgroundColor: C.tinta },
   boton: { borderWidth: 2, borderColor: C.tinta, paddingVertical: 14, paddingHorizontal: 16 },

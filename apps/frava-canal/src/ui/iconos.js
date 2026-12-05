@@ -1,0 +1,21 @@
+import React from 'react';
+import Svg, { Path } from 'react-native-svg';
+
+export const SECCION_TRAPECIAL = 'M2 4 L7 16 H17 L22 4';
+
+const TRAZOS = {
+  canal: SECCION_TRAPECIAL,
+  remanso: 'M2 18 L22 13 M2 11 C10 10 15 5 22 6',
+  tomas: 'M2 18 H22 M3 15 H8 V11 H14 L19 18 M8 11 V6 H14 V11 M11 6 V11 M2 9 H5',
+  rapidas: 'M2 6 H6 L13 17 H19 V14 H22 M2 10 H5 L12 21 H22',
+  resalto: 'M2 19 H22 M2 15 H7 C11 15 10 7 15 8 H22 M13 11 Q16 10 18 11',
+  caudales: 'M3 3 L9 9 V15 L5 21 M21 3 L15 9 V15 L19 21 M12 4 V7 M10 5 L12 7 L14 5',
+};
+
+export default function IconoObra({ id, color }) {
+  return (
+    <Svg width={48} height={48} viewBox="0 0 24 24">
+      <Path d={TRAZOS[id]} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}

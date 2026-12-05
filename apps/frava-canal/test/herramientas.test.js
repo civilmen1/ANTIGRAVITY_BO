@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { metodoDirecto } = require('../src/calc/remanso');
 const { calcularAforo, disenarParshall, resolverAbertura } = require('../src/calc/aforos');
 const {
-  HERRAMIENTAS, INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
+  INICIAL_TOMA_POR_TIPO, INICIAL_RAPIDA_POR_TIPO,
   entradaToma, entradaRapida, calcularTomaUI, calcularRapidaUI, TIPOS_POZA, CRITERIOS_BL_POZA,
   INICIAL_RESALTO, INICIAL_REMANSO, INICIAL_AFORO, INICIAL_POR_TIPO, GARGANTAS,
   entradaResalto, entradaRemanso, entradaAforo,
@@ -179,10 +179,6 @@ for (const [modulo, resultado] of [['Canal', calcularCanal(entradaMotor(INICIAL)
     assert.doesNotMatch(svg, /undefined|NaN/);
   });
 }
-
-test('el selector incluye las herramientas Tomas y Rápidas al final', () => {
-  assert.deepEqual(HERRAMIENTAS.slice(-2), [['tomas', 'Tomas'], ['rapidas', 'Rápidas']]);
-});
 
 test('la toma lateral convierte la coma decimal y omite los opcionales vacíos', () => {
   const datos = INICIAL_TOMA_POR_TIPO.lateral;

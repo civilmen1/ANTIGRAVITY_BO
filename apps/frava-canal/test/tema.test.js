@@ -18,7 +18,8 @@ function luminancia(hex) {
 
 const pares = [
   ['tinta', ['papel', 'papel2', 'aguaClara', 'blanco'], 4.5],
-  ['gris', ['papel', 'blanco'], 4.5],
+  ['gris', ['papel', 'papel2', 'blanco'], 4.5],
+  ['papel', ['tinta'], 4.5],
   ['blanco', ['agua', 'ok', 'mal', 'obra'], 4.5],
   ['aviso', ['papel'], 3],
 ];

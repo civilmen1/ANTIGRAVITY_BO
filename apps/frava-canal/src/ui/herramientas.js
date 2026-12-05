@@ -6,10 +6,9 @@ const { calcularToma } = require('../calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../calc/rapidas');
 const { camposVisibles } = require('./formulario');
 
-const HERRAMIENTAS = [
-  ['canal', 'Canal'], ['resalto', 'Resalto'], ['remanso', 'Remanso'], ['caudales', 'Caudales'],
-  ['tomas', 'Tomas'], ['rapidas', 'Rápidas'],
-];
+const { OBRAS } = require('./menu');
+
+const HERRAMIENTAS = OBRAS.map(({ id, titulo }) => [id, titulo]);
 const INICIAL_RESALTO = {
   seccion: 'rectangular', b: '2', z: '1.5', D: '3', p: '1', Q: '5',
   conocido: 'y1', y1: '0.40', y2: '1.60',

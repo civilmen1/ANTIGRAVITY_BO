@@ -701,7 +701,7 @@ function parshall(r) {
   const baseCotas = -Math.max(D, C, W) / 2;
   for (const [x0, x1, nombre, medida, rotuloX] of [[-B, 0, 'B', B, -5], [0, T, 'T', T, 0], [T, fin, 'G', G, 5]]) {
     planta.cota([x0, baseCotas], [x1, baseCotas], `${nombre} = ${metros(medida)}`,
-      { dy: -14, rotuloY: -3, rotuloX });
+      { dy: -14, rotuloY: nombre === 'G' ? -8 : -3, rotuloX });
   }
   // A y 2/3A se miden sobre la pared convergente.
   const cresta = [0, W / 2];
