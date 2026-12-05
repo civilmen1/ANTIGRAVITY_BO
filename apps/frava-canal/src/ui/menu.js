@@ -41,6 +41,13 @@ const OBRAS = [
     grupo: 'Medición',
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
+  {
+    id: 'transiciones',
+    titulo: 'Transiciones',
+    descripcion: 'Diseña transiciones rectas y alabeadas entre canales',
+    grupo: 'Obras de arte',
+    entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+  },
 ];
 
 const estadoInicial = () => 'inicio';

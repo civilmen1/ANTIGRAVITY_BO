@@ -34,6 +34,7 @@ import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import Tomas from './src/ui/pantallas/Tomas';
 import Rapidas from './src/ui/pantallas/Rapidas';
+import Transiciones from './src/ui/pantallas/Transiciones';
 import {
   INICIAL, CONDICIONES_TIERRA, opcionesRevestimiento, normalizar, entradaMotor, camposVisibles, cambiarUnidadPendiente, sugerenciaB,
 } from './src/ui/formulario';
@@ -58,7 +59,7 @@ const DOCUMENTOS = [
   { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
 ];
 
-const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas };
+const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones };
 
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 

@@ -937,12 +937,31 @@ function vista3dRapida(r, opciones) {
   return vistaEscena(caras, { ...opciones, rotulos, agua, desdeAguasAbajo: true });
 }
 
+function vista3dTransicion({ secciones, tipo }, opciones = {}) {
+  const sentido = tipo === 'expansion' ? 1 : -1;
+  const estaciones = secciones.map(({ x, b, Z, dh_i, y, T, altura }) => {
+    const pie = b / 2;
+    const corona = pie + Z * altura;
+    return {
+      canal: seccionEn(sentido * x, [[-corona, altura - dh_i], [-pie, -dh_i],
+        [pie, -dh_i], [corona, altura - dh_i]]),
+      agua: seccionEn(sentido * x, [[-T / 2, y - dh_i], [T / 2, y - dh_i]]),
+    };
+  });
+  const caras = estaciones.slice(1).flatMap((fin, i) => {
+    const inicio = estaciones[i];
+    return [...laterales(inicio.canal, fin.canal, CONCRETO), ...laterales(inicio.agua, fin.agua, LAMINA)];
+  });
+  const agua = estaciones.map((estacion) => estacion.agua);
+  return vistaEscena(caras, { ...opciones, agua, desdeAguasAbajo: true });
+}
+
 function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
 module.exports = {
   GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
-  vista3dToma, vista3dRapida, figuraIsometrica,
+  vista3dToma, vista3dRapida, vista3dTransicion, figuraIsometrica,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };

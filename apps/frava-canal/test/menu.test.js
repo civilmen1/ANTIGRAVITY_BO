@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { OBRAS, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
 const { HERRAMIENTAS } = require('../src/ui/herramientas');
 
-test('el catálogo agrupa las seis obras en el orden del menú', () => {
+test('el catálogo agrupa las siete obras en el orden del menú', () => {
   assert.deepEqual(OBRAS.map(({ id, grupo }) => [id, grupo]), [
     ['canal', 'Conducción'],
     ['remanso', 'Conducción'],
@@ -11,6 +11,7 @@ test('el catálogo agrupa las seis obras en el orden del menú', () => {
     ['rapidas', 'Caídas y disipación'],
     ['resalto', 'Caídas y disipación'],
     ['caudales', 'Medición'],
+    ['transiciones', 'Obras de arte'],
   ]);
   for (const { titulo, descripcion, grupo, entregables } of OBRAS) {
     assert.ok(titulo.trim() && descripcion.trim() && grupo.trim());

@@ -27,6 +27,7 @@ const { calcularAforo, disenarParshall } = require('./src/calc/aforos');
 const { calcularRemansoUI, INICIAL_REMANSO } = require('./src/ui/herramientas');
 const { calcularToma } = require('./src/calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('./src/calc/rapidas');
+const { calcularTransicion } = require('./src/calc/transiciones');
 const planos = require('./src/draw/planos');
 const { ESCALAS } = require('./src/draw/laminaA3');
 const { laminaHtml } = require('./src/draw/seccion');
@@ -63,6 +64,8 @@ for (const [caso, modulo, resultado, lamina, meta] of [
   ['RapidaEscalonada', 'Rapida', calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5,
     l: 0.6667, alturaTotal: 5 }), 'RA-01'],
   ['RapidaCaida', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01'],
+  ['TransicionVillon', 'Transicion', calcularTransicion({ Q: 5, bf: 3, nf: 0.015,
+    bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 }), 'TR-01'],
   ['Revision2', 'Rapida', calcularCaidaVertical({ Q: 1, b: 1, dz: 2 }), 'RA-01',
     { revision: 2, hoja: 2, hojas: 3, version: '1.2.3', fecha: '03/12/2026',
       revisiones: ['Emisión inicial', 'Ajuste del perfil', 'Revisión final'].map((motivo, rev) =>

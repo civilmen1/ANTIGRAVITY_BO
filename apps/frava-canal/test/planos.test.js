@@ -727,3 +727,19 @@ test('La lámina Parshall de diseño dibuja las cotas del canal y la garganta re
   }
   assert.doesNotMatch(html, /NaN|undefined/);
 });
+
+test('TR-01 muestra ambas plantas, perfil, tres cortes y sus cotas de muro', () => {
+  const { calcularTransicion } = require('../src/calc/transiciones');
+  const r = calcularTransicion({ Q: 5, bf: 3, nf: 0.015, bc: 5, Zc: 1.5, S: 0.0005, n: 0.025, dh: 0.10, K: 0.20 });
+  const { html } = planos.laminaTransicionHtml(r);
+  const dxf = planos.dxfTransicion(r);
+  comprobarVentanas(html, dxf);
+  for (const salida of [html, dxf]) {
+    for (const etiqueta of [
+      'TR-01', 'PLANTA · ALABEADA', 'PLANTA · RECTA', 'PERFIL LONGITUDINAL', 'VISTA ISOMÉTRICA',
+      'CORTE B–B · RECTANGULAR', 'CORTE C–C · L/2', 'CORTE D–D · TRAPEZOIDAL', 'Δh = 0.100 m',
+    ]) assert.ok(salida.includes(etiqueta), etiqueta);
+    assert.equal((salida.match(/H muro = /g) ?? []).length, 3);
+    assert.equal((salida.match(/BL = /g) ?? []).length, 3);
+  }
+});
