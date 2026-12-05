@@ -65,7 +65,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 053 | [Pérdidas por infiltración (Villón cap. 2)](053-perdidas-infiltracion-villon.md) | codex | `infiltracion.js`, `memoriaInfiltracion.js`, `Infiltracion.js`, `menu.js`, `iconos.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 054 | [Toma de canal a canal (Villón cap. 10)](054-toma-canal-a-canal-villon.md) | codex | `tomaCanal.js`, `memoriaTomaCanal.js`, `TomaCanal.js`, `sifon.js`, `menu.js`, `iconos.js`, `App.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 055 | [Rápida: curvas I-II, trayectoria y colchón (Villón cap. 3)](055-rapida-villon-colchon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `Rapidas.js`, pruebas | ACEPTADA · integrada (1 ronda) |
-| 056 | [Lámina de la rápida según Villón](056-lamina-rapida-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
+| 056 | [Lámina de la rápida según Villón](056-lamina-rapida-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
+| 057 | [Vertedero lateral según Villón](057-vertedero-lateral-villon.md) | codex | `aforos.js`, `herramientas.js`, `memoriaAforo.js`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
