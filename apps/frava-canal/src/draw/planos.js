@@ -2462,7 +2462,7 @@ function datosAlcantarilla(r, meta) {
     const mm = escalaH / 1000;
     lineaCorte(planta, [inicio, 0], [fin, 0], 'A');
     lineaCorte(planta, [xCorte, -coronaCorte - mm], [xCorte, corona + mm], 'B',
-      { rotuloX: -5, extremosRotulo: [false, true] });
+      { rotuloX: 4, rotuloY: 12, extremosRotulo: [false, true] });
     planta.texto([xA, corona], 'Enrocado', { dx: -1, dy: 3 });
     planta.texto([xD, corona], 'Enrocado', { dx: 4, dy: 3 });
     planta.texto([inicio, -corona], 'Canal →', { dy: -5, alineacion: 0 });
@@ -2499,26 +2499,39 @@ function datosAlcantarilla(r, meta) {
     perfil.texto(llamadaC, `Cota C = ${metros(cotaC)}`, { dx: 2, dy: -1, alineacion: 0 });
     for (const [letra, p, dx, dy] of [
       ['A', [xA, cotaA], -27, -5], ['D', [xD, cotaD], 27, -5],
-      ['E', [inicio, cotaE], -3, 6], ['F', [L / 2, cotaF], 0, 6],
+      ['E', [inicio, cotaE], -3, 12], ['F', [L / 2, cotaF], 0, 6],
     ]) perfil.texto(p, `Cota ${letra} = ${metros(p[1])}`, { dx, dy });
-    perfil.texto([xA, NAEA], `NAEA ${metros(NAEA)}`, { dx: -8, dy: -5, capa: AGUA });
-    perfil.texto([xD, NASA], `NASA ${metros(NASA)}`, { dx: 8, dy: -5, capa: AGUA });
-    perfil.texto([rasante[2][0], cotaF], `Talud ${num(zCamino)}H:1V`, { dx: 3, dy: 4 });
+    for (const [nombre, x, nivel, lado] of [['NAEA', inicio, NAEA, -1], ['NASA', fin, NASA, 1]]) {
+      const extremo = [x + lado * 5 * mmH, nivel];
+      perfil.linea(AGUA, [[x, nivel], extremo]);
+      perfil.texto(extremo, `${nombre} ${metros(nivel)}`,
+        { dx: lado * 2, dy: 1, alineacion: lado < 0 ? 2 : 0, capa: AGUA });
+    }
+    perfil.texto([rasante[2][0], cotaF], `Talud ${num(zCamino)}H:1V`, { dx: 5, dy: 11, alineacion: 0 });
     perfil.texto([L / 2, (cotaB + cotaC) / 2], `Ø ${metros(D)} · So = ${num(So, 4)}`, { dy: -6 });
     perfil.texto([L, cotaC - muroSalida.dentellon.profundidad], `Dentellón ${num(muroSalida.dentellon.profundidad, 2)} × ${num(muroSalida.dentellon.ancho, 2)} m`,
       { dx: 2, dy: -18, alineacion: 0 });
     perfil.cota([0, cotaB], [L, cotaC], `L = ${metros(L)}`, { dy: -15, rotuloY: -4 });
-    for (const [x, fondo, muro, dx] of [
-      [-muroEntrada.espesor, cotaB, muroEntrada, -19],
-      [L + muroSalida.espesor, cotaC, muroSalida, 19],
+    for (const [x, fondo, muro, lado] of [
+      [-muroEntrada.espesor, cotaB, muroEntrada, -1],
+      [L + muroSalida.espesor, cotaC, muroSalida, 1],
     ]) {
-      perfil.cota([x, fondo], [x, cotaF], '', { dx, negrita: true });
-      perfil.texto([x, cotaF], `H muro = ${num(muro.altura, 2)} m`, { dx, dy: 4, negrita: true, capa: MURO });
+      const xCota = x + lado * 19 * mmH;
+      perfil.linea(MURO, [[x, fondo], [xCota, fondo]]);
+      perfil.linea(MURO, [[x, cotaF], [xCota, cotaF]]);
+      perfil.cota([xCota, fondo], [xCota, cotaF], `H muro = ${num(muro.altura, 2)} m`,
+        { rotuloY: (cotaF - fondo) / (2 * mmV) + 4, negrita: true });
     }
-    perfil.cota([0, cotaB + D], [0, cotaF], '', { dx: 14 });
-    perfil.texto([0, cotaB + D], `Cobertura = ${metros(cobertura)}`, { dx: 17, dy: -5, alineacion: 0, capa: COTA });
-    perfil.cota([L / 2, NASA], [L / 2, NAEA], `hT1 = ${num(r.hT1, 4)} m`,
-      { dx: 7, rotuloX: 15, rotuloY: -5 });
+    const xCobertura = rasante[1][0] + anchoCamino / 4;
+    const clave = cotaB + D;
+    perfil.linea(COTA, [[0, clave], [xCobertura, clave]], [2, 1], undefined, 'DASHED');
+    perfil.cota([xCobertura, clave], [xCobertura, cotaF], `Cobertura = ${metros(cobertura)}`,
+      { rotuloX: 16, rotuloY: 0 });
+    const xPerdida = rasante[1][0] + 3 * anchoCamino / 4;
+    perfil.linea(COTA, [[0, NAEA], [xPerdida, NAEA]], [2, 1], undefined, 'DASHED');
+    perfil.linea(COTA, [[L, NASA], [xPerdida, NASA]], [2, 1], undefined, 'DASHED');
+    perfil.cota([xPerdida, NASA], [xPerdida, NAEA], `hT1 = ${num(r.hT1, 4)} m`,
+      { rotuloY: -6 });
   };
 
   const corte = vista('CORTE B–B · TRANSICIÓN');
@@ -2540,9 +2553,9 @@ function datosAlcantarilla(r, meta) {
     anotar(escalas);
     cotaVertical(canal, -corona, 0, H, 'H', -9);
     if (r.BL > 0) {
-      const x = corona + 7 * escalas.escalaH / 1000;
+      const x = corona + 13 * escalas.escalaH / 1000;
       canal.linea(COTA, [[corona, H], [x, H]]);
-      canal.cota([x, y], [x, H], `BL = ${metros(r.BL)}`, { rotuloX: 11, giro: 90, rotuloY: 5 });
+      canal.cota([x, y], [x, H], `BL = ${metros(r.BL)}`, { rotuloX: 4, giro: 90, rotuloY: 5 });
     }
   })(canal.anotar);
 
