@@ -77,3 +77,32 @@ Q mín y Q máx son los caudales en flujo libre que da la figura.
 | 6 y 9 pulg. | 60 % |
 | 1 a 8 pies | 70 % |
 | 10 a 50 pies | 80 % |
+
+## Comparación con MAPAS (CONAGUA, México), tomo III.3.1, tablas 5 y 7
+
+El usuario envió esta tabla como segunda fuente, en cm. Claude la comparó fila por fila con la Fig. 8-9 del USBR.
+
+**Coinciden** (diferencias de redondeo de 1 a 4 mm): A, B, C, F (= T), G, K, N, M, P, R, X e Y de 3" a 8', y D de 3"
+y de 9" a 8'.
+
+**No coinciden.** Claude volvió a leer ampliadas las celdas del USBR y confirma su lectura:
+
+| Dato | USBR Fig. 8-9 | MAPAS |
+|---|---|---|
+| E, 3" | 305 a 457 mm | 381 mm |
+| E, 6" | 610 mm (2'0") | 457 mm |
+| E, 9" | 762 mm (2'6") | 610 mm |
+| D, 6" | 397 mm (1'3 5/8") | 403 mm |
+| Q mín. 5' | 45.3 L/s (1.6 ft³/s) | 62.8 L/s |
+| Q mín. 7' | 85.0 L/s (3.0 ft³/s) | 115 L/s |
+| Q mín. 8' | 99.1 L/s (3.5 ft³/s) | 131 L/s |
+| Q máx. 3" | 32 L/s (1.13 ft³/s) | 53.8 L/s |
+
+**Criterio adoptado en la app:** USBR, que es la fuente primaria. Su E es igual o mayor que el de MAPAS, así que el muro
+queda del lado seguro. Si el contratante exige MAPAS, hay que cambiar la fuente en una tarea aparte.
+
+**Ecuaciones de MAPAS (tabla 7):**
+- **W de 0.30 a 2.5 m:** Q = 0.3716·W·(3.281·Ha)^(1.522·W^0.026). Es la misma ecuación USBR que ya usa la app.
+- **W < 0.15 m:** la fórmula impresa dice exponente 1.53, pero el cuadro de factores de la misma página dice 1.58.
+  USBR, Tabla 8-6, da n = 1.58 para 6". Se mantiene 1.58.
+- **W de 2.5 a 15 m:** Q = (2.292·W + 0.474)·Ha^1.6. Fuera del alcance actual.
