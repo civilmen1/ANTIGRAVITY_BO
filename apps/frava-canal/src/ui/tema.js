@@ -20,3 +20,14 @@ export const F = {
   mono: 'JetBrainsMono_500Medium',
   monoB: 'JetBrainsMono_700Bold',
 };
+
+export const R = { pequeno: 8, medio: 12, grande: 16 };
+export const E = { minimo: 4, pequeno: 8, medio: 12, grande: 16, amplio: 24 };
+
+export const sombra = {
+  elevation: 2,
+  shadowColor: C.tinta,
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.12,
+  shadowRadius: 4,
+};

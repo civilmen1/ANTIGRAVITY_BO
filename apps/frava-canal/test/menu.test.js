@@ -1,0 +1,41 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { OBRAS, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
+const { HERRAMIENTAS } = require('../src/ui/herramientas');
+
+test('el catálogo agrupa las seis obras en el orden del menú', () => {
+  assert.deepEqual(OBRAS.map(({ id, grupo }) => [id, grupo]), [
+    ['canal', 'Conducción'],
+    ['remanso', 'Conducción'],
+    ['tomas', 'Captación'],
+    ['rapidas', 'Caídas y disipación'],
+    ['resalto', 'Caídas y disipación'],
+    ['caudales', 'Medición'],
+  ]);
+  for (const { titulo, descripcion, grupo, entregables } of OBRAS) {
+    assert.ok(titulo.trim() && descripcion.trim() && grupo.trim());
+    assert.ok(entregables.length > 0 && entregables.every((nombre) => nombre.trim()));
+  }
+});
+
+test('las herramientas usan los ids, títulos y orden del catálogo', () => {
+  assert.deepEqual(HERRAMIENTAS, OBRAS.map(({ id, titulo }) => [id, titulo]));
+});
+
+test('la navegación abre cada obra, vuelve al inicio y permite salir', () => {
+  assert.equal(estadoInicial(), 'inicio');
+  for (const { id } of OBRAS) {
+    assert.equal(abrir(estadoInicial(), id), id);
+    assert.equal(volver(id), 'inicio');
+  }
+  assert.equal(abrir('canal', 'desconocida'), 'canal');
+  assert.equal(volver('inicio'), null);
+});
+
+test('Continuar adelanta la última obra y conserva hasta tres ids únicos', () => {
+  const lista = ['canal', 'tomas', 'tomas', 'resalto'];
+  assert.deepEqual(recientes(lista, 'canal'), ['canal', 'tomas', 'resalto']);
+  assert.deepEqual(recientes(lista, 'remanso'), ['remanso', 'canal', 'tomas']);
+  assert.deepEqual(recientes([], 'rapidas'), ['rapidas']);
+  assert.deepEqual(lista, ['canal', 'tomas', 'tomas', 'resalto']);
+});
