@@ -66,6 +66,18 @@ const ESTRUCTURAS = {
     derivados: [['E', 'Energía específica E', 'm'], ['F1', 'Número de Froude F₁'], ['Cm', 'Coeficiente de De Marchi Cm'], ['y2', 'Tirante aguas abajo y₂', 'm'], ['Q2', 'Caudal aguas abajo Q₂', 'm³/s']],
     alcance: 'Solo canal rectangular y régimen subcrítico.',
   },
+  lateralVillon: {
+    nombre: 'Vertedero lateral (Villón)',
+    ecuacion: 'Δy = Q·ΔQ/(Q²·T/A − g·A²) (5.8, p. 88)<br>ΔQ = k·m·h·√(2g·h)·ΔL (5.9, pp. 88–89)',
+    dibujo: '<path d="M36 42H284 M36 108H284" stroke="#14130F"/><path d="M36 70H284" stroke="#19769A" stroke-dasharray="5 3"/><path d="M36 62Q160 58 284 48" fill="none" stroke="#19769A"/><text x="40" y="31">Q₀</text><text x="255" y="31">Q₁</text><text x="145" y="93">Cresta</text>',
+    datos: [['b', 'Ancho de fondo b', 'm'], ['z', 'Talud del canal z'], ['n', 'Rugosidad de Manning n'],
+      ['S', 'Pendiente S', 'm/m'], ['a', 'Altura de la cresta a', 'm'], ['y1', 'Tirante aguas abajo y₁', 'm'],
+      ['Q1', 'Caudal aguas abajo Q₁', 'm³/s'], ['L', 'Longitud del vertedero L', 'm'],
+      ['taludCresta', 'Talud de la cresta Z'], ['dL', 'Paso de integración ΔL', 'm']],
+    derivados: [['Q0', 'Caudal aguas arriba Q₀', 'm³/s'], ['y0', 'Tirante aguas arriba y₀', 'm'],
+      ['yn', 'Tirante normal yn', 'm'], ['m', 'Coeficiente medio m'], ['k', 'Factor de cresta k']],
+    alcance: 'Régimen subcrítico. La p. 86 pide m de Bazin para el Procedimiento I y la p. 90 pide m teórica para el Procedimiento II. Rehbock queda pendiente de verificar porque el exponente de la p. 78 es ilegible.',
+  },
 };
 
 function esquema(r, estructura) {
@@ -117,8 +129,32 @@ function memoriaDisenoParshall(r) {
   };
 }
 
+function memoriaLateralVillon(r) {
+  const valor = (n) => num(n, 'significativos');
+  const formula = {
+    teorica: 'Teórica, m = 0.434 + 0.21·h²/(h + a)²',
+    bazin: 'Bazin, m = (0.405 + 0.003/h)·(1 + 0.55·h²/(h + a)²)',
+  }[r.coeficienteM] ?? 'Valor introducido, m = ' + valor(r.coeficienteM);
+  const c = r.comparacion;
+  return {
+    metodo: `<p>Procedimiento II, pp. 87–92. Se avanza desde el control aguas abajo hacia aguas arriba con h = y − a, A igual al área mojada y T igual al ancho superficial.</p>
+      <p>${esc(formula)} (Villón, p. 78). Factor k interpolado según el talud de la cresta en la tabla 5.1 (pp. 78–79).</p>`,
+    resultados: `<table><caption>Perfil cada 0.5 m desde el extremo aguas abajo</caption>
+      <thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th><th scope="col">Q (m³/s)</th></tr></thead>
+      <tbody>${r.perfil.map(({ x, y, Q }) =>
+        `<tr><td>${valor(x)}</td><td>${valor(y)}</td><td>${valor(Q)}</td></tr>`).join('')}</tbody></table>
+      <h3>Comparación con dL = 0.5 m (tabla 5.2)</h3>
+      ${c.error ? `<p>${esc(c.error)}</p>` : `<table>
+        ${fila('Caudal vertido Qv', valor(c.Qv), 'm³/s')}
+        ${fila('Caudal aguas arriba Q₀', valor(c.Q0), 'm³/s')}
+        ${fila('Tirante aguas arriba y₀', valor(c.y0), 'm')}
+      </table>`}`,
+  };
+}
+
 function memoriaAforoHtml(r, meta = {}) {
   const diseno = r.ok && r.recomendada ? memoriaDisenoParshall(r) : null;
+  const villon = r.ok && r.tipo === 'lateralVillon' ? memoriaLateralVillon(r) : null;
   const codigo = meta.codigo || codigoDocumento('AFO', {
     tipo: r.tipo, ...r.entrada, ...r.canal, variableResuelta: r.variableResuelta, Qobjetivo: r.Qobjetivo,
   });
@@ -150,12 +186,12 @@ function memoriaAforoHtml(r, meta = {}) {
   const contenido = estructura ? `
     <h2>1. Datos</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
     <h2>2. Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
-    ${diseno?.metodo ?? ''}
+    ${diseno?.metodo ?? villon?.metodo ?? ''}
     ${dimension ? '<p>La dimensión se obtiene por bisección.</p>' : ''}
     ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
     <h2>3. Resultados</h2>
-    <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila('Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
-    ${diseno?.resultados ?? ''}
+    <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila(villon ? 'Caudal vertido Qv' : 'Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
+    ${diseno?.resultados ?? villon?.resultados ?? ''}
     ${perfil}
     ${dimensiones}
     <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>
