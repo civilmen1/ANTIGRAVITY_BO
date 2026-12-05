@@ -1,5 +1,5 @@
 // Hidráulica de rápidas y caídas. Unidades SI.
-const { G } = require('./canal');
+const { G, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
 const { propiedades } = require('./secciones');
 const { calcularResalto } = require('./resalto');
 
@@ -109,15 +109,27 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn } = {}) {
   }
   if (!pozaRecomendada) r.avisos.push('No hay una poza aplicable entre los tipos implementados.');
   if (resalto) {
-    r.avisos.push(...resalto.avisos);
+    r.avisos.push(...resalto.avisos.filter((aviso) => aviso !== AVISO_MURO_POZA));
     r.coeficientes.push(coeficiente('Tirantes conjugados', 'Ecuación de Bélanger', FRENCH, 'VERIFICADO'));
   }
   r.coeficientes.push(coeficiente('Aplicabilidad de pozas', 'F₁, caída y caudal unitario', `${FRENCH}, págs. 440–448; verificar`));
   const elegida = pozasAplicables.includes(solicitada) ? solicitada : pozasAplicables[0];
   const poza = elegida ? dimensionesPoza(elegida, b, resalto, r.avisos, r.coeficientes) : null;
+  const muros = [];
+  if (poza) {
+    const nombre = 'Muro de la poza';
+    const tirante = poza.tiranteRequerido;
+    if (poza.tipo === 'SAF') {
+      const BL = poza.bordo;
+      muros.push({ nombre, altura: tirante + BL, tirante, BL, fuente: SAF, estado: 'SELECCIONADO' });
+    } else {
+      muros.push({ nombre, ...alturaMuro(Q, tirante), ...DATOS_MURO_USBR });
+      r.avisos.push(AVISO_MURO_POZA);
+    }
+  }
   const deltaZ = poza && dn != null ? Math.max(0, poza.tiranteRequerido - dn) : null;
   if (deltaZ > 0) r.avisos.push(`Tirante aguas abajo insuficiente: profundizar la poza en ΔZ = ${deltaZ.toFixed(3)} m`);
-  return { ...r, y1, V1, F1, y2: resalto?.y2 ?? null, pozasAplicables, pozaRecomendada, poza, deltaZ };
+  return { ...r, y1, V1, F1, y2: resalto?.y2 ?? null, pozasAplicables, pozaRecomendada, poza, deltaZ, muros };
 }
 
 // Las bisecciones de los motores existentes son privadas. Acota el cero
@@ -210,7 +222,12 @@ function calcularRapida({ Q, b, n, S0, longitud, cotaInicio, dx = longitud / 22,
     coeficiente('Altura de muro (bordo fijo y factor de velocidad)', '0.60 m, 0.037', MURO),
     ...pie.coeficientes,
   );
-  return { ...r, q, yc, theta, caida, perfil, y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ };
+  const murosRapida = [[perfil[0], 'inicio'], [perfil.at(-1), 'pie']].map(([fila, lugar]) => ({
+    nombre: `Muro de la rápida (${lugar})`, altura: fila.muro, tirante: fila.d,
+    BL: fila.muro - fila.d, fuente: MURO, estado: 'SELECCIONADO',
+  }));
+  const muros = [...murosRapida, ...pie.muros];
+  return { ...r, q, yc, theta, caida, perfil, y1, V1, F1, y2, pozasAplicables, pozaRecomendada, poza, deltaZ, muros };
 }
 
 function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, factorMuro = 1.2 } = {}) {
@@ -253,7 +270,11 @@ function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, fac
     coeficiente('Factor de muro', factorMuro, CHANSON),
     coeficiente('Energía residual', 'Tirante de agua clara', CHANSON),
   );
-  return { ...r, q, yc, theta, ks, dc_onset, regimen, Fstar, LI, di, longitudInclinada, do: doClaro, y90, V, muro, Hres };
+  const muros = [{
+    nombre: 'Muro de la rápida escalonada', altura: muro, tirante: y90,
+    BL: muro - y90, fuente: CHANSON, estado: 'SELECCIONADO',
+  }];
+  return { ...r, q, yc, theta, ks, dc_onset, regimen, Fstar, LI, di, longitudInclinada, do: doClaro, y90, V, muro, Hres, muros };
 }
 
 function calcularCaidaVertical({ Q, b, dz } = {}) {
@@ -277,7 +298,12 @@ function calcularCaidaVertical({ Q, b, dz } = {}) {
     coeficiente('Lj/(y₂ − y₁)', 6.9, LONGITUD_RESALTO, 'VERIFICADO'),
     coeficiente('Escalón final/y₂', '1/6', RAND),
   );
-  return { ...r, q, yc, D, y1, y2, Ld, Lj, escalonFinal };
+  r.avisos.push(AVISO_MURO_POZA);
+  const muros = [
+    { nombre: 'Muro del canal de llegada', ...alturaMuro(Q, yc), ...DATOS_MURO_USBR },
+    { nombre: 'Muro de la poza', ...alturaMuro(Q, y2), ...DATOS_MURO_USBR },
+  ];
+  return { ...r, q, yc, D, y1, y2, Ld, Lj, escalonFinal, muros };
 }
 
 module.exports = { calcularRapida, calcularPoza, calcularEscalonada, calcularCaidaVertical };

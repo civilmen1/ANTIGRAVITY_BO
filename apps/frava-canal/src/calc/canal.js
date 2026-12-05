@@ -126,6 +126,17 @@ function bordoLibreUSBR(Q, y) {
 
 const redondearArriba = (x, paso = 0.05) => Math.ceil(x / paso - 1e-9) * paso;
 
+const DATOS_MURO_USBR = {
+  fuente: 'USBR, Linings for Irrigation Canals (bordo libre), aplicado a la altura de muro',
+  estado: 'SELECCIONADO',
+};
+const AVISO_MURO_POZA = 'Bordo libre de poza según criterio de canal; verificar con USBR EM-25';
+
+function alturaMuro(Q, y) {
+  const { BL, C } = bordoLibreUSBR(Q, y);
+  return { altura: redondearArriba(y + BL, 0.05), tirante: y, BL, C, criterio: 'USBR bordo libre' };
+}
+
 function calcularCanal(entrada) {
   const seccion = entrada.seccion ?? 'trapezoidal';
   const revestimiento = Object.hasOwn(REVESTIMIENTOS, entrada.revestimiento)
@@ -225,12 +236,17 @@ function calcularCanal(entrada) {
   const Fr = V / Math.sqrt(G * g.D);
   const yc = tiranteCritico({ ...e, b, diametro, p });
   const E = y + (V * V) / (2 * G);
-  const { BL: blUsbr, C } = bordoLibreUSBR(e.Q, y);
+  const { altura: alturaUsbr, BL: blUsbr, C } = alturaMuro(e.Q, y);
   // Criterio práctico (y/3, mínimo 0.15 m): habitual en canales revestidos pequeños; verificar
   // contra la norma o términos de referencia del contratante.
   const blPractico = Math.max(0.15, y / 3);
-  const BL = e.criterioBL === 'practico' ? blPractico : blUsbr;
-  const H = circular ? diametro : redondearArriba(y + BL, 0.05);
+  const practico = e.criterioBL === 'practico';
+  const BL = practico ? blPractico : blUsbr;
+  const H = circular ? diametro : practico ? redondearArriba(y + BL, 0.05) : alturaUsbr;
+  const muros = circular ? [] : [{
+    ...DATOS_MURO_USBR, nombre: 'Muro del canal', altura: H, tirante: y, BL,
+    fuente: practico ? 'Criterio práctico del canal (y/3, mínimo 0.15 m)' : DATOS_MURO_USBR.fuente,
+  }];
   const BLadoptado = H - y;
   const { P: perimetro, T: Tcorona } = propiedades(seccion, dims, H);
 
@@ -294,12 +310,13 @@ function calcularCanal(entrada) {
     concretoPorM, excavacionPorM,
     concretoTotal: concretoPorM * e.longitud,
     excavacionTotal: excavacionPorM * e.longitud,
-    verificaciones,
+    muros, verificaciones,
     cumple: verificaciones.every((v) => v.ok),
   };
 }
 
 module.exports = {
   calcularCanal, geom, tiranteNormal, tiranteCritico, bordoLibreUSBR,
+  alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA,
   bMaxEficiencia, REVESTIMIENTOS, G, pendienteAmm, pendienteDesdeMm,
 };

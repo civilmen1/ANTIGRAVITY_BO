@@ -150,3 +150,28 @@ test('Los motores informan errores de entrada y de ausencia de raíz', () => {
   assert.equal(calcularEscalonada({ ...ANEXO_3, ce: 1 }).ok, false);
   assert.equal(calcularCaidaVertical({ ...CAIDA, dz: 0 }).ok, false);
 });
+
+test('las rápidas y la caída entregan alturas de muro según la fuente de cada obra', () => {
+  const { bordoLibreUSBR, AVISO_MURO_POZA } = require('../src/calc/canal');
+  const lisa = calcularRapida(CARABUCO);
+  const pie = lisa.muros.find(({ nombre }) => nombre === 'Muro de la rápida (pie)');
+  cerca(pie.altura, 0.997, 0.01);
+  const saf = calcularRapida({ ...CARABUCO, tipoPoza: 'SAF' });
+  assert.equal(saf.muros.at(-1).altura, saf.poza.tiranteRequerido + saf.y2 / 3);
+  assert.ok(!saf.avisos.includes(AVISO_MURO_POZA));
+  const escalonada = calcularEscalonada(ANEXO_3);
+  assert.equal(escalonada.muros[0].altura, escalonada.muro);
+  const caida = calcularCaidaVertical(CAIDA);
+  const { BL } = bordoLibreUSBR(CAIDA.Q, caida.y2);
+  assert.equal(caida.muros.at(-1).altura, Math.ceil((caida.y2 + BL) / 0.05) * 0.05);
+  const usbrIV = pozaConFroude(3);
+  for (const r of [caida, lisa, usbrIV]) {
+    const { altura, fuente } = r.muros.at(-1);
+    assert.match(fuente, /Linings for Irrigation Canals/);
+    assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
+    assert.ok(r.avisos.includes(AVISO_MURO_POZA));
+  }
+  for (const r of [lisa, saf, escalonada, caida, usbrIV]) {
+    assert.ok(r.muros.every(({ altura, tirante }) => Number.isFinite(altura) && altura > tirante));
+  }
+});

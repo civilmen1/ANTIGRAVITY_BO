@@ -237,3 +237,24 @@ test('Las memorias nuevas presentan las ocho secciones y sus fuentes', () => {
     }
   }
 });
+
+test('los aforos dimensionan el muro aguas arriba cuando se conoce el tirante', () => {
+  const vertederos = [{ tipo: 'francis', L: 1, h: 0.2 }, { tipo: 'thomson', h: 0.3 },
+    datosCreager, datosCrestaAncha];
+  for (const entrada of vertederos) {
+    const sinP = calcularAforo(entrada);
+    assert.deepEqual(sinP.muros, []);
+    assert.ok(sinP.avisos.includes('Sin P no se calcula el muro aguas arriba'));
+  }
+  const P = 1;
+  for (const entrada of [...vertederos.map((e) => ({ ...e, P })), datosCompuerta, datosLateral]) {
+    const r = calcularAforo(entrada);
+    assert.ok(r.ok, r.errores.join(' '));
+    const [{ altura, tirante }] = r.muros;
+    assert.equal(tirante, entrada.y1 ?? P + (r.He ?? r.h));
+    assert.ok(Number.isFinite(altura) && altura > tirante);
+    assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
+  }
+  assert.deepEqual(calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.3 }).muros, []);
+  assert.deepEqual(calcularAforo({ tipo: 'orificio', forma: 'circular', diametro: 0.1, h: 0.3 }).muros, []);
+});

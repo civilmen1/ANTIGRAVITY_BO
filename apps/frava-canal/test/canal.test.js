@@ -243,3 +243,20 @@ test('parábola fija requiere p positivo y admite solo los revestimientos compat
     assert.equal(calcularCanal({ ...entrada, p }).ok, false);
   }
 });
+
+test('alturaMuro reproduce el bordo USBR del canal para Q = 5 y y = 1.2', () => {
+  const { alturaMuro } = require('../src/calc/canal');
+  const y = 1.2;
+  const Q = 5;
+  const b = 3;
+  const n = 0.013;
+  const { A, R } = geom(b, y, 0);
+  const S = (Q * n / (A * R ** (2 / 3))) ** 2;
+  const canal = calcularCanal({ Q, S, n, b, z: 0, seccion: 'rectangular', modo: 'fijo' });
+  const muro = alturaMuro(Q, y);
+  assert.ok(canal.ok);
+  assert.ok(Math.abs(canal.y - y) < 1e-6);
+  assert.equal(muro.altura, canal.H);
+  assert.ok(Number.isFinite(muro.altura) && muro.altura > y);
+  assert.ok(Math.abs(muro.altura * 20 - Math.round(muro.altura * 20)) < 1e-9);
+});

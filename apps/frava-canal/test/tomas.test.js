@@ -110,3 +110,18 @@ test('las tres memorias tienen ocho secciones, trazabilidad y esquema SVG', () =
     assert.doesNotMatch(html, /undefined|NaN|null/);
   }
 });
+
+test('las tomas usan el tirante del canal, del azud, del colchón y de la galería colectora', () => {
+  const r = calcularToma({ ...lateral, azud });
+  const t = calcularToma(tirolesa);
+  assert.deepEqual(r.muros.map(({ tirante }) => tirante),
+    [azud.P + r.azud.H0, lateral.H - lateral.Z, r.azud.colchon.segunda.d2]);
+  assert.equal(t.muros[0].tirante, Math.max(...t.galeria.map(({ d }) => d)));
+  for (const { altura, tirante } of [...r.muros, ...t.muros]) {
+    assert.ok(Number.isFinite(altura) && altura > tirante);
+    assert.ok(Math.abs(altura * 20 - Math.round(altura * 20)) < 1e-9);
+  }
+  const g = calcularToma(galeria);
+  assert.deepEqual(g.muros, []);
+  assert.ok(g.avisos.includes('La galería filtrante no tiene muros: no aplica'));
+});

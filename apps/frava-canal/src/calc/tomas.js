@@ -1,6 +1,6 @@
 // Obras de toma en unidades SI.
 const { resolverCarga } = require('./aforos');
-const { G } = require('./canal');
+const { G, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 const { calcularResalto } = require('./resalto');
 const { propiedades } = require('./secciones');
 
@@ -89,6 +89,11 @@ function calcularAzud(e, r, coeficiente) {
   avisos.push(...aforo.avisos);
   const H0 = aforo.He;
   r.azud = { H0, h: aforo.h, Q: aforo.Q, L: azud.L, P: azud.P };
+  r.muros.unshift({
+    nombre: 'Muro de encauzamiento aguas arriba',
+    ...alturaMuro(azud.Qcrecida, azud.P + H0),
+    ...DATOS_MURO_USBR,
+  });
   if (azud.dn === undefined) {
     avisos.push('Indique dn para calcular el colchón disipador.');
     return;
@@ -105,6 +110,7 @@ function calcularAzud(e, r, coeficiente) {
     return;
   }
   r.azud.colchon = { primera, segunda };
+  r.muros.push({ nombre: 'Muro del colchón', ...alturaMuro(azud.Qcrecida, segunda.d2), ...DATOS_MURO_USBR });
   avisos.push(...new Set([...primera.avisos, ...segunda.avisos]));
   if (segunda.Y < 0) avisos.push('Y calculada negativa: verificar la cota del colchón y el nivel aguas abajo.');
   coeficiente('k del tirante contraído', K_CONTRAIDO, KROCHIN + ', ec. 5.16, rango 0.85–1.0');
@@ -151,6 +157,7 @@ function lateral(e, r, coeficiente) {
     return;
   }
   Object.assign(r, { Q, hsH, s, b, n, barrotes, B });
+  r.muros.push({ nombre: 'Muro del canal de toma', ...alturaMuro(Q, Math.max(0, H - Z)), ...DATOS_MURO_USBR });
   coeficiente('M', M, KROCHIN + ', ec. 12.7. ' + USUARIO);
   coeficiente('K por barrotes', K, e.K == null ? KROCHIN + ', Ejemplo 5.1' : USUARIO);
   coeficiente('s', s, KROCHIN + ', tabla 5.3 (Komov)');
@@ -216,6 +223,8 @@ function tirolesa(e, r, coeficiente) {
     return { x, Q, V, d, R, ...(i > 0 && { S: (V * n / R ** (2 / 3)) ** 2 }) };
   });
   const Fr = V1 / Math.sqrt(G * galeria[5].d);
+  const tiranteMaximo = Math.max(...galeria.map(({ d }) => d));
+  r.muros.push({ nombre: 'Muro de la galería', ...alturaMuro(Qcap, tiranteMaximo), ...DATOS_MURO_USBR });
 
   Object.assign(r, { c, k, hcr, h, Lnec, Ldiseno, Hcrecida, hcrCrecida, hCrecida, Qcap, CD, L_FC, galeria, Fr });
   coeficiente('Factor de c', 0.6, CARGACHI, 'VERIFICADO');
@@ -251,7 +260,8 @@ function galeria(e, r, coeficiente) {
   coeficiente('R (m)', R, USUARIO + ', prueba de bombeo');
   coeficiente('Aportes laterales', 2, DUPUIT + ', verificar con el estudio hidrogeológico');
   avisos.push('K y R deben salir de una prueba de bombeo',
-    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base');
+    'Dupuit supone acuífero libre homogéneo, dren que penetra hasta la base',
+    'La galería filtrante no tiene muros: no aplica');
 }
 
 const MODELOS = { lateral, tirolesa, galeria };
@@ -263,7 +273,7 @@ function resultadosFinitos(valor) {
 
 function calcularToma(e = {}) {
   const tipo = e?.tipo;
-  const r = { ok: false, tipo, errores: [], avisos: [], coeficientes: [], entrada: {} };
+  const r = { ok: false, tipo, errores: [], avisos: [], coeficientes: [], entrada: {}, muros: [] };
   function coeficiente(nombre, valor, fuente, estado = 'SELECCIONADO') {
     r.coeficientes.push({ nombre, valor, fuente, estado });
   }

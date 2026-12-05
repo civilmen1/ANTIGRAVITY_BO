@@ -1,5 +1,5 @@
 // Flujo gradualmente variado en canales prismáticos. Unidades SI.
-const { G, tiranteNormal, tiranteCritico } = require('./canal');
+const { G, tiranteNormal, tiranteCritico, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 const { propiedades } = require('./secciones');
 const { SECCIONES } = require('./revestimientos');
 
@@ -94,7 +94,10 @@ function preparar({ seccion, dims = {}, Q, n, S0, y1, tramos }) {
 
 function resultado(contexto, metodo, filas, aviso = null) {
   const { entrada, yn, yc, perfil } = contexto;
-  return { entrada, metodo, filas, yn, yc, perfil, L: Math.abs(filas[filas.length - 1].x), aviso };
+  const filasConMuro = filas.map((fila) => ({ ...fila, muro: alturaMuro(entrada.Q, fila.y) }));
+  const maxima = filasConMuro.reduce((mayor, fila) => fila.y > mayor.y ? fila : mayor);
+  const muros = [{ nombre: 'Muro máximo del tramo', x: maxima.x, ...maxima.muro, ...DATOS_MURO_USBR }];
+  return { entrada, metodo, filas: filasConMuro, yn, yc, perfil, L: Math.abs(filas.at(-1).x), aviso, muros };
 }
 
 function metodoDirecto({ y2, tramos = 20, ...entrada }) {
