@@ -25,22 +25,22 @@ ALTURA_ESCALA_CENTINELA = 4.03125
 VH_CENTINELA = 987654.25          # view_height a reemplazar
 VCX_CENTINELA, VCY_CENTINELA = 876543.125, 765432.0625
 
-CAPA_JUNTA = "C-CANL-JNTA"
-
-CAPAS = {  # nombre NCS: (color ACI, linetype)
-    CAPA_JUNTA: (7, "CONTINUOUS"),
-    "C-CANL-REVS": (7, "CONTINUOUS"),
-    "C-CANL-HTCH": (8, "CONTINUOUS"),
-    "C-CANL-AGUA": (5, "CONTINUOUS"),
-    "C-TOPO-EXST": (32, "CONTINUOUS"),
-    "C-ANNO-DIMS": (1, "CONTINUOUS"),
-    "C-ANNO-TEXT": (7, "CONTINUOUS"),
-    "C-ANNO-TTLB": (7, "CONTINUOUS"),
-    "VIEWPORTS": (8, "CONTINUOUS"),
+CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
+    "C-CANL-JNTA": (7, 13),
+    "C-CANL-REVS": (7, 35),
+    "C-CANL-SECT": (7, 70),
+    "C-CANL-HTCH": (8, 13),
+    "C-CANL-AGUA": (5, 18),
+    "C-TOPO-EXST": (32, 18),
+    "C-ANNO-DIMS": (1, 18),
+    "C-ANNO-MURO": (7, 35),
+    "C-ANNO-TEXT": (7, 18),
+    "C-ANNO-TTLB": (7, 35),
+    "C-ANNO-ISOM": (7, 13),
+    "VIEWPORTS": (8, 13),
 }
 
 N_FILAS = 14
-N_NOTAS = 6
 # Paleta de src/ui/tema.js en true color. Los rellenos de material usan ACI por entidad.
 COLORES = {"C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
 
@@ -56,14 +56,17 @@ def construir():
         linetype.dxf.description = linetype.dxf.description.split("_", 1)[0].rstrip()
     doc.units = 6  # metros en el espacio modelo
     doc.header["$MEASUREMENT"] = 1
-    for n, (c, lt) in CAPAS.items():
-        capa = doc.layers.add(n, color=c, linetype=lt)
+    doc.header["$LTSCALE"] = 1
+    doc.header["$PSLTSCALE"] = 1
+    doc.appids.new("FRAVA")
+    for n, (c, peso) in CAPAS.items():
+        capa = doc.layers.add(n, color=c, lineweight=peso)
         if n not in {"C-CANL-HTCH", "VIEWPORTS"}:
             capa.dxf.true_color = int(COLORES.get(n, "#0E1B26")[1:], 16)
     if "DASHED" not in doc.linetypes:
         doc.linetypes.new("DASHED", dxfattribs={"description": "Discontinuo", "pattern": [9, 6, -3]})
     doc.layers.get("VIEWPORTS").dxf.plot = 0
-    doc.styles.add("FRAVA", font="arial.ttf")
+    doc.styles.add("FRAVA", font="LiberationSans-Regular.ttf")
 
     # Cajetín: bloque con atributos (180 x 34 mm de papel)
     blk = doc.blocks.new("CAJETIN_FRAVA")
@@ -87,15 +90,17 @@ def construir():
 
     psp = doc.layouts.new("__LAMINA__")
     psp.page_setup(size=HOJA, margins=(MARGEN,) * 4, units="mm")
+    psp.print_lineweights()
+    psp.use_plot_styles(False)
     # en ezdxf el origen del papel es la esquina inferior izquierda del área útil
     o = -MARGEN
     psp.add_lwpolyline([(MARGEN + o, MARGEN + o), (HOJA[0] - MARGEN + o, MARGEN + o),
                         (HOJA[0] - MARGEN + o, HOJA[1] - MARGEN + o), (MARGEN + o, HOJA[1] - MARGEN + o)],
-                       close=True, dxfattribs={"layer": "C-ANNO-TTLB", "const_width": 0.7})
+                       close=True, dxfattribs={"layer": "C-CANL-SECT"})
     Y = lambda y_desde_arriba: HOJA[1] - y_desde_arriba + o   # coordenada y desde el borde superior de la hoja
     X = lambda x: x + o
 
-    txt(psp, "__TITULO__", X(18), Y(22), 6)
+    txt(psp, "__TITULO__", X(18), Y(22), 3.5, "C-ANNO-TTLB")
     txt(psp, "__SUBTITULO__", X(18), Y(28), 2.8)
     txt(psp, "CUADRO DE DATOS HIDRÁULICOS", X(292), Y(26), 3)
     for i in range(N_FILAS):
@@ -103,22 +108,9 @@ def construir():
         txt(psp, f"__L{i}__", X(292), yy, 2.6)
         txt(psp, f"__F{i}__", X(404), yy, 2.6, align=TextEntityAlignment.RIGHT)
         psp.add_line((X(290), yy - 1.8), (X(406), yy - 1.8), dxfattribs={"layer": "C-ANNO-TTLB"})
-    # detalle de junta (sin escala)
-    jx, jy = X(292), Y(138)
-    txt(psp, "DETALLE DE JUNTA", jx, jy + 6, 3, CAPA_JUNTA)
-    txt(psp, "S/E", jx + 62, jy + 6, 2.3, CAPA_JUNTA)
-    for x0 in (0, 52):
-        psp.add_lwpolyline([(jx + x0, jy), (jx + x0 + 50, jy), (jx + x0 + 50, jy - 12), (jx + x0, jy - 12)],
-                           close=True, dxfattribs={"layer": CAPA_JUNTA})
-    sello = psp.add_hatch(color=7, dxfattribs={"layer": CAPA_JUNTA})
-    sello.paths.add_polyline_path([(jx + 50, jy), (jx + 52, jy), (jx + 52, jy - 4), (jx + 50, jy - 4)], is_closed=True)
-    psp.add_line((jx + 51, jy - 2), (jx + 70, jy + 2), dxfattribs={"layer": CAPA_JUNTA, "color": 1})
-    txt(psp, "sello elastomérico 1 cm", jx + 71, jy + 1.5, 2.3, CAPA_JUNTA).dxf.color = 1
-    txt(psp, "__JUNTA__", jx, jy - 17, 2.3, CAPA_JUNTA)
     # notas
     txt(psp, "NOTAS", X(16), Y(HOJA[1] - MARGEN - 46), 3)
-    for i in range(N_NOTAS):
-        txt(psp, f"__N{i}__", X(16), Y(HOJA[1] - MARGEN - 40 + i * 5.2), 2.5)
+    txt(psp, "__N0__", X(16), Y(HOJA[1] - MARGEN - 40), 2.5)
 
     vp = psp.add_viewport(center=(X(VP["cx"]), Y(VP["cy"])), size=(VP["w"], VP["h"]),
                           view_center_point=(VCX_CENTINELA, VCY_CENTINELA), view_height=VH_CENTINELA,
@@ -148,7 +140,7 @@ def main():
     seed = doc.header["$HANDSEED"]
     salida = Path(__file__).resolve().parents[1] / "src" / "draw" / "plantillaLamina.js"
     meta = {
-        "vp": VP, "hoja": HOJA, "msp": msp_handle, "handseed": seed, "capaJunta": CAPA_JUNTA,
+        "vp": VP, "hoja": HOJA, "margen": MARGEN, "msp": msp_handle, "handseed": seed,
         "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA), "alturaEscala": repr(ALTURA_ESCALA_CENTINELA)},
     }
     salida.write_text(

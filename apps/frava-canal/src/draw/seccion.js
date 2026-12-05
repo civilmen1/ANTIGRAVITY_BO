@@ -231,7 +231,7 @@ function svgSeccion(r, { ancho = 360, alto = 210, colorAgua } = {}) {
 
 function escalaNormalizada(r, anchoMm, altoMm) {
   const ex = extension(r);
-  return elegirEscala(Math.max(ex.w * 1000 / anchoMm, ex.h * 1000 / altoMm), 500);
+  return elegirEscala(Math.max(ex.w * 1000 / anchoMm, ex.h * 1000 / altoMm));
 }
 
 function notasLamina(r) {
@@ -282,21 +282,7 @@ function contenidoLamina(r) {
 }
 
 function laminaHtml(r, meta = {}) {
-  const W = 420, m = 10;
-  // detalle de junta (sin escala)
-  const jx = W - m - 118, jy = m + 128;
-  const junta = r.entrada.revestimiento !== 'concreto' ? '' : `
-    <text x="${jx}" y="${jy - 6}" font-size="3" font-weight="700">DETALLE DE JUNTA</text>
-    <text x="${jx + 62}" y="${jy - 6}" font-size="2.3">S/E</text>
-    <rect x="${jx}" y="${jy}" width="50" height="12" fill="${MATERIALES.concreto.relleno}" stroke="${TINTA}" stroke-width="0.35"/>
-    <rect x="${jx + 52}" y="${jy}" width="50" height="12" fill="${MATERIALES.concreto.relleno}" stroke="${TINTA}" stroke-width="0.35"/>
-    <rect x="${jx + 50}" y="${jy}" width="2" height="4" fill="${TINTA}"/>
-    <line x1="${jx + 51}" y1="${jy + 4}" x2="${jx + 51}" y2="${jy + 12}" stroke="${TINTA}" stroke-width="0.2" stroke-dasharray="0.8 0.6"/>
-    <line x1="${jx + 51}" y1="${jy + 2}" x2="${jx + 70}" y2="${jy - 2}" stroke="${TINTA}" stroke-width="0.2"/>
-    <text x="${jx + 71}" y="${jy - 1.5}" font-size="2.3" fill="${TINTA}">sello elastomérico 1 cm</text>
-    <text x="${jx}" y="${jy + 17}" font-size="2.3">losa e = ${fmt(r.entrada.espesor * 100, 1)} cm · junta c/3.00 m</text>`;
-
-  return laminaA3Html(require('./planos').datosCanal(r, meta, junta));
+  return laminaA3Html(require('./planos').datosCanal(r, meta));
 }
 
 function dxfSeccion(r, meta) {
