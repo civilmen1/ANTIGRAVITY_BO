@@ -47,6 +47,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 035 | [Cajetín: número de hoja, revisión e historial de revisiones](035-cajetin-hoja-y-revision.md) | codex | `laminaA3.js`, `planos.js`, `dxfLamina.js`, `plantilla_dxf.py`, `plantillaLamina.js`, `controlDocumento.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 036 | [Revisión del documento en el teléfono](036-revision-en-pantalla.md) | codex | `App.js`, `src/ui/Revision.js`, `src/ui/revisiones.js`, `test/revision.test.js` | ACEPTADA · integrada (1 ronda) |
 | 037 | [Velocidades permisibles (French / Fortier y Scobey) y parábola por espejo T](037-velocidades-y-parabola-por-T.md) | codex | `revestimientos.js`, `canal.js`, `formulario.js`, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 038 | [Poza USBR III (EM-25) y bordo libre de pozas con fuente](038-poza-usbr-iii-y-bordo-de-pozas.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
