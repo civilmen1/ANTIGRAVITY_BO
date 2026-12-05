@@ -14,6 +14,13 @@ const OBRAS = [
     entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
   },
   {
+    id: 'infiltracion',
+    titulo: 'Pérdidas por infiltración',
+    descripcion: 'Estima las pérdidas del canal, el caudal final y el efecto del revestimiento.',
+    grupo: 'Conducción',
+    entregables: ['Memoria'],
+  },
+  {
     id: 'tomas',
     titulo: 'Tomas',
     descripcion: 'Dimensiona tomas laterales con azud, tomas tirolesas y galerías filtrantes.',
