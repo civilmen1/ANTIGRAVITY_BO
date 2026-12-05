@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { calcularSifon, ENTRADAS_SIFON } from '../../calc/sifon';
 import { memoriaSifonHtml, resultadosSifon, seccionSifon } from '../../draw/memoriaSifon';
 import { laminaSifonHtml, dxfSifon } from '../../draw/planos';
 import { vista3dSifon } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { PanelDiseno } from '../panelEsquema';
+import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const CANAL = ['Q', 'b', 'Z', 'n', 'S'];
 const COTAS = ['Z6', 'Z5', 'Z2', 'Z1', 'fondoBarril', 'cotaTerreno', 'cotaCauce'];
@@ -40,11 +41,13 @@ function calcular(d) {
 }
 
 export default function Sifon(props) {
-  const { acento } = props;
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL, calcular);
-  const [vista, setVista] = useState('3d');
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dSifon(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección del barril', generar: () => seccionSifon(r) },
+    ]}>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Cotas del perfil</Titulo>
@@ -58,8 +61,6 @@ export default function Sifon(props) {
       <Titulo n="06">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosSifon(r)} />
-        <Esquema acento={acento} etiqueta="Sección del barril" vista={vista} setVista={setVista}
-          xml={vista === '3d' ? vista3dSifon(r) : seccionSifon(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
       <BotonesMemoria {...props} accion="memoria-sifon" titulo="Memoria de sifón invertido"
@@ -67,6 +68,6 @@ export default function Sifon(props) {
       <BotonesPlano {...props} accion="sifon" titulo="Plano de sifón invertido"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaSifonHtml(r, meta).html}
         generarDxf={(meta) => dxfSifon(r, meta)} nombreDxf={() => nombreDxf('sifon', 'SI-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }

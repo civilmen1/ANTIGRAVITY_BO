@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { memoriaTomaHtml } from '../../draw/memoriaToma';
 import { laminaTomaHtml, dxfToma } from '../../draw/planos';
@@ -7,8 +7,9 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
   INICIAL_TOMA_POR_TIPO, TIPOS_CAPTACION, TIPOS_TOMA } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
+import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
 import { C, F } from '../tema';
-import { CAMPOS_CANAL, DatosNumericos, Esquema, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETAS = {
   lateral: {
@@ -117,12 +118,8 @@ function resultadosToma(r) {
   ];
 }
 
-export function ResultadosObra({ acento, r, obtenerValores, generarVista, generarMemoria }) {
-  const [vista, setVista] = useState('3d');
+export function ResultadosObra({ r, obtenerValores }) {
   if (!r.ok) return <Mensajes mensajes={r.errores} error />;
-
-  // Los generadores de esquema son privados en los módulos de memoria.
-  const xml = vista === '3d' ? generarVista(r) : generarMemoria().match(/<svg\b[\s\S]*?<\/svg>/)?.[0];
   return (
     <>
       <Resultados valores={obtenerValores(r)} />
@@ -130,17 +127,19 @@ export function ResultadosObra({ acento, r, obtenerValores, generarVista, genera
         <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
       ))}
       <Mensajes mensajes={r.avisos} />
-      <Esquema acento={acento} etiqueta="Sección" vista={vista} setVista={setVista} xml={xml} />
     </>
   );
 }
 
 export default function Tomas(props) {
-  const { acento, meta } = props;
+  const { acento, cabecera, meta } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_TOMA_POR_TIPO.lateral, calcularTomaUI);
   const generar = (datos) => memoriaTomaHtml(r, datos);
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dToma(r, opciones) },
+      { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
+    ]}>
       <Titulo n="01">Datos de la toma</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_TOMA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_TOMA_POR_TIPO[tipo])} />
@@ -157,14 +156,13 @@ export default function Tomas(props) {
       </>}
 
       <Titulo n="02">Resultados</Titulo>
-      <ResultadosObra acento={acento} r={r} obtenerValores={resultadosToma}
-        generarVista={vista3dToma} generarMemoria={() => generar(meta)} />
+      <ResultadosObra r={r} obtenerValores={resultadosToma} />
       <BotonesMemoria {...props} accion="memoria-toma" titulo="Memoria de obra de toma"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="toma" titulo="Plano de obra de toma"
         deshabilitado={!r.ok} generarHtml={(datos) => laminaTomaHtml(r, datos).html}
         generarDxf={(datos) => dxfToma(r, datos)} nombreDxf={() => nombreDxf('toma', 'TO-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }
 

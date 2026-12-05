@@ -17,6 +17,7 @@ const CORTE_AGUA = { relleno: AGUA_CLARA, trazo: AGUA };
 
 const RAD = Math.PI / 180;
 const GIRO_Z_GRADOS = -100;
+const ELEVACION_ISO = Math.atan(1 / Math.SQRT2) / RAD;
 
 function girarZ([x, y, z], grados) {
   const rad = grados * RAD;
@@ -54,14 +55,24 @@ function sombrear(puntos, color) {
     Math.round(parseInt(canal, 16) * factor).toString(16).padStart(2, '0')).join('');
 }
 
-function escenaDatos(caras, { ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [], desdeAguasAbajo = false } = {}) {
-  // (-1, 1, 1) apunta hacia la cámara y es perpendicular al plano de proyección.
-  const orientar = ([x, y, z]) => girarZ(desdeAguasAbajo ? [-y, x, z] : [x, y, z], GIRO_Z_GRADOS);
-  const proyectar = (p) => isometrica(orientar(p));
+function escenaDatos(caras, {
+  ancho = 360, alto = 220, margen = 12, rotulos = [], lineas = [], agua = [], desdeAguasAbajo = false,
+  giro = GIRO_Z_GRADOS, elevacion = ELEVACION_ISO,
+} = {}) {
+  const orientar = ([x, y, z]) => girarZ(desdeAguasAbajo ? [-y, x, z] : [x, y, z], giro);
+  const seno = Math.sin(elevacion * RAD);
+  const coseno = Math.cos(elevacion * RAD);
+  // En isometría los factores comunes se cancelan al encajar y al ordenar.
+  // Conserva la aritmética original para reproducir las láminas, incluidos los empates.
+  const iso = elevacion === ELEVACION_ISO;
+  const proyectar = ([x, y, z]) => iso ? isometrica([x, y, z])
+    : [(x + y) / Math.SQRT2, (y - x) * seno / Math.SQRT2 - z * coseno];
   const elementos = [...caras, ...lineas].map((elemento) => {
-    const { puntos3d } = elemento;
-    const profundidad = puntos3d.map(orientar).reduce((suma, [x, y, z]) => suma - x + y + z, 0) / puntos3d.length;
-    return { ...elemento, profundidad, proyectados: puntos3d.map(proyectar) };
+    const orientados = elemento.puntos3d.map(orientar);
+    const profundidad = orientados.reduce((suma, [x, y, z]) => iso
+      ? suma - x + y + z
+      : suma + (y - x) * coseno / Math.SQRT2 + z * seno, 0) / orientados.length;
+    return { ...elemento, profundidad, proyectados: orientados.map(proyectar) };
   }).sort((a, b) =>
     // Las referencias de nivel se anotan sobre la pared, incluso bajo la lámina.
     Number(Boolean(a.guiones)) - Number(Boolean(b.guiones))
@@ -94,7 +105,7 @@ function escenaDatos(caras, { ancho = 360, alto = 220, margen = 12, rotulos = []
   return {
     ancho, alto, poligonos,
     rotulos: rotulos.map((texto, i) => ({ p: [margen, margen + i * 13], texto })),
-    flecha: flechaFlujo(agua, (p) => encajar(proyectar(p)), desdeAguasAbajo),
+    flecha: flechaFlujo(agua, (p) => encajar(proyectar(orientar(p))), desdeAguasAbajo),
   };
 }
 
@@ -1352,7 +1363,7 @@ function figuraIsometrica(svg) {
 }
 
 module.exports = { geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
-  GIRO_Z_GRADOS, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
+  GIRO_Z_GRADOS, ELEVACION_ISO, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,

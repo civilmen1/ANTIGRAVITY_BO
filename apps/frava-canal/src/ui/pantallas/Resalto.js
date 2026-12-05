@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 import { SECCIONES } from '../../calc/revestimientos';
 import { NOMBRES_SECCION } from '../../draw/seccion';
 import { svgResalto, memoriaResaltoHtml } from '../../draw/memoriaResalto';
@@ -9,6 +8,7 @@ import { vista3dResalto } from '../../draw/vista3d';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularResaltoUI, camposResalto, INICIAL_RESALTO } from '../herramientas';
 import { Campo, Opciones, Titulo } from '../piezas';
+import { PanelDiseno } from '../panelEsquema';
 import { C, F } from '../tema';
 
 export const OPCIONES_SECCION = SECCIONES.map((tipo) => [tipo, NOMBRES_SECCION[tipo]]);
@@ -57,27 +57,14 @@ export function Mensajes({ mensajes, error }) {
   ));
 }
 
-export function Esquema({ acento, etiqueta, vista, setVista, xml }) {
-  return (
-    <>
-      <Opciones acento={acento} valor={vista} onChange={setVista}
-        opciones={[['seccion', etiqueta], ['3d', '3D']]} />
-      {xml && (
-        <View style={s.figura}>
-          <SvgXml xml={xml} width="100%" height="100%" />
-        </View>
-      )}
-      {vista === '3d' && <Text style={s.pieFigura}>Vista isométrica esquemática</Text>}
-    </>
-  );
-}
-
 export default function Resalto(props) {
-  const { acento } = props;
-  const [vista, setVista] = useState('3d');
+  const { acento, cabecera } = props;
   const { d, r, set } = useHerramienta(INICIAL_RESALTO, calcularResaltoUI);
   return (
-    <>
+    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dResalto(r, opciones) },
+      { id: 'seccion', etiqueta: 'Perfil', generar: () => svgResalto(r) },
+    ]}>
       <Titulo n="01">Datos del resalto hidráulico</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={OPCIONES_SECCION} />
       <DatosNumericos campos={camposResalto(d).slice(0, -1)} etiquetas={CAMPOS_CANAL} d={d} set={set} />
@@ -96,8 +83,6 @@ export default function Resalto(props) {
             ['Longitud L', formato(r.L), 'm'], ['Tipo de resalto', r.tipo],
           ]} />
           <Mensajes mensajes={r.avisos} />
-          <Esquema acento={acento} etiqueta="Perfil" vista={vista} setVista={setVista}
-            xml={vista === '3d' ? vista3dResalto(r) : svgResalto(r)} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
       <BotonesMemoria {...props} accion="memoria-resalto" titulo="Memoria de resalto hidráulico"
@@ -105,7 +90,7 @@ export default function Resalto(props) {
       <BotonesPlano {...props} accion="resalto" titulo="Plano de resalto hidráulico"
         deshabilitado={!r.ok} generarHtml={(meta) => laminaResaltoHtml(r, meta).html}
         generarDxf={(meta) => dxfResalto(r, meta)} nombreDxf={() => nombreDxf('resalto', 'RH-01', new Date())} />
-    </>
+    </PanelDiseno>
   );
 }
 
@@ -116,6 +101,4 @@ const s = StyleSheet.create({
   valor: { fontFamily: F.monoB, fontSize: 17, color: C.tinta },
   unidad: { fontFamily: F.mono, fontSize: 12, color: C.gris },
   mensaje: { fontFamily: F.textoB, fontSize: 14, marginTop: 8 },
-  pieFigura: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginBottom: 12 },
-  figura: { height: 200, marginVertical: 12, borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
 });
