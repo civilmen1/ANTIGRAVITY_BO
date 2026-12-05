@@ -871,3 +871,20 @@ test('TC-01 de la toma de canal a canal incluye escalas, cortes y datos hidrául
     assert.doesNotMatch(formato, /preliminar/i);
   }
 });
+
+test('RA-01 de Villón acota la trayectoria y el colchón con escalas indicadas', () => {
+  const r = calcularRapida({
+    Q: 0.35, canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 },
+    n: 0.015, S0: 2 / 106, longitud: 106, dx: 106 / 22,
+    cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90,
+  });
+  assert.ok(r.colchon);
+  const { html, escala } = planos.laminaRapidaHtml(r);
+  assert.equal(escala, 'Indicadas');
+  for (const dibujo of [html, planos.dxfRapida(r)]) {
+    assert.match(dibujo, /Indicadas/);
+    for (const texto of ['y₁ =', 'y₂ =', 'h =', 'Trayectoria', 'A–A', 'B–B', 'C–C']) {
+      assert.ok(dibujo.includes(texto), texto);
+    }
+  }
+});

@@ -374,3 +374,25 @@ test('la vista 3D de USBR III rotula longitud, posición y alturas', () => {
   comprobarSvg(svg);
   for (const cota of ['L_III =', '0.8·y₂ =', 'h3 =', 'h4 =']) assert.ok(svg.includes(cota), cota);
 });
+
+test('la solera del colchón de Villón está por debajo del pie de la rápida', () => {
+  const r = calcularRapida({
+    Q: 0.35, canal: { b: 0.75, z: 1, n: 0.025, S: 0.0005 },
+    n: 0.015, S0: 2 / 106, longitud: 106, dx: 106 / 22,
+    cotaInicio: 15.40, cotaFinRapida: 13.40, cotaCanalAbajo: 12.90,
+  });
+  assert.ok(r.colchon);
+  const { poligonos } = vista3dRapida(r, { datos: true });
+  const partes = (parte) => poligonos.filter((poligono) => poligono.parte === parte);
+  assert.ok(partes('transicion-entrada').length && partes('transicion-salida').length);
+  assert.ok(partes('trayectoria').length > 1);
+  const extremos = ({ puntos: [a, b, c, d] }) => [
+    [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2],
+  ];
+  const [a, b] = extremos(partes('colchon')[0]);
+  const pendiente = (b[1] - a[1]) / (b[0] - a[0]);
+  const ordenada = ([x, y]) => y - pendiente * x;
+  const pies = partes('solera-rapida').flatMap(extremos);
+  assert.ok(ordenada(a) > Math.max(...pies.map(ordenada)));
+});

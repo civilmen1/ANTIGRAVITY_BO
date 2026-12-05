@@ -3,7 +3,7 @@ const { perfilCreager } = require('../calc/aforos');
 const { perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall, geometriaGaleria } = require('./vista3d');
 const { esc, num, datosRevision } = require('./controlDocumento');
 const { NOMBRES_SECCION, geometria, anotarSeccion, notasLamina, filasLamina, contenidoLamina, nombreCanal } = require('./seccion');
-const { vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
+const { geometriaRapidaVillon, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo, vista3dToma, vista3dRapida, vista3dTransicion } = require('./vista3d');
 const { geometriaTomaCanal, vista3dTomaCanal, vista3dAlcantarilla, rasanteAlcantarilla, vista3dSifon, vista3dPuenteCanal, pilasPuenteCanal, vista3dDesarenador, arcoDesarenador, fondoDesarenador } = require('./vista3d');
 const { ZONA, elegirEscala, laminaA3Html, textoEscala } = require('./laminaA3');
 const { dxfLaminaComun } = require('./dxfLamina');
@@ -476,7 +476,7 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
   const nota = notaMuros(r);
   const circular = r.entrada?.seccion === 'circular' && r.muros?.length;
   return { ...datos, vistas: [isometrica, planta, ...(detalle ? [detalle] : []), longitudinal, ...cortes],
-    filas: [...filasMuros(r, esObra ? ETIQUETAS_MURO_OBRA : undefined), ...datos.filas],
+    filas: [...(datos.filasMuros ?? filasMuros(r, esObra ? ETIQUETAS_MURO_OBRA : undefined)), ...datos.filas],
     notas: [nota, circular && 'En conducto circular, H muro se acota como referencia del criterio sobre la solera.',
       notaEspesor, ...datos.notas.filter((texto) => !nota.includes(texto))].filter(Boolean) };
 }
@@ -1758,7 +1758,116 @@ function plantaRectangular(b, inicio, fin, cortes) {
     ESPESOR_ESQUEMATICO, { decimales: 2 });
 }
 
+function graficoCurvasColchon(colchon, tiranteFinal) {
+  const v = vista('CURVAS I Y II');
+  v.sinEscala = true;
+  const minimo = 0.5 * colchon.y1;
+  const cruce = { y1: colchon.y1, elevI: colchon.elevColchon, elevII: colchon.elevColchon };
+  const filas = [...colchon.tablaCurvas.filter(({ y1 }) => y1 >= minimo && y1 <= tiranteFinal), cruce]
+    .sort((a, b) => a.y1 - b.y1);
+  const inferior = Math.min(...filas.flatMap(({ elevI, elevII }) => [elevI, elevII]));
+  const superior = Math.max(...filas.flatMap(({ elevI, elevII }) => [elevI, elevII]));
+  const X = (y) => 40 * (y - minimo) / (tiranteFinal - minimo);
+  const Y = (z) => 26 * (z - inferior) / (superior - inferior || 1);
+  const punto = [X(cruce.y1), Y(cruce.elevI)];
+  v.linea(COTA, [[0, 26], [0, 0], [40, 0]]);
+  v.linea(OBRA, filas.map(({ y1, elevI }) => [X(y1), Y(elevI)]));
+  v.linea(AGUA, filas.map(({ y1, elevII }) => [X(y1), Y(elevII)]), [2, 1]);
+  v.linea(COTA, [[punto[0], 0], punto, [0, punto[1]]], [1, 1]);
+  v.texto([0, 26], 'Elevación (m)', { dx: -8, dy: 4, alineacion: 0 });
+  v.texto([40, 0], 'y₁ (m)', { dx: 5, dy: -5 });
+  v.texto([40, Y(filas.at(-1).elevI)], 'I', { dx: 3, dy: 0 });
+  v.texto([40, Y(filas.at(-1).elevII)], 'II', { dx: 3, dy: 0 });
+  v.texto([20, 0], `Cruce  ${metros(cruce.y1, 3)} / ${metros(cruce.elevI, 3)}`, { dy: -12 });
+  return v;
+}
+
+function rapidaVillon(r) {
+  const { b, Q, cotaCanalAbajo } = r.entrada;
+  const { colchon, transiciones } = r;
+  const { segmentos, inicioColchon, finColchon, longitud, muroColchon } = geometriaRapidaVillon(r);
+  const tramos = Object.fromEntries(segmentos);
+  const rapida = tramos['solera-rapida'];
+  const inicio = rapida[0];
+  const pie = rapida.at(-1);
+  const llegada = tramos['canal-llegada'][0];
+  const salida = tramos['canal-salida'].at(-1);
+  const centroColchon = (inicioColchon + finColchon) / 2;
+  const planta = plantaTransicion('PLANTA', segmentos.flatMap(([, estaciones]) => estaciones),
+    salida.x - llegada.x, 'expansion', { anotar: false });
+  lineaCorte(planta, [llegada.x, 0], [salida.x, 0], 'A', { extremosRotulo: [true, false], rotuloY: -4 });
+  for (const [x, letra] of [[pie.x / 2, 'B'], [centroColchon, 'C']]) {
+    lineaCorte(planta, [x, -b / 2], [x, b / 2], letra, { marcas: [false, true], rotuloX: letra === 'C' ? -5 : 0 });
+  }
+  const borde = r.canalNormal.Tn / 2;
+  for (const [x, texto, dx, dy] of [
+    [llegada.x, 'Canal de llegada', 0, 19],
+    [0, `Entrada ${num(transiciones.entrada.angulo)}° · L = ${metros(Math.abs(transiciones.entrada.L))}`, 0, -22],
+    [pie.x / 2, 'Rápida', 0, -12],
+    [pie.x, 'Trayectoria', -18, 15],
+    [centroColchon, `Colchón · L = ${metros(longitud)}`, 0, -14],
+    [finColchon, `Salida · L = ${metros(Math.abs(transiciones.salida.L))}`, 0, -23],
+    [salida.x, 'Canal de salida', 0, 24],
+  ]) {
+    planta.texto([x, borde], texto, { dx, dy });
+  }
+  planta.cota([pie.x * 0.36, -b / 2], [pie.x * 0.36, b / 2], `b = ${metros(b)}`, { rotuloX: -8 });
+  planta.cota([tramos['transicion-entrada'][0].x, -b / 2], [0, -b / 2], '', { dy: -8 });
+  planta.cota([inicioColchon, -b / 2], [finColchon, -b / 2], '', { dy: -8 });
+  planta.cota([finColchon, -b / 2], [tramos['transicion-salida'][1].x, -b / 2], '', { dy: -18 });
+
+  const perfil = vista('PERFIL LONGITUDINAL');
+  perfil.rotularEjes = true;
+  for (const [parte, estaciones] of segmentos) {
+    const fondo = estaciones.map(({ x, z }) => [x, z]);
+    const agua = estaciones.map(({ x, z, d }) => [x, z + d]);
+    perfil.linea(OBRA, fondo, undefined, parte);
+    if (parte === 'salida-colchon') continue;
+    perfil.agua([...agua, ...fondo.slice().reverse()]);
+    perfil.linea(AGUA, agua);
+    perfil.linea(MURO, estaciones.map(({ x, z, muro }) => [x, z + muro]));
+  }
+  for (const [x, z, nombre, dx, dy] of [
+    [inicio.x, inicio.z, 'Inicio', 4, -8],
+    [pie.x, pie.z, 'Fin rápida', -33, -7],
+    [inicioColchon, colchon.elevColchon, 'Colchón', -28, -10],
+    [salida.x, cotaCanalAbajo, 'Canal de salida', 15, 12],
+  ]) {
+    perfil.texto([x, z], `${nombre} = ${metros(z, 3)}`, { dx, dy });
+  }
+  const curva = tramos.trayectoria;
+  const { x: xCurva, z: zCurva } = curva[Math.floor(curva.length / 2)];
+  perfil.texto([xCurva, zCurva], 'Trayectoria', { dx: -21, dy: 15 });
+  perfil.anotar = ({ escalaH, escalaV }) => {
+    perfil.linea(COTA, [[xCurva, zCurva], [xCurva - 13 * escalaH / 1000, zCurva + 13 * escalaV / 1000]]);
+  };
+  const enRapida = rapida[Math.floor(rapida.length / 2)];
+  cotaVertical(perfil, enRapida.x, enRapida.z, enRapida.muro, 'H muro rápida', 0, 2, 17, true);
+  cotaVertical(perfil, inicioColchon, colchon.elevColchon, colchon.y1, 'y₁', -4, -4, -1.5);
+  cotaVertical(perfil, finColchon, colchon.elevColchon, colchon.y2, 'y₂', 9, 1, 5);
+  cotaVertical(perfil, finColchon, colchon.elevColchon, colchon.h, 'h', 24, -6, 1);
+  cotaVertical(perfil, finColchon, colchon.elevColchon, muroColchon, 'H muro colchón', 43, 0, 7, true);
+  const cortes = [
+    corteRectangular(b, 'B', 'RÁPIDA', { altura: enRapida.muro, tirante: enRapida.d }),
+    corteRectangular(b, 'C', 'COLCHÓN', { altura: muroColchon, tirante: colchon.y2 }, { nombreTirante: 'y₂' }),
+  ];
+  return {
+    titulo: 'RÁPIDA Y COLCHÓN · VILLÓN', planta, longitudinal: perfil, cortes,
+    detalle: graficoCurvasColchon(colchon, pie.d),
+    filasMuros: filasMuros({ ...r, muros: r.muros.slice(0, 2) }, ETIQUETAS_MURO_OBRA),
+    filas: [['Caudal Q', caudal(Q)], ['b sugerido (energía mínima)', metros(r.anchos.bEmin, 3)],
+      ['b usado', metros(b, 3)], ['y₁ / y₂', `${metros(colchon.y1, 3)} / ${metros(colchon.y2, 3)}`],
+      ['Elevación del colchón', metros(colchon.elevColchon, 3)], ['h', metros(colchon.h, 3)],
+      ['L de Sieñchin', metros(colchon.longitudSienchin, 3)], ['L adoptada', metros(longitud, 3)],
+      ['Longitud de la trayectoria', metros(colchon.longitudTrayectoria, 3)],
+      ['H muro colchón (DERIVADO)', metros(muroColchon, 3)]],
+    notas: ['Villón, cap. 3. Lámina de agua en transiciones y resalto esquemática.',
+      'Longitudes y cotas en m. El tramo de canal representado a cada extremo es esquemático.'],
+  };
+}
+
 function rapidaLisa(r) {
+  if (r.colchon) return rapidaVillon(r);
   const { Q, b, n, S0 } = r.entrada;
   const { perfil: filas, poza } = r;
   const salida = filas.at(-1);
@@ -2733,12 +2842,18 @@ function laminaTomaHtml(r, meta = {}) {
   const datos = datosObra(r, meta, TOMAS, 'TO-01');
   return r.tipo === 'galeria' ? laminaEscalasIndicadas(datos) : laminaA3Html(datos);
 }
-function laminaRapidaHtml(r, meta = {}) { return laminaA3Html(datosObra(r, meta, RAPIDAS, 'RA-01')); }
+function laminaRapidaHtml(r, meta = {}) {
+  const datos = datosObra(r, meta, RAPIDAS, 'RA-01');
+  return r.colchon ? laminaEscalasIndicadas(datos) : laminaA3Html(datos);
+}
 function dxfToma(r, meta = {}) {
   const datos = datosObra(r, meta, TOMAS, 'TO-01');
   return r.tipo === 'galeria' ? dxfEscalasIndicadas(datos) : dxfLaminaComun(datos).dxf;
 }
-function dxfRapida(r, meta = {}) { return dxfLaminaComun(datosObra(r, meta, RAPIDAS, 'RA-01')).dxf; }
+function dxfRapida(r, meta = {}) {
+  const datos = datosObra(r, meta, RAPIDAS, 'RA-01');
+  return r.colchon ? dxfEscalasIndicadas(datos) : dxfLaminaComun(datos).dxf;
+}
 
 function laminaResaltoHtml(r, meta = {}) { return laminaA3Html(datosLamina(resalto(r), meta)); }
 function laminaRemansoHtml(r, meta = {}) { return laminaA3Html(datosLamina(remanso(r), meta)); }
