@@ -84,7 +84,9 @@ for (const [modulo, r] of casos) {
       const valores = puntos.map((p) => p[eje]);
       return (Math.max(...valores) - Math.min(...valores)) * 1000 / escala.escalaH;
     });
-    assert.ok(ancho >= 0.60 * 124 || alto >= 0.60 * 52, `${ancho} × ${alto} mm`);
+    const zona = planos.ZONA_ISOMETRICA;
+    assert.ok(ancho <= zona.ancho + 1e-6 && alto <= zona.alto + 1e-6);
+    assert.ok(ancho >= 0.60 * zona.ancho || alto >= 0.60 * zona.alto, `${ancho} × ${alto} mm`);
   });
 }
 
@@ -119,6 +121,27 @@ test('resalto sin longitud y perfil horizontal en tramos fijos', () => {
     assert.match(salida, /Tramos fijos/);
     assert.match(salida, /0\+050/);
     assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
+  }
+});
+
+test('RM-01 une la corona con la solera y conserva la altura en cada progresiva', () => {
+  const { escala: { escalaH, escalaV } } = planos.laminaRemansoHtml(remanso);
+  const dxf = planos.dxfRemanso(remanso);
+  const filas = [...remanso.filas].sort((a, b) => a.x - b.x);
+  const muros = polilineasDxf(dxf, 'C-CANL-REVS');
+  const corona = muros.find(({ gruesa, puntos }) => gruesa && puntos.length === filas.length).puntos;
+  const cerca = (a, b) => Math.abs(a - b) < 1e-8;
+  const { puntos: [inicio, fin] } = polilineasDxf(dxf, 'C-TOPO-EXST').find(({ puntos }) =>
+    puntos.length === 2 && cerca(puntos[1][0] - puntos[0][0], remanso.L));
+  for (const [i, { x, muro }] of filas.entries()) {
+    const [px, py] = corona[i];
+    assert.ok(cerca(px, inicio[0] + x - filas[0].x));
+    const solera = inicio[1] - remanso.entrada.S0 * (x - filas[0].x) * escalaH / escalaV;
+    assert.ok(cerca(py, solera + muro.altura * escalaH / escalaV));
+  }
+  for (const [base, cima] of [[inicio, corona[0]], [fin, corona.at(-1)]]) {
+    assert.ok(muros.some(({ puntos }) => puntos.length === 2
+      && puntos.every((p, i) => p.every((v, eje) => cerca(v, [base, cima][i][eje])))));
   }
 });
 

@@ -53,7 +53,7 @@ for (const [caso, modulo, resultado, lamina] of [
   const { escala } = planos[`lamina${modulo}Html`](resultado);
   salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
 }
-console.log(JSON.stringify(salidas));
+console.log(JSON.stringify({ casos: salidas, zonaIsometrica: planos.ZONA_ISOMETRICA }));
 """
 
 
@@ -64,7 +64,7 @@ def comprobar_rotulos_separados(entidades):
                    or caja_b.extmax[eje] <= caja_a.extmin[eje] for eje in (0, 1)), (a, b)
 
 
-def validar(caso, escala, lamina):
+def validar(caso, escala, lamina, zona_isometrica):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
     auditoria = doc.audit()
@@ -114,7 +114,7 @@ def validar(caso, escala, lamina):
         proyeccion = bbox.extents(contornos)
         assert proyeccion.has_data
         ancho, alto, _ = proyeccion.size * (1000 / escala_h)
-        assert ancho >= 0.6 * 124 or alto >= 0.6 * 52, (caso, ancho, alto)
+        assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
         textos = modelo.query("TEXT")
         rotulos = [t.dxf.text for t in textos]
         for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):
@@ -178,10 +178,10 @@ def validar(caso, escala, lamina):
 
 def main():
     SALIDA.mkdir(exist_ok=True)
-    casos = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
-    for caso, datos in casos.items():
+    datos_generados = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
+    for caso, datos in datos_generados["casos"].items():
         (SALIDA / f"caso_{caso}.dxf").write_text(datos["dxf"], encoding="utf-8")
-        validar(caso, datos["escala"], datos["lamina"])
+        validar(caso, datos["escala"], datos["lamina"], datos_generados["zonaIsometrica"])
 
 
 if __name__ == "__main__":

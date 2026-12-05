@@ -14,6 +14,9 @@ const OBRA = 'C-CANL-REVS';
 const COTA = 'C-ANNO-DIMS';
 const TEXTO = 'C-ANNO-TEXT';
 const ISOM = 'C-ANNO-ISOM';
+const ZONA_ISOMETRICA = {
+  ancho: ZONA.w / 2 - 12, alto: 65, centro: [-ZONA.w / 4, 40.5], titulo: 81,
+};
 const ESPESOR_ESQUEMATICO = 0.20;
 const NOTA_ESPESOR = 'Espesor de muro en planta: 0.20 m esquemático.';
 const COLORES = { [FONDO]: '#A8571B', [AGUA]: '#0B6AA8' };
@@ -215,7 +218,7 @@ function datosLamina({ titulo, lamina, vistas, filas, notas, perfil, sinEscala, 
   };
 }
 
-function vistaIsometrica(datos3d, ancho = 124, alto = 52) {
+function vistaIsometrica(datos3d, ancho = ZONA_ISOMETRICA.ancho, alto = ZONA_ISOMETRICA.alto) {
   const v = vista('VISTA ISOMÉTRICA');
   v.sinEscala = true;
   const papel = ([x, y]) => [x, datos3d.alto - y];
@@ -230,14 +233,22 @@ function vistaIsometrica(datos3d, ancho = 124, alto = 52) {
   const caja = limites(v.trazos);
   const pasoRotulo = 3.2;
   const cabecera = datos3d.rotulos.length * pasoRotulo;
-  v.factorPapel = Math.min(ancho / (caja.w || 1), (alto - cabecera) / (caja.h || 1));
-  v.marco = { ...caja, h: caja.h + cabecera / v.factorPapel };
-  datos3d.rotulos.forEach(({ texto }, i) => v.texto([caja.xmin, caja.ymin + v.marco.h], texto,
+  const altoFigura = alto - cabecera;
+  v.factorPapel = Math.min(ancho / (caja.w || 1), altoFigura / (caja.h || 1));
+  // Centra la geometría en el espacio libre bajo los rótulos.
+  const altoModelo = alto / v.factorPapel;
+  v.marco = { ...caja, ymin: caja.ymin - (altoFigura / v.factorPapel - caja.h) / 2, h: altoModelo };
+  datos3d.rotulos.forEach(({ texto }, i) => v.texto([caja.xmin, v.marco.ymin + v.marco.h], texto,
     { dy: -(i + 1) * pasoRotulo + 1, h: 2, alineacion: 0, capa: ISOM }));
   if (datos3d.flecha) {
-    const { puntos, rotulo } = datos3d.flecha;
+    const { puntos } = datos3d.flecha;
     poligono({ puntos, relleno: '#FFFFFF', trazo: '#0E1B26' });
-    v.texto(papel(rotulo.p), rotulo.texto, { dy: 0, h: 2, alineacion: 0, capa: ISOM });
+    const flecha = limites([{ puntos: puntos.map(papel) }]);
+    const x = flecha.xmin + flecha.w / 2;
+    const dy = -3;
+    if ((flecha.ymin - caja.ymin) * v.factorPapel >= -dy) {
+      v.texto([x, flecha.ymin], datos3d.flecha.rotulo.texto, { dy, h: 2, capa: ISOM });
+    }
   }
   return v;
 }
@@ -411,7 +422,11 @@ function plantaCanal(estaciones, cortes, espesor, { existente, circular, discont
       flecha(v, [centro - 10 / k, y], [centro + 10 / k, y], 'Flujo', [centro, y], 4);
     }
   };
-  v.anotar = anotar;
+  const anotarExistente = v.anotar;
+  v.anotar = (escala) => {
+    anotar(escala);
+    anotarExistente?.(escala);
+  };
   // Reserva el espacio de los extremos de los cortes al fijar la escala de la planta.
   v.marco = limites([...v.trazos, { puntos: [[inicio.x, eje - corona - espesor], [fin.x, eje + corona + espesor]] }]);
   if (!existente && corona > 0 && !circular) {
@@ -438,7 +453,8 @@ function laminaCompleta(r, datos, escena, planta, longitudinal, cortes, notaEspe
   const ancho = ZONA.w / n;
   const ubicar = (v, anchoVentana, altoVentana, centroPapel, tituloPapel) =>
     Object.assign(v, { anchoVentana, altoVentana, centroPapel, tituloPapel });
-  ubicar(isometrica, 124, 52, [-65.5, 37], 70);
+  const { ancho: anchoIso, alto: altoIso, centro, titulo } = ZONA_ISOMETRICA;
+  ubicar(isometrica, anchoIso, altoIso, centro, titulo);
   ubicar(planta, 94, 18, [58, 43], 70);
   const esAforo = datos.lamina === 'AF-01';
   ubicar(longitudinal, 185, esAforo ? 42 : 30, [0, esAforo ? -16 : -13], 16);
@@ -516,9 +532,13 @@ function remanso(r) {
   const estaciones = filas.filter((_, i) => i % 5 === 0 || i === filas.length - 1)
     .sort((a, b) => b.x - a.x);
   const maximo = filas.find(({ x }) => x === r.muros[0].x);
-  const perfilMuro = filas.map(({ x, muro }) => [x, fondo(x) + muro.altura]);
+  const perfilMuro = [...filas].sort((a, b) => a.x - b.x)
+    .map(({ x, muro }) => [x, fondo(x) + muro.altura]);
   if (L) {
     coronaMuro(perfil, perfilMuro, perfilMuro[Math.floor(filas.length / 2)]);
+    for (const p of [perfilMuro[0], perfilMuro.at(-1)]) {
+      perfil.linea(OBRA, [[p[0], fondo(p[0])], p]);
+    }
     const lado = maximo.x < minX + (maxX - minX) / 2 ? -1 : 1;
     cotaMuro(perfil, maximo.x, fondo(maximo.x), maximo.muro.altura, 8 * lado);
   }
@@ -711,7 +731,7 @@ function cimacio(r) {
   elevacion.cota([0, 0], [L, 0], `L = ${metros(L)}`, { dy: -11 });
   elevacion.linea(AGUA, [[0, P + h], [L, P + h]]);
   elevacion.nivelAgua([L * 0.10, P + h]);
-  cotaVertical(elevacion, L, P, h, 'h', 6);
+  cotaVertical(elevacion, L, P, h, 'h', 10, 0, 5);
   const nivelCota = N ? P + h : P;
   elevacion.cota([inicio, nivelCota], [inicio + Le, nivelCota], `L′ = ${metros(Le)}`, { dy: 6 });
 
@@ -783,9 +803,13 @@ function lateral(r) {
   planta.linea(OBRA, [[L, 0], [L, -e], [L + B, -e], [L + B, 0]]);
   planta.cota([0, B], [L, B], `L = ${metros(L)}`, { dy: 6, rotuloX: 24, rotuloY: -1 });
   planta.linea(FONDO, [[-B, B / 2], [L + B, B / 2]], [3, 2]);
-  cotaVertical(planta, -B, 0, B, 'B', -7);
-  flecha(planta, [-0.85 * B, B / 2], [-0.15 * B, B / 2], 'Q₁', [-B / 2, B / 2]);
-  flecha(planta, [L + 0.15 * B, B / 2], [L + 0.85 * B, B / 2], 'Q₂', [L + B / 2, B / 2]);
+  cotaVertical(planta, -B, 0, B, 'B', -16, 0, -3);
+  planta.anotar = ({ escalaH }) => {
+    const mm = escalaH / 1000;
+    const eje = B / 2;
+    flecha(planta, [-B - 13 * mm, eje], [-B - 3 * mm, eje], 'Q₁', [-B - 8 * mm, eje], 4);
+    flecha(planta, [L + B + 3 * mm, eje], [L + B + 13 * mm, eje], 'Q₂', [L + B + 8 * mm, eje], 4);
+  };
   flecha(planta, [L / 2, B / 3], [L / 2, -B / 2], 'Q vertido', [L / 2 + B * 0.8, -B / 2], 0);
 
   const corte = vista('PERFIL DEL VERTEDERO');
@@ -937,24 +961,41 @@ function corteEstructuraAforo(r) {
     v.nivelAgua([exterior, y1], 4);
     v.cota([-x, 0], [x, 0], `b = ${num(b, 2)} m`, { dy: -6, rotuloY: -4 });
     cotaMuro(v, -exterior, 0, altura, -7);
-    cotaVertical(v, x, 0, a, 'a', 9, -1, 4);
-    cotaVertical(v, exterior, 0, y1, 'y', 22, 0, 4);
-    cotaVertical(v, exterior, y1, altura - y1, 'BL', 29, 0, 4);
+    cotaVertical(v, x, 0, a, 'a', 10, 0, 5);
+    cotaVertical(v, exterior, 0, y1, 'y', 29, 0, 5);
+    cotaVertical(v, exterior, y1, altura - y1, 'BL', 39, 0, 5);
     v.linea(COTA, [[x, y1], [exterior, y1]]);
     return v;
   }
-  const ancho = b ?? B ?? W;
-  const tirante = r.tipo === 'lateral' ? (r.y1 + r.y2) / 2 : r.Ha;
-  const fondo = r.tipo === 'lateral' ? P : 0;
-  const nivel = Math.max(fondo, tirante);
+  const x = (B ?? W) / 2;
+  if (r.tipo === 'lateral') {
+    const tirante = perfilLateral(r)[5][1];
+    const altura = r.muros[0]?.altura;
+    const nivel = Math.max(P, tirante);
+    const exterior = x + ESPESOR_ESQUEMATICO;
+    const corona = altura ?? nivel * 1.25;
+    v.agua([[-x, 0], [x, 0], [x, nivel], [-x, nivel]]);
+    v.linea(OBRA, [[-x, 0], [-x, corona], [-exterior, corona], [-exterior, 0],
+      [exterior, 0], [exterior, P], [x, P], [x, 0], [-x, 0]]);
+    v.linea(AGUA, [[-x, nivel], [x, nivel]]);
+    v.nivelAgua([0, nivel]);
+    v.cota([-x, 0], [x, 0], `B = ${metros(B)}`, { dy: -6, rotuloY: -4 });
+    if (altura) {
+      // Proyección del muro adyacente fuera del vano de vertido.
+      v.linea(OBRA, [[x, P], [x, altura], [exterior, altura], [exterior, P]], [2, 1]);
+      cotaMuro(v, -exterior, 0, altura, -8);
+    }
+    if (nivel > P) cotaVertical(v, exterior, P, nivel - P, 'y', 10, 0, 5);
+    return v;
+  }
+  const nivel = r.Ha;
   const alto = nivel * 1.25;
-  const x = ancho / 2;
-  v.agua([[-x, fondo], [x, fondo], [x, nivel], [-x, nivel]]);
-  v.linea(OBRA, [[-x, alto], [-x, 0], [x, 0], [x, r.tipo === 'lateral' ? fondo : alto]]);
+  v.agua([[-x, 0], [x, 0], [x, nivel], [-x, nivel]]);
+  v.linea(OBRA, [[-x, alto], [-x, 0], [x, 0], [x, alto]]);
   v.linea(AGUA, [[-x, nivel], [x, nivel]]);
   v.nivelAgua([0, nivel]);
-  v.cota([-x, fondo], [x, fondo], `${num(ancho, 2)} m`, { dy: -6, rotuloY: -4 });
-  if (nivel > fondo) cotaVertical(v, x, fondo, nivel - fondo, 'y', 6);
+  v.cota([-x, 0], [x, 0], `${num(W, 2)} m`, { dy: -6, rotuloY: -4 });
+  if (nivel > 0) cotaVertical(v, x, 0, nivel, 'y', 6);
   return v;
 }
 
@@ -1598,4 +1639,4 @@ function dxfCuadro(datos) {
 
 module.exports = { laminaResaltoHtml, laminaRemansoHtml, laminaAforoHtml, dxfResalto, dxfRemanso, dxfAforo,
   laminaTomaHtml, dxfToma, laminaRapidaHtml, dxfRapida, datosCanal,
-  vistaIsometrica, lineaCorte, cotaMuro, filasMuros, notaMuros };
+  vistaIsometrica, ZONA_ISOMETRICA, lineaCorte, cotaMuro, filasMuros, notaMuros };

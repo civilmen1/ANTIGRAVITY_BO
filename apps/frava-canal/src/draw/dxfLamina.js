@@ -1,4 +1,5 @@
 const { textoEscala, segmentosEscala, lineasNotas, EXTENSION_INFERIOR, PASO_NOTAS, ALTURA_NOTAS, alturasFila } = require('./laminaA3');
+const EXTENSION_SUPERIOR = 16;
 const plantilla = require('./plantillaLamina');
 const alturaModelo = (mm, s) => mm * s / 1000;
 const limpiar = (valor) => String(valor ?? '').replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').trim();
@@ -59,6 +60,8 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, extension: e
   let handle = parseInt(handseed, 16);
   const hex = (n) => n.toString(16).toUpperCase();
   let base = plantilla.dxf;
+  const altoVentana = vp.h + (laminaCompleta ? EXTENSION_INFERIOR + EXTENSION_SUPERIOR : 0);
+  const centroVentana = (EXTENSION_SUPERIOR - EXTENSION_INFERIOR) / 2;
   if (laminaCompleta) {
     const capa = grupos(0, 'LAYER', 5, hex(handle++), 330, '1', 100, 'AcDbSymbolTableRecord',
       100, 'AcDbLayerTableRecord', 2, 'C-ANNO-ISOM', 70, 0, 62, 7, 6, 'CONTINUOUS');
@@ -66,8 +69,8 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, extension: e
       grupos(0, 'TABLE', 2, 'LAYER', 5, '1', 330, '0', 100, 'AcDbSymbolTable', 70, 12) + capa);
     base = base.replace(/^  0\nVIEWPORT\n[\s\S]*?(?=^  0\n)/gm, (registro) =>
       registro.includes(grupos(68, 2)) ? registro
-        .replace(grupos(20, '172.0'), grupos(20, 172 - EXTENSION_INFERIOR / 2))
-        .replace(grupos(41, vp.h.toFixed(1)), grupos(41, vp.h + EXTENSION_INFERIOR)) : registro);
+        .replace(grupos(20, '172.0'), grupos(20, 172 + centroVentana))
+        .replace(grupos(41, vp.h.toFixed(1)), grupos(41, altoVentana)) : registro);
     const lineas = lineasNotas(notas);
     base = base.replace(/^  0\nTEXT\n[\s\S]*?(?=^  0\n)/gm, (registro) => {
       const marcaNota = registro.match(/__N(\d+)__/);
@@ -102,9 +105,9 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, extension: e
     const marcaCapa = '\n' + grupos(8, capaJunta);
     base = base.split(/(?=^  0\n)/m).filter((registro) => !registro.includes(marcaCapa)).join('');
   }
-  let dxf = base.replace(centinelas.vh, alturaModelo(vp.h + (laminaCompleta ? EXTENSION_INFERIOR : 0), s))
+  let dxf = base.replace(centinelas.vh, alturaModelo(altoVentana, s))
     .replace(centinelas.vcx, ex.xmin + ex.w / 2)
-    .replace(centinelas.vcy, laminaCompleta ? -alturaModelo(EXTENSION_INFERIOR / 2, s) : ex.ymin + ex.h / 2)
+    .replace(centinelas.vcy, laminaCompleta ? alturaModelo(centroVentana, s) : ex.ymin + ex.h / 2)
     .replace(centinelas.alturaEscala, typeof escala === 'object' ? Math.min(2.6, 50 / valores.ESCALA.length) : 4.0)
     .replace(/__([^\r\n]+?)__/g, (token, clave) => {
       if (!Object.hasOwn(valores, clave)) throw new Error(`Marca sin resolver en la lámina DXF: ${token}`);
