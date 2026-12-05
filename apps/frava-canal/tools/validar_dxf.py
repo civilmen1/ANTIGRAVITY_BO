@@ -336,6 +336,9 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert re.fullmatch(r"Esc\. 1:\d+", escalas_por_vista[titulo]), titulo
         for titulo in ("VISTA ISOMÉTRICA", "DETALLE DEL DREN"):
             assert escalas_por_vista[titulo] == "Sin escala", titulo
+        if caso == "TomaGaleriaCepis":
+            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
+    if caso.startswith("TomaGaleria") or caso == "AlcantarillaVillon":
         cruces = []
         for titulo, entidades in por_vista.items():
             segmentos = list(segmentos_dibujo(entidades))
@@ -351,8 +354,6 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
                 if capas:
                     cruces.append((titulo, rotulo, capas))
         assert not cruces, (caso, cruces)
-        if caso == "TomaGaleriaCepis":
-            assert len([t for t in textos if t.startswith("H muro =")]) >= 1
     if caso == "RapidaLisa":
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         bloques = [list(e.get_points("xy")) for e in perfil

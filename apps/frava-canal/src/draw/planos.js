@@ -2454,23 +2454,24 @@ function datosAlcantarilla(r, meta) {
   planta.linea(OBRA, rectanguloGaleria(-muroEntrada.espesor, -D / 2, 0, D / 2));
   planta.linea(OBRA, rectanguloGaleria(L, -D / 2, L + muroSalida.espesor, D / 2));
   const xCorte = -0.25 * L1;
+  const coronaCorte = (corona + 3 * D / 2) / 4;
   for (const [x0, x1] of [[xA, xA / 2], [L + L2 / 2, xD]]) {
     planta.linea(FONDO, rectanguloGaleria(x0, -b / 2, x1, b / 2), [1, 1], 'enrocado', 'DOTTED');
   }
   planta.anotar = ({ escalaH }) => {
     const mm = escalaH / 1000;
     lineaCorte(planta, [inicio, 0], [fin, 0], 'A');
-    lineaCorte(planta, [xCorte, -corona - mm], [xCorte, corona + mm], 'B',
+    lineaCorte(planta, [xCorte, -coronaCorte - mm], [xCorte, corona + mm], 'B',
       { rotuloX: -5, extremosRotulo: [false, true] });
-    planta.texto([xA, b / 2], 'Enrocado', { dx: -4, dy: 7 });
-    planta.texto([xD, b / 2], 'Enrocado', { dx: 4, dy: 7 });
-    planta.texto([inicio, 0], 'Canal →', { dx: 11, dy: 5 });
+    planta.texto([xA, corona], 'Enrocado', { dx: -1, dy: 3 });
+    planta.texto([xD, corona], 'Enrocado', { dx: 4, dy: 3 });
+    planta.texto([inicio, -corona], 'Canal →', { dy: -5, alineacion: 0 });
     if (b > 0) planta.cota([fin, -b / 2], [fin, b / 2], `b = ${metros(b)}`,
-      { dx: 8, rotuloX: 3, rotuloY: 0, giro: 90 });
-    planta.texto([L / 2, 0], `Camino · ancho ${metros(anchoCamino)}`, { dy: 11 });
+      { dx: 15, rotuloX: 4, rotuloY: 0, giro: 90 });
+    planta.texto([L / 2, 0], `Camino · ancho ${metros(anchoCamino)}`, { dy: 12 });
     planta.texto([L / 2, 0], `Tubo Ø ${metros(D)}`, { dy: -8 });
-    planta.cota([xA, 0], [0, 0], `L1 = ${metros(L1)}`, { dy: -13, rotuloY: -3 });
-    planta.cota([L, 0], [xD, 0], `L2 = ${metros(L2)}`, { dy: -13, rotuloY: -3 });
+    planta.cota([xA, 0], [0, 0], `L1 = ${metros(L1)}`, { dy: -14, rotuloY: -4 });
+    planta.cota([L, 0], [xD, 0], `L2 = ${metros(L2)}`, { dy: -14, rotuloY: -4 });
   };
 
   const perfil = vista('PERFIL LONGITUDINAL');
@@ -2487,37 +2488,49 @@ function datosAlcantarilla(r, meta) {
     perfil.linea(OBRA, rectanguloGaleria(x, fondo, x + lado * dentellon.ancho, fondo - dentellon.profundidad),
       undefined, 'dentellon');
   }
-  perfil.anotar = () => {
+  perfil.anotar = ({ escalaH, escalaV }) => {
+    const mmH = escalaH / 1000;
+    const mmV = escalaV / 1000;
+    const llamadaB = [-7 * mmH, cotaB - 12 * mmV];
+    const llamadaC = [L + 7 * mmH, cotaC - 12 * mmV];
+    perfil.linea(COTA, [[0, cotaB], [0, llamadaB[1]], llamadaB]);
+    perfil.linea(COTA, [[L, cotaC], [L, llamadaC[1]], llamadaC]);
+    perfil.texto(llamadaB, `Cota B = ${metros(cotaB)}`, { dx: -2, dy: -1, alineacion: 2 });
+    perfil.texto(llamadaC, `Cota C = ${metros(cotaC)}`, { dx: 2, dy: -1, alineacion: 0 });
     for (const [letra, p, dx, dy] of [
-      ['A', [xA, cotaA], -12, -5], ['B', [0, cotaB], -5, -13],
-      ['C', [L, cotaC], -11, -13], ['D', [xD, cotaD], 10, -5],
-      ['E', [xA, cotaE], -8, 6], ['F', [L / 2, cotaF], 0, 6],
+      ['A', [xA, cotaA], -27, -5], ['D', [xD, cotaD], 27, -5],
+      ['E', [inicio, cotaE], -3, 6], ['F', [L / 2, cotaF], 0, 6],
     ]) perfil.texto(p, `Cota ${letra} = ${metros(p[1])}`, { dx, dy });
     perfil.texto([xA, NAEA], `NAEA ${metros(NAEA)}`, { dx: -8, dy: -5, capa: AGUA });
     perfil.texto([xD, NASA], `NASA ${metros(NASA)}`, { dx: 8, dy: -5, capa: AGUA });
-    perfil.texto([rasante[2][0], cotaF], `Talud ${num(zCamino)}H:1V`, { dx: 21, dy: 2 });
+    perfil.texto([rasante[2][0], cotaF], `Talud ${num(zCamino)}H:1V`, { dx: 3, dy: 4 });
     perfil.texto([L / 2, (cotaB + cotaC) / 2], `Ø ${metros(D)} · So = ${num(So, 4)}`, { dy: -6 });
     perfil.texto([L, cotaC - muroSalida.dentellon.profundidad], `Dentellón ${num(muroSalida.dentellon.profundidad, 2)} × ${num(muroSalida.dentellon.ancho, 2)} m`,
-      { dx: 34, dy: -2 });
-    perfil.cota([0, cotaB], [L, cotaC], `L = ${metros(L)}`, { dy: -18, rotuloY: -4 });
-    cotaMuro(perfil, 0, cotaB, muroEntrada.altura, -8);
-    cotaMuro(perfil, L, cotaC, muroSalida.altura, 8);
-    cotaVertical(perfil, rasante[1][0], cotaB + D, cobertura, 'Cobertura', 11, 0, 2);
-    perfil.cota([L / 2, NASA], [L / 2, NAEA], `hT1 = ${num(r.hT1, 4)} m`, { dx: 14, rotuloX: 5, rotuloY: -4 });
+      { dx: 2, dy: -18, alineacion: 0 });
+    perfil.cota([0, cotaB], [L, cotaC], `L = ${metros(L)}`, { dy: -15, rotuloY: -4 });
+    for (const [x, fondo, muro, dx] of [
+      [-muroEntrada.espesor, cotaB, muroEntrada, -19],
+      [L + muroSalida.espesor, cotaC, muroSalida, 19],
+    ]) {
+      perfil.cota([x, fondo], [x, cotaF], '', { dx, negrita: true });
+      perfil.texto([x, cotaF], `H muro = ${num(muro.altura, 2)} m`, { dx, dy: 4, negrita: true, capa: MURO });
+    }
+    perfil.cota([0, cotaB + D], [0, cotaF], '', { dx: 14 });
+    perfil.texto([0, cotaB + D], `Cobertura = ${metros(cobertura)}`, { dx: 17, dy: -5, alineacion: 0, capa: COTA });
+    perfil.cota([L / 2, NASA], [L / 2, NAEA], `hT1 = ${num(r.hT1, 4)} m`,
+      { dx: 7, rotuloX: 15, rotuloY: -5 });
   };
 
   const corte = vista('CORTE B–B · TRANSICIÓN');
   const fondoCorte = (cotaA - cotaB) / 4;
   const soleraCorte = (b + 3 * D) / 8;
-  const coronaCorte = (corona + 3 * D / 2) / 4;
   corte.linea(OBRA, [[-coronaCorte, H + fondoCorte], [-soleraCorte, fondoCorte],
     [soleraCorte, fondoCorte], [coronaCorte, H + fondoCorte]]);
   const tubo = circuloGaleria(0, D / 2, D / 2);
   corte.linea(OBRA, tubo, [4, 1.5], 'tubo-en-proyeccion', 'DASHED');
-  corte.cota([-D / 2, D / 2], [D / 2, D / 2], `Ø ${metros(D)}`, { dy: -12, rotuloY: -4 });
   corte.cota([-soleraCorte, fondoCorte], [soleraCorte, fondoCorte], `b = ${metros(2 * soleraCorte)}`,
-    { dy: -20, rotuloY: -4 });
-  corte.texto([0, H + fondoCorte], 'Tubo en proyección', { dy: 6 });
+    { dy: -7, rotuloY: -4 });
+  corte.texto([0, H + fondoCorte], `Tubo en proyección · Ø ${metros(D)}`, { dy: 6 });
   const talud = r.taludTransicion.entrada;
   corte.texto([0, H + fondoCorte], talud == null ? 'Transición horizontal' : `Talud longitudinal ${num(talud)}H:1V`, { dy: 11 });
 
@@ -2526,7 +2539,11 @@ function datosAlcantarilla(r, meta) {
   canal.anotar = ((anotar) => (escalas) => {
     anotar(escalas);
     cotaVertical(canal, -corona, 0, H, 'H', -9);
-    if (r.BL > 0) cotaVertical(canal, corona, y, r.BL, 'BL', 20, 0, 2);
+    if (r.BL > 0) {
+      const x = corona + 7 * escalas.escalaH / 1000;
+      canal.linea(COTA, [[corona, H], [x, H]]);
+      canal.cota([x, y], [x, H], `BL = ${metros(r.BL)}`, { rotuloX: 11, giro: 90, rotuloY: 5 });
+    }
   })(canal.anotar);
 
   const datos = laminaCompleta(r, {
@@ -2537,11 +2554,12 @@ function datosAlcantarilla(r, meta) {
       'El tubo se redondea a tramos completos. La altura de muro se mide desde la solera del tubo hasta la rasante.'],
   }, vista3dAlcantarilla, planta, perfil, [corte, canal]);
   const [isometrica] = datos.vistas;
-  ubicar(planta, 260, 53, [0, 72], 181, 21);
+  ubicar(planta, 260, 53, [0, 72], 209, 39);
   ubicar(perfil, 260, 67, [0, 12], 178, 30);
   ubicar(isometrica, 119, 73, [-70.5, -58], 104, 48);
-  ubicar(corte, 68, 73, [24, -58], 31, 34);
+  ubicar(corte, 68, 73, [24, -58], 31, 25);
   ubicar(canal, 70, 73, [94, -58], 28, 30);
+  canal.desplazamientoX = -5;
   return { ...datosLamina(datos, meta), escala: 'S/E' };
 }
 
