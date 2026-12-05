@@ -664,17 +664,11 @@ function corteAzud(azud) {
   const fondo = -(Y ?? 0);
   const fin = x + (longitud ?? h);
   const aguasAbajo = fin + h;
-  corte.linea(FONDO, [[antes, 0], [0, 0]]);
+  const cara = talud ? [...cresta, pie] : cresta;
   const base = Math.min(fondo, 0);
-  const cuerpo = [[0, base], ...cresta];
-  if (talud) cuerpo.push(pie);
+  const cuerpo = [[0, base], ...cara];
   if (base < 0) cuerpo.push([x, base]);
-  corte.trazos.push({ capa: OBRA, puntos: cuerpo, relleno: true });
-  corte.linea(OBRA, [...cuerpo, cuerpo[0]], undefined, 'cuerpo-azud');
-  corte.linea(FONDO, [[fin, 0], [aguasAbajo, 0]]);
-  if (colchon) corte.linea(OBRA, [pie, [x, fondo], [fin, fondo], [fin, 0],
-    [fin, Math.min(fondo, 0) - h / 5], [x, Math.min(fondo, 0) - h / 5], pie], undefined, 'solera-colchon');
-  const superficie = [[antes, P + h], [0, P + h]];
+  const superficie = [[antes, P + h]];
   if (colchon) {
     const entrada = x + longitud * 0.12;
     const resalto = x + longitud * 0.72;
@@ -684,11 +678,11 @@ function corteAzud(azud) {
     });
     // El perfil WES es el paramento. La superficie se aproxima a él
     // desde el nivel de embalse hasta el tirante contraído sobre la solera.
-    const cara = [...cresta, pie];
     superficie.push(...cara.map(([a, y], i) => {
       const t = i / (cara.length - 1);
       return [a, y + d1 + (h - d1) * (1 - t) ** 2];
     }), [x, fondo + d1], ...salto, [fin, fondo + d2], [aguasAbajo, fondo + d2]);
+    // Volver por la solera, la cara del azud y el paramento hasta el cauce.
     corte.agua([...superficie, [aguasAbajo, 0], [fin, 0], [fin, fondo],
       [x, fondo], ...[...cara].reverse(), [0, 0], [antes, 0]]);
     corte.cota([entrada, fondo], [entrada, fondo + d1], `d₁ = ${metros(d1)}`,
@@ -701,8 +695,14 @@ function corteAzud(azud) {
       { dx: 5, rotuloX: 16, rotuloY: 0 });
     corte.cota([x, fondo], [fin, fondo], `L = ${metros(longitud)}`, { dy: -8, rotuloY: -4 });
   } else {
-    superficie.push(...cresta.map(([a, y]) => [a, y + h * 0.15]));
+    superficie.push([0, P + h], ...cresta.map(([a, y]) => [a, y + h * 0.15]));
   }
+  corte.trazos.push({ capa: OBRA, puntos: cuerpo, relleno: true });
+  corte.linea(OBRA, [...cuerpo, cuerpo[0]], undefined, 'cuerpo-azud');
+  corte.linea(FONDO, [[antes, 0], [0, 0]]);
+  corte.linea(FONDO, [[fin, 0], [aguasAbajo, 0]]);
+  if (colchon) corte.linea(OBRA, [pie, [x, fondo], [fin, fondo], [fin, 0],
+    [fin, base - h / 5], [x, base - h / 5], pie], undefined, 'solera-colchon');
   corte.linea(AGUA, superficie, undefined, 'agua-azud');
   corte.nivelAgua([antes, P + h]);
   return corte;
