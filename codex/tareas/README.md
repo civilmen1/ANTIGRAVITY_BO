@@ -68,7 +68,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 056 | [Lámina de la rápida según Villón](056-lamina-rapida-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (2 rondas) |
 | 057 | [Vertedero lateral según Villón](057-vertedero-lateral-villon.md) | codex | `aforos.js`, `herramientas.js`, `memoriaAforo.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 058 | [Caída vertical completa según Villón](058-caida-vertical-completa-villon.md) | codex | `rapidas.js`, `memoriaRapida.js`, `herramientas.js`, pruebas | ACEPTADA · integrada (1 ronda) |
-| 059 | [Vertedero lateral (Villón): pantalla y lámina](059-vertedero-lateral-villon-pantalla-lamina.md) | codex | `Caudales.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | EN CURSO |
+| 059 | [Vertedero lateral (Villón): pantalla y lámina](059-vertedero-lateral-villon-pantalla-lamina.md) | codex | `Caudales.js`, `herramientas.js`, `planos.js`, `validar_dxf.py`, pruebas | ACEPTADA · integrada (1 ronda) |
+| 060 | [Lámina de la caída vertical según Villón](060-lamina-caida-vertical-villon.md) | codex | `planos.js`, `vista3d.js`, `validar_dxf.py`, pruebas | EN CURSO |
 
 ## Ciclo automático
 
