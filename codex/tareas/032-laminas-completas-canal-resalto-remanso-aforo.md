@@ -129,3 +129,34 @@ npx expo export --platform android --output-dir /tmp/exp-check
 - `src/calc/`, `vista3d.js`, `src/ui/` y las memorias.
 - Planos estructurales (armaduras).
 - No agregar dependencias.
+
+## Correcciones tras ver las láminas (Claude, revisión manual)
+Claude miró los PNG de canal, resalto, remanso, Creager, compuerta y Parshall. La estructura está bien, pero hay que
+corregir esto:
+
+1. **La corona de muro en el corte A–A de los aforos está suelta.** En Creager y compuerta, `Corona de muro` es una raya
+   corta flotando sobre el título, sin relación con el dibujo. Hay que dibujarla así:
+   - a la cota `solera + H muro` (`r.muros[0].altura`), a lo largo del tramo de aproximación aguas arriba de la
+     estructura, como en el resalto y el canal;
+   - con la cota vertical `H muro = x.xx m` anclada desde la solera hasta la corona;
+   - en todos los aforos con `r.muros` no vacío (francis, thomson, creager, cresta ancha, lateral, compuerta).
+2. **La vista isométrica es diminuta en todas las láminas.** Ocupa un 30 % de su cuadrante; en el resalto, menos todavía.
+   - Escálala para que llene su zona (ancho y alto disponibles menos el rótulo). No cambies `vista3d.js`: escala al
+     convertir los datos.
+   - La flecha `Flujo` de la isométrica queda fuera del dibujo, abajo a la izquierda. Debe quedar dentro, sobre el agua,
+     como en la app.
+3. **Compuerta, corte C–C.** No muestra los muros ni la cota de la abertura legible: `a = 0.200 m` se monta con la línea
+   del agua. Dibuja:
+   - los muros laterales a la altura del muro aguas arriba;
+   - la placa de la compuerta con la abertura `a` cotada a un costado, sin pisar el agua.
+4. **Creager, corte C–C.** `L′ = 9.798 m` se monta con el símbolo `N.A.` Sepáralos.
+5. **Canal, planta.** El rótulo vertical `b = 0.20 m` cruza las líneas del canal. Sácalo fuera, con su cota.
+6. **Remanso, corte C–C.** Cuando el muro máximo cae en la misma sección que B–B (inicio), no repitas el corte: pon C–C
+   donde la diferencia `muro − y` sea mínima, o elimínalo y rotula B–B como `INICIO · MURO MÁXIMO`.
+7. **Pruebas.**
+   - En `test/planos.test.js`, para cada aforo con muros, comprueba que el corte A–A tiene un trazo horizontal de la
+     corona a `solera + H muro` (en coordenadas del modelo) y no solo el texto.
+   - Comprueba que la isométrica ocupa al menos el 60 % del ancho o del alto de su zona.
+
+Después de corregir, mira otra vez todos los PNG de `tools/salida/` (canal A–I, resalto, remanso y los 9 aforos) antes de
+entregar.

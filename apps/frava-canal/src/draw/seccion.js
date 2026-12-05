@@ -8,7 +8,7 @@
 const { propiedades } = require('../calc/secciones');
 
 const { esc } = require('./controlDocumento');
-const { ESCALAS, ZONA, elegirEscala, laminaA3Html } = require('./laminaA3');
+const { ESCALAS, elegirEscala, laminaA3Html } = require('./laminaA3');
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 // Colores de src/ui/tema.js.
 const TINTA = '#0E1B26';
@@ -283,7 +283,6 @@ function contenidoLamina(r) {
 
 function laminaHtml(r, meta = {}) {
   const W = 420, m = 10;
-  const escala = escalaNormalizada(r, ZONA.w - 30, ZONA.h - 45);
   // detalle de junta (sin escala)
   const jx = W - m - 118, jy = m + 128;
   const junta = r.entrada.revestimiento !== 'concreto' ? '' : `
@@ -297,15 +296,7 @@ function laminaHtml(r, meta = {}) {
     <text x="${jx + 71}" y="${jy - 1.5}" font-size="2.3" fill="${TINTA}">sello elastomérico 1 cm</text>
     <text x="${jx}" y="${jy + 17}" font-size="2.3">losa e = ${fmt(r.entrada.espesor * 100, 1)} cm · junta c/3.00 m</text>`;
 
-  return laminaA3Html({
-    titulo: 'SECCIÓN TÍPICA',
-    subtitulo: `Canal ${nombreCanal(r.seccion)} · flujo uniforme · Manning · Esc. 1:${escala}`,
-    figura: (P, k) => dibujo(r, P, 3.0, { metrosPorMm: 1 / k }).svg,
-    extension: extension(r), escala, filas: filasLamina(r), notas: notasLamina(r),
-    cajetin: { proyecto: meta.proyecto || 'CANAL DE RIEGO', contenido: contenidoLamina(r),
-      elaborado: meta.usuario, lamina: 'CR-01', fecha: meta.fecha },
-    extras: junta,
-  });
+  return laminaA3Html(require('./planos').datosCanal(r, meta, junta));
 }
 
 function dxfSeccion(r, meta) {

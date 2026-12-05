@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
-const { dxfSeccion, escalaNormalizada, geometria, laminaHtml, svgSeccion } = require('../src/draw/seccion');
+const { dxfSeccion, geometria, laminaHtml, svgSeccion } = require('../src/draw/seccion');
 const { meta: { centinelas } } = require('../src/draw/plantillaLamina');
 const { memoriaHtml } = require('../src/draw/memoria');
 const { todos: casos } = require('./casosDxf');
@@ -37,6 +37,11 @@ for (const [caso, entrada] of Object.entries(casos)) {
     const contenido = `SECCIÓN TÍPICA DE CANAL ${caso === 'I' ? 'parabólico' : r.seccion} · ${r.revestimiento.nombre}`.toUpperCase();
     for (const lamina of [dxf, html]) {
       assert.ok(lamina.includes(contenido));
+      for (const rotulo of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
+        assert.ok(lamina.includes(rotulo), rotulo);
+      }
+      for (const { altura } of r.muros) assert.ok(lamina.includes(`H muro = ${altura.toFixed(2)} m`));
+      assert.doesNotMatch(lamina, /\b(?:undefined|NaN|null)\b/);
       assert.ok(lamina.includes(espejo));
       if (caso === 'F') assert.doesNotMatch(lamina, /Tc =/);
       else assert.ok(lamina.includes(corona));
@@ -51,8 +56,8 @@ for (const [caso, entrada] of Object.entries(casos)) {
       if (caso === 'F') assert.match(lamina, /Ø D/);
       if (entrada.revestimiento === 'tierra') {
         assert.doesNotMatch(lamina, /DETALLE DE JUNTA|sello elastom|revestimiento e/);
-        assert.ok(lamina.includes('2. Canal en tierra sin revestimiento: perfilar y compactar taludes y fondo.'));
-        assert.ok(lamina.includes('3. Sin juntas de contracción.'));
+        assert.ok(lamina.includes('Canal en tierra sin revestimiento: perfilar y compactar taludes y fondo.'));
+        assert.ok(lamina.includes('Sin juntas de contracción.'));
 
       }
     }
@@ -91,8 +96,9 @@ for (const [caso, entrada] of Object.entries(casos)) {
       }
     }
     assert.ok(semilla > Math.max(...handles));
-    assert.equal(escala, escalaNormalizada(r, 262 - 30, 150 - 45));
-    assert.equal(escalaCajetin, `1:${escala}`);
+    assert.equal(escalaCajetin, `H 1:${escala.escalaH} · V 1:${escala.escalaV}`);
+    assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
+    assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
   });
 }
 

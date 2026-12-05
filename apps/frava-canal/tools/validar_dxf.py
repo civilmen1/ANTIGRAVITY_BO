@@ -1,4 +1,5 @@
 """Genera y verifica las láminas A3 de los casos de prueba."""
+from itertools import combinations
 import json
 import math
 from pathlib import Path
@@ -24,11 +25,17 @@ const planos = require('./src/draw/planos');
 const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =>
   [caso, { ...dxfLamina(calcularCanal(entrada)), lamina: 'CR-01' }]));
 for (const [caso, modulo, resultado, lamina] of [
-  ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RH-01'],
+  ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
   ['Aforo', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'AF-01'],
   ['Compuerta', 'Aforo', calcularAforo({ tipo: 'compuerta', b: 2, y1: 1.5, a: 0.2 }), 'AF-01'],
+  ['Orificio', 'Aforo', calcularAforo({ tipo: 'orificio', diametro: 0.2, h: 0.4 }), 'AF-01'],
+  ['OrificioRect', 'Aforo', calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3,
+    alto: 0.15, h: 0.4 }), 'AF-01'],
+  ['Parshall', 'Aforo', calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AF-01'],
   ['Thomson', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3 }), 'AF-01'],
+  ['FrancisConMuro', 'Aforo', calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }), 'AF-01'],
+  ['ThomsonConMuro', 'Aforo', calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }), 'AF-01'],
   ['Creager', 'Aforo', calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'AF-01'],
   ['CrestaAncha', 'Aforo', calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'AF-01'],
   ['Lateral', 'Aforo', calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'AF-01'],
@@ -46,11 +53,18 @@ for (const [caso, modulo, resultado, lamina] of [
   const { escala } = planos[`lamina${modulo}Html`](resultado);
   salidas[caso] = { escala, dxf: planos[`dxf${modulo}`](resultado), lamina };
 }
-console.log(JSON.stringify(salidas));
+console.log(JSON.stringify({ casos: salidas, zonaIsometrica: planos.ZONA_ISOMETRICA }));
 """
 
 
-def validar(caso, escala, lamina):
+def comprobar_rotulos_separados(entidades):
+    cajas = [(entidad.dxf.text, bbox.extents([entidad])) for entidad in entidades]
+    for (a, caja_a), (b, caja_b) in combinations(cajas, 2):
+        assert any(caja_a.extmax[eje] <= caja_b.extmin[eje]
+                   or caja_b.extmax[eje] <= caja_a.extmin[eje] for eje in (0, 1)), (a, b)
+
+
+def validar(caso, escala, lamina, zona_isometrica):
     ruta = SALIDA / f"caso_{caso}.dxf"
     doc = ezdxf.readfile(ruta)
     auditoria = doc.audit()
@@ -73,7 +87,7 @@ def validar(caso, escala, lamina):
                     if isinstance(escala, dict) else f"1:{escala}")
     assert cajetin.get_attrib_text("ESCALA") == escala_texto
 
-    if caso in {"Creager", "CrestaAncha", "Lateral"} or lamina in {"TO-01", "RA-01"}:
+    if lamina != "CR-01":
         filas = {
             texto.dxf.insert.y for texto in layout.query('TEXT[layer=="C-ANNO-TEXT"]')
             if texto.dxf.insert.x == 282 and texto.dxf.insert.y <= 251 and texto.dxf.text
@@ -92,6 +106,26 @@ def validar(caso, escala, lamina):
 
     modelo = doc.modelspace()
     assert all(e.dxf.linetype in doc.linetypes for e in modelo)
+    if lamina in {"CR-01", "RE-01", "RM-01", "AF-01"}:
+        assert "C-ANNO-ISOM" in doc.layers
+        rellenos = modelo.query('HATCH[layer=="C-ANNO-ISOM"]')
+        assert rellenos and all(entidad.dxf.solid_fill and entidad.rgb for entidad in rellenos)
+        contornos = modelo.query('LWPOLYLINE[layer=="C-ANNO-ISOM"]')
+        proyeccion = bbox.extents(contornos)
+        assert proyeccion.has_data
+        ancho, alto, _ = proyeccion.size * (1000 / escala_h)
+        assert ancho >= 0.6 * zona_isometrica["ancho"] or alto >= 0.6 * zona_isometrica["alto"], (caso, ancho, alto)
+        textos = modelo.query("TEXT")
+        rotulos = [t.dxf.text for t in textos]
+        for titulo in ("VISTA ISOMÉTRICA", "PLANTA", "CORTE A–A", "CORTE B–B"):
+            assert any(texto.startswith(titulo) for texto in rotulos), titulo
+        comprobar_rotulos_separados([
+            t for t in textos if t.dxf.layer != "C-ANNO-ISOM"
+            and (t.dxf.text.startswith(("A–A", "B–B", "C–C", "D–D", "Tc =")) or t.dxf.text == "Flujo")
+        ])
+        comprobar_rotulos_separados([
+            t for t in textos if t.dxf.text.startswith(("H muro =", "BL =", "1 :"))
+        ])
     if caso == "TomaGaleria":
         curva, = [
             list(linea.get_points("xy"))
@@ -111,9 +145,15 @@ def validar(caso, escala, lamina):
     hay_junta = bool(layout.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
     if caso in {"B", "G"}:
-        assert not modelo.query('*[layer=="C-CANL-REVS"]')
         assert not modelo.query('*[layer=="C-CANL-HTCH"]')
-        assert len(modelo.query('LWPOLYLINE[layer=="C-TOPO-EXST"]')) == 3
+        # La planta tiene contornos esquemáticos. Verifica el revestimiento en el corte.
+        techo_corte = -50 * escala_h / 1000
+        trazos_corte = [
+            linea for linea in modelo.query("LWPOLYLINE")
+            if max(y for _, y in linea.get_points("xy")) < techo_corte
+        ]
+        assert not any(linea.dxf.layer == "C-CANL-REVS" for linea in trazos_corte)
+        assert sum(linea.dxf.layer == "C-TOPO-EXST" for linea in trazos_corte) == 3
     if caso == "I":
         assert cajetin.get_attrib_text("CONTENIDO") == "SECCIÓN TÍPICA DE CANAL PARABÓLICO · CONCRETO"
         cotas = [texto.dxf.text for texto in modelo.query('TEXT[layer=="C-ANNO-DIMS"]')]
@@ -138,10 +178,10 @@ def validar(caso, escala, lamina):
 
 def main():
     SALIDA.mkdir(exist_ok=True)
-    casos = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
-    for caso, datos in casos.items():
+    datos_generados = json.loads(subprocess.check_output(["node", "-e", GENERAR], cwd=APP, text=True))
+    for caso, datos in datos_generados["casos"].items():
         (SALIDA / f"caso_{caso}.dxf").write_text(datos["dxf"], encoding="utf-8")
-        validar(caso, datos["escala"], datos["lamina"])
+        validar(caso, datos["escala"], datos["lamina"], datos_generados["zonaIsometrica"])
 
 
 if __name__ == "__main__":

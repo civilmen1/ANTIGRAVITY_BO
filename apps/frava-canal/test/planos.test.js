@@ -4,6 +4,10 @@ const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
 const { calcularAforo, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
 const planos = require('../src/draw/planos');
+const { calcularCanal } = require('../src/calc/canal');
+const { dxfLamina } = require('../src/draw/dxfLamina');
+const { todos: canales } = require('./casosDxf');
+const { ZONA } = require('../src/draw/laminaA3');
 
 const resalto = calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 });
 const remanso = metodoDirecto({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5,
@@ -21,7 +25,7 @@ const aforos = [
   [calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'VERTEDERO LATERAL', 'Superficie esquemática'],
 ];
 const casos = [
-  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RH-01', resalto.y2.toFixed(3), '5.000 m³/s'],
+  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RE-01', resalto.y2.toFixed(3), '5.000 m³/s'],
   ['Remanso', remanso, 'PERFIL DE FLUJO GRADUALMENTE VARIADO', 'RM-01', remanso.L.toFixed(3), '2.500 m'],
   ...aforos.map(([r, titulo, rotulo]) => ['Aforo', r, titulo, 'AF-01', r.Q.toFixed(3), rotulo]),
 ];
@@ -32,6 +36,10 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
     const dxf = planos[`dxf${modulo}`](r);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, valor, rotulo]) assert.ok(salida.includes(texto), texto);
+      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
+        assert.ok(salida.includes(texto), texto);
+      }
+      for (const { altura } of r.muros) assert.ok(salida.includes(`${altura.toFixed(2)} m`));
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b|__[^\r\n]+?__/);
     }
     assert.match(dxf, /^  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1024\n/);
@@ -42,7 +50,87 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
       assert.ok(escala.escalaH > escala.escalaV);
       for (const salida of [html, dxf]) assert.ok(salida.includes(`H 1:${escala.escalaH} · V 1:${escala.escalaV}`));
     }
-    if (r.tipo === 'parshall') assert.equal(escala, 'S/E');
+    if (r.tipo === 'parshall') assert.match(html, /PLANTA ESQUEMÁTICA S\/E/);
+    if (r.muros.length) {
+      assert.match(html, /Corona de muro/);
+      assert.match(html, /H muro = \d+\.\d{2} m/);
+      assert.match(html, /BL = \d+\.\d{2} m/);
+    } else {
+      assert.match(html, /Altura de muro: no aplica/);
+    }
+    if (modulo === 'Remanso') {
+      assert.match(html, /CORTE B–B · INICIO · MURO MÁXIMO/);
+      assert.match(html, /CORTE D–D/);
+      assert.doesNotMatch(html, /CORTE C–C/);
+    } else assert.match(html, /CORTE C–C/);
+    assert.match(dxf, /  0\nHATCH\n(?:(?!  0\n)[^\n]*\n)*?  8\nC-ANNO-ISOM\n/);
+    assert.match(dxf, /  0\nLAYER\n(?:(?!  0\n)[^\n]*\n)*?  2\nC-ANNO-ISOM\n/);
+  });
+}
+
+function polilineasDxf(dxf, capa) {
+  return [...dxf.matchAll(/^  0\nLWPOLYLINE\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
+    .map(([, datos]) => datos)
+    .filter((datos) => datos.includes(`  8\n${capa}\n`))
+    .map((datos) => ({
+      gruesa: datos.includes('370\n70\n'),
+      puntos: [...datos.matchAll(/^ 10\n([^\n]+)\n 20\n([^\n]+)/gm)]
+        .map(([, x, y]) => [Number(x), Number(y)]),
+    }));
+}
+
+const isometricas = [
+  ...Object.entries(canales).map(([caso, entrada]) => [`Canal ${caso}`, () => dxfLamina(calcularCanal(entrada))]),
+  ...casos.map(([modulo, r, titulo]) => [titulo, () => ({
+    dxf: planos[`dxf${modulo}`](r),
+    escala: planos[`lamina${modulo}Html`](r).escala,
+  })]),
+];
+
+for (const [titulo, generar] of isometricas) {
+  test(`la geometría isométrica llena su zona · ${titulo}`, () => {
+    const { dxf, escala } = generar();
+    const puntos = polilineasDxf(dxf, 'C-ANNO-ISOM').flatMap(({ puntos }) => puntos);
+    for (const [, datos] of dxf.matchAll(/^  0\nHATCH\n((?:(?!  0\n)[^\n]*\n)*)/gm)) {
+      if (!datos.includes('  8\nC-ANNO-ISOM\n')) continue;
+      const vertices = [...datos.matchAll(/^ 10\n([^\n]+)\n 20\n([^\n]+)/gm)].slice(1);
+      puntos.push(...vertices.map(([, x, y]) => [Number(x), Number(y)]));
+    }
+    assert.ok(puntos.length);
+    const [ancho, alto] = [0, 1].map((eje) => {
+      const valores = puntos.map((p) => p[eje]);
+      return (Math.max(...valores) - Math.min(...valores)) * 1000 / escala.escalaH;
+    });
+    const subtitulos = [...dxf.matchAll(/^  0\nTEXT\n((?:(?!  0\n)[^\n]*\n)*)/gm)]
+      .map(([, datos]) => datos)
+      .filter((datos) => datos.includes('  8\nC-ANNO-ISOM\n'));
+    assert.ok(subtitulos.every((datos) => !datos.includes('  1\nFlujo\n')));
+    const zona = planos.ZONA_ISOMETRICA;
+    const altoLibre = zona.alto - subtitulos.length * 3.2;
+    assert.ok(ancho <= zona.ancho + 1e-6 && alto <= altoLibre + 1e-6);
+    assert.ok(ancho >= 0.60 * (ZONA.w / 2) || alto >= 0.60 * altoLibre, `${ancho} × ${alto} mm`);
+    assert.ok(ancho >= zona.ancho - 1e-6 || alto >= altoLibre - 1e-6,
+      `Figura ${ancho} × ${alto} mm, espacio libre ${zona.ancho} × ${altoLibre} mm`);
+  });
+}
+
+for (const r of [
+  calcularAforo({ tipo: 'francis', L: 1, h: 0.2, P: 0.5 }),
+  calcularAforo({ tipo: 'thomson', h: 0.3, P: 0.5 }),
+  ...aforos.map(([r]) => r).filter((r) => r.muros.length),
+]) {
+  test(`la corona A–A parte de la solera de aproximación · ${r.tipo}`, () => {
+    const { escala: { escalaH, escalaV } } = planos.laminaAforoHtml(r);
+    const dxf = planos.dxfAforo(r);
+    const cerca = (a, b) => Math.abs(a - b) < 1e-8;
+    const soleras = polilineasDxf(dxf, 'C-TOPO-EXST');
+    const coronas = polilineasDxf(dxf, 'C-CANL-REVS').filter(({ gruesa, puntos }) =>
+      gruesa && puntos.length === 2 && cerca(puntos[0][1], puntos[1][1]));
+    const desnivel = r.muros[0].altura * escalaH / escalaV;
+    assert.ok(coronas.some(({ puntos: [[x, y], [fin]] }) =>
+      fin > x && soleras.some(({ puntos: [inicio, extremo] }) =>
+        cerca(inicio[0], x) && extremo[0] >= fin - 1e-8
+        && cerca(y, inicio[1] + desnivel) && cerca(inicio[1], extremo[1]))));
   });
 }
 
@@ -57,6 +145,27 @@ test('resalto sin longitud y perfil horizontal en tramos fijos', () => {
     assert.match(salida, /Tramos fijos/);
     assert.match(salida, /0\+050/);
     assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
+  }
+});
+
+test('RM-01 une la corona con la solera y conserva la altura en cada progresiva', () => {
+  const { escala: { escalaH, escalaV } } = planos.laminaRemansoHtml(remanso);
+  const dxf = planos.dxfRemanso(remanso);
+  const filas = [...remanso.filas].sort((a, b) => a.x - b.x);
+  const muros = polilineasDxf(dxf, 'C-CANL-REVS');
+  const corona = muros.find(({ gruesa, puntos }) => gruesa && puntos.length === filas.length).puntos;
+  const cerca = (a, b) => Math.abs(a - b) < 1e-8;
+  const { puntos: [inicio, fin] } = polilineasDxf(dxf, 'C-TOPO-EXST').find(({ puntos }) =>
+    puntos.length === 2 && cerca(puntos[1][0] - puntos[0][0], remanso.L));
+  for (const [i, { x, muro }] of filas.entries()) {
+    const [px, py] = corona[i];
+    assert.ok(cerca(px, inicio[0] + x - filas[0].x));
+    const solera = inicio[1] - remanso.entrada.S0 * (x - filas[0].x) * escalaH / escalaV;
+    assert.ok(cerca(py, solera + muro.altura * escalaH / escalaV));
+  }
+  for (const [base, cima] of [[inicio, corona[0]], [fin, corona.at(-1)]]) {
+    assert.ok(muros.some(({ puntos }) => puntos.length === 2
+      && puntos.every((p, i) => p.every((v, eje) => cerca(v, [base, cima][i][eje])))));
   }
 });
 
@@ -82,9 +191,9 @@ test('RM-01 separa las columnas de progresiva y tirante en papel', () => {
   }
 });
 
-test('RH-01 acota y₂ y rellena el agua en el corte', () => {
+test('RE-01 acota y₂ y rellena el agua en el corte', () => {
   const { html } = planos.laminaResaltoHtml(resalto);
-  assert.match(html, /CORTE EN y₂<\/text>(?:<text[^>]*>[^<]*<\/text>)*<text[^>]*>y₂ = [\d.]+ m<\/text>/);
+  assert.match(html, /CORTE C–C · POZA \(y₂\)<\/text>[\s\S]*?>y = [\d.]+ m<\/text>/);
   assert.match(html, /<polygon points="[^"]+" id="corte-agua" fill="#D8EAF6"\/>/);
 });
 
