@@ -6,6 +6,8 @@ import { calcularInfiltracion, comparar, CRITERIOS_R, METODOS_INFILTRACION } fro
 import {
   ENCABEZADOS_COMPARACION, filasComparacion, memoriaInfiltracionHtml, resultadosInfiltracion, resultadosRevestimiento,
 } from '../../draw/memoriaInfiltracion';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria } from '../documento';
 import { Campo, Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -13,6 +15,7 @@ import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const CANAL = ['Q0', 'b', 'Z', 'n', 'S', 'L'];
+const OPCIONES_REVESTIMIENTO = [['no', 'Sin revestimiento'], ['si', 'Evaluar revestimiento']];
 const REVESTIMIENTO = ['espesor', 'kRevestimiento', 'factorUginchus'];
 const OPCIONES_METODO = Object.entries(METODOS_INFILTRACION).map(([id, { nombre }]) => [id, nombre]);
 const INICIAL = {
@@ -42,7 +45,17 @@ function calcular(d) {
   const entrada = { ...datos, ...revestimiento, criterioR: d.criterioR, metodo: d.metodo,
     ...coeficientesPorMetodo[d.metodo], coeficientesPorMetodo };
   const resultado = calcularInfiltracion(entrada);
-  return { ...resultado, comparacion: comparar(entrada) };
+  const comparacion = comparar(entrada);
+  const avisosComparacion = comparacion.some(({ P }) => P != null)
+    ? comparacion.flatMap(({ nombre, errores, avisos }) => [
+      ...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`),
+    ]) : [];
+  return { ...resultado, comparacion, avisosDiseno: [...new Set([...resultado.avisos, ...avisosComparacion])] };
+}
+
+function calcularParaOptimizar(d) {
+  const { errores, avisosDiseno: avisos, ok } = calcular(d);
+  return { errores, avisos, ok };
 }
 
 function TablaComparacion({ comparacion }) {
@@ -73,9 +86,6 @@ export default function Infiltracion(props) {
   const seleccionar = (datos) => setD((prev) => ({
     ...prev, selecciones: { ...prev.selecciones, [d.metodo]: { clase, ...datos } },
   }));
-  const avisosComparacion = r.comparacion.flatMap(({ nombre, errores, avisos }) => [
-    ...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`),
-  ]);
 
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
@@ -100,7 +110,7 @@ export default function Infiltracion(props) {
       <Opciones acento={acento} valor={d.criterioR ?? 'promedio'} opciones={CRITERIOS_R}
         onChange={(criterio) => set('criterioR')(criterio === 'promedio' ? undefined : criterio)} />
       <Titulo n="03">Revestimiento</Titulo>
-      <Opciones acento={acento} valor={d.revestido} opciones={[['no', 'Sin revestimiento'], ['si', 'Evaluar revestimiento']]}
+      <Opciones acento={acento} valor={d.revestido} opciones={OPCIONES_REVESTIMIENTO}
         onChange={set('revestido')} />
       {d.revestido === 'si' && <DatosNumericos campos={REVESTIMIENTO} etiquetas={ETIQUETAS} d={d} set={set} />}
       <Titulo n="04">Resultados</Titulo>
@@ -114,8 +124,10 @@ export default function Infiltracion(props) {
       {r.comparacion.some(({ P }) => P != null) && <>
         <Titulo n="05">Comparación de métodos</Titulo>
         <TablaComparacion comparacion={r.comparacion} />
-        <Mensajes mensajes={[...new Set([...r.avisos, ...avisosComparacion])]} />
+        <Mensajes mensajes={r.avisosDiseno} />
       </>}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularParaOptimizar}
+        resultadoActual={{ ...r, avisos: r.avisosDiseno }} variables={VARIABLES_DISENO.infiltracion(d)} etiquetas={{ ...ETIQUETAS, revestido: ["Revestimiento", null, OPCIONES_REVESTIMIENTO] }} />
       <BotonesMemoria {...props} accion="memoria-infiltracion" titulo="Memoria de pérdidas por infiltración"
         deshabilitado={!r.ok} generar={(meta) => memoriaInfiltracionHtml(r, meta, r.comparacion)} />
     </PanelDiseno>

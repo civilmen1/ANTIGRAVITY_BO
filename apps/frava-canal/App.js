@@ -11,6 +11,8 @@ const Archivo_700Bold = require('@expo-google-fonts/archivo/700Bold/Archivo_700B
 const JetBrainsMono_500Medium = require('@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf');
 const JetBrainsMono_700Bold = require('@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf');
 
+import { BotonOptimizar } from './src/ui/optimizar';
+import { VARIABLES_DISENO } from './src/ui/variablesDiseno';
 import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
 import { REVESTIMIENTOS, SECCIONES, SUELOS } from './src/calc/revestimientos';
 import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
@@ -72,6 +74,18 @@ const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, toma
 const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
+
+function observacionesCanal(resultado) {
+  return {
+    ...resultado,
+    avisos: [
+      ...(resultado.avisos ?? []),
+      ...(resultado.verificaciones ?? []).filter(({ ok }) => !ok).map(({ texto }) => texto),
+    ],
+  };
+}
+
+const calcularCanalUI = (datos) => observacionesCanal(calcularCanal(entradaMotor(datos)));
 
 function Pantalla() {
   const [herramienta, setHerramienta] = useState(estadoInicial);
@@ -332,6 +346,11 @@ function Pantalla() {
       ) : (
         r.errores.map((e) => <Text key={e} style={s.aviso}>{e}</Text>)
       )}
+
+      <BotonOptimizar acento={region.color} d={d} setD={setD} calcular={calcularCanalUI}
+        resultadoActual={observacionesCanal(r)} variables={VARIABLES_DISENO.canal(d)}
+        etiquetas={{ b: ['Ancho de fondo b'], z: ['Talud z'], D: ['Diámetro D'], p: ['Parámetro p'],
+          T: ['Espejo T'], H: ['Altura H'], revestimiento: ['Revestimiento', null, opcionesRevestimiento(d.seccion)] }} />
 
       <Titulo n="04">Vista previa y descarga</Titulo>
       {ocupado && <ActivityIndicator color={C.tinta} style={{ marginBottom: 14 }} />}

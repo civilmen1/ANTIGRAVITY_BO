@@ -3,6 +3,8 @@ import { Text } from 'react-native';
 import { memoriaRapidaHtml } from '../../draw/memoriaRapida';
 import { svgPlantaRapida, laminaRapidaHtml, dxfRapida } from '../../draw/planos';
 import { vista3dRapida } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import {
   calcularRapidaUI, camposRapida, CRITERIOS_BL_POZA, CRITERIOS_COLCHON, CRITERIOS_RESALTO, INICIAL_RAPIDA_POR_TIPO,
@@ -128,6 +130,8 @@ export default function Rapidas(props) {
 
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra r={r} obtenerValores={resultadosRapida} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularRapidaUI}
+        resultadoActual={r} variables={VARIABLES_DISENO.rapidas(d)} etiquetas={{ ...ETIQUETAS, tipoPoza: ["Tipo de poza", null, TIPOS_POZA] }} />
       <BotonesMemoria {...props} accion="memoria-rapida" titulo="Memoria de rápida"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="rapida" titulo="Plano de rápida"

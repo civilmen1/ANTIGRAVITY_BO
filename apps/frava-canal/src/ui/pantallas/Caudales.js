@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
 import { svgPlantaAforo, laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
 import { vista3dAforo } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
@@ -221,6 +223,8 @@ export default function Caudales(props) {
           {dibujoPendiente && <Mensajes mensajes={['Vista 3D y plano pendientes para este vertedero.']} />}
         </>
       ) : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularAforoUI}
+        resultadoActual={r} variables={VARIABLES_DISENO.caudales(d)} etiquetas={{ ...etiquetas, W: ["Ancho de garganta W"] }} />
       <BotonesMemoria {...props} accion="memoria-aforo" titulo="Memoria de aforo"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="aforo" titulo="Plano de aforo"

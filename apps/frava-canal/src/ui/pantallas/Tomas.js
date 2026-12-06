@@ -3,6 +3,8 @@ import { StyleSheet, Text } from 'react-native';
 import { memoriaTomaHtml } from '../../draw/memoriaToma';
 import { svgPlantaToma, laminaTomaHtml, dxfToma } from '../../draw/planos';
 import { vista3dToma } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
   INICIAL_TOMA_POR_TIPO, TIPOS_CAPTACION, TIPOS_TOMA } from '../herramientas';
@@ -158,6 +160,8 @@ export default function Tomas(props) {
 
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra r={r} obtenerValores={resultadosToma} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularTomaUI}
+        resultadoActual={r} variables={VARIABLES_DISENO.tomas(d)} etiquetas={{ ...ETIQUETAS[d.tipo], Dmin: ["Diámetro mínimo", null, DIAMETROS_MINIMOS_GALERIA] }} />
       <BotonesMemoria {...props} accion="memoria-toma" titulo="Memoria de obra de toma"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="toma" titulo="Plano de obra de toma"

@@ -6,6 +6,8 @@ import { calcularTransicion, TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaTransicionHtml, COLUMNAS_SECCIONES } from '../../draw/memoriaTransicion';
 import { svgPlantaTransicion, laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
 import { vista3dTransicion } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -67,7 +69,7 @@ function TablaSecciones({ secciones }) {
 
 export default function Transiciones(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcularUI);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcularUI);
   const corte = () => {
     const { b, y, T, Z: z, altura } = r.corteMedio;
     return svgSeccion({
@@ -106,6 +108,8 @@ export default function Transiciones(props) {
           <TablaSecciones secciones={r.secciones} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularUI}
+        resultadoActual={r} variables={VARIABLES_DISENO.transiciones(d)} etiquetas={{ ...CAMPOS, tipoPerdida: ["Tipo de transición", null, OPCIONES_K] }} />
       <BotonesMemoria {...props} accion="memoria-transicion" titulo="Memoria de transición"
         deshabilitado={!r.ok} generar={(datos) => memoriaTransicionHtml(r, datos)} />
       <BotonesPlano {...props} accion="transicion" titulo="Plano de transición"
