@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
 import { svgPlantaRemanso, laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
 import { vista3dRemanso } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { cambiarUnidadPendiente } from '../formulario';
 import { calcularRemansoUI, camposRemanso, INICIAL_REMANSO } from '../herramientas';
@@ -40,9 +42,14 @@ function TablaTramos({ filas }) {
   );
 }
 
+function calcular(d) {
+  const r = calcularRemansoUI(d);
+  return { ...r, avisos: r.aviso ? [r.aviso] : [] };
+}
+
 export default function Remanso(props) {
   const { acento, cabecera } = props;
-  const { d, r, set, setD } = useHerramienta(INICIAL_REMANSO, calcularRemansoUI);
+  const { d, r, set, setD } = useHerramienta(INICIAL_REMANSO, calcular);
   const campos = camposRemanso(d);
   const cambiarUnidad = (unidad) => setD((prev) => ({
     ...prev, unidadPendiente: unidad,
@@ -72,10 +79,12 @@ export default function Remanso(props) {
             ['Perfil', r.perfil.tipo + r.perfil.zona], ['Tirante normal yn', formato(r.yn), 'm'],
             ['Tirante crítico yc', formato(r.yc), 'm'], ['Longitud L', formato(r.L, 2), 'm'],
           ]} />
-          {r.aviso && <Mensajes mensajes={[r.aviso]} />}
+          <Mensajes mensajes={r.avisos} />
           <TablaTramos filas={r.filas} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.remanso(d)} etiquetas={ETIQUETAS} />
       <BotonesMemoria {...props} accion="memoria-remanso" titulo="Memoria de remanso"
         deshabilitado={!r.ok} generar={(meta) => memoriaRemansoHtml(r, meta)} />
       <BotonesPlano {...props} accion="remanso" titulo="Plano de remanso"

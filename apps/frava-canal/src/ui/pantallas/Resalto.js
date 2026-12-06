@@ -5,6 +5,8 @@ import { NOMBRES_SECCION } from '../../draw/seccion';
 import { svgResalto, memoriaResaltoHtml } from '../../draw/memoriaResalto';
 import { svgPlantaResalto, laminaResaltoHtml, dxfResalto } from '../../draw/planos';
 import { vista3dResalto } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularResaltoUI, camposResalto, INICIAL_RESALTO } from '../herramientas';
 import { Campo, Opciones, Titulo } from '../piezas';
@@ -59,7 +61,7 @@ export function Mensajes({ mensajes, error }) {
 
 export default function Resalto(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL_RESALTO, calcularResaltoUI);
+  const { d, r, set, setD } = useHerramienta(INICIAL_RESALTO, calcularResaltoUI);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dResalto(r, opciones) },
@@ -86,6 +88,8 @@ export default function Resalto(props) {
           <Mensajes mensajes={r.avisos} />
         </>
       ) : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularResaltoUI}
+        resultadoActual={r} variables={VARIABLES_DISENO.resalto(d)} etiquetas={CAMPOS_CANAL} />
       <BotonesMemoria {...props} accion="memoria-resalto" titulo="Memoria de resalto hidráulico"
         deshabilitado={!r.ok} generar={(meta) => memoriaResaltoHtml(r, meta)} />
       <BotonesPlano {...props} accion="resalto" titulo="Plano de resalto hidráulico"

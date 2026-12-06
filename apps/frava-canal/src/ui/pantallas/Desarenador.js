@@ -4,6 +4,8 @@ import { calcularDesarenador } from '../../calc/desarenador';
 import { memoriaDesarenadorHtml, resultadosDesarenador, seccionDesarenador, METODOS_LONGITUD } from '../../draw/memoriaDesarenador';
 import { svgPlantaDesarenador, laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
 import { vista3dDesarenador } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -46,7 +48,7 @@ function calcular(d) {
 
 export default function Desarenador(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dDesarenador(r, opciones) },
@@ -76,6 +78,8 @@ export default function Desarenador(props) {
         <Resultados valores={resultadosDesarenador(r)} />
         <Mensajes mensajes={r.avisos} />
       </> : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.desarenador(d)} etiquetas={ETIQUETAS} />
       <BotonesMemoria {...props} accion="memoria-desarenador" titulo="Memoria de desarenador"
         deshabilitado={!r.ok} generar={(meta) => memoriaDesarenadorHtml(r, meta)} />
       <BotonesPlano {...props} accion="desarenador" titulo="Plano de desarenador"

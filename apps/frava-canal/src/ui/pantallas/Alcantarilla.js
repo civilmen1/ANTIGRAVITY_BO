@@ -5,6 +5,8 @@ import { memoriaAlcantarillaHtml, resultadosAlcantarilla } from '../../draw/memo
 import { svgPlantaAlcantarilla, laminaAlcantarillaHtml, dxfAlcantarilla } from '../../draw/planos';
 import { svgSeccion } from '../../draw/seccion';
 import { vista3dAlcantarilla } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -40,7 +42,7 @@ function calcular(d) {
 
 export default function Alcantarilla(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   const corte = () => {
     const { b, zCanal: z } = r.entrada;
     return svgSeccion({
@@ -70,6 +72,9 @@ export default function Alcantarilla(props) {
         <Resultados valores={resultadosAlcantarilla(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.alcantarilla(d)} etiquetas={{ ...ETIQUETAS, Ke: ["Tipo de entrada Ke", null, TIPOS_ENTRADA],
+          transicion: ["Revestimiento de transición"] }} />
       <BotonesMemoria {...props} accion="memoria-alcantarilla" titulo="Memoria de alcantarilla"
         deshabilitado={!r.ok} generar={(meta) => memoriaAlcantarillaHtml(r, meta)} />
       <BotonesPlano {...props} accion="alcantarilla" titulo="Plano de alcantarilla"

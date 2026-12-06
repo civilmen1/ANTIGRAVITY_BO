@@ -4,6 +4,8 @@ import { memoriaTomaCanalHtml, resultadosTomaCanal } from '../../draw/memoriaTom
 import { svgPlantaTomaCanal, dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
 import { svgSeccion } from '../../draw/seccion';
 import { vista3dTomaCanal } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -36,7 +38,7 @@ function calcular(d) {
 
 export default function TomaCanal(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTomaCanal(r, opciones) },
@@ -60,6 +62,8 @@ export default function TomaCanal(props) {
         <Resultados valores={resultadosTomaCanal(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.tomaCanal(d)} etiquetas={{ "lateral.b": ["Ancho de fondo del canal lateral"] }} />
       <BotonesMemoria {...props} accion="memoria-tomaCanal" titulo="Memoria de toma de canal a canal"
         deshabilitado={!r.ok} generar={(meta) => memoriaTomaCanalHtml(r, meta)} />
       <BotonesPlano {...props} accion="tomaCanal" titulo="Plano de toma de canal a canal"

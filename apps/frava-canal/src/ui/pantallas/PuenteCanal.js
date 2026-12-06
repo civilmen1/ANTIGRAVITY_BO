@@ -4,6 +4,8 @@ import { TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaPuenteCanalHtml, resultadosPuenteCanal, seccionPuenteCanal } from '../../draw/memoriaPuenteCanal';
 import { svgPlantaPuenteCanal, laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
 import { vista3dPuenteCanal } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -39,7 +41,7 @@ function calcular(d) {
 
 export default function PuenteCanal(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dPuenteCanal(r, opciones) },
@@ -57,6 +59,8 @@ export default function PuenteCanal(props) {
         <Resultados valores={resultadosPuenteCanal(r)} />
         <Mensajes mensajes={r.avisos} />
       </> : <Mensajes mensajes={r.errores} error />}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.puenteCanal(d)} etiquetas={{ ...ETIQUETAS, tipoPerdida: ["Tipo de transición", null, TIPOS] }} />
       <BotonesMemoria {...props} accion="memoria-puente-canal" titulo="Memoria de puente canal"
         deshabilitado={!r.ok} generar={(meta) => memoriaPuenteCanalHtml(r, meta)} />
       <BotonesPlano {...props} accion="puente-canal" titulo="Plano de puente canal"

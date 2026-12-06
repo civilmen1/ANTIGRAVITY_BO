@@ -3,6 +3,8 @@ import { calcularSifon, ENTRADAS_SIFON } from '../../calc/sifon';
 import { memoriaSifonHtml, resultadosSifon, seccionSifon } from '../../draw/memoriaSifon';
 import { svgPlantaSifon, laminaSifonHtml, dxfSifon } from '../../draw/planos';
 import { vista3dSifon } from '../../draw/vista3d';
+import { BotonOptimizar } from '../optimizar';
+import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
@@ -42,7 +44,7 @@ function calcular(d) {
 
 export default function Sifon(props) {
   const { acento, cabecera } = props;
-  const { d, r, set } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dSifon(r, opciones) },
@@ -64,6 +66,8 @@ export default function Sifon(props) {
         <Resultados valores={resultadosSifon(r)} />
       </> : <Mensajes mensajes={r.errores} error />}
       <Mensajes mensajes={r.avisos} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+        resultadoActual={r} variables={VARIABLES_DISENO.sifon(d)} etiquetas={{ ...ETIQUETAS, Ke: ["Tipo de entrada Ke", null, TIPOS] }} />
       <BotonesMemoria {...props} accion="memoria-sifon" titulo="Memoria de sifón invertido"
         deshabilitado={!r.ok} generar={(meta) => memoriaSifonHtml(r, meta)} />
       <BotonesPlano {...props} accion="sifon" titulo="Plano de sifón invertido"
