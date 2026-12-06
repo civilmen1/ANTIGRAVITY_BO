@@ -53,7 +53,14 @@ jobs:
       - name: Vincular el proyecto de Expo y preparar actualizaciones
         if: steps.token.outputs.listo == 'si'
         run: |
-          npx --yes eas-cli@latest init --non-interactive --force
+          # Si el token no puede crear proyectos en civilmens-team, se usa la cuenta personal del token.
+          if ! npx --yes eas-cli@latest init --non-interactive --force; then
+            node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));delete a.expo.owner;fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
+            npx --yes eas-cli@latest init --non-interactive --force
+          fi
+          cuenta=$(node -p "require('./app.json').expo.owner||''")
+          [ -n "$cuenta" ] || cuenta=$(npx --yes eas-cli@latest whoami | head -1 | tr -d '[:space:]')
+          echo "CUENTA_EXPO=$cuenta" >> "$GITHUB_ENV"
           npx expo install expo-updates
           node -e "
             const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));
@@ -71,7 +78,7 @@ jobs:
             const a=require('./app.json').expo;const id=a.extra.eas.projectId;const g=u[0].group;
             const s=[
               '## Abrir en Expo Go',
-              '- Página con código QR: https://expo.dev/accounts/'+a.owner+'/projects/'+a.slug+'/updates/'+g,
+              '- Página con código QR: https://expo.dev/accounts/'+process.env.CUENTA_EXPO+'/projects/'+a.slug+'/updates/'+g,
               '- Enlace directo (desde el celular con Expo Go instalado): exp://u.expo.dev/'+id+'/group/'+g,
             ].join('\n');
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,s+'\n');console.log(s);"
