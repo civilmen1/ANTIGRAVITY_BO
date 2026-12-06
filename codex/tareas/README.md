@@ -75,6 +75,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 063 | [Esquema fijo y 3D girable](063-esquema-fijo-3d-girable.md) | codex | `App.js`, `panelEsquema.js`, pantallas, `vista3d.js`, `encuadre.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 064 | [Planta en el panel, todas las estructuras](064-planta-en-panel-todas.md) | codex | `planos.js`, `vista3d.js`, pantallas, `App.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 065 | [Rótulos de planta en el panel](065-rotulos-planta-panel.md) | codex | `planos.js` (svgPlanta), pruebas | ACEPTADA · integrada (1 ronda) |
+| 066 | [Optimizar diseño](066-optimizar-diseno.md) | codex | `optimizar.js`, `variablesDiseno.js`, pantallas, pruebas | EN CURSO |
 
 ## Ciclo automático
 
