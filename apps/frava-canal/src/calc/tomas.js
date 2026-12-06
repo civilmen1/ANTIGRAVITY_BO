@@ -1,4 +1,5 @@
 // Obras de toma en unidades SI.
+const { avisoAnchoMinimo } = require('./criterios');
 const { resolverCarga } = require('./aforos');
 const { G, alturaMuro, DATOS_MURO_USBR, tiranteNormal } = require('./canal');
 const { calcularResalto } = require('./resalto');
@@ -9,6 +10,21 @@ const CARGACHI = 'Planilla Bocatoma Cargachi, GTZ (1989) y Krochin';
 const FRENCH = 'French, Hidráulica de canales abiertos, ec. 6.4.28 y Chow (1959)';
 const USUARIO = 'Dato de entrada del usuario';
 const RAD = Math.PI / 180;
+const REFERENCIA_CLIMATICA = 'IPCC AR6 WGI, Regional Fact Sheet – Central and South America, 2021';
+const AVISO_SIN_FCC = 'Cambio climático: no se consideró reducción del caudal disponible. Las proyecciones indican pérdida continua de glaciares en los Andes y menor disponibilidad de agua en estiaje (IPCC AR6 GT I, hoja regional de América Central y del Sur). Se recomienda verificar la toma con un caudal disponible reducido (dato fcc).';
+
+function informarCambioClimatico(r, detalle, caudal, diseno) {
+  const { fcc } = r.cambioClimatico;
+  let resultado = `Con reducción de ${fcc} %: ${detalle}`;
+  if (Number.isFinite(caudal)) {
+    const cumple = diseno != null && caudal >= diseno * (1 - 1e-12);
+    resultado += `. Caudal captado: ${Number(caudal.toPrecision(6))} m³/s. `;
+    resultado += diseno == null ? 'Indique Qdis para verificar el caudal de diseño.'
+      : cumple ? 'Cumple el caudal de diseño.' : 'No alcanza el caudal de diseño.';
+    Object.assign(r.cambioClimatico, { caudal, cumple: diseno == null ? null : cumple });
+  }
+  r.cambioClimatico.resultado = resultado;
+}
 
 const KOMOV = [
   [0.40, 0.990], [0.45, 0.986], [0.50, 0.980], [0.55, 0.970],
@@ -147,7 +163,8 @@ function lateral(e, r, coeficiente) {
   const hsH = (H - Z) / H;
   const s = sumergencia(hsH);
   if (s === 1) avisos.push('descarga libre');
-  const b = Q / (K * s * M * H ** 1.5);
+  const factorCaptacion = (carga, correccion) => K * correccion * M * carga ** 1.5;
+  const b = Q / factorCaptacion(H, s);
   const n = Math.ceil(b / separacion);
   const barrotes = n - 1;
   const B = b + barrotes * barrote;
@@ -164,10 +181,20 @@ function lateral(e, r, coeficiente) {
   coeficiente('Ancho del barrote (m)', barrote, e.barrote == null ? KROCHIN + ', Ejemplo 5.1' : USUARIO);
   if (Vr !== undefined && Vc !== undefined) r.alfa = Math.acos(Vr / Vc) / RAD;
   if (anchoCanal !== undefined) {
+    const avisoAncho = avisoAnchoMinimo(anchoCanal, 'del canal lateral');
+    if (avisoAncho) avisos.push(avisoAncho);
     r.transicion = transicion(B, anchoCanal, 12.5 * RAD);
     coeficiente('Ángulo de transición (°)', 12.5, KROCHIN + ', ec. 5.2, criterio USBR');
   }
   if (e.azud != null) calcularAzud(e.azud, r, coeficiente);
+  const { fcc } = r.cambioClimatico;
+  if (fcc != null) {
+    const carga = H * (1 - fcc / 100);
+    // La carga aguas abajo (H − Z) y el ancho libre de la obra se conservan.
+    const cargaAbajo = H - Z;
+    const capacidad = carga <= cargaAbajo ? 0 : b * factorCaptacion(carga, sumergencia(cargaAbajo / carga));
+    informarCambioClimatico(r, `carga H disponible de ${Number(carga.toPrecision(6))} m`, capacidad, Q);
+  }
 }
 
 function tirolesa(e, r, coeficiente) {
@@ -193,7 +220,8 @@ function tirolesa(e, r, coeficiente) {
   const epsilon = a / (a + t);
   const c = 0.6 * epsilon * cos ** 1.5;
   const k = 0.88 * cos;
-  const hcr = Math.cbrt((Qdis / b) ** 2 / G);
+  const tiranteCritico = (Q) => Math.cbrt((Q / b) ** 2 / G);
+  const hcr = tiranteCritico(Qdis);
   const h = k * hcr;
   const factor = (2 / 3) * c * mu * b;
   const Lnec = Qdis / (factor * Math.sqrt(2 * G * h));
@@ -204,6 +232,14 @@ function tirolesa(e, r, coeficiente) {
   const Qcap = factor * L * Math.sqrt(2 * G * hCrecida);
   if (L < Ldiseno) avisos.push('L adoptado menor que el necesario');
   if (Qcap < Qdis) avisos.push('La rejilla no capta Qdis con la crecida indicada');
+  const { fcc } = r.cambioClimatico;
+  if (fcc != null) {
+    // Qdis es la base del escenario de disponibilidad; Qmax corresponde a la crecida.
+    const disponible = Qdis * (1 - fcc / 100);
+    const capacidad = factor * (L * (1 - obstruccion)) * Math.sqrt(2 * G * k * tiranteCritico(disponible));
+    informarCambioClimatico(r, `Qdis reducido a ${Number(disponible.toPrecision(6))} m³/s como caudal disponible`,
+      Math.min(disponible, capacidad), Qdis);
+  }
 
   const talud = Math.tan(alfa * RAD);
   const CD = 0.497 + (0.435 - 0.497) * Math.min(talud / 0.2, 1);
@@ -509,6 +545,23 @@ function galeria(e, r, coeficiente) {
   if (caso === 'moodyRibbens') coeficiente('t (s)', datos.t, 'M1 pp. 67–68 (1 s en el Ej. 5)');
   r.avisos.push('El caudal extraído por metro debe ser menor que el que suministra el acuífero (M1 p. 22).');
   componentesGaleria(datos, r, coeficiente);
+  const { fcc } = r.cambioClimatico;
+  if (fcc != null) {
+    if (datos.h === undefined) {
+      informarCambioClimatico(r, 'este método no dispone de la carga H − h para verificar el escenario.');
+    } else {
+      // Reducción de H − h como criterio de escenario, sujeto a verificación.
+      const carga = (datos.H - datos.h) * (1 - fcc / 100);
+      const escenario = { avisos: [], errores: [] };
+      const qReducido = caudalGaleria(caso, { ...datos, H: datos.h + carga }, escenario, () => {});
+      if (positivo(qReducido * Ldis)) {
+        informarCambioClimatico(r, `carga H − h disponible de ${Number(carga.toPrecision(6))} m (criterio a verificar)`,
+          qReducido * Ldis, datos.Qdis);
+      } else {
+        informarCambioClimatico(r, 'la carga reducida queda fuera del dominio del método.');
+      }
+    }
+  }
 }
 
 function conductividadGaleria(e = {}) {
@@ -589,7 +642,17 @@ function calcularToma(e = {}) {
     r.coeficientes.push({ nombre, valor, fuente, estado });
   }
   if (Object.hasOwn(MODELOS, tipo)) {
+    const fcc = opcional(e.fcc);
+    if (fcc !== undefined && !(Number.isFinite(fcc) && fcc >= 0 && fcc <= 80)) {
+      r.errores.push('La reducción de caudal por cambio climático debe estar entre 0 y 80 %.');
+      return r;
+    }
+    r.cambioClimatico = { fcc, referencia: REFERENCIA_CLIMATICA };
+    if (fcc === undefined) {
+      r.cambioClimatico.resultado = AVISO_SIN_FCC;
+    }
     MODELOS[tipo](e, r, coeficiente);
+    if (fcc !== undefined) r.entrada.fcc = fcc;
   } else {
     r.errores.push('Tipo de obra de toma desconocido.');
   }

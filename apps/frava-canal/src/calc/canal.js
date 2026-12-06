@@ -3,10 +3,11 @@
  * Motor de cálculo puro (sin React) para poder probarlo con node --test.
  * Unidades SI: m, s, m3/s.
  */
+const { avisoAnchoMinimo } = require('./criterios');
 const G = 9.81;
 
 const { propiedades, bMaxEficiencia, bMinInfiltracion } = require('./secciones');
-const { REVESTIMIENTOS, SUELOS, SECCIONES, compatible } = require('./revestimientos');
+const { REVESTIMIENTOS, SUELOS, SECCIONES, compatible, avisosEspesor } = require('./revestimientos');
 
 const geom = (b, y, z) => propiedades('trapezoidal', { b, z }, y);
 
@@ -255,7 +256,10 @@ function calcularCanal(entrada) {
 
   const dims = { b, z: e.z, D: diametro, p };
   const g = propiedades(seccion, dims, y);
+  const avisoAncho = b > 0 && avisoAnchoMinimo(b);
+  if (avisoAncho) avisos.push(avisoAncho);
   const V = e.Q / g.A;
+  avisos.push(...avisosEspesor(material, seccion, V, e.espesor));
   const Fr = V / Math.sqrt(G * g.D);
   const yc = tiranteCritico({ ...e, b, diametro, p });
   const E = y + (V * V) / (2 * G);

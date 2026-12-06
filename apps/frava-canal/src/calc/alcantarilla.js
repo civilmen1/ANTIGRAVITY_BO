@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, geom, tiranteNormal, bordoLibreUSBR } = require('./canal');
 
 const LIMITES = {
@@ -38,6 +39,8 @@ function calcularAlcantarilla(e = {}) {
     || !ENTRADAS_ALCANTARILLA.some(([coeficiente]) => coeficiente === Ke)) {
     return error('Revisa los datos del canal, camino, tubo y entrada.');
   }
+  const avisoAncho = b > 0 && avisoAnchoMinimo(b, 'del canal de llegada');
+  if (avisoAncho) avisos.push(avisoAncho);
   if (So < 0.005) return error('So debe ser al menos 0.005 m/m (Villón, p. 160).');
   const indice = LIMITES[transicion].findIndex((maximo) => Q <= maximo);
   if (indice < 0) return error('El caudal supera el máximo de la tabla 9.1 para esta transición.');

@@ -1,4 +1,5 @@
 // Flujo gradualmente variado en canales prismáticos. Unidades SI.
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, tiranteNormal, tiranteCritico, alturaMuro, DATOS_MURO_USBR } = require('./canal');
 const { propiedades } = require('./secciones');
 const { SECCIONES } = require('./revestimientos');
@@ -97,7 +98,12 @@ function resultado(contexto, metodo, filas, aviso = null) {
   const filasConMuro = filas.map((fila) => ({ ...fila, muro: alturaMuro(entrada.Q, fila.y) }));
   const maxima = filasConMuro.reduce((mayor, fila) => fila.y > mayor.y ? fila : mayor);
   const muros = [{ nombre: 'Muro máximo del tramo', x: maxima.x, ...maxima.muro, ...DATOS_MURO_USBR }];
-  return { entrada, metodo, filas: filasConMuro, yn, yc, perfil, L: Math.abs(filas.at(-1).x), aviso, muros };
+  const { seccion, dims } = entrada;
+  const avisoAncho = (seccion === 'rectangular' || seccion === 'trapezoidal') && avisoAnchoMinimo(dims.b);
+  const avisos = [aviso, avisoAncho].filter(Boolean);
+  // La pantalla y la memoria existentes también consumen el aviso en singular.
+  aviso = avisos.join('\n') || null;
+  return { entrada, metodo, avisos, filas: filasConMuro, yn, yc, perfil, L: Math.abs(filas.at(-1).x), aviso, muros };
 }
 
 function metodoDirecto({ y2, tramos = 20, ...entrada }) {

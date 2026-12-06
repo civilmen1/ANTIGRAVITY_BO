@@ -1,4 +1,6 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { geom, tiranteNormal } = require('./canal');
+const { REVESTIMIENTOS, avisosEspesor } = require('./revestimientos');
 
 const tabla = (pagina, filas, masPermeable = false) => filas.map(([clase, min, max = min]) => ({
   clase, rango: [min, max], pagina, defecto: masPermeable ? max : min,
@@ -83,6 +85,12 @@ const tasaDiaria = (P, p) => P / (p * 1000) * 86400;
 const cmAMetros = (K) => K / 100;
 const fuente = (pagina) => `Villón, cap. 2, p. ${pagina}`;
 
+function criterioRevestimientoInfiltracion({ b, Z, revestimiento }) {
+  const material = Object.hasOwn(REVESTIMIENTOS, revestimiento) ? REVESTIMIENTOS[revestimiento] : null;
+  const seccion = Z === 0 ? 'rectangular' : b === 0 ? 'triangular' : 'trapezoidal';
+  return { material, seccion };
+}
+
 function caudalFinal(Q0, L, criterioR, P, perdida) {
   const r0 = P / Q0;
   let Q = Q0;
@@ -112,6 +120,8 @@ function calcularInfiltracion(e = {}) {
     return error('Revisa los datos del canal, el método y el criterio de r.');
   }
 
+  const avisoAncho = b > 0 && avisoAnchoMinimo(b);
+  if (avisoAncho) avisos.push(avisoAncho);
   const { tabla, clave, sueloInicial, perdida, aviso } = METODOS_INFILTRACION[metodo];
   const clase = e.clase ?? sueloInicial;
   const suelo = tabla?.find((fila) => fila.clase === clase);
@@ -157,6 +167,8 @@ function calcularInfiltracion(e = {}) {
       return error('Ingresa un espesor positivo, K del revestimiento no negativo y un factor entre 0 y 1.', datos);
     }
     avisos.push(AVISO_UGINCHUS);
+    const { material, seccion } = criterioRevestimientoInfiltracion(e);
+    if (material) avisos.push(...avisosEspesor(material, seccion, canal.v, espesor));
     const K = cmAMetros(kRevestimiento);
     // Ec. 2.10, p. 39.
     const perdidaUginchus = ({ y }) => 1000 * K * (y / espesor) * (b + y * talud);
@@ -194,6 +206,6 @@ function comparar(entrada = {}) {
 }
 
 module.exports = {
-  calcularInfiltracion, comparar, METODOS_INFILTRACION, TABLA_CE, TABLA_K, TABLA_CD, TABLA_CP, TABLA_CM,
+  calcularInfiltracion, comparar, criterioRevestimientoInfiltracion, METODOS_INFILTRACION, TABLA_CE, TABLA_K, TABLA_CD, TABLA_CP, TABLA_CM,
   DECISIONES_INFILTRACION, CRITERIOS_R,
 };
