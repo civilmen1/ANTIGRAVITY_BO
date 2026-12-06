@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, geom, tiranteNormal, tiranteCritico, bordoLibreUSBR } = require('./canal');
 
 const TIPOS_PERDIDA = {
@@ -100,6 +101,7 @@ function calcularTransicion(e = {}) {
   const BLtierra = canalTierra ? TIERRA.find(([limite]) => yc <= limite)?.[1] : undefined;
   const BLc = BLtierra ?? bordoLibreUSBR(Q, yc).BL;
   const avisos = [];
+  avisos.push(...[avisoAnchoMinimo(bf, 'bf'), avisoAnchoMinimo(bc, 'bc')].filter(Boolean));
   if (canalTierra && BLtierra == null) avisos.push('Bordo libre para yc > 1.50 m en tierra según USBR (Villón no indica un valor).');
   const calcularSeccion = (i, anterior) => {
     const t = i / N;

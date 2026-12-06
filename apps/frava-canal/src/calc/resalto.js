@@ -1,4 +1,5 @@
 // Resalto hidráulico en canal prismático. Unidades SI.
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, tiranteCritico, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
 const { propiedades, centroide } = require('./secciones');
 const { SECCIONES } = require('./revestimientos');
@@ -138,6 +139,8 @@ function calcularResalto({ seccion, dims = {}, Q, y1, y2 } = {}) {
 
   const tipo = Fr1 < 1.7 ? 'ondular' : Fr1 < 2.5 ? 'débil' :
     Fr1 < 4.5 ? 'oscilante' : Fr1 <= 9 ? 'estable' : 'fuerte';
+  const avisoAncho = (seccion === 'rectangular' || seccion === 'trapezoidal') && avisoAnchoMinimo(b);
+  if (avisoAncho) avisos.push(avisoAncho);
   if (tipo === 'oscilante') avisos.push('Resalto oscilante: produce ondas aguas abajo; evitar en el diseño');
   const altura = y2 - y1;
   avisos.push(AVISO_MURO_POZA);

@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, geom, tiranteNormal, tiranteCritico, bordoLibreUSBR } = require('./canal');
 const { TIPOS_PERDIDA } = require('./transiciones');
 
@@ -87,6 +88,8 @@ function calcularPuenteCanal(e = {}) {
     'Se adopta ΔZ(2–3) = S·L del conducto, interpretación F-7.4.',
     'Diseño estructural fuera del alcance (Villón, cap. 7).',
   ];
+  const avisoAncho = avisoAnchoMinimo(b);
+  if (avisoAncho) avisos.push(avisoAncho);
   if (e.n_conducto == null) avisos.push('n del concreto = 0.014, seleccionado. El libro no da valor.');
   if (e.b == null) avisos.push('Ancho seleccionado: ancho crítico redondeado arriba a 0.05 m, más 0.10 m (F-7.5).');
   if (tipoPerdida === 'cuadrados') avisos.push('La tabla 7.1 indica 0.30⁺ para Ke. Se adopta su límite inferior 0.30.');

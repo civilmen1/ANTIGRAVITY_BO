@@ -196,6 +196,7 @@ function memoriaTomaHtml(r, meta = {}) {
   const codigo = meta.codigo || codigoDocumento('TOM', { tipo: r.tipo, ...r.entrada });
   const estructura = r.ok && ESTRUCTURAS[r.tipo];
   const avisos = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
+  const clima = r.cambioClimatico;
   const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
     dato: nombre, valor: formato(valor), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
   }));
@@ -211,6 +212,9 @@ function memoriaTomaHtml(r, meta = {}) {
     ${estructura ? `
       ${contenido(r, estructura)}
       <h2>4. Verificaciones</h2>${avisos ? `<ul>${avisos}</ul>` : '<p>Cálculo completado sin avisos.</p>'}
+      ${clima ? `<h3>Consideración de cambio climático</h3>
+        <p>Reducción adoptada (fcc): ${clima.fcc == null ? 'no considerado' : esc(clima.fcc) + ' %'}</p>
+        <p>${esc(clima.referencia)}</p><p>${esc(clima.resultado)}</p>` : ''}
       ${tablaTrazabilidad(items)}
       ${seccionValidacion('TOM')}
       <p>${esc(r.tipo === 'galeria' && r.caso !== 'dosCaras'

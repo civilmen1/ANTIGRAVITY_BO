@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { geom, tiranteNormal } = require('./canal');
 
 const tabla = (pagina, filas, masPermeable = false) => filas.map(([clase, min, max = min]) => ({
@@ -112,6 +113,8 @@ function calcularInfiltracion(e = {}) {
     return error('Revisa los datos del canal, el método y el criterio de r.');
   }
 
+  const avisoAncho = b > 0 && avisoAnchoMinimo(b);
+  if (avisoAncho) avisos.push(avisoAncho);
   const { tabla, clave, sueloInicial, perdida, aviso } = METODOS_INFILTRACION[metodo];
   const clase = e.clase ?? sueloInicial;
   const suelo = tabla?.find((fila) => fila.clase === clase);

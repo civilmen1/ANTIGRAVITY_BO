@@ -13,6 +13,7 @@ import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
 import { C, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
+const ETIQUETA_FCC = ['Reducción de caudal por cambio climático', '%', { ayuda: 'Opcional, de 0 a 80 %' }];
 const ETIQUETAS = {
   lateral: {
     Q: CAMPOS_CANAL.Q,
@@ -129,6 +130,7 @@ export function ResultadosObra({ r, obtenerValores }) {
         <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
       ))}
       <Mensajes mensajes={r.avisos} />
+      {r.cambioClimatico && <Mensajes mensajes={[r.cambioClimatico.resultado]} />}
     </>
   );
 }
@@ -151,7 +153,7 @@ export default function Tomas(props) {
         <Opciones acento={acento} valor={d.caso} opciones={TIPOS_CAPTACION} onChange={set('caso')} />
       </>}
       <DatosNumericos campos={d.tipo === 'galeria' ? camposGaleria(d).filter((campo) => campo !== 'Dmin') : camposToma(d)}
-        etiquetas={ETIQUETAS[d.tipo]} d={d} set={set} />
+        etiquetas={{ ...ETIQUETAS[d.tipo], fcc: ETIQUETA_FCC }} d={d} set={set} />
       {d.tipo === 'galeria' && <>
         <Text style={s.coeficiente}>Diámetro mínimo (opcional)</Text>
         <Opciones acento={acento} valor={d.Dmin ?? ''} opciones={ [['', 'Por defecto'], ...DIAMETROS_MINIMOS_GALERIA] }

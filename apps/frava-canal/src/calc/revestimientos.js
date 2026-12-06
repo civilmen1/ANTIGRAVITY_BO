@@ -20,21 +20,33 @@ const vMinPrevio = {
   estadoVMin: 'SELECCIONADO',
 };
 
+const minimoNRCS = { fuente: 'NRCS CPS 428', estado: 'VERIFICADO-S' };
+const minimoPendiente = { espesorMinimo: null, fuenteEspesorMinimo: null, estadoEspesorMinimo: 'PENDIENTE' };
+const AVISO_COBERTURA_HDPE = `Cubrir la geomembrana con ≥ 0.15 m de suelo (0.23 m con tránsito de ganado), partículas ≤ 10 mm (${minimoNRCS.fuente})`;
+
 const REVESTIMIENTOS = {
   concreto: {
     nombre: 'Concreto', n: 0.014, vMax: 3.0, ...vMinFrench, espesor: 0.075,
     unidad: 'm³', secciones: SECCIONES, revestido: true,
+    espesorMinimo: [
+      { seccion: 'rectangular', valor: 0.089 },
+      { vMax: 2.7, exclusivo: true, valor: 0.051 }, // Clima frío, criterio conservador para los Andes.
+      { vMax: 3.7, valor: 0.064 },
+    ],
+    fuenteEspesorMinimo: minimoNRCS.fuente, estadoEspesorMinimo: minimoNRCS.estado,
     vMaxRango: [3.0, 6.0],
     fuente: `n: Horton, en ${VILLON}. vMax: límite inferior de ${VILLON}.`,
     estado: 'VERIFICADO',
   },
   mamposteria: {
+    ...minimoPendiente,
     nombre: 'Mampostería de piedra', ...variantesNMamposteria.chow, vMax: 2.0, ...vMinFrench, espesor: 0.25,
     unidad: 'm³', secciones: CON_FONDO, revestido: true,
     fuenteVMax: VILLON, estado: 'VERIFICADO',
     variantesN: variantesNMamposteria, varianteN: 'chow',
   },
   ladrillo: {
+    ...minimoPendiente,
     nombre: 'Ladrillo con mortero', n: 0.015, vMax: 2.5, ...vMinFrench, espesor: 0.12,
     unidad: 'm³', secciones: CON_FONDO, revestido: true,
     vMaxRango: [2.5, 3.5],
@@ -42,16 +54,19 @@ const REVESTIMIENTOS = {
     estado: 'VERIFICADO', estadoN: 'VERIFICADO',
   },
   geomembrana: {
+    espesorMinimo: 0.00076, fuenteEspesorMinimo: minimoNRCS.fuente, estadoEspesorMinimo: minimoNRCS.estado,
     nombre: 'Geomembrana HDPE', n: 0.011, vMax: 1.5, ...vMinPrevio, espesor: 0.0015,
     unidad: 'm²', secciones: [...CON_TALUD, 'parabolica'], revestido: true,
     fuente: 'Valores usuales de fabricantes y de la práctica', estado: 'SELECCIONADO',
   },
   gaviones: {
+    ...minimoPendiente,
     nombre: 'Colchón de gaviones', n: 0.027, vMax: 3.0, ...vMinFrench, espesor: 0.30,
     unidad: 'm³', secciones: CON_FONDO, revestido: true,
     fuente: 'Valores usuales de fabricantes y de la práctica', estado: 'SELECCIONADO',
   },
   tierra: {
+    espesorMinimo: null, fuenteEspesorMinimo: null, estadoEspesorMinimo: 'NO APLICA',
     // Valores históricos para las llamadas sin sección ni suelo de la app anterior.
     nombre: 'Tierra (sin revestir)', n: 0.025, vMax: 0.7, ...vMinPrevio, espesor: 0,
     unidad: null, secciones: CON_TALUD, revestido: false,
@@ -85,4 +100,21 @@ function compatible(tipoSeccion, revestimiento) {
     && REVESTIMIENTOS[revestimiento].secciones.includes(tipoSeccion);
 }
 
-module.exports = { REVESTIMIENTOS, SUELOS, SECCIONES, compatible };
+function avisosEspesor(material, seccion, velocidad, espesor) {
+  if (!material.revestido) return [];
+  const { espesorMinimo, fuenteEspesorMinimo, nombre, unidad } = material;
+  const minimo = Array.isArray(espesorMinimo)
+    ? espesorMinimo.find((regla) => regla.seccion
+      ? seccion === regla.seccion
+      : regla.exclusivo ? velocidad < regla.vMax : velocidad <= regla.vMax)?.valor
+    : espesorMinimo;
+  const avisos = [];
+  if (minimo == null) avisos.push('Espesor mínimo sin fuente verificada: definir según el pliego del proyecto');
+  else if (espesor < minimo) {
+    avisos.push(`Espesor ${espesor} m menor que el mínimo ${minimo} m para ${nombre} (${fuenteEspesorMinimo})`);
+  }
+  if (unidad === 'm²') avisos.push(AVISO_COBERTURA_HDPE);
+  return avisos;
+}
+
+module.exports = { REVESTIMIENTOS, SUELOS, SECCIONES, compatible, avisosEspesor };

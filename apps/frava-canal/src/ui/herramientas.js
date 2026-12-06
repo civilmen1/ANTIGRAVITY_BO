@@ -55,13 +55,13 @@ const TIPOS_POZA = [['', 'Automática'], ['SAF', 'SAF'], ['USBR II', 'USBR II'],
 const INICIAL_TOMA_POR_TIPO = {
   lateral: {
     tipo: 'lateral', Q: '2.8', H: '1', Z: '0.10', M: '2.037', K: '0.85',
-    Vr: '0.218', Vc: '1', anchoCanal: '1.3', L: '40', P: '3', Qcrecida: '400', dn: '2.5',
+    Vr: '0.218', Vc: '1', anchoCanal: '1.3', fcc: '', L: '40', P: '3', Qcrecida: '400', dn: '2.5',
   },
   tirolesa: {
     tipo: 'tirolesa', a: '0.02', t: '0.0254', alfa: '20', mu: '0.62',
-    b: '5', L: '0.30', Qmax: '0.15', Brio: '5', Qdis: '0.20',
+    b: '5', L: '0.30', Qmax: '0.15', Brio: '5', Qdis: '0.20', fcc: '',
   },
-  galeria: { tipo: 'galeria', caso: 'dosCaras', K: '0.001', H: '4', h: '1', R: '50', Lgaleria: '20' },
+  galeria: { tipo: 'galeria', caso: 'dosCaras', K: '0.001', H: '4', h: '1', R: '50', Lgaleria: '20', fcc: '' },
 };
 const INICIAL_RAPIDA_POR_TIPO = {
   rapida: {
@@ -209,7 +209,7 @@ function camposGaleria(d) {
   const campos = [...(CASOS_GALERIA[caso]?.[3] ?? []), ...(CAMPOS_ADICIONALES_GALERIA[caso] ?? [])];
   if (campos.includes('R') && !tieneDato(d.R)) campos.push('s', 'tEquilibrio', 'porosidad');
   if (caso === 'moodyRibbens' && !tieneDato(d.pd)) campos.push('z', 'a');
-  return ['K', ...campos, ...CAMPOS_COMUNES_GALERIA.slice(1)];
+  return ['K', ...campos, ...CAMPOS_COMUNES_GALERIA.slice(1), 'fcc'];
 }
 // La pantalla mantiene su propio catálogo de etiquetas para los campos visibles.
 const camposRapida = (d) => camposPorTipo(d, INICIAL_RAPIDA_POR_TIPO)
@@ -224,7 +224,7 @@ function entradaToma(d) {
   const esLateral = d.tipo === 'lateral';
   const camposPorCaptacion = d.tipo === 'galeria' ? camposGaleria(d) : camposToma(d);
   const campos = camposPorCaptacion.filter((clave) => !esLateral || !CAMPOS_AZUD.includes(clave));
-  const entrada = { tipo: d.tipo, ...numerosConOpcionales(d, campos, OPCIONALES_TOMA[d.tipo] ?? []) };
+  const entrada = { tipo: d.tipo, ...numerosConOpcionales(d, campos, [...(OPCIONALES_TOMA[d.tipo] ?? []), 'fcc']) };
   if (d.tipo === 'galeria') entrada.caso = d.caso ?? 'dosCaras';
   if (esLateral && tieneDato(d.L)) {
     entrada.azud = numerosConOpcionales(d, CAMPOS_AZUD, ['dn']);

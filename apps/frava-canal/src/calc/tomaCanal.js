@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, geom, tiranteNormal, bordoLibreUSBR } = require('./canal');
 const { DIAMETROS } = require('./sifon');
 
@@ -25,6 +26,8 @@ function calcularTomaCanal({ principal = {}, lateral = {}, L = 5, nTubo = 0.015,
     || !Number.isFinite(Ke) || Ke < 0 || !CRITERIOS_SME.some(([id]) => id === criterioSme)) {
     return error('Revisa los datos de ambos canales, de la tubería y de la sumergencia.');
   }
+  const avisoAncho = lateral.b > 0 && avisoAnchoMinimo(lateral.b, 'del canal lateral');
+  if (avisoAncho) avisos.push(avisoAncho);
   const { Q } = lateral;
 
   const areaRequerida = Q / VMAX;

@@ -1,4 +1,5 @@
 // Hidráulica de rápidas y caídas. Unidades SI.
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, tiranteNormal, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
 const { propiedades } = require('./secciones');
 const { calcularResalto } = require('./resalto');
@@ -133,6 +134,8 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn, criterioBLPoza = 'can
   if (!positivo(F1) || !positivo(Q / b)) return error(r, 'No se pudo calcular un caudal unitario y F₁ finitos.');
   const resalto = F1 > 1 ? calcularResalto({ seccion: 'rectangular', dims: { b }, Q, y1 }) : null;
   if (resalto && !resalto.ok) return error(r, resalto.errores[0]);
+  const avisoAnchoPoza = avisoAnchoMinimo(b, 'de la poza');
+  if (avisoAnchoPoza) r.avisos.push(avisoAnchoPoza);
   const q = Q / b;
   const pozasAplicables = [];
   const motivosIII = [];
@@ -161,7 +164,7 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn, criterioBLPoza = 'can
   }
   if (!pozaRecomendada) r.avisos.push('No hay una poza aplicable entre los tipos implementados.');
   if (resalto) {
-    r.avisos.push(...resalto.avisos.filter((aviso) => aviso !== AVISO_MURO_POZA));
+    r.avisos.push(...resalto.avisos.filter((aviso) => aviso !== AVISO_MURO_POZA && aviso !== avisoAnchoMinimo(b)));
     r.coeficientes.push(coeficiente('Tirantes conjugados', 'Ecuación de Bélanger', FRENCH, 'VERIFICADO'));
   }
   r.coeficientes.push(coeficiente('Aplicabilidad de pozas', 'F₁, caída y caudal unitario', `${FRENCH}, págs. 440–448; verificar`));
@@ -303,6 +306,8 @@ function calcularRapida({ Q, b, z = 0, n, S0, longitud, cotaInicio, dx = longitu
     return error(r, 'Q, b, n, S₀, longitud, dx, α e y₀ deben ser positivos y finitos. Indica b o los datos del canal para sugerirlo. dn debe ser no negativo y finito.');
   }
   if (!noNegativo(z)) return error(r, 'El talud z debe ser no negativo y finito.');
+  const avisoAncho = avisoAnchoMinimo(b);
+  if (avisoAncho) r.avisos.push(avisoAncho);
   const q = Q / b;
   const trapezoidal = z > 0;
   const seccion = trapezoidal ? 'trapezoidal' : 'rectangular';
@@ -419,6 +424,8 @@ function calcularEscalonada({ Q, b, h, l, alturaTotal, ce = 0.54, fe = 0.43, fac
       (alturaTotal != null && !positivo(alturaTotal))) {
     return error(r, 'Q, b, h, l, fe, factorMuro y alturaTotal deben ser positivos y finitos. ce debe estar en [0, 1).');
   }
+  const avisoAncho = avisoAnchoMinimo(b);
+  if (avisoAncho) r.avisos.push(avisoAncho);
   const q = Q / b;
   const yc = criticoRectangular(q);
   const theta = Math.atan(h / l);
@@ -483,6 +490,8 @@ function calcularCaidaVertical({ Q, b, dz, criterioResalto = 'sienchin', canal, 
   }
   const rocha = criterioResalto === 'rocha';
   const factorResalto = rocha ? 6.9 : 5;
+  const avisoAncho = avisoAnchoMinimo(b);
+  if (avisoAncho) r.avisos.push(avisoAncho);
   const q = Q / b;
   const yc = criticoRectangular(q);
   const D = (yc / dz) ** 3;

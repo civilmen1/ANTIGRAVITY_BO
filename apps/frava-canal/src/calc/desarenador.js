@@ -1,3 +1,4 @@
+const { avisoAnchoMinimo } = require('./criterios');
 const { G, geom, tiranteNormal, bordoLibreUSBR, DATOS_MURO_USBR } = require('./canal');
 
 const ARKHANGELSKI = [
@@ -86,6 +87,8 @@ function calcularDesarenador(e = {}, { caida = 'promedio' } = {}) {
   if (!Number.isFinite(bc) || bc < 0 || !Number.isFinite(z) || z < 0 || bc + z <= 0 || !positivo(n) || !positivo(Sc)) {
     return error('Indica una sección válida, rugosidad y pendiente del canal de llegada.');
   }
+  const avisoAncho = bc > 0 && avisoAnchoMinimo(bc, 'del canal de llegada');
+  if (avisoAncho) avisos.push(avisoAncho);
   const yLlegada = tiranteNormal({ Q, b: bc, z, n, S: Sc });
   if (yLlegada <= 1e-4 || yLlegada >= 50) return error('Tirante del canal de llegada fuera del intervalo de cálculo.');
   const { T: T2 } = geom(bc, yLlegada, z);
