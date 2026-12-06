@@ -25,16 +25,24 @@ function preparar(variable, antes) {
 
 function costoCambio(variable, valor) {
   if (valor === variable.antes) return 0;
-  if (variable.opciones || !Number.isFinite(variable.origen)) return 1;
+  if (variable.opciones) return 5;
+  if (!Number.isFinite(variable.origen)) return 1;
   return ((numero(valor) - variable.origen) / variable.escala) ** 2;
 }
 
 function optimizarDiseno({ datos, calcular, variables, maxEvaluaciones = 600 }) {
   const dimensiones = variables.map((variable) => preparar(variable, datos[variable.campo]));
+  const esInformativo = (aviso) => dimensiones.some((v) => v.avisoInformativo?.(aviso));
   const evaluados = new Map();
   let comunes;
 
   function evaluar(candidato) {
+    for (const { campo, antes, visible } of dimensiones) {
+      const valor = candidato[campo];
+      if (valor !== antes && (visible?.(candidato) === false || numero(valor) === numero(antes))) {
+        candidato = { ...candidato, [campo]: antes };
+      }
+    }
     const clave = JSON.stringify(dimensiones.map(({ campo }) => candidato[campo]));
     if (evaluados.has(clave)) return evaluados.get(clave);
     if (evaluados.size >= maxEvaluaciones && evaluados.size > 0) return null;
@@ -43,7 +51,7 @@ function optimizarDiseno({ datos, calcular, variables, maxEvaluaciones = 600 }) 
     const avisos = calculo.avisos ?? [];
     const conteoErrores = errores.length || (calculo.ok === false ? 1 : 0);
     // Los avisos comunes a todas las evaluaciones añaden una constante al costo.
-    const costo = 1000 * conteoErrores + 10 * avisos.length
+    const costo = 1000 * conteoErrores + 10 * avisos.filter((aviso) => !esInformativo(aviso)).length
       + dimensiones.reduce((suma, variable) => suma + costoCambio(variable, candidato[variable.campo]), 0);
     const resultado = { datos: candidato, costo, conteoErrores, mensajes: { errores, avisos } };
     evaluados.set(clave, resultado);
@@ -93,7 +101,8 @@ function optimizarDiseno({ datos, calcular, variables, maxEvaluaciones = 600 }) 
     .map(({ campo }) => ({ campo, antes: datos[campo], despues: mejor.datos[campo] }));
   return {
     datos: mejor.datos, cambios, antes: inicio.mensajes, despues: mejor.mensajes,
-    informativos: [...comunes], evaluaciones: evaluados.size, mejoro: mejor !== inicio,
+    informativos: mejor.mensajes.avisos.filter((aviso) => comunes.has(aviso) || esInformativo(aviso)),
+    evaluaciones: evaluados.size, mejoro: mejor !== inicio,
   };
 }
 

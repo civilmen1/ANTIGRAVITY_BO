@@ -76,3 +76,16 @@ test('una evaluación fallida sin mensajes también se puede corregir', () => {
   assert.equal(r.datos.x, '2.0');
   assert.equal(r.mejoro, true);
 });
+
+test('conserva el texto de un número equivalente al corregir otra variable', () => {
+  const r = optimizarDiseno({
+    datos: { x: '2.5', y: '0' },
+    calcular: ({ y }) => ({ ok: Number(y) >= 1 }),
+    variables: [
+      { campo: 'x', min: 0, max: 5, paso: 0.05 },
+      { campo: 'y', min: 1, max: 5, paso: 0.05 },
+    ],
+  });
+  assert.equal(r.datos.x, '2.5');
+  assert.deepEqual(r.cambios, [{ campo: 'y', antes: '0', despues: '1.00' }]);
+});
