@@ -28,8 +28,9 @@ function espesorInfiltracion(d) {
     campo, String(d[campo] ?? '').trim() ? Number(String(d[campo]).replace(',', '.')) : NaN,
   ]));
   const { material, seccion } = criterioRevestimientoInfiltracion({ ...canal, revestimiento: d.revestimiento });
+  if (!material) return medida('espesor', 0.05, 1, 0.01);
   const { v } = calcularInfiltracion({ ...canal, L: 0 });
-  const minimo = (material && espesorMinimoRevestimiento(material, seccion, v)) ?? 0.05;
+  const minimo = espesorMinimoRevestimiento(material, seccion, v) ?? 0.05;
   // La malla del optimizador parte de cero y debe incluir el mínimo exacto.
   return medida('espesor', minimo, 1, minimo === 0.05 ? 0.01 : minimo);
 }

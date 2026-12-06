@@ -85,8 +85,7 @@ const tasaDiaria = (P, p) => P / (p * 1000) * 86400;
 const cmAMetros = (K) => K / 100;
 const fuente = (pagina) => `Villón, cap. 2, p. ${pagina}`;
 
-function criterioRevestimientoInfiltracion({ b, Z, revestimiento = 'concreto' }) {
-  // El formulario de Uginchus usa parámetros de hormigón por defecto.
+function criterioRevestimientoInfiltracion({ b, Z, revestimiento }) {
   const material = Object.hasOwn(REVESTIMIENTOS, revestimiento) ? REVESTIMIENTOS[revestimiento] : null;
   const seccion = Z === 0 ? 'rectangular' : b === 0 ? 'triangular' : 'trapezoidal';
   return { material, seccion };

@@ -66,18 +66,18 @@ test('Optimizar diseño propone el espesor mínimo aplicable al revestimiento de
     return calcularInfiltracion({ ...entrada, revestimiento });
   };
   for (const { Z, espesor, revestimiento, minimo } of [
-    { Z: '0', espesor: '0.075', minimo: 0.089 },
-    { Z: '1.5', espesor: '0.045', minimo: 0.051 },
+    { Z: '0', espesor: '0.075', revestimiento: 'concreto', minimo: 0.089 },
+    { Z: '1.5', espesor: '0.045', revestimiento: 'concreto', minimo: 0.051 },
     { Z: '0', espesor: '0.075', revestimiento: 'mamposteria', minimo: 0.05 },
   ]) {
     const datos = { ...base, Z, espesor, revestimiento };
     const variables = VARIABLES_DISENO.infiltracion(datos);
     assert.equal(variables.find(({ campo }) => campo === 'espesor').min, minimo);
     const aviso = /Espesor .* menor/;
-    assert.equal(tieneAviso(calcular(datos), aviso), !revestimiento);
+    assert.equal(tieneAviso(calcular(datos), aviso), revestimiento === 'concreto');
     const propuesta = optimizarDiseno({ datos, calcular, variables });
     assert.equal(propuesta.datos.revestido, 'si');
-    assert.equal(Number(propuesta.datos.espesor), revestimiento ? Number(espesor) : minimo);
+    assert.equal(Number(propuesta.datos.espesor), revestimiento === 'concreto' ? minimo : Number(espesor));
     assert.equal(tieneAviso(calcular(propuesta.datos), aviso), false);
   }
 });
