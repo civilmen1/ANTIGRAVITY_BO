@@ -77,7 +77,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 065 | [Rótulos de planta en el panel](065-rotulos-planta-panel.md) | codex | `planos.js` (svgPlanta), pruebas | ACEPTADA · integrada (1 ronda) |
 | 066 | [Optimizar diseño](066-optimizar-diseno.md) | codex | `optimizar.js`, `variablesDiseno.js`, pantallas, pruebas | ACEPTADA · integrada (1 ronda) |
 | 067 | [Pulido de Optimizar](067-optimizar-pulido.md) | codex | `optimizar.js`, `variablesDiseno.js`, pruebas | ACEPTADA · integrada (1 ronda) |
-| 068 | [Ancho mínimo, espesores y cambio climático](068-ancho-minimo-y-cambio-climatico.md) | codex | módulos de cálculo, `revestimientos.js`, `variablesDiseno.js`, tomas, pruebas | EN CURSO |
+| 068 | [Ancho mínimo, espesores y cambio climático](068-ancho-minimo-y-cambio-climatico.md) | codex | módulos de cálculo, `revestimientos.js`, `variablesDiseno.js`, tomas, pruebas | ACEPTADA · integrada (3 rondas) |
 
 ## Ciclo automático
 
