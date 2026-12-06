@@ -1,6 +1,6 @@
-# 068 · Ancho mínimo de 0.30 m por mantenimiento y consideración de cambio climático en tomas
+# 068 · Ancho mínimo de 0.30 m, espesores mínimos de revestimiento y cambio climático en tomas
 Agente: codex
-Archivos: apps/frava-canal/src/calc/criterios.js (o el módulo de criterios que ya exista; si no, `src/calc/mantenimiento.js`, nuevo), apps/frava-canal/src/calc/canal.js, apps/frava-canal/src/calc/remanso.js, apps/frava-canal/src/calc/transiciones.js, apps/frava-canal/src/calc/puenteCanal.js, apps/frava-canal/src/calc/rapidas.js, apps/frava-canal/src/calc/alcantarilla.js, apps/frava-canal/src/calc/tomaCanal.js, apps/frava-canal/src/calc/infiltracion.js, apps/frava-canal/src/calc/desarenador.js, apps/frava-canal/src/calc/resalto.js, apps/frava-canal/src/calc/tomas.js, apps/frava-canal/src/ui/herramientas.js, apps/frava-canal/src/ui/variablesDiseno.js, apps/frava-canal/src/ui/pantallas/Tomas.js, apps/frava-canal/src/draw/memoriaToma.js, apps/frava-canal/test/*.test.js (solo agregar pruebas)
+Archivos: apps/frava-canal/src/calc/criterios.js (o el módulo de criterios que ya exista; si no, `src/calc/mantenimiento.js`, nuevo), apps/frava-canal/src/calc/canal.js, apps/frava-canal/src/calc/revestimientos.js, apps/frava-canal/src/calc/remanso.js, apps/frava-canal/src/calc/transiciones.js, apps/frava-canal/src/calc/puenteCanal.js, apps/frava-canal/src/calc/rapidas.js, apps/frava-canal/src/calc/alcantarilla.js, apps/frava-canal/src/calc/tomaCanal.js, apps/frava-canal/src/calc/infiltracion.js, apps/frava-canal/src/calc/desarenador.js, apps/frava-canal/src/calc/resalto.js, apps/frava-canal/src/calc/tomas.js, apps/frava-canal/src/ui/herramientas.js, apps/frava-canal/src/ui/variablesDiseno.js, apps/frava-canal/src/ui/pantallas/Tomas.js, apps/frava-canal/src/draw/memoriaToma.js, apps/frava-canal/test/*.test.js (solo agregar pruebas)
 Depende de: 067 (integrada).
 
 Pruebas: `codex/tareas/068.pruebas.sh`
@@ -63,7 +63,27 @@ No hay un factor normativo único verificado. La app **no inventa un número**: 
    - el resultado de la verificación.
 5. **«Optimizar diseño»:** `fcc` es dato del proyectista, **no** una variable de diseño. No lo muevas.
 
+## 3. Espesor mínimo de revestimiento (fuente: `codex/fuentes/espesores-minimos-revestimiento.md`)
+Agrega a cada revestimiento de `revestimientos.js` un `espesorMinimo` con su `fuente` y su estado. Si el espesor
+ingresado es menor, sale el **aviso** «Espesor {e} m menor que el mínimo {emin} m para {revestimiento} ({fuente})».
+
+| Revestimiento | espesorMinimo | Fuente |
+|---|---|---|
+| Concreto, sección rectangular | 0.089 m | NRCS CPS 428 |
+| Concreto, otras secciones, v < 2.7 m/s | 0.051 m (clima frío, criterio conservador para los Andes) | NRCS CPS 428 |
+| Concreto, otras secciones, 2.7 ≤ v ≤ 3.7 m/s | 0.064 m | NRCS CPS 428 |
+| Geomembrana HDPE | 0.00076 m | NRCS CPS 428 |
+
+- **Geomembrana:** agrega además el aviso informativo «Cubrir la geomembrana con ≥ 0.15 m de suelo (0.23 m con
+  tránsito de ganado), partículas ≤ 10 mm (NRCS CPS 428)».
+- **Mampostería, ladrillo, gaviones y hormigón ciclópeo:** sin mínimo con fuente. Aviso informativo «Espesor
+  mínimo sin fuente verificada: definir según el pliego del proyecto».
+- **No cambies** los espesores por defecto actuales.
+- En «Optimizar diseño», el `espesor` del canal (si está como variable) no baja del mínimo.
+
 ## Pruebas
+- Concreto rectangular de 0.075 m da el aviso de espesor mínimo; trapezoidal de 0.075 m con v < 2.7 m/s no lo da.
+- HDPE de 0.0005 m da el aviso; el valor por defecto de 1.5 mm no lo da.
 - **Ancho mínimo:**
   - Canal con b = 0.20 da el aviso de ancho mínimo; con b = 0.30 no lo da.
   - Lo mismo en transiciones (bf) y en la toma lateral.
