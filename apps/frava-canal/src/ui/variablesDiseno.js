@@ -2,7 +2,10 @@ const { DIAMETROS, ENTRADAS_SIFON } = require('../calc/sifon');
 const { ENTRADAS_ALCANTARILLA } = require('../calc/alcantarilla');
 const { TIPOS_PERDIDA } = require('../calc/transiciones');
 const { ANCHO_MINIMO_MANTENIMIENTO } = require('../calc/criterios');
-const { SUELOS } = require('../calc/revestimientos');
+const { calcularInfiltracion, criterioRevestimientoInfiltracion } = require('../calc/infiltracion');
+const {
+  SUELOS, espesorMinimoRevestimiento, AVISO_ESPESOR_SIN_FUENTE, AVISO_COBERTURA_HDPE,
+} = require('../calc/revestimientos');
 const { camposVisibles, opcionesRevestimiento } = require('./formulario');
 const { camposResalto, camposRemanso, camposAforo, DIAMETROS_MINIMOS_GALERIA, GARGANTAS, TIPOS_POZA } = require('./herramientas');
 
@@ -19,6 +22,17 @@ const perdida = (opcional = false) => discreta('tipoPerdida', [
   ...(opcional ? [''] : []), ...Object.keys(TIPOS_PERDIDA),
 ]);
 const visibles = (campos, variables) => variables.filter(({ campo }) => campos.includes(campo));
+
+function espesorInfiltracion(d) {
+  const canal = Object.fromEntries(['Q0', 'b', 'Z', 'n', 'S'].map((campo) => [
+    campo, String(d[campo] ?? '').trim() ? Number(String(d[campo]).replace(',', '.')) : NaN,
+  ]));
+  const { material, seccion } = criterioRevestimientoInfiltracion({ ...canal, revestimiento: d.revestimiento });
+  const { v } = calcularInfiltracion({ ...canal, L: 0 });
+  const minimo = (material && espesorMinimoRevestimiento(material, seccion, v)) ?? 0.05;
+  // La malla del optimizador parte de cero y debe incluir el mínimo exacto.
+  return medida('espesor', minimo, 1, minimo === 0.05 ? 0.01 : minimo);
+}
 
 const dimensiones = (d) => [
   anchoCanal('b'), talud('z', d.seccion === 'triangular' ? 0.25 : 0), comercial('D'), altura('p'),
@@ -57,13 +71,13 @@ const VARIABLES_DISENO = {
   })),
   infiltracion: (d) => [
     ...(d.revestido === 'si' ? [{
-      // Mínimo comercial de la propuesta, pendiente de verificar.
-      ...medida('espesor', 0.05, 1, 0.01),
+      ...espesorInfiltracion(d),
       visible: (datos) => datos.revestido === 'si',
     }] : []),
     {
       ...discreta('revestido', ['no', 'si']),
-      avisoInformativo: (aviso) => aviso.startsWith('La fórmula impresa usa una sola pared inclinada'),
+      avisoInformativo: (aviso) => aviso === AVISO_ESPESOR_SIN_FUENTE || aviso === AVISO_COBERTURA_HDPE
+        || aviso.startsWith('La fórmula impresa usa una sola pared inclinada'),
     },
   ],
   tomas: (d) => ({

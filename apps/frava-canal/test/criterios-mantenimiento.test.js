@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularAforo } = require('../src/calc/aforos');
 const { calcularCanal } = require('../src/calc/canal');
+const { calcularInfiltracion } = require('../src/calc/infiltracion');
 const { calcularTransicion } = require('../src/calc/transiciones');
 const { calcularToma } = require('../src/calc/tomas');
 const { optimizarDiseno } = require('../src/calc/optimizar');
@@ -52,6 +53,33 @@ test('espesores NRCS por sección y material, con cobertura HDPE', () => {
   const defecto = calcularCanal(hdpe);
   assert.equal(tieneAviso(defecto, /Espesor .* menor/), false);
   assert.equal(tieneAviso(defecto, /Cubrir la geomembrana/), true);
+});
+
+test('Optimizar diseño propone el espesor mínimo aplicable al revestimiento de infiltración', () => {
+  const base = { Q0: '0.2', b: '1', n: '0.025', S: '0.001', L: '0', revestido: 'si', kRevestimiento: '2e-6' };
+  const calcular = ({ revestido, revestimiento, ...d }) => {
+    const entrada = Object.fromEntries(Object.entries(d).map(([campo, valor]) => [campo, Number(valor)]));
+    if (revestido === 'no') {
+      delete entrada.espesor;
+      delete entrada.kRevestimiento;
+    }
+    return calcularInfiltracion({ ...entrada, revestimiento });
+  };
+  for (const { Z, espesor, revestimiento, minimo } of [
+    { Z: '0', espesor: '0.075', minimo: 0.089 },
+    { Z: '1.5', espesor: '0.045', minimo: 0.051 },
+    { Z: '0', espesor: '0.075', revestimiento: 'mamposteria', minimo: 0.05 },
+  ]) {
+    const datos = { ...base, Z, espesor, revestimiento };
+    const variables = VARIABLES_DISENO.infiltracion(datos);
+    assert.equal(variables.find(({ campo }) => campo === 'espesor').min, minimo);
+    const aviso = /Espesor .* menor/;
+    assert.equal(tieneAviso(calcular(datos), aviso), !revestimiento);
+    const propuesta = optimizarDiseno({ datos, calcular, variables });
+    assert.equal(propuesta.datos.revestido, 'si');
+    assert.equal(Number(propuesta.datos.espesor), revestimiento ? Number(espesor) : minimo);
+    assert.equal(tieneAviso(calcular(propuesta.datos), aviso), false);
+  }
 });
 
 test('cada toma admite fcc vacío y distingue cero de un dato ausente', () => {

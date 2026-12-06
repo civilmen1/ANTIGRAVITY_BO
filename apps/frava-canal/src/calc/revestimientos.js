@@ -22,6 +22,7 @@ const vMinPrevio = {
 
 const minimoNRCS = { fuente: 'NRCS CPS 428', estado: 'VERIFICADO-S' };
 const minimoPendiente = { espesorMinimo: null, fuenteEspesorMinimo: null, estadoEspesorMinimo: 'PENDIENTE' };
+const AVISO_ESPESOR_SIN_FUENTE = 'Espesor mínimo sin fuente verificada: definir según el pliego del proyecto';
 const AVISO_COBERTURA_HDPE = `Cubrir la geomembrana con ≥ 0.15 m de suelo (0.23 m con tránsito de ganado), partículas ≤ 10 mm (${minimoNRCS.fuente})`;
 
 const REVESTIMIENTOS = {
@@ -100,16 +101,20 @@ function compatible(tipoSeccion, revestimiento) {
     && REVESTIMIENTOS[revestimiento].secciones.includes(tipoSeccion);
 }
 
-function avisosEspesor(material, seccion, velocidad, espesor) {
-  if (!material.revestido) return [];
-  const { espesorMinimo, fuenteEspesorMinimo, nombre, unidad } = material;
-  const minimo = Array.isArray(espesorMinimo)
+function espesorMinimoRevestimiento({ espesorMinimo }, seccion, velocidad) {
+  return Array.isArray(espesorMinimo)
     ? espesorMinimo.find((regla) => regla.seccion
       ? seccion === regla.seccion
       : regla.exclusivo ? velocidad < regla.vMax : velocidad <= regla.vMax)?.valor
     : espesorMinimo;
+}
+
+function avisosEspesor(material, seccion, velocidad, espesor) {
+  if (!material.revestido) return [];
+  const { fuenteEspesorMinimo, nombre, unidad } = material;
+  const minimo = espesorMinimoRevestimiento(material, seccion, velocidad);
   const avisos = [];
-  if (minimo == null) avisos.push('Espesor mínimo sin fuente verificada: definir según el pliego del proyecto');
+  if (minimo == null) avisos.push(AVISO_ESPESOR_SIN_FUENTE);
   else if (espesor < minimo) {
     avisos.push(`Espesor ${espesor} m menor que el mínimo ${minimo} m para ${nombre} (${fuenteEspesorMinimo})`);
   }
@@ -117,4 +122,7 @@ function avisosEspesor(material, seccion, velocidad, espesor) {
   return avisos;
 }
 
-module.exports = { REVESTIMIENTOS, SUELOS, SECCIONES, compatible, avisosEspesor };
+module.exports = {
+  REVESTIMIENTOS, SUELOS, SECCIONES, compatible, avisosEspesor, espesorMinimoRevestimiento,
+  AVISO_ESPESOR_SIN_FUENTE, AVISO_COBERTURA_HDPE,
+};
