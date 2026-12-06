@@ -4,12 +4,10 @@ name: FRAVA Canal - Expo Go (EAS Update)
 # Requiere el secreto EXPO_TOKEN del repositorio (token de acceso de la cuenta Expo civilmens-team).
 # Sin el secreto, el flujo termina sin publicar y lo avisa en el resumen.
 
+# Por ahora solo a pedido: el proyecto frava-canal aún no existe en expo.dev y el token no puede crearlo.
+# Cuando exista, volver a activar la publicación en cada push.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'apps/frava-canal/**'
-      - '.github/workflows/frava-canal-expo-go.yml'
 
 jobs:
   expo-go:
