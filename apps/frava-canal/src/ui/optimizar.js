@@ -23,6 +23,7 @@ export function BotonOptimizar({ acento, d, setD, calcular, variables, resultado
   }
 
   const resultado = propuesta?.origen === d ? propuesta.resultado : null;
+  const nota = variables.find((variable) => variable.nota)?.nota;
   const optimizar = () => {
     setOcupado(true);
     setFallo(false);
@@ -63,6 +64,7 @@ export function BotonOptimizar({ acento, d, setD, calcular, variables, resultado
                   </View>
                 );
               })}
+              {nota && <Text style={s.texto}>{nota}</Text>}
             </View>
           ) : <Text style={s.texto}>No se encontró un ajuste cercano que elimine las observaciones</Text>}
           <Text style={s.texto}>

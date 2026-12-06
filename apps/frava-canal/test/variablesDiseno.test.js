@@ -110,3 +110,23 @@ for (const [id, [datos, calcular]] of Object.entries(CASOS)) {
     assert.ok(r.cambios.every(({ campo }) => variables.some((v) => v.campo === campo)));
   });
 }
+
+test('Bagatzi conserva el revestimiento y propone el espesor comercial mínimo', () => {
+  const [datos, calcular] = CASOS.infiltracion;
+  const r = optimizarDiseno({ datos, calcular, variables: VARIABLES_DISENO.infiltracion(datos) });
+  assert.equal(r.datos.revestido, 'si');
+  assert.deepEqual(r.cambios, [{ campo: 'espesor', antes: '0', despues: '0.05' }]);
+  assert.deepEqual(r.despues.errores, []);
+  assert.equal(r.informativos.length, 1);
+});
+
+test('si la propuesta quita el revestimiento, conserva el espesor oculto', () => {
+  const [datos, calcular] = CASOS.infiltracion;
+  const entrada = { ...datos, kRevestimiento: '-1' };
+  const r = optimizarDiseno({
+    datos: entrada, calcular, variables: VARIABLES_DISENO.infiltracion(entrada),
+  });
+  assert.equal(r.datos.espesor, entrada.espesor);
+  assert.deepEqual(r.cambios, [{ campo: 'revestido', antes: 'si', despues: 'no' }]);
+  assert.deepEqual(r.despues.errores, []);
+});

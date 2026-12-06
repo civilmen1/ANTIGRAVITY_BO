@@ -50,10 +50,19 @@ const VARIABLES_DISENO = {
       selector('revestimiento', revestimientos),
     ];
   },
-  remanso: (d) => visibles(camposRemanso(d), dimensiones(d)),
+  remanso: (d) => visibles(camposRemanso(d), dimensiones(d)).map((variable) => ({
+    ...variable, nota: 'Remanso: se ajusta la sección del canal; úsalo solo si el canal es de diseño nuevo',
+  })),
   infiltracion: (d) => [
-    ...(d.revestido === 'si' ? [altura('espesor', 1)] : []),
-    discreta('revestido', ['no', 'si']),
+    ...(d.revestido === 'si' ? [{
+      // Mínimo comercial de la propuesta, pendiente de verificar.
+      ...medida('espesor', 0.05, 1, 0.01),
+      visible: (datos) => datos.revestido === 'si',
+    }] : []),
+    {
+      ...discreta('revestido', ['no', 'si']),
+      avisoInformativo: (aviso) => aviso.startsWith('La fórmula impresa usa una sola pared inclinada'),
+    },
   ],
   tomas: (d) => ({
     lateral: d.L?.trim() ? [altura('P')] : [],
