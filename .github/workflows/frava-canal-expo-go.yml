@@ -4,10 +4,12 @@ name: FRAVA Canal - Expo Go (EAS Update)
 # Requiere el secreto EXPO_TOKEN del repositorio (token de acceso de la cuenta Expo civilmens-team).
 # Sin el secreto, el flujo termina sin publicar y lo avisa en el resumen.
 
-# Por ahora solo a pedido: el proyecto frava-canal aún no existe en expo.dev y el token no puede crearlo.
-# Cuando exista, volver a activar la publicación en cada push.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'apps/frava-canal/**'
+      - '.github/workflows/frava-canal-expo-go.yml'
 
 jobs:
   expo-go:
@@ -51,14 +53,8 @@ jobs:
       - name: Vincular el proyecto de Expo y preparar actualizaciones
         if: steps.token.outputs.listo == 'si'
         run: |
-          # Si el token no puede crear proyectos en civilmens-team, se usa la cuenta personal del token.
-          if ! npx --yes eas-cli@latest init --non-interactive --force; then
-            node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));delete a.expo.owner;fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
-            npx --yes eas-cli@latest init --non-interactive --force
-          fi
-          cuenta=$(node -p "require('./app.json').expo.owner||''")
-          [ -n "$cuenta" ] || cuenta=$(npx --yes eas-cli@latest whoami | head -1 | tr -d '[:space:]')
-          echo "CUENTA_EXPO=$cuenta" >> "$GITHUB_ENV"
+          # El proyecto ya existe en expo.dev (cuenta civilmen); su ID está en app.json.
+          echo "CUENTA_EXPO=$(node -p "require('./app.json').expo.owner")" >> "$GITHUB_ENV"
           npx expo install expo-updates
           node -e "
             const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));
