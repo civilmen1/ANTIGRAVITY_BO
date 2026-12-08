@@ -5,7 +5,7 @@ const { ROTULO } = require('../calc/sanitario');
 const { colectorPrincipal } = require('./esquemasSanitario');
 const { formatoBO: fmt, progresiva } = require('./perfilAduccion');
 const { PROYECTO_SANITARIO } = require('./documentoAgua');
-const { IZQUIERDA, DERECHA, TECHO, particionarPerfil, figuraSvg, paginasPerfil } = require('./perfilComun');
+const { IZQUIERDA, DERECHA, TECHO, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
 const TITULO = 'PERFIL LONGITUDINAL DEL COLECTOR SANITARIO';
 const codigoColector = (n) => `AS-${String(n).padStart(2, '0')}`;
@@ -34,7 +34,7 @@ function particionarColector(r, meta = {}) {
   });
   const estaciones = tramos.map((t, i) => ({ ...t.A, x: t.desde, salida: t, llegada: tramos[i - 1] }));
   estaciones.push({ ...tramos.at(-1).B, x, llegada: tramos.at(-1) });
-  return particionarPerfil(0, x, { ...meta, altoCotas: G - TECHO - 26 }, (desde, hasta) => {
+  return particionarPerfil(0, x, { ...meta, altoCotas: G - TECHO - 18 }, (desde, hasta) => {
     const segmentos = tramos.filter((t) => t.desde < hasta && t.hasta > desde).map((t) => {
       const extremos = [Math.max(desde, t.desde), Math.min(hasta, t.hasta)].map((s) => {
         const f = (s - t.desde) / (t.hasta - t.desde);
@@ -50,18 +50,38 @@ function particionarColector(r, meta = {}) {
       ...camarasHoja.flatMap((c) => [c.fondo, c.llegada?.fondoB ?? c.fondo, c.salida?.fondoA ?? c.fondo]),
     ];
     return { segmentos, camaras: camarasHoja, min: Math.min(...cotas), max: Math.max(...cotas) };
-  }, (desde, hasta) => Math.min(hasta, estaciones.filter((c) => c.x >= desde)[12]?.x ?? hasta));
+  }, (desde, hasta) => {
+    const siguientes = estaciones.filter((c) => c.x > desde);
+    const limite = Math.min(hasta, siguientes[estaciones.some((c) => c.x === desde) ? 11 : 12]?.x ?? hasta);
+    const primeraSiguiente = siguientes.find((c) => c.x >= limite);
+    const ultimaInterior = siguientes.findLast((c) => c.x < limite);
+    const separacion = (meta.escalaH ?? 1000) * 12 / 1000;
+    return limite < x && primeraSiguiente && primeraSiguiente.x > limite &&
+      primeraSiguiente.x - limite < separacion && ultimaInterior ? ultimaInterior.x : limite;
+  });
 }
 
 function dibujoHojaColector(hoja) {
   const x = (s) => IZQUIERDA + (s - hoja.desde) * 1000 / hoja.escalaH;
-  const z = (cota) => TECHO + 22 + (hoja.max - cota) * 1000 / hoja.escalaV;
+  const base = G - 8;
+  const techo = TECHO + 8;
+  const centroCotas = (hoja.min + hoja.max) / 2;
+  const escala = hoja.escalaV / 1000;
+  const z = (cota) => (base + techo) / 2 - (cota - centroCotas) / escala;
   const local = (u, v) => [u - ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v];
   const trazos = [], rotulos = [], guitarra = [];
   const linea = (vertices, capa = 'C-ANNO-DIMS', contorno = '#87969B') =>
     trazos.push({ puntos: vertices.map(([u, v]) => local(u, v)), capa, contorno });
   const texto = (u, v, valor, alineacion = 1, h = 2) =>
     rotulos.push({ p: local(u, v), valor: String(valor), h, capa: 'C-ANNO-TEXT', alineacion });
+  const rango = (base - techo) * escala;
+  const magnitud = 10 ** Math.floor(Math.log10(rango / 6));
+  const paso = [1, 2, 5, 10].map((m) => m * magnitud).find((n) => n >= rango / 6);
+  const cuadricula = cuadriculaPerfil({ ...hoja, x, z, centroCotas, rango, paso,
+    techo, base, decimales: Math.max(0, -Math.floor(Math.log10(paso))) }, texto);
+  linea([[x(hoja.desde), techo], [x(hoja.desde), base]]);
+  texto(x(hoja.desde) - 5, techo - 2, 'Cota (m)', 2);
+  trazarCuadricula(cuadricula, [], linea);
   const filas = [['Cámara', 'Profundidad · caída', true]];
   for (const [campo, capa, color] of [
     ['terreno', 'C-TOPO-EXST', '#866342'], ['clave', 'C-CANL-AGUA', '#0B6AA8'], ['fondo', 'C-CANL-SECT', '#243D4C'],
@@ -71,7 +91,8 @@ function dibujoHojaColector(hoja) {
   const divisor = IZQUIERDA - 6;
   const tramoContinuado = hoja.segmentos[0].tramo;
   const continuacion = tramoContinuado.desde < hoja.desde ? tramoContinuado : null;
-  const paso = (DERECHA - divisor) / Math.max(1, hoja.camaras.length + Number(Boolean(continuacion)));
+  const centros = [...(continuacion ? [IZQUIERDA] : []), ...hoja.camaras.map((c) => x(c.x))];
+  const cajas = [];
   const pie = G + ETIQUETAS.length * FILA;
   // Las filas secundarias conservan la separación dentro de cada grupo de la guitarra.
   const secundarias = new Set([2, 4, 7, 10, 12]);
@@ -84,17 +105,20 @@ function dibujoHojaColector(hoja) {
     if (i < ETIQUETAS.length) texto(ZONA.x + 3, y + 2.5, ETIQUETAS[i], 0);
   }
   linea([[divisor, G], [divisor, pie]]);
-  const altura = (valor) => Math.min(2, (paso - 1) / (0.85 * valor.length));
+
   const datosTramo = (t) => t ? [fmt(t.L), fmt(t.D * 1000, 0), fmt(t.S * 1000),
     fmt(t.Q), fmt(t.v), fmt(t.yD, 3), fmt(t.tau, 3)] : Array(7).fill('—');
   const columna = (i, valores) => {
-    const centro = divisor + (i + 0.5) * paso;
+    const centro = centros[i];
+    const ancho = Math.min(2 * (centro - divisor), 2 * (DERECHA + 4 - centro),
+      centro - (centros[i - 1] ?? -Infinity), (centros[i + 1] ?? Infinity) - centro);
     valores.forEach((valor, j) => {
       const y = G + j * FILA + 2.5;
-      const h = altura(valor);
+      const anchoPorAltura = valor === '—' ? 1.5 : 0.85 * valor.length;
+      const h = Math.min(2, 0.90 * ancho / anchoPorAltura);
       texto(centro, y, valor, 1, h);
-      const semi = 0.85 * valor.length * h / 2;
-      guitarra.push({ valor, izquierda: centro - semi, derecha: centro + semi, arriba: y - h, abajo: y + h / 4 });
+      const semi = anchoPorAltura * h / 2;
+      guitarra.push({ valor, centro, fila: j, izquierda: centro - semi, derecha: centro + semi, arriba: y - h, abajo: y + h / 4 });
     });
   };
   if (continuacion) {
@@ -105,7 +129,6 @@ function dibujoHojaColector(hoja) {
   hoja.camaras.forEach((c, i) => {
     const u = x(c.x);
     const indice = i + Number(Boolean(continuacion));
-    const centro = divisor + (indice + 0.5) * paso;
     const entrada = c.llegada;
     const salida = c.salida;
     const caida = c.caidas.find((a) => a.tramo === entrada?.id);
@@ -114,9 +137,13 @@ function dibujoHojaColector(hoja) {
     const abajo = z(c.fondo);
     linea([[u - 0.7, arriba], [u + 0.7, arriba], [u + 0.7, abajo], [u - 0.7, abajo], [u - 0.7, arriba]],
       'C-CANL-REVS', '#243D4C');
-    linea([[u, arriba], [centro, TECHO + 17]]);
-    texto(centro, TECHO + 9, c.id, 1, altura(c.id));
-    if (tipo) texto(centro, TECHO + 15, tipo, 1, altura(tipo));
+    const h = 2;
+    const semi = 0.85 * c.id.length * h / 2;
+    let y = arriba - 5;
+    while (cajas.some((caja) => Math.abs(caja.x - u) < caja.semi + semi + 1 && Math.abs(caja.y - y) < 3)) y -= 3;
+    cajas.push({ x: u, y, semi });
+    linea([[u, arriba], [u, y + 0.7]], 'C-ANNO-DIMS', '#50626D');
+    texto(u, y, c.id, 1, h);
     if (tipo) linea([[u, z(entrada.fondoB)], [u, z(entrada.fondoB - caida.caida)]], 'C-CANL-REVS', '#A43826');
     if (entrada && salida && entrada.D !== salida.D) {
       linea([[u - 1.5, z(entrada.fondoB + entrada.D)], [u + 1.5, z(salida.fondoA + salida.D)]], 'C-CANL-REVS', '#A43826');
@@ -132,15 +159,15 @@ function dibujoHojaColector(hoja) {
 function datosHoja(meta, hoja, total) {
   const { grupo, filas } = dibujoHojaColector(hoja);
   return {
-    titulo: TITULO,
+    titulo: meta.titulo ?? TITULO,
     subtitulo: `${progresiva(hoja.desde)} – ${progresiva(hoja.hasta)}`,
     escala: { escalaH: hoja.escalaH, escalaV: hoja.escalaV },
     grupos: [grupo], filas, figura: (P) => figuraSvg(grupo, P),
-    notas: [ROTULO, `Exageración vertical ${fmt(hoja.exageracion, 1)}×.`,
-      'NB 688:2007, 2.3.8 (QDT), 2.4 (hidráulica), 2.5.8 (cámaras) y 2.5.10 (caídas).',
+    notas: [meta.rotulo ?? ROTULO, `Exageración vertical ${fmt(hoja.exageracion, 1)}×.`,
+      meta.fuente ?? 'NB 688:2007, 2.3.8 (QDT), 2.4 (hidráulica), 2.5.8 (cámaras) y 2.5.10 (caídas).',
       'Terreno: ocre · clave: azul · fondo: negro · caídas y empalmes: rojo.'],
     cajetin: { proyecto: meta.proyecto || PROYECTO_SANITARIO, elaborado: meta.usuario, fecha: meta.fecha,
-      lamina: codigoColector(hoja.numero), contenido: TITULO,
+      lamina: (meta.codigo ?? codigoColector)(hoja.numero), contenido: meta.titulo ?? TITULO,
       ...datosRevision({ ...meta, hoja: hoja.numero, hojas: total }) },
   };
 }

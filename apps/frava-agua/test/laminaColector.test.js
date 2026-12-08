@@ -3,6 +3,8 @@ const test = require('node:test');
 const { casosColector } = require('../tools/casos_agua');
 const { calcularSanitario, ROTULO } = require('../src/calc/sanitario');
 const { laminaColectorHtml, dxfColector, dibujoHojaColector } = require('../src/draw/laminaColector');
+const { IZQUIERDA } = require('../src/draw/perfilComun');
+const { ORIGEN_VISTAS } = require('../../frava-canal/src/draw/laminaA3');
 const { geometriaCamara, vista3dCamara } = require('../src/draw/vista3dCamara');
 
 test('perfil de 30 cámaras sin huecos ni solapes de guitarra', () => {
@@ -18,7 +20,17 @@ test('perfil de 30 cámaras sin huecos ni solapes de guitarra', () => {
   for (const [i, hoja] of hojas.entries()) {
     if (i) assert.equal(hoja.desde, hojas[i - 1].hasta);
     const { guitarra, grupo } = dibujoHojaColector(hoja);
-    for (const c of hoja.camaras) assert.ok(grupo.rotulos.some(({ valor }) => valor === c.id));
+    for (const c of hoja.camaras) {
+      const x = IZQUIERDA + (c.x - hoja.desde) * 1000 / hoja.escalaH;
+      const columna = guitarra.find(({ fila, valor }) => fila === 0 && valor === c.id);
+      assert.ok(Math.abs(columna.centro - x) < 0.5);
+      const llamadas = grupo.trazos.filter(({ contorno }) => contorno === '#50626D');
+      assert.ok(llamadas.some(({ puntos }) => Math.abs(puntos[0][0] + ORIGEN_VISTAS[0] - x) < 0.5));
+      assert.ok(llamadas.every(({ puntos }) => puntos[0][0] === puntos[1][0]));
+    }
+    const continuacion = guitarra.find(({ fila, valor }) => fila === 0 && valor.endsWith('(cont.)'));
+    if (continuacion) assert.equal(continuacion.centro, IZQUIERDA);
+    assert.ok(hoja.exageracion <= 20);
     for (const [j, a] of guitarra.entries()) {
       for (const b of guitarra.slice(j + 1)) {
         assert.ok(a.derecha <= b.izquierda || b.derecha <= a.izquierda || a.abajo <= b.arriba || b.abajo <= a.arriba);

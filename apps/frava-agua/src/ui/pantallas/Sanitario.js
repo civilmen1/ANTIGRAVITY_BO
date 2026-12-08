@@ -11,6 +11,7 @@ import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } fro
 import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_SANITARIO } from '../../draw/documentoAgua';
 import { redSwmmInp } from '../../draw/swmm';
+import { CODIGO_CAMARA, elegirCamara, laminaCamaraHtml, dxfCamara } from '../../draw/laminaCamara';
 import { vista3dCamara } from '../../draw/vista3dCamara';
 import { formatoBO } from '../../draw/perfilAduccion';
 import { memoriaSanitarioHtml, TITULO } from '../../draw/memoriaSanitario';
@@ -61,6 +62,7 @@ export default function Sanitario(props) {
       .map(({ id, campo }) => [id, Number(datos[campo])])),
   }), [red, camposDiametro, poblacion]);
   const r = useMemo(() => calcular(entrada), [calcular, entrada]);
+  const elegida = elegirCamara(r, camara)?.id;
   const tramo = r.tramos.find((t) => t.id === seccion) ?? r.tramos[0];
   const origen = r.tramos.some((t) => t.a === inicio) ? inicio : '';
   const redPerfil = useMemo(() => ({ ...r, tramos: caminoColector(r, origen) }), [r, origen]);
@@ -82,7 +84,7 @@ export default function Sanitario(props) {
   };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D cámara', generar: (opciones) => vista3dCamara(r, camara, opciones) },
+      { id: '3d', etiqueta: '3D cámara', generar: (opciones) => vista3dCamara(r, elegida, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaSanitario(r) },
       { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(redPerfil) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => vistaSeccionSanitario(tramo) },
@@ -121,7 +123,7 @@ export default function Sanitario(props) {
       {r.ok && <>
         <Titulo>Cámara de inspección en 3D</Titulo>
         <Opciones opciones={r.camaras.map((c) => [c.id, c.id])}
-          valor={r.camaras.find((c) => c.id === camara)?.id ?? r.camaras[0].id}
+          valor={elegida}
           onChange={setCamara} acento={acento} />
         <Titulo>Cámara de inicio del perfil</Titulo>
         <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}
@@ -142,6 +144,11 @@ export default function Sanitario(props) {
         generarHtml={(meta) => laminaColectorHtml(r, { ...metaSanitaria(meta), inicio: origen }).html}
         generarDxf={(meta) => dxfColector(r, { ...metaSanitaria(meta), inicio: origen }, numeroHoja)}
         nombreDxf={() => nombreDxf('colector', codigoColector(numeroHoja), new Date())} />
+      <Titulo>Lámina cámara</Titulo>
+      <BotonesPlano {...props} accion="camara" titulo="Lámina cámara" deshabilitado={!r.ok}
+        generarHtml={(meta) => laminaCamaraHtml(r, metaSanitaria(meta), elegida)}
+        generarDxf={(meta) => dxfCamara(r, metaSanitaria(meta), elegida)}
+        nombreDxf={() => nombreDxf('camara', CODIGO_CAMARA, new Date())} />
       <Boton texto="Archivo SWMM (.inp)" acento={acento} deshabilitado={!r.ok || props.ocupado}
         onPress={() => props.pedirDescarga((meta) => {
           const nombre = nombreDxf('colector', 'SWMM', new Date()).replace(/\.dxf$/i, '.inp');

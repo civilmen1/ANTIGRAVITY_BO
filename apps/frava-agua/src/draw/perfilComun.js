@@ -1,3 +1,4 @@
+const { formatoBO, progresiva, marcas } = require('./perfilAduccion');
 const { ESCALAS, ZONA, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { esc } = require('../../../frava-canal/src/draw/controlDocumento');
 
@@ -28,6 +29,42 @@ function particionarPerfil(desde, hasta, { escalaH, altoCotas = ALTO_COTAS }, da
   return hojas.map((h) => ({ ...h, escalaH: horizontal, escalaV, exageracion: horizontal / escalaV }));
 }
 
+function cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, paso,
+  techo = TECHO, base = BASE, pasoH = 100, decimales = 0 }, texto) {
+  const inicio = x(desde), fin = x(hasta);
+  const cuadricula = [];
+  for (const cota of marcas(centroCotas - rango / 2, centroCotas + rango / 2, paso)) {
+    cuadricula.push([[inicio, z(cota)], [fin, z(cota)]]);
+    texto(inicio - 3, z(cota) + 0.7, formatoBO(cota, decimales), 2);
+  }
+  for (const prog of marcas(desde, hasta, pasoH)) {
+    cuadricula.push([[x(prog), techo], [x(prog), base + 2]]);
+    texto(x(prog), base + 6, progresiva(prog, 0), 1);
+  }
+  return cuadricula;
+}
+
+function trazarCuadricula(cuadricula, cajas, linea) {
+  for (const [a, b] of cuadricula) {
+    const vertical = a[0] === b[0];
+    const fijo = a[vertical ? 0 : 1];
+    const eje = vertical ? 1 : 0;
+    const huecos = cajas.filter((c) => vertical
+      ? fijo >= c.izq - 1 && fijo <= c.der + 1
+      : fijo >= c.arriba - 1 && fijo <= c.abajo + 1)
+      .map((c) => vertical ? [c.arriba - 1, c.abajo + 1] : [c.izq - 1, c.der + 1])
+      .sort(([inicioA], [inicioB]) => inicioA - inicioB);
+    const punto = (valor) => vertical ? [fijo, valor] : [valor, fijo];
+    let inicioTramo = a[eje];
+    for (const [izq, der] of huecos) {
+      const finTramo = Math.min(izq, b[eje]);
+      if (finTramo > inicioTramo) linea([punto(inicioTramo), punto(finTramo)]);
+      inicioTramo = Math.max(inicioTramo, der);
+    }
+    if (b[eje] > inicioTramo) linea([punto(inicioTramo), b]);
+  }
+}
+
 function figuraSvg({ trazos, rotulos }, P) {
   return trazos.map(({ puntos, capa, contorno, trazo }) => {
     const grosor = capa === 'C-CANL-SECT' ? 0.7 : capa === 'C-CANL-REVS' ? 0.35 : 0.18;
@@ -47,4 +84,4 @@ function paginasPerfil(hojas, datos) {
     </style></head><body>${paginas.map((p) => `<section>${p}</section>`).join('')}</body></html>` };
 }
 
-module.exports = { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil };
+module.exports = { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula };
