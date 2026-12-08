@@ -47,6 +47,23 @@ for (const [caso, entrada] of Object.entries(casos)) {
             || a.abajo <= b.arriba || b.abajo <= a.arriba, `${a.valor} · ${b.valor}`);
         }
       }
+      const perfiles = grupo.trazos.filter(({ capa }) =>
+        ['C-CANL-SECT', 'C-TOPO-EXST', 'C-CANL-AGUA'].includes(capa));
+      for (const { p: [x, y], valor, giro } of grupo.rotulos) {
+        if (!/^(CRP-|V[AP] Ø)/.test(valor)) continue;
+        const ancho = [...valor].reduce((suma, letra) => suma + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+        const [izq, der, inferior, superior] = giro === 90
+          ? [x - 1, x + 3, y - 0.6, y + ancho] : [x - ancho / 2, x + ancho / 2, y - 0.6, y + 2.5];
+        for (const { puntos } of perfiles) {
+          for (let j = 1; j < puntos.length; j++) {
+            const [[a, c], [b, d]] = [puntos[j - 1], puntos[j]];
+            const desde = Math.max(a, izq), hasta = Math.min(b, der);
+            if (desde > hasta) continue;
+            const cotas = a === b ? [c, d] : [desde, hasta].map((u) => c + (d - c) * (u - a) / (b - a));
+            assert.ok(Math.max(...cotas) < inferior || Math.min(...cotas) > superior, `${caso} AD-${h.numero}: ${valor}`);
+          }
+        }
+      }
       const rotulos = new Set(grupo.rotulos.map((t) => t.valor));
       for (const [tipo, lista] of [['CRP', r.camaras], ['VA', r.valvulasAire], ['VP', r.purgas]]) {
         lista.forEach((p, j) => {

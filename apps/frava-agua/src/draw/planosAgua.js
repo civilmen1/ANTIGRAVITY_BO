@@ -11,11 +11,11 @@ const TEXTOS = {
 const GRUESO = 'C-CANL-SECT', FINO = 'C-ANNO-DIMS', AGUA = 'C-CANL-AGUA';
 const COLORES = { [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
 const GROSORES = { [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
-const ANCHO = 120, ALTO = 90;
+const ANCHO = 126, ALTO_PLANTA = 112, ALTO_CORTE = 74;
 const metros = (m) => `${fmt(m)} m`;
 const diametro = (D) => D == null ? 'por definir' : `Ø ${fmt(D * 1000)} mm`;
 
-function grupo(centro, factor, titulo) {
+function grupo(centro, factor, titulo, alto) {
   const trazos = [], rotulos = [];
   const trasladar = ([x, y]) => [x + centro[0], y + centro[1]];
   const linea = (puntos, capa = GRUESO, trazo, relleno) => trazos.push({
@@ -24,8 +24,8 @@ function grupo(centro, factor, titulo) {
   const texto = (x, y, valor, h = 2.3, giro = 0) => rotulos.push({
     p: trasladar([x, y]), valor, capa: 'C-ANNO-TEXT', alineacion: 1, h, giro,
   });
-  texto(0, 40, titulo, 3.1);
-  return { centro, ancho: ANCHO, alto: ALTO, factor, trazos, rotulos, linea, texto };
+  texto(0, alto / 2 - 4, titulo, 3.1);
+  return { centro, ancho: ANCHO, alto, factor, trazos, rotulos, linea, texto };
 }
 
 function dimension(v, a, b, valor, vertical = false) {
@@ -33,7 +33,7 @@ function dimension(v, a, b, valor, vertical = false) {
   v.linea([a, b].map(punto), FINO);
   [a, b].forEach(([x, y]) => v.linea([[x - 1, y - 1], [x + 1, y + 1]].map(punto), FINO));
   const [x, y] = punto([(a[0] + b[0]) / 2, a[1]]);
-  v.texto(x + (vertical ? 3 : 0), y + (vertical ? 0 : 2), valor, 2.3, vertical ? 90 : 0);
+  if (valor) v.texto(x + (vertical ? 2 : 0), y + (vertical ? 0 : 2), valor, 2.3, vertical ? 90 : 0);
 }
 
 function planta(v, r, k) {
@@ -43,49 +43,80 @@ function planta(v, r, k) {
   const divisor = r.L1 ? r.L1 * k - x : 0;
   if (r.L1) {
     v.linea([[divisor, -y], [divisor, y]]);
-    v.texto((divisor - x) / 2, 4, '1');
-    v.texto((divisor + x) / 2, 4, '2');
+    dimension(v, [-x, y + 8], [divisor, y + 8], `L₁ ${metros(r.L1)}`);
+    dimension(v, [divisor, y + 8], [x, y + 8], `L₂ ${metros(r.L2)}`);
   }
-  v.linea([[-x - 7, 0], [x + 7, 0]], FINO, [2, 1]);
-  v.linea([[0, -y - 4], [0, y + 4]], FINO, [2, 1]);
-  v.texto(-x - 10, 2, 'A');
-  v.texto(x + 10, 2, 'A');
-  v.texto(0, -y - 7, 'B');
-  v.texto(0, y + 5, 'B');
+  v.linea([[-x - 3, 0], [x + 3, 0]], FINO, [2, 1]);
+  v.linea([[0, -y - 4], [0, y + 1]], FINO, [2, 1]);
+  v.texto(-x - 6, 2, 'A');
+  v.texto(x + 6, 2, 'A');
+  v.texto(4, -y + 2, 'B');
+  v.texto(4, y - 4, 'B');
   const tapa = Math.min(0.6 * k / 2, 8);
   const centroTapa = r.L1 ? (divisor - x) / 2 : 0;
   v.linea([[centroTapa - tapa, -tapa], [centroTapa + tapa, -tapa], [centroTapa + tapa, tapa],
     [centroTapa - tapa, tapa], [centroTapa - tapa, -tapa]], FINO, [2, 1]);
-  dimension(v, [-x, -y - 14], [x, -y - 14], r.D ? `Ø ${metros(r.D)}` : metros(r.L));
-  if (!r.D) dimension(v, [-y, x + 17], [y, x + 17], metros(r.B), true);
+  dimension(v, [-x, -y - 5], [x, -y - 5], r.D ? `Ø ${metros(r.D)}` : metros(r.L));
+  if (!r.D) dimension(v, [-y, x + 10], [y, x + 10], metros(r.B), true);
 }
 
 function corte(v, r, k, longitudinal) {
   const ancho = (longitudinal ? r.L : r.B) * k / 2;
-  const fondo = -r.alturaTotal * k / 2;
-  const techo = -fondo;
+  const fondo = -6 - r.alturaTotal * k / 2;
+  const techo = fondo + r.alturaTotal * k;
   const agua = fondo + r.H * k;
-  v.linea([[-ancho, techo], [-ancho, fondo], [ancho, fondo], [ancho, techo]]);
+  const espesor = Math.min(3, Math.max(1, 0.15 * k));
+  const subida = r.unidades ? (r.entrada.pendienteFondo / 100) * 2 * ancho : 0;
+  const fondoIzq = longitudinal ? fondo : fondo + subida;
+  const caja = (puntos) => {
+    v.linea(puntos, GRUESO, undefined, '#CED4D9');
+    v.linea([...puntos, puntos[0]]);
+  };
+  caja([[-ancho - espesor, fondo - espesor], [-ancho - espesor, techo],
+    [-ancho, techo], [-ancho, fondoIzq], [ancho, fondo],
+    [ancho, techo], [ancho + espesor, techo], [ancho + espesor, fondo - espesor]]);
   v.linea([[-ancho, techo], [ancho, techo]], FINO, [2, 1]);
   v.linea([[-ancho, agua], [ancho, agua]], AGUA, [3, 1]);
-  dimension(v, [fondo, ancho + 9], [techo, ancho + 9], metros(r.alturaTotal), true);
-  v.texto(0, 31, `Altura útil ${metros(r.H)}`);
+  const derecha = ancho + espesor + 8;
+  const izquierda = -ancho - espesor - 6;
+  for (const y of [fondo, techo]) v.linea([[ancho + espesor + 1, y], [derecha + 1, y]], FINO);
+  for (const y of [fondo, agua]) v.linea([[izquierda - 1, y], [-ancho - espesor - 1, y]], FINO);
+  dimension(v, [fondo, derecha], [techo, derecha], metros(r.alturaTotal), true);
+  dimension(v, [fondo, izquierda], [agua, izquierda], `H ${metros(r.H)}`, true);
+  const cotaRevancha = derecha - 4;
+  dimension(v, [agua, cotaRevancha], [techo, cotaRevancha], '', true);
+  v.linea([[cotaRevancha, techo], [cotaRevancha, techo + 4], [23, techo + 4]], FINO);
+  v.texto(15, techo + 6, `Revancha ${metros(r.alturaTotal - r.H)}`, 2);
   if (longitudinal && r.L1) {
     const divisor = r.L1 * k - ancho;
     const cresta = fondo + r.cotaCresta * k;
-    v.linea([[divisor, fondo], [divisor, cresta], [divisor + 3, cresta]]);
-    v.texto(0, fondo - 8, `L₁ ${metros(r.L1)} · L₂ ${metros(r.L2)}`);
-    v.texto(-19, -34, 'Vertedero sumergido');
+    caja([[divisor - espesor / 2, fondo], [divisor - espesor / 2, cresta],
+      [divisor + espesor / 2, cresta], [divisor + espesor / 2, fondo]]);
+    v.linea([[divisor, cresta], [divisor - 5, techo + 2], [divisor - 18, techo + 2]], FINO);
+    v.texto(divisor - 24, techo + 4, `Cresta +${metros(r.cotaCresta)}`, 2);
   }
+  // Cotas relativas al fondo. Para diámetros conocidos se dibuja el
+  // perímetro de cada conducto; sin diámetro se indica solo su eje.
+  const { entrada, rebose, salida, limpieza } = r.tuberias;
+  const umbral = Math.max(0, r.H - r.entrada.cargaRebose);
   const tuberias = longitudinal
-    ? [['Entrada', -1, agua, 12], ['Salida', 1, fondo + (r.tuberias.salida.alturaMin ?? 0) * k, -32]]
-    : [['Rebose', -1, agua, 12], ['Limpieza', 1, fondo, -22]];
-  for (const [nombre, lado, y, etiquetaY] of tuberias) {
-    const clave = nombre.toLowerCase();
-    v.linea([[lado * ancho, y], [lado * (ancho + 7), y]], AGUA);
-    const x = lado * (ancho + 7);
-    v.linea([[x, y], [x, etiquetaY + (etiquetaY < y ? 3 : -2)], [lado * 27, etiquetaY + (etiquetaY < y ? 3 : -2)]], FINO);
-    v.texto(lado * 27, etiquetaY, `${nombre} ${diametro(r.tuberias[clave].D)}`);
+    ? [['Entrada', entrada, -1, umbral + 0.05, 18],
+      ['Salida', salida, 1, salida.alturaMin ?? 0, -33]]
+    : [['Rebose', rebose, -1, umbral, 18], ['Limpieza', limpieza, 1, 0, -33]];
+  for (const [nombre, tubo, lado, cota, etiquetaY] of tuberias) {
+    const x = lado * (ancho + espesor + 3);
+    const y = fondo + (cota + (tubo.D ?? 0) / 2) * k;
+    const borde = lado * ancho;
+    const radio = (tubo.D ?? 0) * k / 2;
+    const niveles = radio ? [y - radio, y + radio] : [y];
+    for (const nivel of niveles) v.linea([[borde, nivel], [x, nivel]], AGUA);
+    const etiquetaX = lado * 29;
+    const guiaY = etiquetaY + (etiquetaY < y ? 3 : -1);
+    v.linea([[x, y], [x, guiaY], [etiquetaX, guiaY]], FINO);
+    v.texto(etiquetaX, etiquetaY, `${nombre} ${diametro(tubo.D)}`, 2);
+  }
+  if (!longitudinal && r.unidades) {
+    v.texto(0, fondo - espesor - 4, `Pendiente ${fmt(r.entrada.pendienteFondo)} % →`, 2);
   }
 }
 
@@ -103,7 +134,9 @@ function render(v, P) {
 }
 
 function escalaObra(r) {
-  return elegirEscala(Math.max(r.L / 66, r.B / 38, r.alturaTotal / 39) * 1000);
+  const minimo = Math.max(r.L / 98, r.B / (r.D ? 97 : 76), r.alturaTotal / 38) * 1000;
+  return [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
+    .find((escala) => escala >= minimo) ?? elegirEscala(minimo);
 }
 
 function datosPlanoAgua(r, meta = {}) {
@@ -113,10 +146,10 @@ function datosPlanoAgua(r, meta = {}) {
   const factor = escala / 1000;
   const k = 1 / factor;
   const vistas = [
-    grupo([-66, 46], factor, 'PLANTA'),
-    grupo([62, 46], factor, '3D · S/E'),
-    grupo([-66, -48], factor, 'CORTE A-A'),
-    grupo([62, -48], factor, 'CORTE B-B'),
+    grupo([-66, 41], factor, 'PLANTA', ALTO_PLANTA),
+    grupo([62, 41], factor, '3D sin escala', ALTO_PLANTA),
+    grupo([-66, -52], factor, 'CORTE A-A', ALTO_CORTE),
+    grupo([62, -52], factor, 'CORTE B-B', ALTO_CORTE),
   ];
   planta(vistas[0], r, k);
   for (const { puntos, relleno } of proyeccionAgua(r)) {
@@ -124,6 +157,7 @@ function datosPlanoAgua(r, meta = {}) {
     if (relleno) vistas[1].linea(pts, AGUA, undefined, relleno);
     vistas[1].linea(relleno ? [...pts, pts[0]] : pts, AGUA);
   }
+  vistas[1].texto(0, -46, `Altura de muros en cortes A-A y B-B: ${metros(r.alturaTotal)}`);
   corte(vistas[2], r, k, true);
   corte(vistas[3], r, k, false);
   const filas = [
@@ -147,7 +181,7 @@ function datosPlanoAgua(r, meta = {}) {
   return {
     titulo: titulo.toUpperCase(), subtitulo: 'Dimensiones hidráulicas · cotas en m', escala,
     grupos: vistas, figura: (P) => vistas.map((v) => render(v, P)).join(''), filas,
-    notas: [...notas, 'Tapa y tuberías representadas esquemáticamente.', 'Diseño estructural no incluido. Grosores de línea ISO 128.'],
+    notas: [...notas, 'Espesores, tapa y trazado exterior esquemáticos.', 'Diseño estructural no incluido. Grosores de línea ISO 128.'],
     cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', elaborado: meta.usuario,
       fecha: meta.fecha, lamina: codigo, contenido: titulo, ...datosRevision({ ...meta, hoja: 1, hojas: 1 }) },
   };
@@ -156,10 +190,11 @@ function datosPlanoAgua(r, meta = {}) {
 function vistaOrtogonalAgua(r, tipo) {
   if (!r.ok) return '';
   const factor = escalaObra(r) / 1000;
-  const v = grupo([0, 0], factor, tipo === 'planta' ? 'PLANTA' : 'CORTE A-A');
+  const alto = tipo === 'planta' ? ALTO_PLANTA : ALTO_CORTE;
+  const v = grupo([0, 0], factor, tipo === 'planta' ? 'PLANTA' : 'CORTE A-A', alto);
   if (tipo === 'planta') planta(v, r, 1 / factor);
   else corte(v, r, 1 / factor, true);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${ALTO}">${render(v, (x, y) => [x + ANCHO / 2, ALTO / 2 - y])}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${alto}">${render(v, (x, y) => [x + ANCHO / 2, alto / 2 - y])}</svg>`;
 }
 
 const marcaAgua = (texto) => texto.replace('FRAVA Canal v', 'FRAVA Agua v');

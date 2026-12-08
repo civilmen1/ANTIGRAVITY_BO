@@ -75,6 +75,21 @@ function accesorios(r) {
   ];
 }
 
+function cruzaCaja(a, b, { izq, der, arriba, abajo }) {
+  let desde = 0, hasta = 1;
+  for (const [i, min, max] of [[0, izq, der], [1, arriba, abajo]]) {
+    const cambio = b[i] - a[i];
+    if (cambio === 0) {
+      if (a[i] < min || a[i] > max) return false;
+      continue;
+    }
+    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde <= hasta;
+}
+
 function dibujoHoja(r, hoja, total) {
   const { desde, hasta, escalaH, escalaV, puntos, min, max } = hoja;
   const x = (v) => IZQUIERDA + (v - desde) * 1000 / escalaH;
@@ -135,6 +150,13 @@ function dibujoHoja(r, hoja, total) {
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
   const cajas = [];
+  const perfiles = trazos.filter(({ capa }) => [TERRENO, TUBO, AGUA].includes(capa))
+    .map(({ puntos: vertices }) => vertices.map(([u, v]) => [u + ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v]));
+  const libreDePerfil = (c) => {
+    const margen = 0.8;
+    const caja = { izq: c.izq - margen, der: c.der + margen, arriba: c.arriba - margen, abajo: c.abajo + margen };
+    return perfiles.every((vertices) => vertices.slice(1).every((b, i) => !cruzaCaja(vertices[i], b, caja)));
+  };
   const anchoRotulo = (valor) => [...valor].reduce((ancho, letra) =>
     ancho + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
   const encaja = ({ izq, der, arriba, abajo }) => izq >= ZONA.x + 1 && der <= DERECHA + 3
@@ -148,22 +170,20 @@ function dibujoHoja(r, hoja, total) {
     const triangulo = [[u - 1.4, v], [u, v + signo * 2], [u + 1.4, v], [u - 1.4, v]];
     linea(p.D ? triangulo : cuadrado, OBRA, '#A8571B');
     const ancho = anchoRotulo(p.etiqueta);
-    const ubicaciones = [0, -5, 5, -10, 10].map((dx) => {
-      const cx = u + dx, y = v - 5;
-      return { cx, y, giro: 0, alineacion: 1, izq: cx - ancho / 2, der: cx + ancho / 2,
-        arriba: y - 2.5, abajo: y + 0.6 };
-    });
-    for (const dx of [0, -4, 4, -8, 8, -12, 12, -16, 16]) {
-      const cx = u + dx, y = v - 4;
-      ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 1, der: cx + 3,
-        arriba: y - ancho, abajo: y + 0.6 });
+    const ubicaciones = [];
+    const horizontal = (cx, y) => ({ cx, y, giro: 0, alineacion: 1, izq: cx - ancho / 2, der: cx + ancho / 2,
+      arriba: y - 2.5, abajo: y + 0.6 });
+    ubicaciones.push(horizontal(u, v - 5));
+    for (const dy of [5, 10, 15, 20, 30, 40, 50]) {
+      for (const dx of [0, -4, 4, -8, 8, -12, 12, -16, 16]) {
+        const cx = u + dx, y = v - dy;
+        ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 1, der: cx + 3,
+          arriba: y - ancho, abajo: y + 0.6 });
+      }
+      for (const dx of [0, -5, 5, -10, 10, -20, 20]) ubicaciones.push(horizontal(u + dx, v - dy));
     }
-    for (const dy of [10, 15, 20, 25, 30]) {
-      const y = v - dy;
-      ubicaciones.push({ cx: u, y, giro: 0, alineacion: 1, izq: u - ancho / 2, der: u + ancho / 2,
-        arriba: y - 2.5, abajo: y + 0.6 });
-    }
-    const elegida = ubicaciones.find(encaja) ?? ubicaciones[0];
+    const elegida = ubicaciones.find((c) => encaja(c) && libreDePerfil(c))
+      ?? ubicaciones.find((c) => encaja(c)) ?? ubicaciones[0];
     cajas.push(elegida);
     linea([[u, v - 1], [u, Math.max(v - 6, elegida.y + 1)]], OBRA, '#A8571B');
     texto(elegida.cx, elegida.y, p.etiqueta, elegida);
