@@ -80,7 +80,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 068 | [Ancho mínimo, espesores y cambio climático](068-ancho-minimo-y-cambio-climatico.md) | codex | módulos de cálculo, `revestimientos.js`, `variablesDiseno.js`, tomas, pruebas | ACEPTADA · integrada (3 rondas) |
 | 070 | FRAVA Agua (app 9/10): estructura y Población y caudales (NB 689) | codex | apps/frava-agua/**, frava-canal Inicio/iconos/menu/leads | ACEPTADA · integrada (2 rondas) |
 | 071 | FRAVA Agua: aducción por gravedad (NB 689, Reglamento) | codex | apps/frava-agua calc/draw/pantallas aducción y tuberías | ACEPTADA · integrada (1 ronda) |
-| 072 | FRAVA Agua: lámina del perfil de aducción con guitarra, DXF y 3D; correcciones de la 071 | codex | laminaAduccion, vista3dAduccion, Aduccion, tools DXF agua | EN CURSO |
+| 072 | FRAVA Agua: lámina del perfil de aducción con guitarra, DXF y 3D; correcciones de la 071 | codex | laminaAduccion, vista3dAduccion, Aduccion, tools DXF agua | ACEPTADA · integrada (2 rondas) |
+| 073 | FRAVA Agua: tanque de almacenamiento y cámara rompe-presión | codex | tanque, rompePresion, planosAgua, vista3dAgua, pantallas | EN CURSO |
 
 ## Ciclo automático
 

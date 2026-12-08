@@ -1,6 +1,6 @@
 # 073 · FRAVA Agua: tanque de almacenamiento y cámara rompe-presión (NB 689 y Reglamento, 2004)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/tanque.js (nuevo), apps/frava-agua/src/calc/rompePresion.js (nuevo), apps/frava-agua/src/draw/memoriaTanque.js (nuevo), apps/frava-agua/src/draw/memoriaRompePresion.js (nuevo), apps/frava-agua/src/draw/planosAgua.js (nuevo), apps/frava-agua/src/draw/vista3dAgua.js (nuevo), apps/frava-agua/src/ui/pantallas/Tanque.js (nuevo), apps/frava-agua/src/ui/pantallas/RompePresion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/tanque.test.js (nuevo), apps/frava-agua/test/rompePresion.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/tanque.js (nuevo), apps/frava-agua/src/calc/rompePresion.js (nuevo), apps/frava-agua/src/draw/memoriaTanque.js (nuevo), apps/frava-agua/src/draw/memoriaRompePresion.js (nuevo), apps/frava-agua/src/draw/planosAgua.js (nuevo), apps/frava-agua/src/draw/vista3dAgua.js (nuevo), apps/frava-agua/src/ui/pantallas/Tanque.js (nuevo), apps/frava-agua/src/ui/pantallas/RompePresion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/tanque.test.js (nuevo), apps/frava-agua/test/rompePresion.test.js (nuevo), apps/frava-agua/src/draw/laminaAduccion.js, apps/frava-agua/test/laminaAduccion.test.js
 Depende de: 072 (integrada).
 
 Pruebas: `codex/tareas/073.pruebas.sh`
@@ -120,6 +120,16 @@ Cada criterio va con su cita. **Lo que la fuente marca como «no encontrado» no
    - contienen «A-A», «B-B» y «3D»;
    - pasan `validar_dxf_agua.py`;
    - no llevan «preliminar».
+
+## 5. Corrección de la 072 encontrada por Claude al revisar
+
+Hoja `largo_AD-02` del perfil de aducción:
+
+- **Rótulos de cámaras y válvulas:** las líneas guía (naranjas) cruzan el dibujo en diagonal desde la parte alta hasta
+  el punto. Usa líneas guía **verticales** y cortas, con el rótulo justo encima del punto y desplazado solo si choca
+  con otro, rotando 90° si hace falta.
+- **Guitarra:** «0+520,00» y «0+600,00» casi se tocan en la fila de progresivas. Aplica la misma regla de no
+  solape que en las otras filas y pruébalo.
 
 ## Fuera de alcance
 
