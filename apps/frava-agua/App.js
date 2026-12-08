@@ -16,11 +16,12 @@ import { APP_ID, APP_VERSION } from './src/config';
 import { ZONA_POR_REGION } from './src/calc/poblacion';
 import { TRAZOS_AGUA } from './src/ui/iconos';
 import { OBRAS, abrir, estadoInicial, recientes, volver } from './src/ui/menu';
+import Aduccion from './src/ui/pantallas/Aduccion';
 import Poblacion from './src/ui/pantallas/Poblacion';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { poblacion: Poblacion };
+const PANTALLAS = { poblacion: Poblacion, aduccion: Aduccion };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),

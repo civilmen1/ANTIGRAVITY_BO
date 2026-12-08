@@ -1,5 +1,5 @@
 const { CITAS, METODOS, NOMBRES_METODOS, RANGOS_METODOS, ZONAS } = require('../calc/poblacion');
-const { CAUDALES } = require('./graficosPoblacion');
+const { CAUDALES, habitantes } = require('./graficosPoblacion');
 const {
   esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie,
 } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -13,7 +13,7 @@ const tabla = (filas) => `<table>${filas.map((valores) => fila(...valores)).join
 
 function resultadosPoblacion(r) {
   return [
-    ['Población futura Pf', formato(r.Pf), 'hab'],
+    ['Población futura Pf', habitantes(r.Pf), 'hab'],
     ['Dotación futura Df', formato(r.Df), 'l/hab·d'],
     ...CAUDALES.map(([clave, etiqueta]) => [etiqueta, formato(r[clave]), 'l/s']),
     ['Volumen de incendio Vi', formato(r.Vi), 'm³'],
@@ -23,16 +23,16 @@ function resultadosPoblacion(r) {
 function ecuacion(r) {
   const { Po, t, i, metodo, censos } = r.entrada;
   const indice = formato(i);
-  const base = formato(Po);
+  const base = habitantes(Po);
   if (metodo === 'logistica') {
     const { P1, P2, t1 } = censos;
-    const L = formato(r.proyeccion.L);
+    const L = habitantes(r.proyeccion.L);
     const m = formato(r.proyeccion.m);
     const a = formato(r.proyeccion.a);
-    return `L = [2·${base}·${formato(P1)}·${formato(P2)} − ${formato(P1)}²·(${base} + ${formato(P2)})] / (${base}·${formato(P2)} − ${formato(P1)}²) = ${L} hab.
-      m = (${L} − ${base})/${base} = ${m}.
-      a = ln[${base}·(${L} − ${formato(P1)}) / (${formato(P1)}·(${L} − ${base}))]/${formato(t1)} = ${a} año⁻¹.
-      Pf = L/(1 + m·e^(a·t)) = ${L}/(1 + ${m}·e^(${a}·${t})) = ${formato(r.Pf)} hab.`;
+    return `L = [2·${base}·${habitantes(P1)}·${habitantes(P2)} − ${habitantes(P1)}²·(${base} + ${habitantes(P2)})] / (${base}·${habitantes(P2)} − ${habitantes(P1)}²) = ${L} hab.
+      m = (L − Po)/Po = ${m}.
+      a = ln[Po·(L − P1)/(P1·(L − Po))]/${formato(t1)} = ${a} año⁻¹.
+      Pf = L/(1 + m·e^(a·t)) = L/(1 + ${m}·e^(${a}·${t})) = ${habitantes(r.Pf)} hab.`;
   }
   const expresiones = {
     aritmetico: ['Po·(1 + i·t/100)', `${base}·(1 + ${indice}·${t}/100)`],
@@ -40,7 +40,7 @@ function ecuacion(r) {
     exponencial: ['Po·e^(i·t/100)', `${base}·e^(${indice}·${t}/100)`],
   };
   const [formula, valores] = expresiones[metodo];
-  return `Pf = ${formula} = ${valores} = ${formato(r.Pf)} hab.`;
+  return `Pf = ${formula} = ${valores} = ${habitantes(r.Pf)} hab.`;
 }
 
 function tablaMetodos(elegido) {
@@ -72,10 +72,10 @@ function memoriaPoblacionHtml(r, datos = {}) {
   const camposCenso = [['Censo P1', e.censos?.P1, 'hab'], ['Censo P2', e.censos?.P2, 'hab'], ['Intervalo t1', e.censos?.t1, 'años']];
   const contenido = r.ok ? `
     <h2>Datos</h2>${tabla([
-      ['Población inicial Po', formato(e.Po), 'hab'], ['Año base', e.anioBase ?? '—'],
+      ['Población inicial Po', habitantes(e.Po), 'hab'], ['Año base', e.anioBase ?? '—'],
       ['Período t', e.t, 'años'], ['Método', NOMBRES_METODOS[e.metodo]],
       ...(e.metodo === 'logistica' ? [] : [['Índice i', formato(e.i), '%']]),
-      ...camposCenso.filter(([, valor]) => Number.isFinite(valor)).map(([nombre, valor, unidad]) => [nombre, formato(valor), unidad]),
+      ...camposCenso.filter(([, valor]) => Number.isFinite(valor)).map(([nombre, valor, unidad]) => [nombre, unidad === 'hab' ? habitantes(valor) : formato(valor), unidad]),
       ['Zona', ZONAS[e.zona]], ['Dotación inicial Do', formato(e.Do), 'l/hab·d'], ['Incremento anual d', formato(e.d), '%'],
       ['Coeficiente k1', formato(e.k1)], ['Coeficiente k2', formato(r.k2), r.k2Interpolado ? INTERPOLACION_K2 : 'Ingresado'],
     ])}
@@ -85,7 +85,7 @@ function memoriaPoblacionHtml(r, datos = {}) {
     <p>Rango normativo de Do para Pf y ${esc(ZONAS[e.zona])}: ${r.rangoDotacion.join('–')} l/hab·d. ${esc(CITAS.dotacion)}.</p>
     ${tabla([
       [`Df = ${formato(e.Do)}·(1 + ${formato(e.d)}/100)^${e.t}`, formato(r.Df), 'l/hab·d'],
-      [`Qmd = ${formato(r.Pf)}·${formato(r.Df)}/86 400`, formato(r.Qmd), 'l/s'],
+      [`Qmd = Pf sin redondear × ${formato(r.Df)}/86 400`, formato(r.Qmd), 'l/s'],
       [`Qmáx.d = ${formato(e.k1)}·${formato(r.Qmd)}`, formato(r.Qmaxd), 'l/s'],
       [`Qmáx.h = ${formato(r.k2)}·${formato(r.Qmaxd)}`, formato(r.Qmaxh), 'l/s'],
     ])}
@@ -103,7 +103,7 @@ function memoriaPoblacionHtml(r, datos = {}) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
     <style>${CSS_BASE}</style></head><body>
     ${cabecera({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta }).replace('>FRAVA Canal v', '>FRAVA Agua v')}
-    ${contenido}
+    ${contenido.replace(/<h2>\d+\. /g, '<h2>')}
     ${pie(codigo, meta)}</body></html>`;
 }
 

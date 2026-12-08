@@ -116,7 +116,7 @@ test('genera SVG de proyección y caudales', () => {
   assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg".*<\/svg>$/s);
   assert.equal((svg.match(/<path /g) ?? []).length, Object.values(r.metodosPermitidos).filter((estado) => estado !== 'no').length);
   assert.match(svg, /stroke="#123456" stroke-width="3.5"/);
-  assert.equal((svgCaudales(r).match(/<rect /g) ?? []).length, 4);
+  assert.equal((svgCaudales(r).match(/<rect /g) ?? []).length, 3);
 });
 
 test('la memoria cita la norma y deja constancia de las observaciones', () => {
@@ -136,4 +136,30 @@ test('el optimizador ajusta Do al borde sin mover datos del sitio', () => {
     assert.equal(propuesta.datos[campo], datos[campo]);
   }
   assert.equal(propuesta.datos.k2, '');
+});
+
+test('muestra años sin agrupación y población entera redondeada hacia arriba', () => {
+  const r = calcularPoblacion({ ...entrada, metodo: 'exponencial' });
+  assert.ok(r.Pf < 8244);
+  const svg = svgProyeccion(r);
+  const html = memoriaPoblacionHtml(r);
+  assert.match(svg, />2046<\/text>/);
+  assert.doesNotMatch(svg, /2\.046|8\.243,606/);
+  for (const salida of [svg, html]) assert.match(salida, /8[.\s]?244 hab/);
+});
+
+test('la memoria de población usa encabezados sin numeración', () => {
+  const html = memoriaPoblacionHtml(calcularPoblacion(entrada));
+  assert.match(html, /<h2>Trazabilidad/);
+  assert.match(html, /<h2>Control del documento/);
+  assert.doesNotMatch(html, /<h2>\d+\./);
+});
+
+test('omite la barra Qi cuando el incendio no se considera', () => {
+  const sin = calcularPoblacion({ ...entrada, incendio: 'no' });
+  const con = calcularPoblacion({ ...entrada, incendio: 'si', densidad: 200 });
+  const svg = svgCaudales(sin);
+  assert.doesNotMatch(svg, />Qi<\/text>/);
+  assert.match(svg, /Incendio no considerado/);
+  assert.match(svgCaudales(con), />Qi<\/text>/);
 });
