@@ -134,23 +134,39 @@ function dibujoHoja(r, hoja, total) {
   }
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
-  // Las llamadas se ubican en carriles horizontales, con un líder hasta el símbolo.
-  const carriles = Array.from({ length: 6 }, () => ZONA.x + 2);
+  const cajas = [];
+  const anchoRotulo = (valor) => [...valor].reduce((ancho, letra) =>
+    ancho + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+  const encaja = ({ izq, der, arriba, abajo }) => izq >= ZONA.x + 1 && der <= DERECHA + 3
+    && arriba >= TECHO - 1 && abajo < GUITARRA - 2
+    && cajas.every((c) => der + 1 <= c.izq || izq >= c.der + 1
+      || abajo + 1 <= c.arriba || arriba >= c.abajo + 1);
   for (const p of singulares.sort((a, b) => a.x - b.x)) {
     const u = x(p.x), v = z(p.cota);
     const cuadrado = [[u - 1, v - 1], [u + 1, v - 1], [u + 1, v + 1], [u - 1, v + 1], [u - 1, v - 1]];
     const signo = p.tipo === 'VA' ? -1 : 1;
     const triangulo = [[u - 1.4, v], [u, v + signo * 2], [u + 1.4, v], [u - 1.4, v]];
     linea(p.D ? triangulo : cuadrado, OBRA, '#A8571B');
-    const ancho = p.etiqueta.length * 1.6 + 2;
-    const preferido = Math.min(u - ancho / 2, ZONA.x + ZONA.w - ancho - 2);
-    let carril = carriles.findIndex((libre) => libre <= preferido);
-    if (carril < 0) carril = carriles.indexOf(Math.min(...carriles));
-    const izquierda = Math.min(ZONA.x + ZONA.w - ancho - 2, Math.max(preferido, carriles[carril]));
-    const y = 44 + (carril % 2) * 4 + Math.floor(carril / 2) * 44;
-    carriles[carril] = izquierda + ancho;
-    linea([[u, v], [izquierda, y + 0.8]], OBRA, '#A8571B');
-    texto(izquierda, y, p.etiqueta);
+    const ancho = anchoRotulo(p.etiqueta);
+    const ubicaciones = [0, -5, 5, -10, 10].map((dx) => {
+      const cx = u + dx, y = v - 5;
+      return { cx, y, giro: 0, alineacion: 1, izq: cx - ancho / 2, der: cx + ancho / 2,
+        arriba: y - 2.5, abajo: y + 0.6 };
+    });
+    for (const dx of [0, -4, 4, -8, 8, -12, 12, -16, 16]) {
+      const cx = u + dx, y = v - 4;
+      ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 1, der: cx + 3,
+        arriba: y - ancho, abajo: y + 0.6 });
+    }
+    for (const dy of [10, 15, 20, 25, 30]) {
+      const y = v - dy;
+      ubicaciones.push({ cx: u, y, giro: 0, alineacion: 1, izq: u - ancho / 2, der: u + ancho / 2,
+        arriba: y - 2.5, abajo: y + 0.6 });
+    }
+    const elegida = ubicaciones.find(encaja) ?? ubicaciones[0];
+    cajas.push(elegida);
+    linea([[u, v - 1], [u, Math.max(v - 6, elegida.y + 1)]], OBRA, '#A8571B');
+    texto(elegida.cx, elegida.y, p.etiqueta, elegida);
   }
 
   const nombres = ['Progresiva', 'Cota de terreno (m)', 'Cota del eje (m)', 'Cota piezométrica (m)',
@@ -167,10 +183,11 @@ function dibujoHoja(r, hoja, total) {
   const columnas = [];
   for (const prog of [...estaciones.filter((p) => especiales.has(p)), ...estaciones.filter((p) => !especiales.has(p))]) {
     const centro = Math.max(IZQUIERDA + 4, Math.min(DERECHA - 2, x(prog)));
-    const offsets = especiales.has(prog) ? [0, 16, -16, 32, -32, 48, -48] : [0];
+    const offsets = especiales.has(prog) ? [0, 6, -6, 12, -12, 20, -20, 40, -40, 60, -60] : [0];
+    const anchoProgresiva = anchoRotulo(progresiva(prog)) + 5;
     const u = offsets.map((dx) => centro + dx).find((v) => v >= IZQUIERDA + 4 && v <= DERECHA - 2
-      && columnas.every((c) => Math.abs(c.u - v) >= 16));
-    if (u !== undefined) columnas.push({ prog, u });
+      && columnas.every((c) => Math.abs(c.u - v) >= Math.max(19, (c.anchoProgresiva + anchoProgresiva) / 2)));
+    if (u !== undefined) columnas.push({ prog, u, anchoProgresiva });
   }
   const clase = CLASES_PRESION.find(([, presion]) => presion === r.entrada.presionTrabajo)?.[0];
   for (const { prog, u } of columnas) {

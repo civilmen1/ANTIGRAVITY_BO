@@ -73,3 +73,19 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.match(vista3dAduccion(r, { zoom: 2 }), /viewBox="130 70 260 140"/);
   });
 }
+
+test('AD-02: llamadas de accesorios cortas y progresivas con separación', () => {
+  const r = calcularAduccion(casos.largo);
+  const hojas = particionar(r);
+  const { grupo, guitarra } = dibujoHoja(r, hojas[1], hojas.length);
+  const guias = grupo.trazos.filter((t) => t.capa === 'C-CANL-REVS' && t.puntos.length === 2);
+  assert.ok(guias.length > 0);
+  for (const { puntos: [[x1, y1], [x2, y2]] } of guias) {
+    assert.equal(x1, x2);
+    assert.ok(y2 > y1 && y2 - y1 <= 5);
+  }
+  const progresivas = ['0+520,00', '0+600,00'].map((valor) => guitarra.find((g) => g.valor === valor));
+  assert.ok(progresivas.every(Boolean));
+  const [a, b] = progresivas;
+  assert.ok(b.izquierda - a.derecha >= 3);
+});
