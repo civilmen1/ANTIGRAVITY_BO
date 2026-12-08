@@ -31,6 +31,11 @@
     "plugins": [
       "expo-font"
     ],
-    "owner": "civilmen"
+    "owner": "civilmen",
+    "extra": {
+      "eas": {
+        "projectId": "2fcf77a3-1a97-4ddf-8f15-4721d10ac4c7"
+      }
+    }
   }
 }
