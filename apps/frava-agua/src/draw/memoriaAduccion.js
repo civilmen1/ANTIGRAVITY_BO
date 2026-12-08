@@ -1,11 +1,10 @@
 const { MATERIALES, viscosidad } = require('../calc/tuberias');
-const { svgPerfilAduccion } = require('./perfilAduccion');
+const { svgPerfilAduccion, formatoBO: formato, progresiva } = require('./perfilAduccion');
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie,
+  esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie,
 } = require('../../../frava-canal/src/draw/controlDocumento');
 
 const TITULO_MEMORIA = 'Memoria de aducción por gravedad';
-const formato = (valor) => num(valor, 'significativos');
 const tabla = (columnas, filas) => `<table><thead><tr>${columnas.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
   <tbody>${filas.map((f) => `<tr>${f.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
@@ -30,7 +29,7 @@ function memoriaAduccionHtml(r, datos = {}) {
   const hw = e.metodo === 'hw';
   const material = MATERIALES[e.material];
   const tramos = (lista) => tabla(['Desde (m)', 'Hasta (m)', 'D interior (mm)', 'v (m/s)', 'J (m/m)', 'hf (m)'],
-    lista.map((t) => [t.desde, t.hasta, t.D * 1000, t.v, t.J, t.hf].map(formato)));
+    lista.map((t) => [progresiva(t.desde), progresiva(t.hasta), formato(t.D * 1000), formato(t.v), formato(t.J, 5), formato(t.hf)]));
   const puntos = puntosNotables(r);
   const accesorios = [
     ...r.camaras.map((p) => ['Cámara rompe-presión', p]),
@@ -45,7 +44,7 @@ function memoriaAduccionHtml(r, datos = {}) {
       ['Captación', formato(e.inicial), 'm'], ['Llegada', formato(e.llegada), 'm'], ['Residual requerida', formato(e.residual), 'm.c.a.'],
       ['Carga disponible', formato(e.H), 'm'], ['Material', material?.nombre], ['Presión de trabajo', formato(e.presionTrabajo), 'm.c.a.'],
       ['Recubrimiento', formato(e.recubrimiento), 'm'], ...(hw ? [['Coeficiente C', material?.C]] :
-        [['Rugosidad k', material?.k_mm, 'mm'], ['Temperatura', e.temperatura, '°C'], ['Viscosidad ν', viscosidad(e.temperatura), 'm²/s']]),
+        [['Rugosidad k', formato(material?.k_mm), 'mm'], ['Temperatura', formato(e.temperatura), '°C'], ['Viscosidad ν', formato(viscosidad(e.temperatura) * 1e6, 3), '×10⁻⁶ m²/s']]),
       ...(e.estiaje == null ? [] : [['Caudal en estiaje', formato(e.estiaje), 'l/s'], ['Qmáx.d para estiaje', formato(e.Qmaxd), 'l/s']]),
     ].map((f) => fila(...f)).join('')}</table>
     <p class="eq">${hw
@@ -58,21 +57,37 @@ function memoriaAduccionHtml(r, datos = {}) {
     <h3>Puntos del perfil</h3>
     ${puntos.length < r.puntos.length ? `<p>${puntos.length} puntos notables de ${r.puntos.length} evaluados.</p>` : ''}
     ${tabla(['Progr. (m)', 'Terreno (m)', 'Tubo (m)', 'Piezo. (m)', 'Estática (m)', 'P. din. (m.c.a.)', 'P. est. (m.c.a.)'],
-      puntos.map((p) => [p.x, p.terreno, p.tubo, p.piezo, p.estatica, p.pDin, p.pEst].map(formato)))}
+      puntos.map((p) => [progresiva(p.x), ...[p.terreno, p.tubo, p.piezo, p.estatica, p.pDin, p.pEst].map((v) => formato(v))]))}
     <h2>Cámaras y válvulas</h2><p>${esc(r.citas.camaras)}. ${esc(r.citas.valvulas)}.</p>
     ${accesorios.length ? tabla(['Accesorio', 'Progresiva (m)', 'Cota (m)', 'D (mm)'],
-      accesorios.map(([tipo, p]) => [tipo, formato(p.x), formato(p.cota), p.D == null ? '—' : formato(p.D * 1000)])) : '<p>Sin accesorios en el perfil calculado.</p>'}
+      accesorios.map(([tipo, p]) => [tipo, progresiva(p.x), formato(p.cota), p.D == null ? '—' : formato(p.D * 1000)])) : '<p>Sin accesorios en el perfil calculado.</p>'}
     <h2>Verificaciones</h2>
     <p>Las comprobaciones interiores se evalúan en los puntos del perfil. Los extremos atmosféricos corresponden a las condiciones de borde. ${esc(r.citas.presion)}.</p>
     ${tabla(['Criterio', 'Resultado', 'Fuente'], r.verificaciones.map((v) => [v.criterio, v.ok ? 'OK' : 'Observación', v.cita]))}
     <h2>Golpe de ariete</h2>
     <p>a = √(K/ρ)/√(1 + K·D·c/(E·e)); Tr = 2L/a. ${esc(r.citas.celeridad)}.</p>
     ${r.ariete.length ? `<p>e = ${formato(e.e * 1000)} mm · E = ${formato(e.E)} kgf/m² · c = ${formato(e.c)} · ρ = 1000 kg/m³.</p>
-      ${tabla(['Desde (m)', 'Hasta (m)', 'a (m/s)', 'Tr (s)'], r.ariete.map((t) => [t.desde, t.hasta, t.celeridad, t.tiempoCritico].map(formato)))}
+      ${tabla(['Desde (m)', 'Hasta (m)', 'a (m/s)', 'Tr (s)'], r.ariete.map((t) => [progresiva(t.desde), progresiva(t.hasta), formato(t.celeridad), formato(t.tiempoCritico)]))}
       <p>Celeridad equivalente: ${formato(r.celeridad)} m/s · Tr total: ${formato(r.tiempoCritico)} s.</p>`
-      : '<p>Celeridad y Tr pendientes de espesor y módulo de elasticidad.</p>'}
+      : e.e == null ? '<p>Celeridad no calculada: falta el espesor de la tubería e</p>'
+        : '<p>Celeridad no calculada: falta el módulo de elasticidad del fabricante.</p>'}
     <p>${esc(r.citas.ariete)}.</p>
-    ${tablaTrazabilidad(Object.entries(r.citas).map(([dato, fuente]) => ({ dato, fuente })))}
+    ${tablaTrazabilidad([
+      ['caudal', 'Caudal de diseño', formato(e.Q), 'l/s'],
+      [e.metodo, hw ? 'Pérdida por Hazen-Williams' : 'Pérdida por Darcy-Weisbach',
+        formato(r.tramos.reduce((suma, t) => suma + t.hf, 0)), 'm'],
+      ['velocidad', 'Velocidad por tramo', r.tramos.map((t) => formato(t.v)).join(' / '), 'm/s'],
+      ['presion', 'Presión estática máxima', formato(Math.max(...r.puntos.map((p) => p.pEst))), 'm.c.a.'],
+      ['piezo', 'Cota piezométrica de llegada', formato(r.puntos.at(-1).piezo), 'm'],
+      ['recubrimiento', 'Recubrimiento sobre la clave', formato(e.recubrimiento), 'm'],
+      ['pendiente', 'Pendiente longitudinal mínima de diseño', '0,04', '%'],
+      ['camaras', 'Cámaras rompe-presión', r.camaras.length, 'unid.'],
+      ['valvulas', 'Ventosas y purgas', `${r.valvulasAire.length} / ${r.purgas.length}`, 'unid.'],
+      ['ariete', 'Tiempo crítico total', formato(r.tiempoCritico), 's'],
+      ['celeridad', 'Celeridad equivalente', formato(r.celeridad), 'm/s'],
+      ...(r.combinacion ? [['combinacion', 'Alternativa con dos diámetros',
+        r.combinacion.tramos.map((t) => formato(t.D * 1000)).join(' / '), 'mm']] : []),
+    ].map(([clave, dato, valor, unidad]) => ({ dato, valor, unidad, fuente: r.citas[clave] })))}
     ${r.notas.map((nota) => `<p>${esc(nota)}</p>`).join('')}` : '';
   const avisos = [...r.errores, ...r.avisos];
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>

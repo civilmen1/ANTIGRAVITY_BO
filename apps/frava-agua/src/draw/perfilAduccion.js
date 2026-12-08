@@ -1,5 +1,28 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { texto, linea } = require('./graficosPoblacion');
+
+const formatoBO = (valor, decimales = 2) => Number.isFinite(valor)
+  ? valor.toLocaleString('es-BO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) : '—';
+
+function progresiva(x, decimales = 2) {
+  const unidades = Math.round(Math.abs(x) * 10 ** decimales);
+  const km = Math.floor(unidades / (1000 * 10 ** decimales));
+  const metros = unidades / 10 ** decimales - km * 1000;
+  const resto = metros.toLocaleString('es-BO', {
+    minimumIntegerDigits: 3, minimumFractionDigits: decimales, maximumFractionDigits: decimales, useGrouping: false,
+  });
+  return `${x < 0 ? '−' : ''}${km}+${resto}`;
+}
+
+function marcas(min, max, paso) {
+  return Array.from({ length: Math.max(0, Math.floor(max / paso) - Math.ceil(min / paso) + 1) },
+    (_, i) => (Math.ceil(min / paso) + i) * paso);
+}
+
+function ejeProgresivas(min, max, x) {
+  const paso = Math.max(max - min > 3500 ? 1000 : 500, Math.ceil((max - min) / 7000) * 1000);
+  return marcas(min, max, paso).map((v) =>
+    linea(x(v), BASE, x(v), BASE + 4) + texto(x(v), 204, progresiva(v, 0), { ancla: 'middle' })).join('');
+}
 
 const ANCHO = 520;
 const ALTO = 250;
@@ -12,21 +35,23 @@ const svg = (contenido) => `<svg xmlns="http://www.w3.org/2000/svg" width="100%"
 function svgPerfilAduccion(r) {
   const series = [
     ['terreno', 'Terreno', '#866342'], ['tubo', 'Tubería', '#0E1B26'],
-    ['piezo', 'Piezométrica', '#0B6AA8'], ['estatica', 'Estática', '#6D4B91', '5 3'],
+    ['piezo', 'Piezométrica', '#0B6AA8', '7 3'], ['estatica', 'Estática', '#6D4B91', '7 3 1 3'],
   ];
   const { puntos } = r;
   const xMin = puntos[0].x;
   const xMax = puntos.at(-1).x;
   const cotas = puntos.flatMap((p) => series.map(([clave]) => p[clave]));
-  const zMin = Math.min(...cotas);
-  const zMax = Math.max(...cotas);
+  const rango = Math.max(...cotas) - Math.min(...cotas);
+  const paso = [10, 20, 50].find((v) => rango / v <= 7) ?? Math.ceil(rango / 350) * 50;
+  const zMin = Math.floor(Math.min(...cotas) / paso) * paso;
+  const zMax = Math.max(zMin + paso, Math.ceil(Math.max(...cotas) / paso) * paso);
   const kH = ANCHO_PLOT / (xMax - xMin);
   const kV = (BASE - SUPERIOR) / (zMax - zMin || 1);
   const x = (valor) => MARGEN + (valor - xMin) * kH;
   const y = (valor) => BASE - (valor - zMin) * kV;
-  const escala = texto(MARGEN, 19, `Cota (m) · Escala V = ${num(kV / kH, 'significativos')} × H`);
-  const grilla = [zMin, (zMin + zMax) / 2, zMax].map((z) =>
-    linea(MARGEN, y(z), ANCHO - MARGEN, y(z)) + texto(MARGEN - 4, y(z) + 4, num(z, 1), { ancla: 'end' })).join('');
+  const escala = texto(MARGEN, 19, `Cota (m) · Exageración vertical ≈ ${formatoBO(kV / kH, 1)}×`);
+  const grilla = marcas(zMin, zMax, paso).map((z) =>
+    linea(MARGEN, y(z), ANCHO - MARGEN, y(z)) + texto(MARGEN - 4, y(z) + 4, formatoBO(z, 0), { ancla: 'end' })).join('');
   const trazos = series.map(([clave, nombre, color, trazo], i) =>
     `<polyline points="${puntos.map((p) => `${x(p.x)},${y(p[clave])}`).join(' ')}" stroke="${color}" stroke-width="1.5" fill="none"${trazo ? ` stroke-dasharray="${trazo}"` : ''}/>`
     + texto(MARGEN + i * 108, 222, nombre, { color })).join('');
@@ -35,9 +60,7 @@ function svgPerfilAduccion(r) {
   ].map(([nombre, color, elementos, simbolo], i) =>
     elementos.map((p) => texto(x(p.x), y(p.cota) + 4, simbolo, { color, ancla: 'middle' })).join('')
     + texto(MARGEN + i * 108, 241, nombre, { color })).join('');
-  return svg(escala + grilla + trazos + accesorios
-    + texto(MARGEN, 204, num(xMin, 1)) + texto(ANCHO / 2, 204, 'Progresiva (m)', { ancla: 'middle' })
-    + texto(ANCHO - MARGEN, 204, num(xMax, 1), { ancla: 'end' }));
+  return svg(escala + grilla + trazos + accesorios + ejeProgresivas(xMin, xMax, x));
 }
 
 function svgPresionesAduccion(r) {
@@ -45,15 +68,23 @@ function svgPresionesAduccion(r) {
   const valores = r.puntos.map(({ pDin }) => pDin);
   const min = Math.min(0, ...valores);
   const max = Math.max(2, limite, ...valores);
+  const xMin = r.puntos[0].x;
+  const xMax = r.puntos.at(-1).x;
+  const x = (v) => MARGEN + ANCHO_PLOT * (v - xMin) / (xMax - xMin || 1);
   const y = (v) => BASE - (v - min) * (BASE - SUPERIOR) / (max - min);
-  const paso = ANCHO_PLOT / valores.length;
-  const barras = valores.map((v, i) => `<rect x="${MARGEN + paso * (i + 0.15)}" y="${Math.min(y(0), y(v))}" width="${paso * 0.7}" height="${Math.abs(y(0) - y(v))}" fill="${v < 2 && !r.puntos[i].extremo ? '#A8571B' : '#0B6AA8'}"/>`).join('');
+  const paso = Math.max(1, Math.ceil((max - min) / 60)) * 10;
+  const grilla = marcas(min, max, paso).map((v) =>
+    linea(MARGEN, y(v), ANCHO - MARGEN, y(v)) + texto(MARGEN - 4, y(v) + 4, formatoBO(v, 0), { ancla: 'end' })).join('');
+  const curva = `<polyline points="${r.puntos.map((p) => `${x(p.x)},${y(p.pDin)}`).join(' ')}" fill="none" stroke="#0B6AA8" stroke-width="1.5"/>`;
+  const camaras = r.camaras.map((p, i) =>
+    linea(x(p.x), SUPERIOR, x(p.x), BASE, '#A8571B')
+    + texto(x(p.x), SUPERIOR - 3, `CRP-${i + 1}`, { ancla: 'middle', color: '#A8571B' })).join('');
   const referencias = [[limite, '#6D4B91'], [0, '#C5D1CF'], [2, '#A8571B']].map(([v, color]) =>
     linea(MARGEN, y(v), ANCHO - MARGEN, y(v), color)).join('');
-  return svg(texto(MARGEN, 19, 'Presión dinámica por punto (m.c.a.)') + barras + referencias
-    + texto(MARGEN, 204, '1') + texto(ANCHO - MARGEN, 204, valores.length, { ancla: 'end' })
+  return svg(texto(MARGEN, 19, 'Presión dinámica por progresiva (m.c.a.)') + grilla + referencias + curva + camaras
+    + ejeProgresivas(xMin, xMax, x)
     + texto(MARGEN, 223, 'Mínima dinámica: 2 m.c.a.', { color: '#A8571B' })
-    + texto(MARGEN, 241, `Referencia estática (80 %): ${num(limite, 2)} m.c.a.`, { color: '#6D4B91' }));
+    + texto(MARGEN, 241, `Referencia estática (80 %): ${formatoBO(limite)} m.c.a.`, { color: '#6D4B91' }));
 }
 
-module.exports = { svgPerfilAduccion, svgPresionesAduccion };
+module.exports = { svgPerfilAduccion, svgPresionesAduccion, formatoBO, progresiva, marcas };

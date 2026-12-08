@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
@@ -64,6 +64,10 @@ function TablaPeriodos() {
 export default function Poblacion(props) {
   const { acento, cabecera, zonaInicial } = props;
   const { d, r, set, setD } = useHerramienta({ ...INICIAL, zona: zonaInicial }, calcularFormulario);
+  const { publicarPoblacion } = props;
+  useEffect(() => {
+    if (r.ok) publicarPoblacion?.(r);
+  }, [r, publicarPoblacion]);
   const logistica = d.metodo === 'logistica';
   const DoInicial = dotacionInicial(d.zona, r.entrada.Po);
   const k2Ayuda = [

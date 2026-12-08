@@ -84,3 +84,24 @@ test('el optimizador solo puede mover clase y diámetros impuestos', () => {
   assert.deepEqual(variablesAduccion({ Dmm: '100', D2mm: '76.2' }).map(({ campo }) => campo),
     ['presionTrabajo', 'Dmm', 'D2mm']);
 });
+
+test('la memoria limita la precisión visible y muestra trazabilidad del método usado', () => {
+  const r = calcularAduccion({
+    perfil: [[0, 3000], [600, 2940], [700, 2945], [1600, 2850], [1700, 2853], [4000, 2670]],
+    Q: 4.5, D: 0.0762,
+  });
+  assert.ok(r.ok);
+  const html = memoriaAduccionHtml(r);
+  const contenido = html.replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(contenido, /\d+[,.]\d{6,}/);
+  assert.match(html, /Celeridad no calculada: falta el espesor de la tubería e/);
+  assert.match(html, /Pérdida por Hazen-Williams<\/th><td class="n">[\d.,]+<\/td><td>m<\/td>/);
+  assert.doesNotMatch(html, /Pérdida por Darcy-Weisbach/);
+  assert.match(html, /Exageración vertical ≈ \d+,\d×/);
+  assert.match(svgPresionesAduccion(r), /CRP-4/);
+  assert.match(svgPresionesAduccion(r), /1\+000/);
+
+  const dw = memoriaAduccionHtml(calcularAduccion({ ...base, metodo: 'dw' }));
+  assert.match(dw, /Pérdida por Darcy-Weisbach<\/th><td class="n">[\d.,]+<\/td><td>m<\/td>/);
+  assert.doesNotMatch(dw, /Pérdida por Hazen-Williams/);
+});
