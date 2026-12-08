@@ -148,11 +148,12 @@ test('muestra años sin agrupación y población entera redondeada hacia arriba'
   for (const salida of [svg, html]) assert.match(salida, /8[.\s]?244 hab/);
 });
 
-test('la memoria de población usa encabezados sin numeración', () => {
+test('la memoria de población numera sus encabezados consecutivamente', () => {
   const html = memoriaPoblacionHtml(calcularPoblacion(entrada));
-  assert.match(html, /<h2>Trazabilidad/);
-  assert.match(html, /<h2>Control del documento/);
-  assert.doesNotMatch(html, /<h2>\d+\./);
+  assert.match(html, /<h2>\d+\. Trazabilidad/);
+  assert.match(html, /<h2>\d+\. Control del documento/);
+  const encabezados = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)];
+  encabezados.forEach(([, titulo], i) => assert.ok(titulo.startsWith(`${i + 1}. `), titulo));
 });
 
 test('omite la barra Qi cuando el incendio no se considera', () => {
