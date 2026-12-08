@@ -85,7 +85,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 074 | FRAVA Agua: red de distribución (Hardy Cross) y EPANET; correcciones CRP/tanque | codex | red, epanet, plantaRed, memoriaRed, Red | ACEPTADA · integrada (2 rondas) |
 | 075 | FRAVA Agua: alcantarillado sanitario (caudales, colectores, NB 688 2007); correcciones planta de red | codex | sanitario, colector, memoriaSanitario, Sanitario, plantaRed | ACEPTADA · integrada (1 ronda) |
 | 076 | FRAVA Agua: lámina del colector, SWMM .inp, 3D cámara de inspección; memorias con encabezado y numeración propios | codex | laminaColector, swmm, vista3dCamara, documentoAgua, memorias agua | ACEPTADA · integrada (2 rondas) |
-| 077 | FRAVA Agua: drenaje pluvial (racional, IDF, colectores, sumideros); lámina del colector alineada y lámina de cámara | codex | pluvial, sumideros, Pluvial, Sumidero, laminaColector, laminaCamara | EN CURSO |
+| 077 | FRAVA Agua: drenaje pluvial (racional, IDF, colectores, sumideros); lámina del colector alineada y lámina de cámara | codex | pluvial, sumideros, Pluvial, Sumidero, laminaColector, laminaCamara | ACEPTADA · integrada (1 ronda) |
+| 078 | FRAVA Agua: captación de vertiente y toma de río (Reglamento de captación); correcciones pluvial y cámara | codex | captacion, planosCaptacion, Captacion, pluvial, laminaCamara | EN CURSO |
 
 ## Ciclo automático
 

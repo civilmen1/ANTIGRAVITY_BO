@@ -1,9 +1,47 @@
 # 078 · FRAVA Agua: captación de vertiente (ladera y fondo) y toma de río (NB 689 y Reglamento de obras de captación)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/captacion.js (nuevo), apps/frava-agua/src/draw/memoriaCaptacion.js (nuevo), apps/frava-agua/src/draw/planosCaptacion.js (nuevo), apps/frava-agua/src/draw/vista3dCaptacion.js (nuevo), apps/frava-agua/src/ui/pantallas/Captacion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/captacion.test.js (nuevo), apps/frava-agua/test/planosCaptacion.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/captacion.js (nuevo), apps/frava-agua/src/draw/memoriaCaptacion.js (nuevo), apps/frava-agua/src/draw/planosCaptacion.js (nuevo), apps/frava-agua/src/draw/vista3dCaptacion.js (nuevo), apps/frava-agua/src/ui/pantallas/Captacion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/captacion.test.js (nuevo), apps/frava-agua/test/planosCaptacion.test.js (nuevo), apps/frava-agua/src/calc/pluvial.js, apps/frava-agua/src/draw/laminaColector.js, apps/frava-agua/src/draw/laminaCamara.js, apps/frava-agua/src/draw/esquemasPluvial.js, apps/frava-agua/src/ui/pantallas/Pluvial.js, apps/frava-agua/test/pluvial.test.js, apps/frava-agua/test/laminaCamara.test.js
 Depende de: 077 (integrada).
 
 Pruebas: `codex/tareas/078.pruebas.sh`
+
+## 0. Correcciones de la 077 encontradas por Claude al revisar (hazlas primero)
+
+Revisé las láminas renderizadas.
+- Ya son correctas: el perfil del colector sanitario (guitarra alineada con las cámaras, líneas de referencia verticales, eje de cotas y grilla), la lámina CI-01 y los sumideros.
+- Falta lo siguiente:
+
+1. **Tirante del colector pluvial sin límite** (`calc/pluvial.js`, `dimensionarPluvial` y la elección de diámetro).
+   - En `colector_pluvial_DP-01` los tramos B–C y C–D quedan con D = 200 mm, y/D = 0,781 y 0,938. Esto es la capacidad máxima de la sección: cualquier exceso la pone a presión.
+   - Además, el motor aumenta la pendiente (33,36 ‰ contra 20 ‰ del terreno; la cámara D queda a 1,87 m) en vez de aumentar el diámetro.
+   - La NB 688:2007, 4.5.7, solo exige que los conductos circulares funcionen como conductos libres; no fija un y/D.
+   - Corrección:
+     - Agrega el dato `yDmax`, por defecto 0,85 y editable entre 0,50 y 0,90.
+     - Rotúlalo en la memoria y la trazabilidad como «criterio adoptado por la app; NB 688:2007, 4.5.7 exige flujo libre sin fijar y/D», con estado «SELECCIONADO».
+     - La capacidad se evalúa en y = yDmax·D, no en el pico 0,938·D.
+   - Elección de diámetro:
+     - Para cada tramo, prueba los diámetros comerciales de menor a mayor con S = max(Smín, pendiente del terreno). Adopta el primero que cumpla capacidad con y/D ≤ yDmax, τ ≥ 1,5 Pa y v ≤ 5 m/s.
+     - Solo si ningún diámetro de la lista cumple con la pendiente del terreno, usa el procedimiento actual de aumentar la pendiente, y avisa.
+     - El diámetro no disminuye aguas abajo.
+   - Prueba (`pluvial.test.js`), con el caso `colector_pluvial` de `tools/casos_agua.js`:
+     - todos los tramos tienen y/D ≤ 0,85;
+     - B–C y C–D quedan con D > 200 mm;
+     - la profundidad de D baja respecto de 1,87 m;
+     - ningún tramo con terreno suficiente tiene S mayor que la del terreno.
+2. **Cajetín de la lámina pluvial**: dice «SISTEMA DE ALCANTARILLADO SANITARIO». `laminaColector.js` debe recibir el proyecto y el título según la obra.
+   - Para pluvial: «Sistema de drenaje pluvial» y «PERFIL LONGITUDINAL DEL COLECTOR PLUVIAL».
+   - Agrega `PROYECTO_PLUVIAL` en `documentoAgua.js` y úsalo también en la memoria pluvial y los sumideros.
+3. **Cortes de la lámina CI-01** (`laminaCamara.js`):
+   - Muros con espesor esquemático: 0,20 m, rellenos con el sombreado de las láminas de la CRP.
+   - Losa de fondo, cono o losa reductora y tapa.
+   - En el corte A-A, cotas de terreno, fondo, entrada y salida en m, con línea de cota.
+   - Rótulos «Entrada Ø … mm» y «Salida Ø … mm» junto a cada tubo, no en la parte superior.
+   - Escala 1:50 o la que llene el cuadrante sin salirse.
+   - Prueba (`laminaCamara.test.js`): el SVG contiene las cuatro cotas del corte A-A con los valores de `calcularSanitario`.
+4. **Sumidero** (`esquemasPluvial.js`):
+   - Planta a una escala que ocupe al menos el 50 % del cuadrante.
+   - En el corte A-A, la reja o la ventana dibujada.
+   - En el corte B-B, la cota de la conexión.
 
 ## Contexto y fuentes
 
