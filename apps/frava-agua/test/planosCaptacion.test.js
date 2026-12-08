@@ -7,8 +7,9 @@ const { casoVertiente } = require('../tools/casos_agua');
 
 function caja({ p: [x, y], h, valor, giro }) {
   const ancho = valor.length * h * 0.65;
+  // El texto DXF usa la altura de mayúscula sobre la línea base.
   return giro ? [x - h * 0.8, y - ancho / 2, x + h * 0.25, y + ancho / 2]
-    : [x - ancho / 2, y - h * 0.25, x + ancho / 2, y + h * 0.8];
+    : [x - ancho / 2, y - h * 0.25, x + ancho / 2, y + h];
 }
 
 // Recorta el segmento contra los dos intervalos de la caja del rótulo.
@@ -40,14 +41,17 @@ test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
     for (const [i, a] of rotulos.entries()) {
       const limites = caja(a);
       const [x0, y0, x1, y1] = limites;
+      const margenGuia = 0.5;
+      const cajaConMargen = [x0 - margenGuia, y0 - margenGuia, x1 + margenGuia, y1 + margenGuia];
       for (const { puntos } of trazos.filter(({ capa }) => capa === 'C-ANNO-DIMS')) {
         for (const [j, p] of puntos.slice(1).entries()) {
-          assert.ok(!cruzaCaja(puntos[j], p, limites), `${a.valor} / línea ${puntos[j]} → ${p}`);
+          assert.ok(!cruzaCaja(puntos[j], p, cajaConMargen), `${a.valor} / línea ${puntos[j]} → ${p}`);
         }
       }
       for (const b of rotulos.slice(i + 1)) {
         const [bx0, by0, bx1, by1] = caja(b);
-        assert.ok(x1 <= bx0 || bx1 <= x0 || y1 <= by0 || by1 <= y0, `${a.valor} / ${b.valor}`);
+        const margen = 1;
+        assert.ok(x1 + margen <= bx0 || bx1 + margen <= x0 || y1 + margen <= by0 || by1 + margen <= y0, `${a.valor} / ${b.valor}`);
       }
     }
   }
