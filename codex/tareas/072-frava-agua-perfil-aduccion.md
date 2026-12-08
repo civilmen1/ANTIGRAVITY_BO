@@ -1,6 +1,6 @@
 # 072 · FRAVA Agua: lámina del perfil de aducción con guitarra (A3, PDF y DXF) y vista 3D
 Agente: codex
-Archivos: apps/frava-agua/src/draw/laminaAduccion.js (nuevo), apps/frava-agua/src/draw/vista3dAduccion.js (nuevo), apps/frava-agua/src/ui/pantallas/Aduccion.js, apps/frava-agua/src/ui/menu.js, apps/frava-agua/test/laminaAduccion.test.js (nuevo), apps/frava-agua/tools/validar_dxf_agua.py (nuevo), apps/frava-agua/tools/casos_agua.js (nuevo)
+Archivos: apps/frava-agua/src/draw/laminaAduccion.js (nuevo), apps/frava-agua/src/draw/vista3dAduccion.js (nuevo), apps/frava-agua/src/ui/pantallas/Aduccion.js, apps/frava-agua/src/ui/menu.js, apps/frava-agua/test/laminaAduccion.test.js (nuevo), apps/frava-agua/tools/validar_dxf_agua.py (nuevo), apps/frava-agua/tools/casos_agua.js (nuevo), apps/frava-agua/src/draw/perfilAduccion.js, apps/frava-agua/src/draw/memoriaAduccion.js, apps/frava-agua/src/ui/pantallas/Poblacion.js, apps/frava-agua/App.js, apps/frava-agua/test/aduccion.test.js
 Depende de: 071 (integrada).
 
 Pruebas: `codex/tareas/072.pruebas.sh`
@@ -106,6 +106,32 @@ de página.
 - Cada CRP, VA y VP del resultado aparece rotulado en su hoja.
 - El html no contiene «preliminar».
 - El cajetín dice «HOJA n DE N».
+
+## 6. Correcciones de la 071 encontradas por Claude al revisar
+
+Caso de revisión: perfil de 4 km, Q = 4,5 l/s, PVC clase 9. Da 4 cámaras rompe-presión y 2 purgas, y el cálculo
+está bien. Falla la presentación:
+
+1. **Números con demasiados decimales y formato inglés** en la memoria y el SVG:
+   - Hoy salen «0,9867626 m/s», «3.849,324», «55,56745», «0.0» y «4000.0».
+   - Formato es-BO en todo: cotas y presiones con 2 decimales, v con 2, J con 5, hf con 2 y progresivas como
+     «1+154,85».
+   - Los ejes del perfil se rotulan con valores redondos: cotas cada 10, 20 o 50 m; progresivas cada 500 o 1 000 m.
+   - Agrega una prueba que falle si aparece un número con más de 5 cifras decimales en la memoria.
+2. **Rótulo de la exageración:** «Escala V = 4,676349 × H» pasa a «Exageración vertical ≈ 4,7×».
+3. **Vista «Presiones»:**
+   - eje X por progresiva (no por índice de punto) y eje Y con valores;
+   - marca los puntos de cámara.
+4. **Memoria, golpe de ariete sin espesor:** cuando no se da e, escribe «Celeridad no calculada: falta el espesor de
+   la tubería e» y pon el campo e en la pantalla.
+5. **Memoria, tabla de trazabilidad:**
+   - Hoy la columna Dato muestra claves internas («hw», «dw», «piezo») y Valor y Unidad vacíos.
+   - Usa nombres legibles («Pérdida por Hazen-Williams», etc.), con su valor y su unidad.
+   - Elimina las filas del método no usado.
+6. **Caudal por defecto desde Población** (observación de la revisión 071):
+   - `Poblacion.js` publica su último resultado a través de `App.js`, en un estado compartido simple.
+   - `Aduccion.js` precarga Q con Qmáx.d, o con Qmáx.h si el destino es la red, y lo dice: «de Población y caudales».
+   - El usuario puede sobrescribirlo.
 
 ## Fuera de alcance
 
