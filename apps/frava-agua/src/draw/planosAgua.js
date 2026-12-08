@@ -28,12 +28,12 @@ function grupo(centro, factor, titulo, alto) {
   return { centro, ancho: ANCHO, alto, factor, trazos, rotulos, linea, texto };
 }
 
-function dimension(v, a, b, valor, vertical = false) {
+function dimension(v, a, b, valor, vertical = false, separacion = 2) {
   const punto = ([x, y]) => vertical ? [y, x] : [x, y];
   v.linea([a, b].map(punto), FINO);
   [a, b].forEach(([x, y]) => v.linea([[x - 1, y - 1], [x + 1, y + 1]].map(punto), FINO));
   const [x, y] = punto([(a[0] + b[0]) / 2, a[1]]);
-  if (valor) v.texto(x + (vertical ? 2 : 0), y + (vertical ? 0 : 2), valor, 2.3, vertical ? 90 : 0);
+  if (valor) v.texto(x + (vertical ? separacion : 0), y + (vertical ? 0 : separacion), valor, 2.3, vertical ? 90 : 0);
 }
 
 function planta(v, r, k) {
@@ -47,17 +47,17 @@ function planta(v, r, k) {
     dimension(v, [divisor, y + 8], [x, y + 8], `L₂ ${metros(r.L2)}`);
   }
   v.linea([[-x - 3, 0], [x + 3, 0]], FINO, [2, 1]);
-  v.linea([[0, -y - 4], [0, y + 1]], FINO, [2, 1]);
+  v.linea([[0, -y], [0, y + 1]], FINO, [2, 1]);
   v.texto(-x - 6, 2, 'A');
-  v.texto(x + 6, 2, 'A');
-  v.texto(4, -y + 2, 'B');
+  v.texto(x + 5, 2, 'A');
+  v.texto(r.D ? -4 : 4, -y + 3, 'B');
   v.texto(4, y - 4, 'B');
   const tapa = Math.min(0.6 * k / 2, 8);
   const centroTapa = r.L1 ? (divisor - x) / 2 : 0;
   v.linea([[centroTapa - tapa, -tapa], [centroTapa + tapa, -tapa], [centroTapa + tapa, tapa],
     [centroTapa - tapa, tapa], [centroTapa - tapa, -tapa]], FINO, [2, 1]);
-  dimension(v, [-x, -y - 5], [x, -y - 5], r.D ? `Ø ${metros(r.D)}` : metros(r.L));
-  if (!r.D) dimension(v, [-y, x + 10], [y, x + 10], metros(r.B), true);
+  dimension(v, [-x, -y - 6], [x, -y - 6], r.D ? `Ø ${metros(r.D)}` : metros(r.L), false, 3);
+  if (!r.D) dimension(v, [-y, x + 10], [y, x + 10], metros(r.B), true, 3.5);
 }
 
 function corte(v, r, k, longitudinal) {

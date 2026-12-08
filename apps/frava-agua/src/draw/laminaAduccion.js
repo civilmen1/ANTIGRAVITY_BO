@@ -104,13 +104,14 @@ function dibujoHoja(r, hoja, total) {
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
+  const cuadricula = [];
   const paso = escalaV <= 250 ? 10 : 20;
   for (const cota of marcas(centroCotas - rango / 2, centroCotas + rango / 2, paso)) {
-    linea([[inicio, z(cota)], [fin, z(cota)]]);
+    cuadricula.push([[inicio, z(cota)], [fin, z(cota)]]);
     texto(inicio - 3, z(cota) + 0.7, formatoBO(cota, 0), { alineacion: 2 });
   }
   for (const prog of marcas(desde, hasta, 100)) {
-    linea([[x(prog), TECHO], [x(prog), BASE + 2]]);
+    cuadricula.push([[x(prog), TECHO], [x(prog), BASE + 2]]);
     texto(x(prog), BASE + 6, progresiva(prog, 0), { alineacion: 1 });
   }
   for (const [valor, capa, color, trazo, tipo] of [
@@ -150,6 +151,7 @@ function dibujoHoja(r, hoja, total) {
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
   const cajas = [];
+  const guias = singulares.map((p) => [[x(p.x), z(p.cota) - 1], [x(p.x), z(p.cota) - 4]]);
   const perfiles = trazos.filter(({ capa }) => [TERRENO, TUBO, AGUA].includes(capa))
     .map(({ puntos: vertices }) => vertices.map(([u, v]) => [u + ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v]));
   const libreDePerfil = (c) => {
@@ -157,6 +159,7 @@ function dibujoHoja(r, hoja, total) {
     const caja = { izq: c.izq - margen, der: c.der + margen, arriba: c.arriba - margen, abajo: c.abajo + margen };
     return perfiles.every((vertices) => vertices.slice(1).every((b, i) => !cruzaCaja(vertices[i], b, caja)));
   };
+  const libreDeGuias = (c) => guias.every(([a, b]) => !cruzaCaja(a, b, c));
   const anchoRotulo = (valor) => [...valor].reduce((ancho, letra) =>
     ancho + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
   const encaja = ({ izq, der, arriba, abajo }) => izq >= ZONA.x + 1 && der <= DERECHA + 3
@@ -177,17 +180,38 @@ function dibujoHoja(r, hoja, total) {
     for (const dy of [5, 10, 15, 20, 30, 40, 50]) {
       for (const dx of [0, -4, 4, -8, 8, -12, 12, -16, 16]) {
         const cx = u + dx, y = v - dy;
-        ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 1, der: cx + 3,
-          arriba: y - ancho, abajo: y + 0.6 });
+        ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 3, der: cx + 1,
+          arriba: y - ancho * 1.2, abajo: y + 0.6 });
       }
       for (const dx of [0, -5, 5, -10, 10, -20, 20]) ubicaciones.push(horizontal(u + dx, v - dy));
     }
-    const elegida = ubicaciones.find((c) => encaja(c) && libreDePerfil(c))
-      ?? ubicaciones.find((c) => encaja(c)) ?? ubicaciones[0];
+    const sinGuias = ubicaciones.filter(libreDeGuias);
+    const elegida = sinGuias.find((c) => encaja(c) && libreDePerfil(c))
+      ?? sinGuias.find(encaja) ?? sinGuias[0] ?? ubicaciones[0];
     cajas.push(elegida);
-    linea([[u, v - 1], [u, Math.max(v - 6, elegida.y + 1)]], OBRA, '#A8571B');
     texto(elegida.cx, elegida.y, p.etiqueta, elegida);
   }
+  for (const guia of guias) linea(guia, OBRA, '#A8571B');
+  const antesDeCuadricula = trazos.length;
+  for (const [a, b] of cuadricula) {
+    const vertical = a[0] === b[0];
+    const fijo = a[vertical ? 0 : 1];
+    const eje = vertical ? 1 : 0;
+    const huecos = cajas.filter((c) => vertical
+      ? fijo >= c.izq - 1 && fijo <= c.der + 1
+      : fijo >= c.arriba - 1 && fijo <= c.abajo + 1)
+      .map((c) => vertical ? [c.arriba - 1, c.abajo + 1] : [c.izq - 1, c.der + 1])
+      .sort(([inicioA], [inicioB]) => inicioA - inicioB);
+    const punto = (valor) => vertical ? [fijo, valor] : [valor, fijo];
+    let inicioTramo = a[eje];
+    for (const [izq, der] of huecos) {
+      const finTramo = Math.min(izq, b[eje]);
+      if (finTramo > inicioTramo) linea([punto(inicioTramo), punto(finTramo)]);
+      inicioTramo = Math.max(inicioTramo, der);
+    }
+    if (b[eje] > inicioTramo) linea([punto(inicioTramo), b]);
+  }
+  trazos.unshift(...trazos.splice(antesDeCuadricula));
 
   const nombres = ['Progresiva', 'Cota de terreno (m)', 'Cota del eje (m)', 'Cota piezométrica (m)',
     'Presión dinámica (m.c.a.)', 'Presión estática (m.c.a.)', 'Tramo (D / material / clase)', 'Pendiente local del eje (%)'];

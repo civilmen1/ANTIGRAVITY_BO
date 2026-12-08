@@ -53,7 +53,7 @@ for (const [caso, entrada] of Object.entries(casos)) {
         if (!/^(CRP-|V[AP] Ø)/.test(valor)) continue;
         const ancho = [...valor].reduce((suma, letra) => suma + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
         const [izq, der, inferior, superior] = giro === 90
-          ? [x - 1, x + 3, y - 0.6, y + ancho] : [x - ancho / 2, x + ancho / 2, y - 0.6, y + 2.5];
+          ? [x - 3, x + 1, y - 0.6, y + ancho * 1.2] : [x - ancho / 2, x + ancho / 2, y - 0.6, y + 2.5];
         for (const { puntos } of perfiles) {
           for (let j = 1; j < puntos.length; j++) {
             const [[a, c], [b, d]] = [puntos[j - 1], puntos[j]];
@@ -100,6 +100,14 @@ test('AD-02: llamadas de accesorios cortas y progresivas con separación', () =>
   for (const { puntos: [[x1, y1], [x2, y2]] } of guias) {
     assert.equal(x1, x2);
     assert.ok(y2 > y1 && y2 - y1 <= 5);
+  }
+  const rotados = grupo.rotulos.filter(({ giro, valor }) => giro === 90 && /^(CRP-|V[AP] Ø)/.test(valor));
+  assert.ok(rotados.length > 0);
+  for (const { p: [x, y], valor } of rotados) {
+    const ancho = [...valor].reduce((suma, letra) => suma + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+    for (const { puntos: [[u, abajo], [, arriba]] } of guias) {
+      assert.ok(u < x - 3 || u > x + 1 || arriba < y - 0.6 || abajo > y + ancho * 1.2, valor);
+    }
   }
   const progresivas = ['0+520,00', '0+600,00'].map((valor) => guitarra.find((g) => g.valor === valor));
   assert.ok(progresivas.every(Boolean));
