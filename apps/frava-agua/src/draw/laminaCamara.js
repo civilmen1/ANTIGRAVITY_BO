@@ -146,17 +146,28 @@ function datosLaminaCamara(r, meta = {}, id) {
   for (const { tramo, signo, clave, nombre } of tubos) {
     if (!tramo) continue;
     const nivel = tramo[clave];
+    const extremo = signo < 0 ? -42 : 28;
     for (const borde of [nivel, nivel + tramo.D]) {
-      longitudinal.linea([[signo < 0 ? -37 : 28, y(borde)], [signo * pared(Math.min(rasante, y(borde))), y(borde)]], TUBO);
+      const altura = y(borde);
+      const cara = signo * pared(Math.min(rasante, altura));
+      longitudinal.linea([[Math.min(extremo, cara), altura], [Math.max(extremo, cara), altura]], TUBO);
     }
     const caida = camara.caidas.find((c) => c.tramo === tramo.id)?.caida ?? 0;
     if (signo < 0 && caida > 0) {
-      for (const [cota, x] of [[nivel, -muro * 0.55], [nivel + tramo.D, -muro * 0.55 + tramo.D * k]]) {
-        longitudinal.linea([[-pared(Math.min(rasante, y(cota))), y(cota)], [x, y(cota)], [x, pie]], TUBO);
-      }
+      const x = -muro * 0.55;
+      const fin = y(nivel - caida);
+      const trazarCaida = (cota, vertical) => {
+        const altura = y(cota);
+        longitudinal.linea([[-pared(Math.min(rasante, altura)), altura], [vertical, altura], [vertical, fin]], TUBO);
+      };
+      trazarCaida(nivel, x);
+      trazarCaida(nivel + tramo.D, x + tramo.D * k);
+      const llamada = (fin + y(nivel)) / 2;
+      longitudinal.linea([[-47, llamada], [x, llamada]], FINO);
+      longitudinal.texto(-34, llamada + 2, `Caída ${metros(caida)}`, 2);
     }
-    const etiquetaY = signo < 0 ? y(nivel + tramo.D) + 3 : y(nivel) - 6;
-    longitudinal.texto(signo * 34, etiquetaY, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
+    longitudinal.texto(signo < 0 ? -34 : 44, y(nivel + tramo.D) + (signo < 0 ? 3 : 9),
+      `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
   }
 
   const niveles = [{ nivel: terreno, rotulo: `Terreno ${metros(terreno)}` }];

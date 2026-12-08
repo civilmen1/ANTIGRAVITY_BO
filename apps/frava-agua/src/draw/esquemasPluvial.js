@@ -145,28 +145,29 @@ function datosLaminaSumidero(r, meta = {}) {
   const rasante = h - 3, fondo = -h - 3;
   const d = r.entrada;
   const diametro = d.D * k;
+  const clave = fondo + diametro;
   const espesorCaja = 0.15 * k;
   const caja = (vista, x0, y0, x1, y1) =>
     seccionRayada(vista, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
   for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
     caja(corte, -semi - espesorCaja, fondo - espesorCaja, semi + espesorCaja, fondo);
     caja(corte, -semi - espesorCaja, fondo, -semi, rasante);
-    const base = corte === transversal ? fondo + diametro : fondo;
-    caja(corte, semi, base, semi + espesorCaja, rasante);
+    const base = corte === transversal ? clave : fondo;
+    if (base < rasante) caja(corte, semi, base, semi + espesorCaja, rasante);
     const cotaAltura = -semi - espesorCaja - 5;
     dimension(corte, [fondo, cotaAltura], [rasante, cotaAltura], metros(H), true, -4);
   }
   const extremo = b + espesorCaja + 14;
   const eje = fondo + diametro / 2;
-  const descenso = (extremo - b) * d.Sconexion;
-  for (const nivel of [fondo, fondo + diametro]) {
-    transversal.linea([[b, nivel], [extremo, nivel - descenso]], AGUA);
+  // El corte representa el paso por el muro. La pendiente se indica en el cuadro de datos.
+  for (const nivel of [fondo, clave]) {
+    transversal.linea([[b, nivel], [extremo, nivel]], AGUA);
   }
-  transversal.linea([[b - 3, eje + 3 * d.Sconexion], [extremo + 2, eje - descenso - 2 * d.Sconexion]], AGUA, [2, 1]);
-  const rotuloTubo = Math.min(48, extremo + 4);
-  transversal.texto(rotuloTubo, fondo + diametro + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
-  transversal.linea([[extremo + 3, eje - descenso], [61, eje - descenso]], FINO);
-  transversal.texto(Math.max(rotuloTubo, 51), eje - descenso + 2, `Eje −${metros(H - d.D / 2)}`, 2);
+  transversal.linea([[b - 3, eje], [extremo + 2, eje]], AGUA, [4, 1, 0.5, 1]);
+  transversal.trazos.at(-1).linetype = 'CENTER';
+  transversal.texto(47, clave + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
+  transversal.linea([[extremo + 3, eje], [61, eje]], FINO);
+  transversal.texto(51, eje + 2, `Eje ${H >= d.D / 2 ? '−' : '+'}${metros(Math.abs(H - d.D / 2))}`, 2);
 
   if (r.tipo !== 'reja') {
     const izquierda = -l, derecha = izquierda + d.ventana * k;
@@ -220,7 +221,8 @@ function datosLaminaSumidero(r, meta = {}) {
       ['Captación admisible', `${fmt(r.captacion * 1000)} l/s`],
       ['Conexión', `Ø ${fmt(d.D * 1000, 0)} mm · ${fmt(d.Sconexion * 100)} %`],
       ['Longitud de conexión', metros(d.Lconexion)]],
-    notas: [ROTULO, FUENTE, 'Espesores esquemáticos. Grosores de línea ISO 128.'],
+    notas: [ROTULO, FUENTE, 'Espesores esquemáticos. Grosores de línea ISO 128.',
+      ...(d.D > H ? ['La conexión supera la altura de muros. Revisar la geometría.'] : [])],
     cajetin: { proyecto: meta.proyecto || PROYECTO_PLUVIAL, contenido: 'Sumidero pluvial', lamina: CODIGO_SUMIDERO,
       elaborado: meta.usuario, fecha: meta.fecha, ...datosRevision(meta) },
   };

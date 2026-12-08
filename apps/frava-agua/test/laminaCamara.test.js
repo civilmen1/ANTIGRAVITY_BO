@@ -32,6 +32,37 @@ for (const [caso, conCaida] of [['colector_caidas', true], ['colector_largo', fa
     assert.ok(corte.includes(`Fondo${salidaIgualFondo ? ' = salida' : ''} ${fmt(c.fondo, 3)} m`));
     const entrada = r.tramos.find((t) => t.b === c.id);
     const salida = r.tramos.find((t) => t.a === c.id);
+    const [cx, cy] = longitudinal.centro;
+    const k = 1000 / datos.escala;
+    const piso = cy - c.profundidad * k / 2;
+    const rasante = piso + c.profundidad * k;
+    const macizos = longitudinal.trazos.filter(({ relleno }) => relleno);
+    const trazosTubo = longitudinal.trazos.filter(({ capa }) => capa === 'C-CANL-AGUA');
+    const bordes = trazosTubo.filter(({ puntos }) => puntos.length === 2);
+    assert.equal(bordes.length, 4);
+    for (const [tramo, clave, signo] of [[entrada, 'fondoB', -1], [salida, 'fondoA', 1]]) {
+      const lados = bordes.filter(({ puntos }) => puntos.every(([x]) => signo * (x - cx) > 0));
+      assert.equal(lados.length, 2);
+      for (const [i, { puntos: [[x0, y0], [x1, y1]] }] of lados.entries()) {
+        assert.equal(y0, y1);
+        assert.ok(y0 >= piso - 1e-9 && y0 <= rasante);
+        assert.ok(Math.abs(y0 - (piso + (tramo[clave] + i * tramo.D - c.fondo) * k)) < 1e-9);
+        const cara = signo < 0 ? x1 : x0;
+        const bordeDeMuro = macizos.some(({ puntos }) => puntos.some(([x, y]) => x === cara && y === y0));
+        // Si la solera coincide con el piso, el límite inferior del hueco es la losa.
+        assert.ok(bordeDeMuro || y0 === piso);
+        assert.ok(Math.abs((signo < 0 ? x0 : x1) - cara) > 0.20 * k);
+      }
+    }
+    const bajante = trazosTubo.filter(({ puntos }) => puntos.length > 2);
+    assert.equal(bajante.length, conCaida ? 2 : 0);
+    for (const { puntos: [inicio, codo, fin] } of bajante) {
+      assert.ok(bordes.some(({ puntos }) => puntos[1].every((v, i) => v === inicio[i])));
+      assert.ok(inicio[0] < codo[0] && codo[0] < cx);
+      assert.equal(fin[0], codo[0]);
+      assert.ok(fin[1] < codo[1] && fin[1] >= piso - 1e-9);
+    }
+    if (conCaida) assert.ok(corte.includes(`Caída ${fmt(c.caida, 3)} m`));
     if (entrada) assert.ok(corte.includes(`Entrada ${fmt(entrada.fondoB, 3)} m`));
     if (salida && !salidaIgualFondo) assert.ok(corte.includes(`Salida ${fmt(salida.fondoA, 3)} m`));
     const html = laminaCamaraHtml(r);

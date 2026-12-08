@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { racional, Cponderado, intensidadIDF, kirpich, pendienteMinimaPluvial, calcularPluvial, ROTULO, NOTA_CLIMA } =
   require('../src/calc/pluvial');
 const { memoriaPluvialHtml } = require('../src/draw/memoriaPluvial');
-const { curvaIdfSvg } = require('../src/draw/esquemasPluvial');
+const { curvaIdfSvg, datosLaminaSumidero } = require('../src/draw/esquemasPluvial');
+const { calcularSumidero } = require('../src/calc/sumideros');
 const { casoPluvial } = require('../tools/casos_agua');
 
 const cerca = (valor, esperado, tolerancia = 1e-9) => assert.ok(Math.abs(valor - esperado) < tolerancia, `${valor} ≈ ${esperado}`);
@@ -85,3 +86,30 @@ test('el colector comercial conserva la pendiente del terreno y el flujo libre',
   assert.deepEqual(r.tramos.map((t) => t.D), [0.20, 0.20, 0.25]);
   assert.ok(r.camaras.find((c) => c.id === 'D').profundidad < 1.87);
 });
+
+for (const [tipo, entrada] of [['ventana', {}], ['combinado', { I: 0.07 }],
+  ['reja', { I: 0.10, puntoBajo: true, tipoBajo: 'reja' }]]) {
+  test(`SP-01 ${tipo}: la conexión atraviesa el muro por encima de la losa`, () => {
+    const r = calcularSumidero(entrada);
+    assert.ok(r.ok);
+    const { escala, grupos } = datosLaminaSumidero(r);
+    const corte = grupos[3];
+    const [losa, , muro] = corte.trazos.filter(({ relleno }) => relleno);
+    const piso = Math.max(...losa.puntos.map(([, y]) => y));
+    const [caraInterior, caraExterior] = muro.puntos.slice(0, 2).map(([x]) => x);
+    const rasante = Math.max(...muro.puntos.map(([, y]) => y));
+    const bordes = corte.trazos.filter(({ capa, puntos: [a, b], trazo }) =>
+      capa === 'C-CANL-AGUA' && !trazo && a[0] === caraInterior && b[0] > caraExterior);
+    assert.equal(bordes.length, 2);
+    const [solera, clave] = bordes.map(({ puntos: [[, a], [, b]] }) => {
+      assert.equal(a, b);
+      assert.ok(a >= piso && a <= rasante);
+      return a;
+    }).sort((a, b) => a - b);
+    cerca(clave, muro.puntos[0][1]);
+    cerca(clave - solera, r.entrada.D * 1000 / escala);
+    const eje = corte.trazos.find(({ capa, trazo }) => capa === 'C-CANL-AGUA' && trazo?.length === 4);
+    for (const [, y] of eje.puntos) cerca(y, (solera + clave) / 2);
+    assert.ok(corte.rotulos.some(({ valor }) => valor === 'Eje −0,90 m'));
+  });
+}
