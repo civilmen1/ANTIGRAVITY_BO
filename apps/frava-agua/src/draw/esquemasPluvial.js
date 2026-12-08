@@ -3,8 +3,8 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { texto } = require('./graficosPoblacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { dimension, render } = require('./planosAgua');
-const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura } = require('./laminaCamara');
+const { grupo, dimension, render } = require('./planosAgua');
+const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura, seccionRayada } = require('./laminaCamara');
 const { vistaPlantaSanitario, vistaPerfilSanitario } = require('./esquemasSanitario');
 const { ROTULO: ROTULO_SANITARIO } = require('../calc/sanitario');
 const { ROTULO, intensidadIDF } = require('../calc/pluvial');
@@ -113,22 +113,24 @@ function plantaEspaciamiento(r) {
 function datosLaminaSumidero(r, meta = {}) {
   if (!r.ok) throw new RangeError('Corrige los datos antes de generar la lámina.');
   const { L, B, H } = dimensionesSumidero(r);
-  const escala = elegirEscala(Math.max(25, L * 1000 / 65, B * 1000 / 46, (H + 0.1) * 1000 / 34));
+  const escala = elegirEscala(Math.max(20, L * 1000 / 94, B * 1000 / 46, H * 1000 / 52, (H + 0.25) * 1000 / 66));
   const k = 1000 / escala;
-  const vistas = vistasEstructura(escala);
-  const [planta, iso, longitudinal, transversal] = vistas;
+  const vistas = vistasEstructura(escala, 84);
+  const [, iso, longitudinal, transversal] = vistas;
+  const planta = grupo([-66, 41], escala / 1000, `PLANTA 1:${escala}`, Math.max(58, B * k + 24));
+  vistas[0] = planta;
+  for (const corte of [longitudinal, transversal]) corte.rotulos[0].valor += ` 1:${escala}`;
   const rectangulo = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]];
   const l = L * k / 2, b = B * k / 2, h = H * k / 2;
   planta.linea(rectangulo(l, b));
-  planta.linea([[-l - 9, 0], [l + 9, 0]], FINO, [2, 1]);
-  planta.linea([[0, -b - 7], [0, b + 7]], FINO, [2, 1]);
-  planta.texto(-l - 12, 0, 'A');
-  planta.texto(l + 12, 0, 'A');
-  planta.texto(0, -b - 10, 'B');
-  planta.texto(0, b + 10, 'B');
-  dimension(planta, [-l, 35], [l, 35], metros(L));
-  dimension(planta, [-b, 44], [b, 44], metros(B), true);
-  planta.texto(0, -39, `Espaciamiento adoptado ${metros(r.espaciamiento)}`);
+  planta.linea([[-l - 2, 0], [l + 2, 0]], FINO, [2, 1]);
+  planta.linea([[0, -b - 2], [0, b + 2]], FINO, [2, 1]);
+  planta.texto(-l - 5, -0.7, 'A');
+  planta.texto(l + 5, -0.7, 'A', 1.8);
+  planta.texto(4, -b - 2, 'B');
+  planta.texto(4, b + 1, 'B');
+  dimension(planta, [-l, -b - 9], [l, -b - 9], metros(L), false, 2.5);
+  dimension(planta, [-b, l + 11], [b, l + 11], metros(B), true, 3);
   if (r.tipo !== 'ventana') {
     const d = r.entrada;
     const ancho = d.anchoReja * k;
@@ -140,20 +142,77 @@ function datosLaminaSumidero(r, meta = {}) {
   }
   if (r.tipo !== 'reja') planta.linea([[-l, -b], [-l + r.entrada.ventana * k, -b]], AGUA);
   dibujarIsometria(iso, geometriaSumidero(r));
-  for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
-    corte.linea([[-semi, h], [-semi, -h], [semi, -h], [semi, h]]);
-    dimension(corte, [-h, 44], [h, 44], metros(H), true);
-  }
+  const rasante = h - 3, fondo = -h - 3;
   const d = r.entrada;
   const diametro = d.D * k;
-  transversal.linea([[b, -h], [b + 12, -h - 12 * d.Sconexion]], AGUA);
-  transversal.linea([[b, -h + diametro], [b + 12, -h + diametro - 12 * d.Sconexion]], AGUA);
-  transversal.texto(0, -27, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`);
-  longitudinal.texto(0, -27, `Configuración ${r.tipo}`);
+  const clave = fondo + diametro;
+  const espesorCaja = 0.15 * k;
+  const caja = (vista, x0, y0, x1, y1) =>
+    seccionRayada(vista, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
+    caja(corte, -semi - espesorCaja, fondo - espesorCaja, semi + espesorCaja, fondo);
+    caja(corte, -semi - espesorCaja, fondo, -semi, rasante);
+    const base = corte === transversal ? clave : fondo;
+    if (base < rasante) caja(corte, semi, base, semi + espesorCaja, rasante);
+    const cotaAltura = -semi - espesorCaja - 5;
+    dimension(corte, [fondo, cotaAltura], [rasante, cotaAltura], metros(H), true, -4);
+  }
+  const extremo = b + espesorCaja + 14;
+  const eje = fondo + diametro / 2;
+  // El corte representa el paso por el muro. La pendiente se indica en el cuadro de datos.
+  for (const nivel of [fondo, clave]) {
+    transversal.linea([[b, nivel], [extremo, nivel]], AGUA);
+  }
+  transversal.linea([[b - 3, eje], [extremo + 2, eje]], AGUA, [4, 1, 0.5, 1]);
+  transversal.trazos.at(-1).linetype = 'CENTER';
+  transversal.texto(47, clave + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
+  transversal.linea([[extremo + 3, eje], [61, eje]], FINO);
+  transversal.texto(51, eje + 2, `Eje ${H >= d.D / 2 ? '−' : '+'}${metros(Math.abs(H - d.D / 2))}`, 2);
+
   if (r.tipo !== 'reja') {
-    const abertura = Math.min(l, d.ventana * k / 2);
-    longitudinal.linea([[-abertura, h], [-abertura, h - d.alturaVentana * k],
-      [abertura, h - d.alturaVentana * k], [abertura, h]], AGUA);
+    const izquierda = -l, derecha = izquierda + d.ventana * k;
+    const abajo = rasante - (r.tipo === 'ventana' ? d.alturaVentana * k : 0);
+    const arriba = abajo + d.alturaVentana * k;
+    const espesor = 0.10 * k;
+    const macizos = [
+      [[izquierda - espesor, abajo - espesor], [izquierda, abajo - espesor],
+        [izquierda, arriba], [izquierda - espesor, arriba]],
+      [[derecha, abajo - espesor], [derecha + espesor, abajo - espesor],
+        [derecha + espesor, arriba], [derecha, arriba]],
+      [[izquierda - espesor, arriba], [derecha + espesor, arriba],
+        [derecha + espesor, arriba + espesor], [izquierda - espesor, arriba + espesor]],
+    ];
+    for (const puntos of macizos) {
+      seccionRayada(longitudinal, puntos);
+    }
+    longitudinal.linea([[izquierda, abajo], [derecha, abajo], [derecha, arriba],
+      [izquierda, arriba], [izquierda, abajo]]);
+    longitudinal.texto((izquierda + derecha) / 2, abajo + 0.45 * (arriba - abajo) - 0.5, 'Ventana', 2);
+  }
+  if (r.tipo !== 'ventana') {
+    const largo = d.longitudReja * k;
+    const paso = (d.separacionBarras + 0.01) * k;
+    const cantidad = Math.min(180, Math.ceil(largo / paso));
+    const barra = Math.max(0.60, 0.01 * k);
+    const alto = Math.max(1.2, 0.015 * k);
+    longitudinal.linea([[-l, rasante], [-l + largo, rasante]], AGUA);
+    for (let i = 0; i < cantidad; i++) {
+      const x = -l + i * largo / cantidad;
+      longitudinal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
+        [x, rasante - alto], [x, rasante]], AGUA);
+    }
+    transversal.linea([[-b, rasante], [b, rasante]], AGUA);
+    if (!d.transversalBarras) {
+      const ancho = d.anchoReja * k;
+      const barras = Math.min(180, Math.ceil(ancho / paso));
+      for (let i = 0; i < barras; i++) {
+        const x = -b + i * ancho / barras;
+        transversal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
+          [x, rasante - alto], [x, rasante]], AGUA);
+      }
+    }
+    longitudinal.linea([[l, rasante], [l + 3, rasante + 3], [l + 6, rasante + 3]], FINO);
+    longitudinal.texto(l + 10, rasante + 2.3, 'Reja', 2);
   }
   return {
     titulo: 'SUMIDERO DE DRENAJE PLUVIAL', subtitulo: r.tipo.toUpperCase(), escala, grupos: vistas,
@@ -162,7 +221,8 @@ function datosLaminaSumidero(r, meta = {}) {
       ['Captación admisible', `${fmt(r.captacion * 1000)} l/s`],
       ['Conexión', `Ø ${fmt(d.D * 1000, 0)} mm · ${fmt(d.Sconexion * 100)} %`],
       ['Longitud de conexión', metros(d.Lconexion)]],
-    notas: [ROTULO, FUENTE, 'Espesores esquemáticos. Grosores de línea ISO 128.'],
+    notas: [ROTULO, FUENTE, 'Espesores esquemáticos. Grosores de línea ISO 128.',
+      ...(d.D > H ? ['La conexión supera la altura de muros. Revisar la geometría.'] : [])],
     cajetin: { proyecto: meta.proyecto || PROYECTO_PLUVIAL, contenido: 'Sumidero pluvial', lamina: CODIGO_SUMIDERO,
       elaborado: meta.usuario, fecha: meta.fecha, ...datosRevision(meta) },
   };
