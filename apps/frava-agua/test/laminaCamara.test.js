@@ -21,6 +21,7 @@ for (const [caso, conCaida] of [['colector_caidas', true], ['colector_largo', fa
       if (t.a === c.id) assert.equal(filas.get(`Salida ${t.id}`), `${fmt(t.fondoA, 3)} m`);
     }
     const longitudinal = datos.grupos[2];
+    assertRotulosSeparados(datos.grupos, []);
     assertRotulosSeparados([longitudinal]);
     const ticks = longitudinal.trazos.filter(({ capa, puntos: [a, b, ...resto] }) =>
       capa === 'C-ANNO-DIMS' && b && !resto.length && a[1] === b[1] &&
@@ -40,19 +41,50 @@ for (const [caso, conCaida] of [['colector_caidas', true], ['colector_largo', fa
     const trazosTubo = longitudinal.trazos.filter(({ capa }) => capa === 'C-CANL-AGUA');
     const bordes = trazosTubo.filter(({ puntos }) => puntos.length === 2);
     assert.equal(bordes.length, 4);
-    for (const [tramo, clave, signo] of [[entrada, 'fondoB', -1], [salida, 'fondoA', 1]]) {
-      const lados = bordes.filter(({ puntos }) => puntos.every(([x]) => signo * (x - cx) > 0));
-      assert.equal(lados.length, 2);
-      for (const [i, { puntos: [[x0, y0], [x1, y1]] }] of lados.entries()) {
-        assert.equal(y0, y1);
-        assert.ok(y0 >= piso - 1e-9 && y0 <= rasante);
-        assert.ok(Math.abs(y0 - (piso + (tramo[clave] + i * tramo.D - c.fondo) * k)) < 1e-9);
-        const cara = signo < 0 ? x1 : x0;
-        const bordeDeMuro = macizos.some(({ puntos }) => puntos.some(([x, y]) => x === cara && y === y0));
-        // Si la solera coincide con el piso, el límite inferior del hueco es la losa.
-        assert.ok(bordeDeMuro || y0 === piso);
-        assert.ok(Math.abs((signo < 0 ? x0 : x1) - cara) > 0.20 * k);
-      }
+    const bordesEntrada = bordes.filter(({ puntos }) => puntos.every(([x]) => x < cx));
+    const bordesSalida = bordes.filter(({ puntos }) => puntos.every(([x]) => x > cx));
+    assert.equal(bordesEntrada.length, 2);
+    assert.equal(bordesSalida.length, 2);
+    for (const [i, { puntos: [[x0, y0], [, y1]] }] of bordesEntrada.entries()) {
+      assert.equal(y0, y1);
+      assert.ok(Math.abs(y0 - (piso + (entrada.fondoB + i * entrada.D - c.fondo) * k)) < 1e-9);
+      assert.ok(x0 < cx - 0.8 * k);
+    }
+    const fondoSalida = piso + (salida.fondoA - c.fondo) * k;
+    for (const [i, { puntos: [[x0, y0], [x1, y1]] }] of bordesSalida.entries()) {
+      assert.equal(y0, y1);
+      assert.ok(Math.abs(y0 - fondoSalida - i * salida.D * k) <= 1);
+      assert.ok(x0 < cx + 0.6 * k);
+      assert.ok(Math.abs(x1 - (cx + 1.6 * k)) < 1e-9);
+    }
+    const paredesDerechas = macizos.filter(({ puntos }) => puntos.every(([x]) => x > cx))
+      .map(({ puntos }) => {
+        const alturas = puntos.map(([, y]) => y);
+        return [Math.min(...alturas), Math.max(...alturas)];
+      }).sort(([a], [b]) => a - b);
+    const huecoSuperior = fondoSalida + (salida.D + 0.04) * k;
+    const intervalos = fondoSalida > piso ? [[piso, fondoSalida], [huecoSuperior, rasante]]
+      : [[huecoSuperior, rasante]];
+    assert.equal(paredesDerechas.length, intervalos.length);
+    for (const [i, intervalo] of paredesDerechas.entries()) {
+      assert.ok(intervalo.every((y, j) => Math.abs(y - intervalos[i][j]) < 1e-9));
+    }
+    const canaleta = longitudinal.trazos.find(({ puntos }) =>
+      puntos.length === 3 && puntos[1][0] === cx && puntos[1][1] === piso &&
+      puntos.at(-1)[0] === bordesSalida[0].puntos[0][0]);
+    assert.ok(canaleta);
+    assert.ok(Math.abs(canaleta.puntos.at(-1)[1] - fondoSalida) < 1e-9);
+    const arranque = conCaida ? trazosTubo.filter(({ puntos }) => puntos.length === 3).at(-1).puntos.at(-1)
+      : bordesEntrada[0].puntos.at(-1);
+    assert.deepEqual(canaleta.puntos[0], arranque);
+    const transversal = datos.grupos[3];
+    const radio = salida.D * k / 2;
+    const arco = transversal.trazos.find(({ puntos }) => puntos.length === 25);
+    assert.ok(arco);
+    const pisoTransversal = transversal.centro[1] - c.profundidad * k / 2;
+    for (const [x, y] of arco.puntos) {
+      assert.ok(y >= pisoTransversal);
+      assert.ok(Math.abs(Math.hypot(x - transversal.centro[0], y - pisoTransversal - radio) - radio) < 1e-9);
     }
     const bajante = trazosTubo.filter(({ puntos }) => puntos.length > 2);
     assert.equal(bajante.length, conCaida ? 2 : 0);
