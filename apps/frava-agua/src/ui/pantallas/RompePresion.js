@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { DatosNumericos, formato, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { DatosNumericos, formato, Mensajes, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { calcularRompePresion } from '../../calc/rompePresion';
@@ -34,6 +34,7 @@ export default function RompePresion(props) {
   return (
     <PanelObraAgua {...props} r={r} memoria={memoriaRompePresionHtml}>
       <Titulo n="01">Retención y dimensiones</Titulo>
+      {!aduccion && <Mensajes mensajes={['Ingresa manualmente los diámetros de entrada y salida y el desnivel piezométrico de la aducción.']} />}
       {aduccion?.camaras.length > 0 && <Opciones
         opciones={aduccion.camaras.map(({ x }, i) => [i, `CRP ${i + 1} · ${progresiva(x)}`])}
         valor={d.camara} onChange={set('camara')} acento={acento} />}

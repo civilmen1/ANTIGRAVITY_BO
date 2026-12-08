@@ -28,14 +28,14 @@ if (require.main === module) {
     const r = calcularAduccion(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     return particionar(r).map(({ numero, escalaH, escalaV }) => ({
-      caso, codigo: codigoHoja(numero), escalaH, escalaV, dxf: dxfAduccion(r, meta, numero),
+      tipo: 'aduccion', caso, codigo: codigoHoja(numero), escalaH, escalaV, dxf: dxfAduccion(r, meta, numero),
     }));
   });
   for (const [caso, calcular, entrada] of casosObras) {
     const r = calcular(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     const { escala, cajetin } = datosPlanoAgua(r, meta);
-    salidas.push({ caso, obra: r.obra, codigo: cajetin.lamina, escalaH: escala, escalaV: escala, dxf: dxfAgua(r, meta) });
+    salidas.push({ tipo: 'obra', caso, obra: r.obra, codigo: cajetin.lamina, escala, dxf: dxfAgua(r, meta) });
   }
   process.stdout.write(JSON.stringify(salidas));
 }

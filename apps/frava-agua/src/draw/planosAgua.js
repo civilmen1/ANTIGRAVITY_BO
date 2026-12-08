@@ -69,7 +69,7 @@ function corte(v, r, k, longitudinal) {
   v.linea([[-ancho, techo], [ancho, techo]], FINO, [2, 1]);
   v.linea([[-ancho, agua], [ancho, agua]], AGUA, [3, 1]);
   dimension(v, [fondo, ancho + 9], [techo, ancho + 9], metros(r.alturaTotal), true);
-  v.texto(0, techo + 11, `Altura útil ${metros(r.H)}`);
+  v.texto(0, 31, `Altura útil ${metros(r.H)}`);
   if (longitudinal && r.L1) {
     const divisor = r.L1 * k - ancho;
     const cresta = fondo + r.cotaCresta * k;
@@ -164,6 +164,14 @@ function vistaOrtogonalAgua(r, tipo) {
 
 const marcaAgua = (texto) => texto.replace('FRAVA Canal v', 'FRAVA Agua v');
 const laminaAguaHtml = (r, meta) => marcaAgua(laminaA3Html(datosPlanoAgua(r, meta)).html);
-const dxfAgua = (r, meta) => marcaAgua(dxfLaminaComun(datosPlanoAgua(r, meta)).dxf);
+function dxfAgua(r, meta) {
+  const { dxf } = dxfLaminaComun(datosPlanoAgua(r, meta));
+  return marcaAgua(dxf).replace(/^  0\nATTRIB\n[\s\S]*?(?=^  0\n)/gm, (atributo) => {
+    // El código CRP-01 necesita más espacio antes del rótulo fijo «· REV.» del cajetín.
+    return atributo.includes('  2\nLAMINA\n') && r.obra === 'rompePresion'
+      ? atributo.replace(/( 40\n)[^\n]+/, (_, grupoAltura) => grupoAltura + '2.3')
+      : atributo;
+  });
+}
 
 module.exports = { TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua };
