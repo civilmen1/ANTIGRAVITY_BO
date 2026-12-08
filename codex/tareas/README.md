@@ -87,6 +87,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 076 | FRAVA Agua: lámina del colector, SWMM .inp, 3D cámara de inspección; memorias con encabezado y numeración propios | codex | laminaColector, swmm, vista3dCamara, documentoAgua, memorias agua | ACEPTADA · integrada (2 rondas) |
 | 077 | FRAVA Agua: drenaje pluvial (racional, IDF, colectores, sumideros); lámina del colector alineada y lámina de cámara | codex | pluvial, sumideros, Pluvial, Sumidero, laminaColector, laminaCamara | ACEPTADA · integrada (1 ronda) |
 | 078 | FRAVA Agua: captación de vertiente y toma de río (Reglamento de captación); correcciones pluvial y cámara | codex | captacion, planosCaptacion, Captacion, pluvial, laminaCamara | ACEPTADA · integrada (5 rondas) |
+| 079 | FRAVA Agua: cierre — tubería de salida y canaleta en el corte de la cámara de inspección | codex | laminaCamara | EN CURSO |
 
 ## Ciclo automático
 
