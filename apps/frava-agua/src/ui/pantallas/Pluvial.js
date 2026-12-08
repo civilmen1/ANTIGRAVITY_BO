@@ -8,6 +8,7 @@ import { ROTULO, NOTA_CLIMA, CLIMA, IDF, SUPERFICIES, RETORNOS, KERBY, SCS, MATE
   leerPluvial, calcularPluvial } from '../../calc/pluvial';
 import { caminoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_PLUVIAL, vistaPlantaPluvial, vistaPerfilPluvial, curvaIdfSvg } from '../../draw/esquemasPluvial';
+import { tablaTrazabilidad } from '../../draw/documentoAgua';
 import { TITULO_PLUVIAL, memoriaPluvialHtml } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
@@ -15,10 +16,11 @@ import { variablesPluvial } from '../variablesDiseno';
 
 const INICIAL = {
   camaras: '', tramos: '', estacion: 'paz-baja', f: '5', factorClimatico: '1', clima: '', referenciaClima: '',
-  c: '', m: '', nIDF: '', n: '0.013', metodo: 'FAA', L: '30', S: '0.02', mKerby: '0.1', aSCS: '2',
+  c: '', m: '', nIDF: '', n: '0.013', yDmax: '0.85', metodo: 'FAA', L: '30', S: '0.02', mKerby: '0.1', aSCS: '2',
   urbano: 'no', zona: 'residencial', area_ha: '', tablaC: SUPERFICIES[0].fuente, superficie: '', C: '0.60', justificacion150: '',
 };
 const ETIQUETAS = {
+  yDmax: ['Tirante relativo máximo (0,50–0,90)'],
   f: ['Período de retorno', 'años'], factorClimatico: ['Factor de mayoración de la intensidad por cambio climático'],
   c: ['Coeficiente c'], m: ['Exponente m'], nIDF: ['Exponente n'],
   L: ['Longitud de escurrimiento superficial', 'm'], S: ['Pendiente de escurrimiento superficial', 'm/m'],
@@ -33,9 +35,18 @@ const metaPluvial = (meta) => ({ ...meta,
 const numericas = [...Object.keys(ETIQUETAS), 'n', 'mKerby', 'aSCS'];
 const campoDiametro = (id) => `diametro-${id}`;
 
+function memoriaConTirante(r, meta) {
+  const html = memoriaPluvialHtml(r, metaPluvial(meta));
+  const filas = tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
+    dato: nombre, valor: fmt(valor, 2), fuente, estado,
+  }))).match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1];
+  return html.replace(/(Trazabilidad de datos y criterios<\/h2>[\s\S]*?)(<\/tbody>)/,
+    (_, tabla, cierre) => tabla + filas + cierre);
+}
+
 function entradaCalculo(d, red) {
   const v = valoresNumericos(d, numericas);
-  return { ...red, f: v.f ?? NaN, C: v.C, area_ha: v.area_ha, n: v.n, estacion: d.estacion,
+  return { ...red, f: v.f ?? NaN, C: v.C, area_ha: v.area_ha, n: v.n, yDmax: v.yDmax, estacion: d.estacion,
     ecuacion: { c: v.c, m: v.m, n: v.nIDF }, factorClimatico: v.factorClimatico ?? NaN,
     clima: d.clima, referenciaClima: d.referenciaClima, zona: d.zona, justificacion150: d.justificacion150,
     superficie: SUPERFICIES.find(({ id }) => id === d.superficie),
@@ -116,6 +127,7 @@ export default function Pluvial(props) {
       {d.metodo === 'Kirpich' && <Opciones opciones={[['no', 'Rural'], ['si', 'Urbano · reducción 40 %']]}
         valor={d.urbano} onChange={set('urbano')} acento={acento} />}
       <Titulo>Red de colectores</Titulo>
+      <DatosNumericos campos={['yDmax']} etiquetas={etiquetas} d={d} set={set} />
       <Campo etiqueta="Cámaras" valor={d.camaras} onChange={set('camaras')} teclado="default" multiline
         numberOfLines={4} textAlignVertical="top" ayuda="id x y cotaTerreno, en m" />
       <Campo etiqueta="Tramos" valor={d.tramos} onChange={set('tramos')} teclado="default" multiline numberOfLines={4}
@@ -142,7 +154,7 @@ export default function Pluvial(props) {
       {!!red.tramos.length && <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
         resultadoActual={r} variables={variablesPluvial(red.tramos, entrada.superficie, DIAMETROS)} etiquetas={etiquetas} />}
       <BotonesMemoria {...props} accion="memoria-pluvial" titulo={TITULO_PLUVIAL} deshabilitado={!r.ok}
-        generar={(meta) => memoriaPluvialHtml(r, metaPluvial(meta))} />
+        generar={(meta) => memoriaConTirante(r, meta)} />
       {r.ok && <>
         <Titulo>Cámara de inicio del perfil</Titulo>
         <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}

@@ -83,11 +83,27 @@ function datosLaminaCamara(r, meta = {}, id) {
   const y = (cota) => (cota - fondo - profundidad / 2) * k;
   const hombro = y(terreno - Math.min(0.35, profundidad / 3));
   for (const vista of [longitudinal, transversal]) {
-    vista.linea([[-boca, y(terreno)], [-muro, hombro], [-muro, y(fondo)],
-      [muro, y(fondo)], [muro, hombro], [boca, y(terreno)]]);
-    vista.linea([[-boca, y(terreno)], [boca, y(terreno)]], FINO);
+    const espesor = 0.20 * k;
+    const caja = (puntos) => {
+      vista.linea(puntos, 'C-CANL-SECT', undefined, '#CED4D9');
+      vista.linea([...puntos, puntos[0]]);
+    };
+    for (const lado of [-1, 1]) {
+      caja([[lado * boca, y(terreno)], [lado * muro, hombro], [lado * muro, y(fondo)],
+        [lado * (muro + espesor), y(fondo)], [lado * (muro + espesor), hombro],
+        [lado * (boca + espesor), y(terreno)]]);
+    }
+    caja([[-muro - espesor, y(fondo)], [muro + espesor, y(fondo)],
+      [muro + espesor, y(fondo) - espesor], [-muro - espesor, y(fondo) - espesor]]);
+    caja([[-boca, y(terreno)], [boca, y(terreno)], [boca, y(terreno) + 1], [-boca, y(terreno) + 1]]);
     dimension(vista, [y(fondo), 39], [y(terreno), 39], metros(profundidad), true);
   }
+  const cota = (x, nivel, etiqueta, lineaY, inicio = 0) => {
+    longitudinal.linea([[inicio, y(nivel)], [x, y(nivel)], [x, lineaY]], FINO);
+    longitudinal.texto(x, lineaY + 1, `${etiqueta} ${metros(nivel)}`, 2);
+  };
+  cota(-35, terreno, 'Terreno', 23);
+  cota(0, fondo, 'Fondo', -29);
   for (const [tramo, signo, extremo] of [[entradas[0], -1, 'fondoB'], [salida, 1, 'fondoA']]) {
     if (!tramo) continue;
     const nivel = tramo[extremo];
@@ -97,10 +113,10 @@ function datosLaminaCamara(r, meta = {}, id) {
     longitudinal.linea([[exterior, y(nivel)], [borde, y(nivel)],
       [borde * 0.65, y(nivel)], [borde * 0.65, y(nivel - caida)], [0, y(fondo)]], TUBO);
     longitudinal.linea([[exterior, y(nivel + tramo.D)], [borde, y(nivel + tramo.D)]], TUBO);
+    const nombre = signo < 0 ? 'Entrada' : 'Salida';
+    longitudinal.texto(exterior, y(nivel + tramo.D) + 2, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
+    cota(signo * 34, nivel, nombre, -24, exterior);
   }
-  longitudinal.texto(0, -27, camara.caida > 0 ? 'Canaleta y caída' : 'Canaleta y empalmes');
-  if (entradas.length) longitudinal.texto(-28, 22, 'Entrada');
-  if (salida) longitudinal.texto(28, 22, 'Salida');
   transversal.linea([[-boca, y(fondo) + 2], [0, y(fondo)], [boca, y(fondo) + 2]], TUBO);
   return {
     titulo: 'CÁMARA DE INSPECCIÓN', subtitulo: camara.id, escala, grupos: vistas,

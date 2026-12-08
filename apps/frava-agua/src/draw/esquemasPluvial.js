@@ -113,10 +113,11 @@ function plantaEspaciamiento(r) {
 function datosLaminaSumidero(r, meta = {}) {
   if (!r.ok) throw new RangeError('Corrige los datos antes de generar la lámina.');
   const { L, B, H } = dimensionesSumidero(r);
-  const escala = elegirEscala(Math.max(25, L * 1000 / 65, B * 1000 / 46, (H + 0.1) * 1000 / 34));
+  const escala = elegirEscala(Math.max(25, L * 1000 / 90, B * 1000 / 60, (H + 0.1) * 1000 / 45));
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;
+  planta.ancho = 116;
   const rectangulo = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]];
   const l = L * k / 2, b = B * k / 2, h = H * k / 2;
   planta.linea(rectangulo(l, b));
@@ -149,6 +150,16 @@ function datosLaminaSumidero(r, meta = {}) {
   transversal.linea([[b, -h], [b + 12, -h - 12 * d.Sconexion]], AGUA);
   transversal.linea([[b, -h + diametro], [b + 12, -h + diametro - 12 * d.Sconexion]], AGUA);
   transversal.texto(0, -27, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`);
+  dimension(transversal, [-h, b + 16], [-h + diametro / 2, b + 16],
+    `Eje +${metros(d.D / 2)}`, true);
+  if (r.tipo !== 'ventana') {
+    const extremo = -l + d.longitudReja * k;
+    for (let i = 0; i < 8; i++) {
+      const x = -l + i * (extremo + l) / 7;
+      longitudinal.linea([[x, h], [x, h - 1.5]], AGUA);
+    }
+    longitudinal.linea([[-l, h], [extremo, h]], AGUA);
+  }
   longitudinal.texto(0, -27, `Configuración ${r.tipo}`);
   if (r.tipo !== 'reja') {
     const abertura = Math.min(l, d.ventana * k / 2);

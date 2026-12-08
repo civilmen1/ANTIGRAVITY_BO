@@ -77,3 +77,11 @@ test('memoria conserva rótulo, nota de clima, referencia y firmas', () => {
   for (const texto of [ROTULO, NOTA_CLIMA, 'Environment Agency', 'fragmento']) assert.ok(html.includes(texto));
   assert.doesNotMatch(html, /preliminar/i);
 });
+
+test('el colector comercial conserva la pendiente del terreno y el flujo libre', () => {
+  const r = calcularPluvial(casoPluvial);
+  assert.equal(r.ok, true, r.errores.join(' '));
+  assert.ok(r.tramos.every((t) => t.yD <= 0.85 && Math.abs(t.S - 0.02) < 1e-9));
+  assert.deepEqual(r.tramos.map((t) => t.D), [0.20, 0.20, 0.25]);
+  assert.ok(r.camaras.find((c) => c.id === 'D').profundidad < 1.87);
+});

@@ -1,6 +1,12 @@
 const { crearMenu } = require('../../../frava-canal/src/ui/menu');
 
 const OBRAS = [{
+  id: 'captacion',
+  titulo: 'Captación',
+  descripcion: 'Vertientes de ladera y fondo, tomas lateral y tirolesa (NB 689 y Reglamento de captación)',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
   id: 'poblacion',
   titulo: 'Población y caudales',
   descripcion: 'Proyecta la población y calcula los caudales de diseño (NB 689).',

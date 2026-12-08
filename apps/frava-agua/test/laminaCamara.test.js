@@ -19,6 +19,13 @@ for (const [caso, conCaida] of [['colector_caidas', true], ['colector_largo', fa
       if (t.b === c.id) assert.equal(filas.get(`Entrada ${t.id}`), `${fmt(t.fondoB, 3)} m`);
       if (t.a === c.id) assert.equal(filas.get(`Salida ${t.id}`), `${fmt(t.fondoA, 3)} m`);
     }
+    const corte = datos.figura((x, y) => [x, y]);
+    assert.ok(corte.includes(`Terreno ${fmt(c.terreno, 3)} m`));
+    assert.ok(corte.includes(`Fondo ${fmt(c.fondo, 3)} m`));
+    const entrada = r.tramos.find((t) => t.b === c.id);
+    const salida = r.tramos.find((t) => t.a === c.id);
+    if (entrada) assert.ok(corte.includes(`Entrada ${fmt(entrada.fondoB, 3)} m`));
+    if (salida) assert.ok(corte.includes(`Salida ${fmt(salida.fondoA, 3)} m`));
     const html = laminaCamaraHtml(r);
     for (const nombre of ['PLANTA', 'CORTE A-A', 'CORTE B-B', '3D']) assert.ok(html.includes(nombre));
     assert.equal(datosLaminaCamara(r, {}, r.camaras[0].id).subtitulo, r.camaras[0].id);

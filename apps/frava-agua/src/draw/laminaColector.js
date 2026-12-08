@@ -1,3 +1,5 @@
+const { PROYECTO_PLUVIAL } = require('./esquemasPluvial');
+const { ROTULO: ROTULO_PLUVIAL } = require('../calc/pluvial');
 const { ZONA, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -172,12 +174,21 @@ function datosHoja(meta, hoja, total) {
   };
 }
 
+function metaColector(r, meta) {
+  if (!r.entrada?.estacion) return meta;
+  return { codigo: (hoja) => `DP-${String(hoja).padStart(2, '0')}`,
+    titulo: 'PERFIL LONGITUDINAL DEL COLECTOR PLUVIAL', proyecto: PROYECTO_PLUVIAL, rotulo: ROTULO_PLUVIAL,
+    fuente: 'NB 688:2007, 4.4–4.6 y Reglamento de Drenaje 2010, 4.4–4.5.', ...meta };
+}
+
 function laminaColectorHtml(r, meta = {}) {
+  meta = metaColector(r, meta);
   const hojas = particionarColector(r, meta);
   return paginasPerfil(hojas, (hoja) => datosHoja(meta, hoja, hojas.length));
 }
 
 function dxfColector(r, meta = {}, hoja = 1) {
+  meta = metaColector(r, meta);
   const hojas = particionarColector(r, meta);
   if (!hojas[hoja - 1]) throw new RangeError('Hoja del colector inexistente');
   return dxfLaminaComun(datosHoja(meta, hojas[hoja - 1], hojas.length)).dxf.replace('FRAVA Canal v', 'FRAVA Agua v');
