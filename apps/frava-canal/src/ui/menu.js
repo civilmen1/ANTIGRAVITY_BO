@@ -92,9 +92,12 @@ const OBRAS = [
   },
 ];
 
-const estadoInicial = () => 'inicio';
-const abrir = (estado, id) => OBRAS.some((obra) => obra.id === id) ? id : estado;
-const volver = (estado) => estado === 'inicio' ? null : estadoInicial();
-const recientes = (lista, id) => [...new Set([id, ...lista])].slice(0, 3);
+function crearMenu(obras) {
+  const estadoInicial = () => 'inicio';
+  const abrir = (estado, id) => obras.some((obra) => obra.id === id) ? id : estado;
+  const volver = (estado) => estado === 'inicio' ? null : estadoInicial();
+  const recientes = (lista, id) => [...new Set([id, ...lista])].slice(0, 3);
+  return { estadoInicial, abrir, volver, recientes };
+}
 
-module.exports = { OBRAS, estadoInicial, abrir, volver, recientes };
+module.exports = { OBRAS, crearMenu, ...crearMenu(OBRAS) };

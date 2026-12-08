@@ -1,6 +1,12 @@
 import { LEADS_URL, APP_ID, APP_VERSION } from '../config';
 import { leer, guardar } from './almacen';
 
+let identidad = { app: APP_ID, version: APP_VERSION };
+
+export function configurarLeads({ app = APP_ID, version = APP_VERSION }) {
+  identidad = { app, version };
+}
+
 const COLA = 'leads_pendientes.json';
 
 async function enviar(registro) {
@@ -9,7 +15,7 @@ async function enviar(registro) {
   try {
     const res = await fetch(LEADS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Frava-App': APP_ID },
+      headers: { 'Content-Type': 'application/json', 'X-Frava-App': registro.app ?? identidad.app },
       body: JSON.stringify(registro),
       signal: ctrl.signal,
     });
@@ -21,24 +27,37 @@ async function enviar(registro) {
   }
 }
 
-// Encola y trata de enviar todo lo pendiente. Sin señal, queda guardado para después.
-export async function registrar(tipo, datos) {
-  const registro = {
-    tipo, app: APP_ID, version: APP_VERSION,
-    fecha: new Date().toISOString(), ...datos,
-  };
-  const cola = await leer(COLA, []);
-  cola.push(registro);
-  guardar(COLA, cola);
-  return vaciarCola();
+let pendiente = Promise.resolve();
+
+function enOrden(operacion) {
+  const siguiente = pendiente.then(operacion);
+  pendiente = siguiente.catch(() => {});
+  return siguiente;
 }
 
-export async function vaciarCola() {
-  const cola = await leer(COLA, []);
+async function enviarPendientes(cola) {
   const quedan = [];
-  for (const r of cola) {
-    if (!(await enviar(r))) quedan.push(r);
+  for (const registro of cola) {
+    if (!(await enviar(registro))) quedan.push(registro);
   }
   guardar(COLA, quedan);
   return quedan.length === 0;
+}
+
+// Encola antes de enviar y conserva lo pendiente cuando no hay conexión.
+export function registrar(tipo, datos) {
+  const registro = {
+    tipo, ...identidad,
+    fecha: new Date().toISOString(), ...datos,
+  };
+  return enOrden(async () => {
+    const cola = await leer(COLA, []);
+    cola.push(registro);
+    guardar(COLA, cola);
+    return enviarPendientes(cola);
+  });
+}
+
+export function vaciarCola() {
+  return enOrden(async () => enviarPendientes(await leer(COLA, [])));
 }

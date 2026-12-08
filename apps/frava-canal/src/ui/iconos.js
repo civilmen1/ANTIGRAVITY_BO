@@ -19,10 +19,10 @@ const TRAZOS = {
   caudales: 'M3 3 L9 9 V15 L5 21 M21 3 L15 9 V15 L19 21 M12 4 V7 M10 5 L12 7 L14 5',
 };
 
-export default function IconoObra({ id, color }) {
+export default function IconoObra({ id, color, trazos }) {
   return (
     <Svg width={48} height={48} viewBox="0 0 24 24">
-      <Path d={TRAZOS[id]} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={trazos?.[id] ?? TRAZOS[id]} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
