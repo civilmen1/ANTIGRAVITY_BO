@@ -64,7 +64,7 @@ test('informa errores y usa el caudal de Población apropiado para el destino', 
   assert.equal(calcularAduccion({ ...base, Q: undefined, poblacion, destino: 'red' }).entrada.Q, 6);
 });
 
-test('la memoria cita la norma, muestra estiaje y omite observaciones si todo cumple', () => {
+test('la memoria cita la norma, muestra estiaje e indica si no hay observaciones', () => {
   const r = calcularAduccion({ ...base, estiaje: 5, E: 3e8, e: 0.005 });
   assert.ok(r.ok);
   const html = memoriaAduccionHtml(r);
@@ -73,8 +73,9 @@ test('la memoria cita la norma, muestra estiaje y omite observaciones si todo cu
   assert.match(html, /0,28 en el Reglamento, p\. 148; 0,2785 constante SI/);
   assert.match(html, /Celeridad equivalente/);
   assert.match(html, /Cambio climático/);
-  assert.doesNotMatch(html, /Observaciones|preliminar/i);
-  assert.match(memoriaAduccionHtml(calcularAduccion({ ...base, estiaje: 4 })), /<h2>Observaciones<\/h2>/);
+  assert.doesNotMatch(html, /preliminar/i);
+  assert.match(html, /Sin observaciones\./);
+  assert.match(memoriaAduccionHtml(calcularAduccion({ ...base, estiaje: 4 })), /<h2>\d+\. Observaciones<\/h2>/);
   assert.match(svgPerfilAduccion(r), /Piezométrica/);
   assert.match(svgPresionesAduccion(r), /Mínima dinámica: 2 m.c.a./);
 });

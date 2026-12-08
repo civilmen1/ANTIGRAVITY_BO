@@ -1,3 +1,5 @@
+const { calcularSanitario } = require('../src/calc/sanitario');
+const { particionarColector, dxfColector, codigoColector } = require('../src/draw/laminaColector');
 const { calcularRed } = require('../src/calc/red');
 const { datosPlantaRed, dxfRed } = require('../src/draw/plantaRed');
 const { calcularAduccion } = require('../src/calc/aduccion');
@@ -33,6 +35,18 @@ const casosRed = {
     tramos: 'T1 R A\nT2 A B\nT3 B C\nT4 C D\nT5 D A\nT6 B E\nT7 E F\nT8 F C' },
 };
 
+function colectorLineal(cantidad, L, pendiente, P) {
+  return { P, Dot: 122.019,
+    camaras: Array.from({ length: cantidad }, (_, i) => `C${i + 1} ${L * i} 0 ${100 - pendiente * L * i}`).join('\n'),
+    tramos: Array.from({ length: cantidad - 1 }, (_, i) => `T${i + 1} C${i + 1} C${i + 2}`).join('\n'),
+  };
+}
+
+const casosColector = {
+  colector_largo: colectorLineal(30, 50, 0.01, 8193),
+  colector_caidas: colectorLineal(5, 45, 0.15, 100000),
+};
+
 if (require.main === module) {
   const meta = { fecha: '08/12/2026', version: '1.0.0' };
   const salidas = Object.entries(casos).flatMap(([caso, entrada]) => {
@@ -52,7 +66,16 @@ if (require.main === module) {
   if (!red.ok) throw new Error(red.errores.join('\n'));
   const { escala, cajetin } = datosPlantaRed(red, meta);
   salidas.push({ tipo: 'obra', caso: 'red_cerrada', obra: 'red', codigo: cajetin.lamina, escala, dxf: dxfRed(red, meta) });
+  for (const [caso, entrada] of Object.entries(casosColector)) {
+    const r = calcularSanitario(entrada);
+    if (!r.ok) throw new Error(r.errores.join('\n'));
+    for (const { numero, escalaH, escalaV } of particionarColector(r)) {
+      // El validador aplica el contrato de hojas de perfil con escala H/V y guitarra.
+      salidas.push({ tipo: 'aduccion', caso, codigo: codigoColector(numero), escalaH, escalaV,
+        dxf: dxfColector(r, meta, numero) });
+    }
+  }
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casos, casosObras, casosRed };
+module.exports = { casos, casosObras, casosRed, casosColector };

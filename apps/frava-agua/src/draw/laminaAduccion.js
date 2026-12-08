@@ -1,17 +1,13 @@
-const { ESCALAS, ZONA, ORIGEN_VISTAS, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { ZONA, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
+const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { CLASES_PRESION, MATERIALES } = require('../calc/tuberias');
 const { formatoBO, progresiva, marcas } = require('./perfilAduccion');
 
-const IZQUIERDA = ZONA.x + 48;
-const DERECHA = ZONA.x + ZONA.w - 6;
-const ANCHO = DERECHA - IZQUIERDA;
-const TECHO = 34;
-const BASE = 197;
+const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil } = require('./perfilComun');
+
 const GUITARRA = 205;
 const FILA = 4;
-const ALTO_COTAS = BASE - TECHO - 4;
 const PIE = GUITARRA + 8 * FILA;
 const TITULO = 'PERFIL LONGITUDINAL DE ADUCCIÓN';
 const COTAS = ['terreno', 'tubo', 'piezo', 'estatica'];
@@ -37,30 +33,14 @@ function recortar(puntos, desde, hasta) {
   return dentro;
 }
 
-function particionar(r, { escalaH } = {}) {
-  const desde = r.puntos[0]?.x;
-  const hasta = r.puntos.at(-1)?.x;
-  const longitud = hasta - desde;
-  if (!(longitud > 0)) return [];
-  const horizontal = escalaH ?? elegirEscala(Math.max(1000, longitud * 1000 / (8 * ANCHO)));
-  if (!ESCALAS.includes(horizontal) || horizontal < 1000) throw new RangeError('Escala horizontal inválida');
-  const capacidad = ANCHO * horizontal / 1000;
-  const total = Math.ceil(longitud / capacidad);
-  const hojas = Array.from({ length: total }, (_, i) => {
-    const a = desde + i * capacidad;
-    const b = i === total - 1 ? hasta : desde + (i + 1) * capacidad;
+function particionar(r, meta = {}) {
+  return particionarPerfil(r.puntos[0]?.x, r.puntos.at(-1)?.x, meta, (a, b) => {
     const puntos = recortar(r.puntos, a, b);
     const cotas = puntos.flatMap((p) => [p.terreno, p.tubo, eje(p), p.piezo]);
-    if (i === 0) cotas.push(r.entrada.inicial);
-    if (i === total - 1) cotas.push(r.entrada.llegada);
-    const min = Math.min(...cotas);
-    const max = Math.max(...cotas);
-    return { numero: i + 1, desde: a, hasta: b, longitud: b - a, puntos, min, max };
+    if (a === r.puntos[0].x) cotas.push(r.entrada.inicial);
+    if (b === r.puntos.at(-1).x) cotas.push(r.entrada.llegada);
+    return { puntos, min: Math.min(...cotas), max: Math.max(...cotas) };
   });
-  // Se usa la misma escala V en todo el perfil para conservar la comparación entre hojas y la vista 3D.
-  const necesaria = Math.max(...hojas.map(({ min, max }) => (max - min) * 1000 / ALTO_COTAS));
-  const escalaV = elegirEscala(Math.max(necesaria, horizontal / 20));
-  return hojas.map((h) => ({ ...h, escalaH: horizontal, escalaV, exageracion: horizontal / escalaV }));
 }
 
 const codigoHoja = (n) => `AD-${String(n).padStart(2, '0')}`;
@@ -275,16 +255,6 @@ function dibujoHoja(r, hoja, total) {
   return { guitarra, filas, grupo: { centro, ancho: ZONA.w, alto: abajo - arriba, factor: escalaH / 1000, trazos, rotulos } };
 }
 
-function figuraSvg({ trazos, rotulos }, P) {
-  return trazos.map(({ puntos, capa, contorno, trazo }) => {
-    const grosor = capa === TUBO ? 0.7 : capa === OBRA ? 0.35 : 0.18;
-    return `<polyline points="${puntos.map((p) => P(...p).join(',')).join(' ')}" fill="none" stroke="${contorno}" stroke-width="${grosor}"${trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : ''}/>`;
-  }).join('') + rotulos.map(({ p, valor, h, alineacion, giro }) => {
-    const [x, y] = P(...p);
-    return `<text x="${x}" y="${y}" font-size="${h}" text-anchor="${['start', 'middle', 'end'][alineacion]}"${giro ? ` transform="rotate(${-giro} ${x} ${y})"` : ''}>${esc(valor)}</text>`;
-  }).join('');
-}
-
 function datosHoja(r, meta, hoja, total) {
   const { grupo, filas, guitarra } = dibujoHoja(r, hoja, total);
   const exageracion = hoja.exageracion;
@@ -310,12 +280,7 @@ function datosHoja(r, meta, hoja, total) {
 
 function laminaAduccionHtml(r, meta = {}) {
   const hojas = particionar(r, meta);
-  const paginas = hojas.map((hoja) => laminaA3Html(datosHoja(r, meta, hoja, hojas.length)).html
-    .match(/<body>([\s\S]+)<\/body>/)[1].replace('FRAVA Canal v', 'FRAVA Agua v'));
-  return { hojas, html: `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
-    @page{size:A3 landscape;margin:0}html,body{margin:0}svg{display:block;width:420mm;height:297mm}
-    section+section{break-before:page;page-break-before:always}
-    </style></head><body>${paginas.map((p) => `<section>${p}</section>`).join('')}</body></html>` };
+  return paginasPerfil(hojas, (hoja) => datosHoja(r, meta, hoja, hojas.length));
 }
 
 function dxfAduccion(r, meta = {}, hoja = 1) {

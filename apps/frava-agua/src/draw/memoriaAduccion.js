@@ -1,8 +1,8 @@
 const { MATERIALES, viscosidad } = require('../calc/tuberias');
 const { svgPerfilAduccion, formatoBO: formato, progresiva } = require('./perfilAduccion');
 const {
-  esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie,
-} = require('../../../frava-canal/src/draw/controlDocumento');
+  esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones,
+} = require('./documentoAgua');
 
 const TITULO_MEMORIA = 'Memoria de aducción por gravedad';
 const tabla = (columnas, filas) => `<table><thead><tr>${columnas.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
@@ -22,10 +22,9 @@ function puntosNotables(r) {
     || accesorios.has(p.x) || cambios.has(p.x) || extremos.has(p));
 }
 
-function memoriaAduccionHtml(r, datos = {}) {
+function memoriaAduccionHtml(r, meta = {}) {
   const e = r.entrada;
-  const meta = { ...datos, proyecto: datos.proyecto || 'Sistema de agua potable' };
-  const codigo = meta.codigo || codigoDocumento('ADU', e).replace(/^FC-/, 'FA-');
+  const codigo = meta.codigo || codigoDocumento('ADU', e);
   const hw = e.metodo === 'hw';
   const material = MATERIALES[e.material];
   const tramos = (lista) => tabla(['Desde (m)', 'Hasta (m)', 'D interior (mm)', 'v (m/s)', 'J (m/m)', 'hf (m)'],
@@ -90,13 +89,13 @@ function memoriaAduccionHtml(r, datos = {}) {
     ].map(([clave, dato, valor, unidad]) => ({ dato, valor, unidad, fuente: r.citas[clave] })))}
     ${r.notas.map((nota) => `<p>${esc(nota)}</p>`).join('')}` : '';
   const avisos = [...r.errores, ...r.avisos];
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
+  return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
     <style>${CSS_BASE}</style></head><body>
-    ${encabezado.replace('FRAVA Canal v', 'FRAVA Agua v')}
-    ${contenido.replace(/<h2>\d+\. /g, '<h2>')}
-    ${avisos.length ? `<h2>Observaciones</h2><ul>${avisos.map((aviso) => `<li>${esc(aviso)}</li>`).join('')}</ul>` : ''}
-    ${cuadroFirmas(meta).replace('<h2>8. ', '<h2>').replace('FRAVA Canal v', 'FRAVA Agua v')}
-    ${pie(codigo, meta)}</body></html>`;
+    ${encabezado}
+    ${contenido}
+    ${observaciones(avisos)}
+    ${cuadroFirmas(meta)}
+    ${pie(codigo, meta)}</body></html>`);
 }
 
 module.exports = { TITULO_MEMORIA, memoriaAduccionHtml };

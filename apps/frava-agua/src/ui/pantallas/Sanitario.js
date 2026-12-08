@@ -1,11 +1,17 @@
+import * as Sharing from 'expo-sharing';
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import React, { useCallback, useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { calcularSanitario, leerSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../calc/sanitario';
 import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } from '../../draw/esquemasSanitario';
+import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
+import { PROYECTO_SANITARIO } from '../../draw/documentoAgua';
+import { redSwmmInp } from '../../draw/swmm';
+import { vista3dCamara } from '../../draw/vista3dCamara';
 import { formatoBO } from '../../draw/perfilAduccion';
 import { memoriaSanitarioHtml, TITULO } from '../../draw/memoriaSanitario';
 import { valoresNumericos } from '../datosPoblacion';
@@ -26,6 +32,10 @@ const ETIQUETAS = {
   k1: ['Coeficiente diario k1'],
   k2: ['Coeficiente horario k2'],
 };
+// App proporciona el proyecto general cuando el usuario deja el nombre vacío.
+const metaSanitaria = (meta) => ({
+  ...meta, proyecto: !meta.proyecto || meta.proyecto === 'Sistema de agua potable' ? PROYECTO_SANITARIO : meta.proyecto,
+});
 const NOMBRES_CAUDAL = [
   ['QMD', 'Caudal medio diario'], ['QMH', 'Caudal máximo horario'], ['Qinf', 'Infiltración'],
   ['QCE', 'Conexiones erradas'], ['QDC', 'Descargas concentradas'], ['QDT', 'Caudal de diseño'],
@@ -36,6 +46,9 @@ export default function Sanitario(props) {
   const [d, setD] = useState(INICIAL);
   const [diametros, setDiametros] = useState(() => new Map());
   const [seccion, setSeccion] = useState(null);
+  const [camara, setCamara] = useState(null);
+  const [inicio, setInicio] = useState('');
+  const [hoja, setHoja] = useState(1);
   const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
   const red = useMemo(() => leerSanitario(d.camaras, d.tramos), [d.camaras, d.tramos]);
   const camposDiametro = useMemo(() => red.tramos.map((t, i) => ({ id: t.id, campo: `diametro${i}` })), [red]);
@@ -49,6 +62,11 @@ export default function Sanitario(props) {
   }), [red, camposDiametro, poblacion]);
   const r = useMemo(() => calcular(entrada), [calcular, entrada]);
   const tramo = r.tramos.find((t) => t.id === seccion) ?? r.tramos[0];
+  const origen = r.tramos.some((t) => t.a === inicio) ? inicio : '';
+  const redPerfil = useMemo(() => ({ ...r, tramos: caminoColector(r, origen) }), [r, origen]);
+  const hojas = useMemo(() => r.ok ? particionarColector(r, { ...props.meta, inicio: origen }) : [],
+    [r, origen, props.meta]);
+  const numeroHoja = hojas.some((h) => h.numero === hoja) ? hoja : 1;
   const etiquetas = {
     ...ETIQUETAS,
     P: conSugerencia(ETIQUETAS.P, poblacion?.Pf),
@@ -64,8 +82,9 @@ export default function Sanitario(props) {
   };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      { id: '3d', etiqueta: '3D cámara', generar: (opciones) => vista3dCamara(r, camara, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaSanitario(r) },
-      { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(r) },
+      { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(redPerfil) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => vistaSeccionSanitario(tramo) },
     ]}>
       <Mensajes mensajes={[ROTULO]} />
@@ -99,12 +118,36 @@ export default function Sanitario(props) {
         <Titulo>Tramo para la sección</Titulo>
         <Opciones opciones={r.tramos.map((t) => [t.id, t.id])} valor={tramo.id} onChange={setSeccion} acento={acento} />
       </>}
+      {r.ok && <>
+        <Titulo>Cámara de inspección en 3D</Titulo>
+        <Opciones opciones={r.camaras.map((c) => [c.id, c.id])}
+          valor={r.camaras.find((c) => c.id === camara)?.id ?? r.camaras[0].id}
+          onChange={setCamara} acento={acento} />
+        <Titulo>Cámara de inicio del perfil</Titulo>
+        <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}
+          valor={origen} onChange={(valor) => { setInicio(valor); setHoja(1); }} acento={acento} />
+      </>}
       <Mensajes mensajes={r.errores} error />
       <Mensajes mensajes={r.avisos} />
       {!!camposDiametro.length && <BotonOptimizar acento={acento} d={entrada} calcular={calcular}
         resultadoActual={r} setD={actualizar} variables={variablesSanitario(red.tramos)} etiquetas={etiquetas} />}
       <BotonesMemoria {...props} accion="memoria-sanitario" titulo={TITULO}
-        deshabilitado={!r.ok} generar={(meta) => memoriaSanitarioHtml(r, meta)} />
+        deshabilitado={!r.ok} generar={(meta) => memoriaSanitarioHtml(r, metaSanitaria(meta))} />
+      {hojas.length > 1 && <>
+        <Titulo>Hoja para el DXF</Titulo>
+        <Opciones opciones={hojas.map(({ numero }) => [numero, codigoColector(numero)])}
+          valor={numeroHoja} onChange={setHoja} acento={acento} />
+      </>}
+      <BotonesPlano {...props} accion="colector" titulo="Perfil longitudinal del colector" deshabilitado={!r.ok}
+        generarHtml={(meta) => laminaColectorHtml(r, { ...metaSanitaria(meta), inicio: origen }).html}
+        generarDxf={(meta) => dxfColector(r, { ...metaSanitaria(meta), inicio: origen }, numeroHoja)}
+        nombreDxf={() => nombreDxf('colector', codigoColector(numeroHoja), new Date())} />
+      <Boton texto="Archivo SWMM (.inp)" acento={acento} deshabilitado={!r.ok || props.ocupado}
+        onPress={() => props.pedirDescarga((meta) => {
+          const nombre = nombreDxf('colector', 'SWMM', new Date()).replace(/\.dxf$/i, '.inp');
+          return Sharing.shareAsync(escribirTexto(nombre, redSwmmInp(r, metaSanitaria(meta))),
+            { mimeType: 'text/plain', dialogTitle: 'Archivo SWMM (.inp)' });
+        }, 'swmm-colector')} />
     </PanelDiseno>
   );
 }

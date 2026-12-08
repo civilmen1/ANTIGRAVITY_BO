@@ -135,7 +135,7 @@ test('ciclo, múltiples descargas, profundidad y separación de cámaras', () =>
 test('entregables, rótulo y variables de optimización', () => {
   const r = calcularSanitario(linea());
   const obra = OBRAS.find((o) => o.id === 'sanitario');
-  assert.deepEqual(obra.entregables, ['Memoria', 'Planta', 'Perfil']);
+  assert.deepEqual(obra.entregables, ['Memoria', 'Planta', 'Perfil', 'DXF', 'SWMM', '3D']);
   const memoria = memoriaSanitarioHtml(r);
   assert.doesNotMatch(memoria, /preliminar/i);
   assert.match(memoria, /lang="es-BO"/);
