@@ -24,6 +24,12 @@ const OBRAS = [{
   descripcion: 'Dimensiona la cámara con vertedero sumergido (Reglamento NB 689)',
   grupo: 'Agua potable',
   entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
+  id: 'red',
+  titulo: 'Red de distribución',
+  descripcion: 'Redes abiertas y cerradas (Hardy Cross), presiones, velocidades y archivo EPANET (NB 689)',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Planta', 'EPANET', 'DXF'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

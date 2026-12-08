@@ -72,3 +72,10 @@ test('el optimizador propone un C admisible y conserva el caudal', () => {
   assert.equal(propuesta.datos.Qmaxd, datos.Qmaxd);
   assert.ok(propuesta.cambios.every(({ campo }) => ['C', 'H'].includes(campo)));
 });
+
+test('tanque: limpieza de un diámetro comercial mayor que la salida', () => {
+  const r = calcularTanque({ Qmaxd: 1, Dsalida: 0.0508 });
+  assert.ok(r.ok);
+  assert.equal(r.tuberias.limpieza.D, 0.0635);
+  assert.equal(calcularTanque({ Qmaxd: 1, Dsalida: 0.254 }).ok, false);
+});

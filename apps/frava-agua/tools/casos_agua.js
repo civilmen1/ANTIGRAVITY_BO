@@ -1,3 +1,5 @@
+const { calcularRed } = require('../src/calc/red');
+const { datosPlantaRed, dxfRed } = require('../src/draw/plantaRed');
 const { calcularAduccion } = require('../src/calc/aduccion');
 const { particionar, dxfAduccion, codigoHoja } = require('../src/draw/laminaAduccion');
 
@@ -22,6 +24,15 @@ const casosObras = [
   ['crp_aduccion', calcularRompePresion, { aduccion: calcularAduccion(casos.largo), tiempo: 8, B: 0.75 }],
 ];
 
+const casosRed = {
+  abierta: { Pf: 2500, nudos: 'R 0 0 100 R\nA 100 0 80 1\nB 200 0 80 1\nC 300 0 80 1',
+    tramos: 'T1 R A\nT2 A B\nT3 B C', diametrosPorTramo: { T1: 0.0762, T2: 0.0762, T3: 0.0762 } },
+  cerrada: { Pf: 2500, nudos: 'R -100 0 100 R\nA 0 0 80 0,5\nB 100 0 80 0,75\nC 100 100 80 1\nD 0 100 80 0,5',
+    tramos: 'T1 R A\nT2 A B\nT3 B C\nT4 C D\nT5 D A' },
+  dosMallas: { Pf: 2500, nudos: 'R -100 0 100 R\nA 0 0 80 0,5\nB 100 0 80 0,75\nC 100 100 80 1\nD 0 100 80 0,5\nE 200 0 80 0,5\nF 200 100 80 0,5',
+    tramos: 'T1 R A\nT2 A B\nT3 B C\nT4 C D\nT5 D A\nT6 B E\nT7 E F\nT8 F C' },
+};
+
 if (require.main === module) {
   const meta = { fecha: '08/12/2026', version: '1.0.0' };
   const salidas = Object.entries(casos).flatMap(([caso, entrada]) => {
@@ -37,7 +48,11 @@ if (require.main === module) {
     const { escala, cajetin } = datosPlanoAgua(r, meta);
     salidas.push({ tipo: 'obra', caso, obra: r.obra, codigo: cajetin.lamina, escala, dxf: dxfAgua(r, meta) });
   }
+  const red = calcularRed(casosRed.cerrada);
+  if (!red.ok) throw new Error(red.errores.join('\n'));
+  const { escala, cajetin } = datosPlantaRed(red, meta);
+  salidas.push({ tipo: 'obra', caso: 'red_cerrada', obra: 'red', codigo: cajetin.lamina, escala, dxf: dxfRed(red, meta) });
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casos, casosObras };
+module.exports = { casos, casosObras, casosRed };

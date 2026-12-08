@@ -1,0 +1,111 @@
+const { elegirEscala, ESCALAS, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
+const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
+const { formatoBO: fmt } = require('./perfilAduccion');
+
+const ANCHO = 256, ALTO = 142, CENTRO = [0, 18];
+const CODIGO = 'RD-01';
+const TITULO = 'Red de distribución';
+
+function planta(r, escala, caja) {
+  const [x0, y0, dx, dy] = caja;
+  const factor = escala / 1000;
+  const [cx, cy] = CENTRO;
+  const trazos = [], rotulos = [];
+  const linea = (puntos, contorno = '#0B6AA8') => trazos.push({ puntos, contorno, capa: 'C-CANL-AGUA' });
+  const texto = (p, valor, h = 2.3) => rotulos.push({ p, valor, h, capa: 'C-ANNO-TEXT', alineacion: 1 });
+  const puntos = new Map(r.nudos.map((n) => [n.id, [cx + (n.x - x0 - dx / 2) / factor, cy + (n.y - y0 - dy / 2) / factor]]));
+  for (const t of r.tramos) {
+    const a = puntos.get(t.a), b = puntos.get(t.b);
+    linea([a, b]);
+    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+    const largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (largo > 0) {
+      const ux = (b[0] - a[0]) / largo, uy = (b[1] - a[1]) / largo;
+      const s = Math.sign(t.Q);
+      if (s) linea([[x - 2 * s * ux - uy, y - 2 * s * uy + ux], [x, y], [x - 2 * s * ux + uy, y - 2 * s * uy - ux]]);
+      texto([x - 5 * uy, y + 5 * ux], `Ø ${fmt(t.D * 1000)} mm`);
+    }
+  }
+  for (const n of r.nudos) {
+    const [x, y] = puntos.get(n.id);
+    const color = n.reservorio ? '#0B6AA8' : n.presion < r.presionMin || n.estatica > 70 ? '#B42318'
+      : n.estatica > 50 ? '#9A6700' : '#087A55';
+    linea([[x - 1.3, y], [x, y + 1.3], [x + 1.3, y], [x, y - 1.3], [x - 1.3, y]], color);
+    texto([x, y - 5], n.reservorio ? `${n.id} · Reservorio` : `${n.id} · ${fmt(n.presion, 1)} m`);
+  }
+  const norte = [cx + 114, cy + 52];
+  linea([[norte[0], norte[1] - 9], norte, [norte[0] - 2, norte[1] - 3], norte, [norte[0] + 2, norte[1] - 3]]);
+  texto([norte[0], norte[1] + 3], 'N');
+  const distancia = 10 ** Math.floor(Math.log10(factor * 42));
+  const x = cx - 110, y = cy - 58, fin = x + distancia / factor;
+  linea([[x, y + 1], [x, y], [fin, y], [fin, y + 1]]);
+  texto([x, y - 4], '0');
+  texto([fin, y - 4], `${fmt(distancia)} m`);
+  return { centro: CENTRO, ancho: ANCHO, alto: ALTO, factor, trazos, rotulos };
+}
+
+function render({ trazos, rotulos }, P) {
+  return trazos.map(({ puntos, contorno }) =>
+    `<polyline points="${puntos.map(([x, y]) => P(x, y).join(',')).join(' ')}" fill="none" stroke="${contorno}" stroke-width=".45"/>`).join('') +
+    rotulos.map(({ p, valor, h }) => {
+      const [x, y] = P(...p);
+      return `<text x="${x}" y="${y}" font-size="${h}" text-anchor="middle">${esc(valor)}</text>`;
+    }).join('');
+}
+
+function datosPlantaRed(r, meta = {}) {
+  const xs = r.nudos.map((n) => n.x), ys = r.nudos.map((n) => n.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const dx = Math.max(...xs) - x0, dy = Math.max(...ys) - y0;
+  const minimo = Math.ceil(1000 * Math.max(dx / 196, dy / 100, 1));
+  const escala = minimo <= ESCALAS.at(-1) ? elegirEscala(minimo) : Math.ceil(minimo / 1000) * 1000;
+  const grupo = planta(r, escala, [x0, y0, dx, dy]);
+  const filas = [
+    [`Red ${r.tipo}`, `${r.nudos.length} nudos · ${r.tramos.length} tramos`, true],
+    ['Nudos', 'Presión dinámica', true],
+    ...r.nudos.map((n) => [n.id, n.reservorio ? 'Reservorio' : `${fmt(n.presion)} m`]),
+    ['Tramos', 'Diámetro interior', true],
+    ...r.tramos.map((t) => [t.id, `Ø ${fmt(t.D * 1000)} mm`]),
+  ];
+  const notas = ['Presiones dinámicas en m.c.a. y diámetros interiores en mm.',
+    'Presión: verde cumple, ocre requiere revisar tolerancias y rojo incumple.',
+    ...(escala > 2000 ? [`Escala 1:${escala} adoptada para incluir toda la red.`] : [])];
+  return {
+    titulo: TITULO.toUpperCase(), subtitulo: 'Planta hidráulica · NB 689', escala, grupos: [grupo],
+    figura: (P) => render(grupo, P), filas: filas.length > 14 ? [...filas.slice(0, 13), ['Cuadro completo', 'Ver memoria de cálculo']] : filas,
+    notas, cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', contenido: TITULO,
+      elaborado: meta.usuario, lamina: CODIGO, fecha: meta.fecha, ...datosRevision({ ...meta, hoja: 1, hojas: 1 }) },
+  };
+}
+
+function vistaPlantaRed(r) {
+  if (!r.nudos.length) return '';
+  const { figura } = datosPlantaRed(r);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${ALTO}">${figura((x, y) =>
+    [x + ANCHO / 2, CENTRO[1] + ALTO / 2 - y])}</svg>`;
+}
+
+const laminaRedHtml = (r, meta) => laminaA3Html(datosPlantaRed(r, meta)).html.replace('FRAVA Canal v', 'FRAVA Agua v');
+const dxfRed = (r, meta) => dxfLaminaComun(datosPlantaRed(r, meta)).dxf.replace('FRAVA Canal v', 'FRAVA Agua v');
+function vistaPresionesRed(r) {
+  const nudos = r.nudos.filter((n) => !n.reservorio);
+  if (!nudos.length) return '';
+  const maximo = Math.max(r.presionMin, ...nudos.map((n) => Math.abs(n.presion)));
+  const paso = Math.min(18, 260 / nudos.length);
+  const ancho = Math.max(180, nudos.length * paso + 34);
+  const y = (p) => 84 - 58 * p / maximo;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} 153">
+    <text x="8" y="10" font-size="8">Presión dinámica (m.c.a.)</text>
+    <path d="M28 ${y(r.presionMin)} H${ancho - 4}" stroke="#50626D" stroke-dasharray="2 2"/>
+    <text x="4" y="${y(r.presionMin) - 2}" font-size="6">mín. ${r.presionMin}</text>
+    ${nudos.map((n, i) => {
+      const x = 33 + i * paso, altura = y(n.presion);
+      return `<rect x="${x}" y="${Math.min(84, altura)}" width="${paso * 0.52}" height="${Math.abs(84 - altura)}"
+        fill="${n.presion < r.presionMin ? '#B42318' : '#087A55'}"/>
+        <text x="${x}" y="${Math.min(82, altura - 2)}" font-size="5">${fmt(n.presion, 1)}</text>
+        <text x="${x}" y="150" font-size="5" transform="rotate(-90 ${x} 150)">${esc(n.id)}</text>`;
+    }).join('')}</svg>`;
+}
+
+module.exports = { vistaPlantaRed, vistaPresionesRed, laminaRedHtml, dxfRed, datosPlantaRed, CODIGO, TITULO };

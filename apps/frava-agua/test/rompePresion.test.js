@@ -11,7 +11,10 @@ const cerca = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≈ ${b}`);
 test('CRP: retención, proporción de cámaras y carga de Francis', () => {
   const r = calcularRompePresion({ Q: 2 });
   assert.ok(r.ok);
-  cerca(r.volumen, 0.6);
+  cerca(r.volumenRetencion, 0.6);
+  cerca(r.volumen, 0.648);
+  assert.ok(r.B >= 0.60 && r.L1 >= 0.60 && r.L2 >= 0.60);
+  assert.match(r.avisos.join(), /dimensión mínima por inspección/i);
   cerca(r.L1, 2 * r.L / 3);
   cerca(r.B, r.L2);
   cerca(1.84 * r.B * r.cargaFrancis ** 1.5, 0.002);
@@ -61,4 +64,11 @@ test('el optimizador recupera una retención admisible y conserva el caudal', ()
   assert.ok(calcular(propuesta.datos).ok);
   assert.equal(propuesta.datos.Q, datos.Q);
   assert.ok(propuesta.cambios.every(({ campo }) => ['tiempo', 'H'].includes(campo)));
+});
+
+test('CRP: limpieza de un diámetro comercial mayor que la salida', () => {
+  const r = calcularRompePresion({ Q: 2, tiempo: 5, Dsalida: 0.0508 });
+  assert.ok(r.ok);
+  assert.equal(r.tuberias.limpieza.D, 0.0635);
+  assert.match(r.notas.join(), /NB 689, 5.4.4/);
 });
