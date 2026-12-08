@@ -36,6 +36,18 @@ const OBRAS = [{
   descripcion: 'Caudales, colectores a sección parcial, tensión tractiva y cámaras (NB 688 2007)',
   grupo: 'Alcantarillado sanitario',
   entregables: ['Memoria', 'Planta', 'Perfil', 'DXF', 'SWMM', '3D'],
+}, {
+  id: 'pluvial',
+  titulo: 'Drenaje pluvial',
+  descripcion: 'Método racional, curvas IDF, tiempo de concentración y colectores (NB 688)',
+  grupo: 'Drenaje pluvial',
+  entregables: ['Memoria', 'Planta', 'Perfil', 'Curva IDF', 'DXF'],
+}, {
+  id: 'sumidero',
+  titulo: 'Cunetas y sumideros',
+  descripcion: 'Capacidad de cuneta (Izzard), tipo y espaciamiento de sumideros',
+  grupo: 'Drenaje pluvial',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

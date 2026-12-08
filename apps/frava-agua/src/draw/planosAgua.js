@@ -215,4 +215,4 @@ function dxfAgua(r, meta) {
   });
 }
 
-module.exports = { TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };
+module.exports = { grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };
