@@ -7,8 +7,23 @@ const { casoVertiente } = require('../tools/casos_agua');
 
 function caja({ p: [x, y], h, valor, giro }) {
   const ancho = valor.length * h * 0.65;
-  return giro ? [x - h / 2, y - ancho / 2, x + h / 2, y + ancho / 2]
-    : [x - ancho / 2, y - h / 2, x + ancho / 2, y + h / 2];
+  return giro ? [x - h * 0.8, y - ancho / 2, x + h * 0.25, y + ancho / 2]
+    : [x - ancho / 2, y - h * 0.25, x + ancho / 2, y + h * 0.8];
+}
+
+// Recorta el segmento contra los dos intervalos de la caja del rótulo.
+function cruzaCaja([ax, ay], [bx, by], [x0, y0, x1, y1]) {
+  let desde = 0, hasta = 1;
+  for (const [origen, delta, minimo, maximo] of [[ax, bx - ax, x0, x1], [ay, by - ay, y0, y1]]) {
+    if (!delta) {
+      if (origen <= minimo || origen >= maximo) return false;
+      continue;
+    }
+    const t1 = (minimo - origen) / delta, t2 = (maximo - origen) / delta;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde < hasta;
 }
 
 test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
@@ -21,9 +36,15 @@ test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
   for (const corte of datos.grupos.slice(2)) {
     assert.ok(corte.rotulos.some(({ valor }) => valor === `Muros ${fmt(r.alturaTotal)} m`));
   }
-  for (const { rotulos } of datos.grupos) {
+  for (const { rotulos, trazos } of datos.grupos) {
     for (const [i, a] of rotulos.entries()) {
-      const [x0, y0, x1, y1] = caja(a);
+      const limites = caja(a);
+      const [x0, y0, x1, y1] = limites;
+      for (const { puntos } of trazos.filter(({ capa }) => capa === 'C-ANNO-DIMS')) {
+        for (const [j, p] of puntos.slice(1).entries()) {
+          assert.ok(!cruzaCaja(puntos[j], p, limites), `${a.valor} / línea ${puntos[j]} → ${p}`);
+        }
+      }
       for (const b of rotulos.slice(i + 1)) {
         const [bx0, by0, bx1, by1] = caja(b);
         assert.ok(x1 <= bx0 || bx1 <= x0 || y1 <= by0 || by1 <= y0, `${a.valor} / ${b.valor}`);

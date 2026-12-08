@@ -19,6 +19,15 @@ for (const [caso, conCaida] of [['colector_caidas', true], ['colector_largo', fa
       if (t.b === c.id) assert.equal(filas.get(`Entrada ${t.id}`), `${fmt(t.fondoB, 3)} m`);
       if (t.a === c.id) assert.equal(filas.get(`Salida ${t.id}`), `${fmt(t.fondoA, 3)} m`);
     }
+    const { rotulos } = datos.grupos[2];
+    for (const [i, a] of rotulos.entries()) {
+      for (const b of rotulos.slice(i + 1)) {
+        const distanciaX = Math.abs(a.p[0] - b.p[0]);
+        const distanciaY = Math.abs(a.p[1] - b.p[1]);
+        assert.ok(distanciaX >= 0.325 * (a.valor.length * a.h + b.valor.length * b.h) ||
+          distanciaY >= Math.max(a.h, b.h), `${a.valor} / ${b.valor}`);
+      }
+    }
     const corte = datos.figura((x, y) => [x, y]);
     assert.ok(corte.includes(`Terreno ${fmt(c.terreno, 3)} m`));
     assert.ok(corte.includes(`Fondo ${fmt(c.fondo, 3)} m`));

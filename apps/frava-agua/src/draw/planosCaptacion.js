@@ -24,7 +24,8 @@ function plantaVertiente(v, r, k) {
   const ancho = r.lado * k, x = ancho / 2, tapa = 0.60 * k;
   rectangulo(v, -x, -x, ancho, ancho);
   rectangulo(v, -tapa / 2, -tapa / 2, tapa, tapa, FINO);
-  v.texto(0, 0, 'Tapa 0,60 × 0,60 m', 2);
+  v.linea([[tapa / 2, tapa / 2], [tapa / 2 + 4, x + 9], [22, x + 9]], FINO);
+  v.texto(35, x + 8, 'Tapa 0,60 × 0,60 m', 2);
   dimension(v, [-x, -x - 8], [x, -x - 8], metros(r.lado));
   if (r.pantalla) {
     const orificio = r.entrada.dPantalla / 1000 * k;
@@ -36,8 +37,8 @@ function plantaVertiente(v, r, k) {
     }
     const xFuente = xPantalla - 9;
     v.linea([[xFuente, -x], [xFuente - 2, -x / 2], [xFuente + 2, 0], [xFuente - 2, x / 2], [xFuente, x]], AGUA);
-    v.texto(xFuente - 2, 0, 'Afloramiento', 2, 90);
-    v.texto(0, x + 6, `Pantalla · ${r.pantalla.n} orificios`, 2);
+    v.texto(xFuente - 6, 0, 'Afloramiento', 2, 90);
+    v.texto(-22, x + 6, `Pantalla · ${r.pantalla.n} orificios`, 2);
   }
   v.linea([[-x, 3], [x, 3]], FINO, [2, 1]);
   v.linea([[3, -x], [3, x]], FINO, [2, 1]);
@@ -46,61 +47,89 @@ function plantaVertiente(v, r, k) {
 }
 
 function corteVertiente(v, r, k, longitudinal) {
-  const x = r.lado * k / 2, muro = 0.12 * k;
-  const fondo = -9 - r.alturaTotal * k / 2;
+  const x = r.lado * k / 2, muro = Math.max(2, 0.15 * k);
+  const exterior = x + muro;
+  const fondo = -5 - r.alturaTotal * k / 2;
   const techo = fondo + r.alturaTotal * k;
-  const subida = r.lado * 0.015 * k;
+  const subida = longitudinal ? r.lado * 0.015 * k : 0;
   const agua = fondo + (r.A + r.B + r.H) * k;
   const relleno = '#CED4D9';
-  rectangulo(v, -x - muro, fondo - muro, 2 * (x + muro), muro, undefined, relleno);
-  for (const borde of [-x - muro, x]) rectangulo(v, borde, fondo, muro, techo - fondo, undefined, relleno);
-  rectangulo(v, -x - muro, techo, 2 * (x + muro), muro, undefined, relleno);
+  const salida = fondo + r.A * k;
+  const tuberias = [
+    ['Limpieza', fondo, r.Dlimpieza, -21],
+    ['Salida', salida, r.entrada.Dc, -11],
+    ['Rebose', agua, r.Drebose, 3],
+  ];
+  const macizo = (xx, yy, ancho, alto) => {
+    if (alto > 0) rectangulo(v, xx, yy, ancho, alto, undefined, relleno);
+  };
+  macizo(-exterior, fondo - muro, 2 * exterior, muro);
+  macizo(-exterior, fondo, muro, techo - fondo);
+  macizo(-exterior, techo, 2 * exterior, muro);
   rectangulo(v, -0.30 * k, techo + muro, 0.60 * k, 0.05 * k, FINO);
-  v.linea([[-x, fondo + subida], [x, fondo]]);
+  if (subida) v.linea([[-x, fondo + subida], [x, fondo]]);
   v.linea([[-x, agua], [x, agua]], AGUA, [3, 1]);
-  const cota = x + muro + 23;
-  dimension(v, [fondo, cota], [techo, cota], `Muros ${metros(r.alturaTotal)}`, true);
+
+  const xc = longitudinal ? 55 : exterior + 7;
+  dimension(v, [fondo, xc], [techo, xc], '', true);
+  v.texto(32, -30, `Muros ${metros(r.alturaTotal)}`, 2);
+  v.linea([[xc, fondo], [xc, -27], [32, -27]], FINO);
   if (!longitudinal) {
+    macizo(x, fondo, muro, techo - fondo);
     if (!r.pantalla) {
       for (const xx of [-x / 2, 0, x / 2]) v.linea([[xx, fondo - muro - 5], [xx, fondo + 4]], AGUA);
-      v.texto(0, fondo + 7, 'Afloramiento de fondo', 2);
+      v.texto(-24, -29, 'Afloramiento de fondo', 2);
+    } else {
+      v.texto(-29, -29, 'Cámara y nivel de rebose', 2);
     }
     return;
   }
-  const tubo = (y, D) => rectangulo(v, x, y, muro + 9, D * k / 1000, AGUA);
-  tubo(fondo + r.A * k, r.entrada.Dc);
-  tubo(agua, r.Drebose);
-  tubo(fondo, r.Dlimpieza);
-  rectangulo(v, x - r.Lcan * k, fondo + (r.A + r.B / 2 - r.Dcan / 2000) * k, r.Lcan * k, r.Dcan * k / 1000, AGUA);
-  v.linea([[0, techo + muro], [0, techo + muro + 7], [5, techo + muro + 7], [5, techo + muro + 4]], AGUA);
-  v.texto(0, techo + muro + 10, 'Ventilación con malla', 2);
-  for (const [nombre, y, destino] of [
-    ['Rebose', agua, 11], ['Salida', fondo + r.A * k, 3], ['Limpieza', fondo, -5],
-  ]) {
-    v.linea([[x + muro + 9, y], [x + muro + 12, y], [x + muro + 12, destino - 1]], FINO);
-    v.texto(x + muro + 13, destino, nombre, 2);
+
+  let macizoDesde = fondo;
+  for (const [nombre, y, D, fila] of tuberias) {
+    const alto = D * k / 1000;
+    macizo(x, macizoDesde, muro, y - macizoDesde);
+    macizoDesde = Math.max(macizoDesde, y + alto);
+    rectangulo(v, x, y, muro + 5, alto, AGUA);
+    v.linea([[exterior + 5, y + alto / 2], [30, fila], [34, fila]], FINO);
+    v.texto(43, fila - 0.7, nombre, 2);
   }
-  v.texto(0, fondo - muro - 5, 'Piso 1,50 %', 2);
+  macizo(x, macizoDesde, muro, techo - macizoDesde);
+  const canastilla = fondo + (r.A + r.B / 2 - r.Dcan / 2000) * k;
+  rectangulo(v, x - r.Lcan * k, canastilla, r.Lcan * k, r.Dcan * k / 1000, AGUA);
+  const ejeCanastilla = x - r.Lcan * k / 2;
+  const rotuloCanastilla = Math.min(ejeCanastilla, x - 8);
+  v.linea([[ejeCanastilla, canastilla + r.Dcan * k / 1000], [rotuloCanastilla, agua - 4]], FINO);
+  v.texto(rotuloCanastilla, agua - 3, 'Canastilla', 1.8);
+  v.linea([[0, techo + muro], [0, techo + muro + 6], [5, techo + muro + 6], [5, techo + muro + 4]], AGUA);
+  v.texto(0, techo + muro + 9, 'Ventilación con malla', 2);
+  v.texto(0, -30, 'Piso 1,50 %', 2);
   if (r.pantalla) {
-    v.linea([[-x - muro - 12, agua + 5], [-x - muro - 7, agua + 2], [-x - muro, agua]], AGUA);
-    v.texto(-x - muro - 10, agua + 9, 'Afloramiento', 2);
-    v.texto(-x - muro - 10, agua + 3, 'Pantalla', 2);
+    const fuente = -exterior - 10;
+    v.linea([[fuente, agua + 5], [fuente + 5, agua + 2], [-exterior, agua]], AGUA);
+    v.linea([[-exterior, agua - 2], [-exterior, agua + 7]], AGUA);
+    v.linea([[fuente, agua + 5], [fuente, 23], [-36, 23]], FINO);
+    v.texto(-46, 22.3, 'Afloramiento', 2);
+    v.linea([[-exterior, agua + 7], [-exterior, 15], [-36, 15]], FINO);
+    v.texto(-43, 14.3, 'Pantalla', 2);
   }
   let nivel = fondo;
+  const cota = -56;
+  v.linea([[cota, fondo], [cota, fondo + (r.A + r.B + r.H + r.D + r.E) * k]], FINO);
+  v.linea([[cota - 1, fondo], [cota + 1, fondo]], FINO);
   for (const [i, clave] of ['A', 'B', 'H', 'D', 'E'].entries()) {
     const proximo = nivel + r[clave] * k;
-    const xc = -x - muro - 2;
-    const ye = -27 + 5 * i;
-    dimension(v, [nivel, xc], [proximo, xc], '', true);
-    v.linea([[xc, (nivel + proximo) / 2], [xc - 3, ye - 1], [xc - 9, ye - 1]], FINO);
-    v.texto(xc - 17, ye, `${clave} ${metros(r[clave])}`, 2);
+    const fila = -24 + 6 * i;
+    v.linea([[cota - 1, proximo], [cota + 1, proximo]], FINO);
+    v.linea([[cota, (nivel + proximo) / 2], [-52, fila], [-51, fila]], FINO);
+    v.texto(-42, fila - 0.7, `${clave} ${metros(r[clave])}`, 2);
     nivel = proximo;
   }
 }
 
 function datosLaminaCaptacion(r, meta = {}) {
   if (!r.ok || r.requisitos) throw new RangeError('Calcula una vertiente válida antes de generar la lámina.');
-  const escala = elegirEscala(Math.max(25, r.lado * 1000 / 60, r.alturaTotal * 1000 / 36));
+  const escala = elegirEscala(Math.max(25, Math.max(r.lado, r.Lcan * 2) * 1000 / 44, r.alturaTotal * 1000 / 34));
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;

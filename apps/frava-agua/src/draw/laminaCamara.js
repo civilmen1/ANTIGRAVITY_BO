@@ -42,7 +42,7 @@ function datosLaminaCamara(r, meta = {}, id) {
   const { terreno, fondo, profundidad } = camara;
   const entradas = r.tramos.filter((t) => t.b === camara.id);
   const salida = r.tramos.find((t) => t.a === camara.id);
-  const escala = elegirEscala(Math.max(50, profundidad * 1000 / 36));
+  const escala = elegirEscala(Math.max(50, profundidad * 1000 / 50));
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;
@@ -80,7 +80,7 @@ function datosLaminaCamara(r, meta = {}, id) {
   dimension(planta, [-boca, 35], [boca, 35], 'Ø boca 0,60 m');
   dibujarIsometria(iso, geometriaCamara(r, camara.id).caras);
 
-  const y = (cota) => (cota - fondo - profundidad / 2) * k;
+  const y = (cota) => (cota - fondo - profundidad / 2) * k - 2;
   const hombro = y(terreno - Math.min(0.35, profundidad / 3));
   for (const vista of [longitudinal, transversal]) {
     const espesor = 0.20 * k;
@@ -96,26 +96,30 @@ function datosLaminaCamara(r, meta = {}, id) {
     caja([[-muro - espesor, y(fondo)], [muro + espesor, y(fondo)],
       [muro + espesor, y(fondo) - espesor], [-muro - espesor, y(fondo) - espesor]]);
     caja([[-boca, y(terreno)], [boca, y(terreno)], [boca, y(terreno) + 1], [-boca, y(terreno) + 1]]);
-    dimension(vista, [y(fondo), 39], [y(terreno), 39], metros(profundidad), true);
+    if (vista === transversal) {
+      dimension(vista, [y(fondo), 32], [y(terreno), 32], metros(profundidad), true, 4);
+    }
   }
-  const cota = (x, nivel, etiqueta, lineaY, inicio = 0) => {
-    longitudinal.linea([[inicio, y(nivel)], [x, y(nivel)], [x, lineaY]], FINO);
-    longitudinal.texto(x, lineaY + 1, `${etiqueta} ${metros(nivel)}`, 2);
+  const guia = (desde, hasta, nivel, etiqueta, centro) => {
+    longitudinal.linea([[desde, nivel], [hasta, nivel]], FINO);
+    longitudinal.texto(centro, nivel - 0.7, etiqueta, 2);
   };
-  cota(-35, terreno, 'Terreno', 23);
-  cota(0, fondo, 'Fondo', -29);
+  guia(boca + 0.20 * k + 1, 31, y(terreno), `Terreno ${metros(terreno)}`, 45);
+  const base = y(fondo) - 0.20 * k;
+  longitudinal.linea([[0, base], [0, base - 2]], FINO);
+  longitudinal.texto(0, base - 4.5, `Fondo ${metros(fondo)}`, 2);
   for (const [tramo, signo, extremo] of [[entradas[0], -1, 'fondoB'], [salida, 1, 'fondoA']]) {
     if (!tramo) continue;
     const nivel = tramo[extremo];
     const borde = signo * muro;
-    const exterior = signo * (muro + 15);
+    const exterior = signo * 28;
     const caida = camara.caidas.find((c) => c.tramo === tramo.id)?.caida ?? 0;
     longitudinal.linea([[exterior, y(nivel)], [borde, y(nivel)],
       [borde * 0.65, y(nivel)], [borde * 0.65, y(nivel - caida)], [0, y(fondo)]], TUBO);
     longitudinal.linea([[exterior, y(nivel + tramo.D)], [borde, y(nivel + tramo.D)]], TUBO);
     const nombre = signo < 0 ? 'Entrada' : 'Salida';
-    longitudinal.texto(exterior, y(nivel + tramo.D) + 2, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
-    cota(signo * 34, nivel, nombre, -24, exterior);
+    longitudinal.texto(signo * 42, y(nivel + tramo.D) + 3, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
+    guia(exterior, signo * 31, y(nivel), `${nombre} ${metros(nivel)}`, signo * 45);
   }
   transversal.linea([[-boca, y(fondo) + 2], [0, y(fondo)], [boca, y(fondo) + 2]], TUBO);
   return {

@@ -3,7 +3,7 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { texto } = require('./graficosPoblacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { dimension, render } = require('./planosAgua');
+const { grupo, dimension, render } = require('./planosAgua');
 const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura } = require('./laminaCamara');
 const { vistaPlantaSanitario, vistaPerfilSanitario } = require('./esquemasSanitario');
 const { ROTULO: ROTULO_SANITARIO } = require('../calc/sanitario');
@@ -110,61 +110,101 @@ function plantaEspaciamiento(r) {
     etiqueta(240, 171, 'Dirección del flujo →') + etiqueta(240, 220, 'Planta de implantación · sin escala'));
 }
 
-function datosLaminaSumidero(r, meta = {}) {
+function datosLaminaSumidero(r, meta = {}, escalaComun = false) {
   if (!r.ok) throw new RangeError('Corrige los datos antes de generar la lámina.');
   const { L, B, H } = dimensionesSumidero(r);
   const escala = elegirEscala(Math.max(25, L * 1000 / 90, B * 1000 / 60, (H + 0.1) * 1000 / 45));
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
-  const [planta, iso, longitudinal, transversal] = vistas;
-  planta.ancho = 116;
+  const [, iso, longitudinal, transversal] = vistas;
+  // La planta usa su propia escala para aprovechar el ancho de la lámina.
+  const escalaPlanta = escalaComun ? escala : Math.ceil(Math.max(L * 1000 / 108, B * 1000 / 46));
+  const kp = 1000 / escalaPlanta;
+  const planta = grupo([-66, 41], escalaPlanta / 1000, `PLANTA 1:${escalaPlanta}`, 70);
+  vistas[0] = planta;
   const rectangulo = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]];
+  const lp = L * kp / 2, bp = B * kp / 2;
   const l = L * k / 2, b = B * k / 2, h = H * k / 2;
-  planta.linea(rectangulo(l, b));
-  planta.linea([[-l - 9, 0], [l + 9, 0]], FINO, [2, 1]);
-  planta.linea([[0, -b - 7], [0, b + 7]], FINO, [2, 1]);
-  planta.texto(-l - 12, 0, 'A');
-  planta.texto(l + 12, 0, 'A');
-  planta.texto(0, -b - 10, 'B');
-  planta.texto(0, b + 10, 'B');
-  dimension(planta, [-l, 35], [l, 35], metros(L));
-  dimension(planta, [-b, 44], [b, 44], metros(B), true);
-  planta.texto(0, -39, `Espaciamiento adoptado ${metros(r.espaciamiento)}`);
+  planta.linea(rectangulo(lp, bp));
+  planta.linea([[-lp - 2, 0], [lp + 2, 0]], FINO, [2, 1]);
+  planta.linea([[0, -bp - 2], [0, bp + 2]], FINO, [2, 1]);
+  planta.texto(-lp - 5, -0.7, 'A');
+  planta.texto(lp + 2.5, 3, 'A', 1.8);
+  planta.texto(4, -bp - 2, 'B');
+  planta.texto(4, bp + 1, 'B');
+  dimension(planta, [-lp, -bp - 9], [lp, -bp - 9], metros(L), false, 2.5);
+  dimension(planta, [-bp, lp + 6], [bp, lp + 6], metros(B), true, 1.8);
   if (r.tipo !== 'ventana') {
     const d = r.entrada;
-    const ancho = d.anchoReja * k;
-    const largo = d.longitudReja * k;
+    const ancho = d.anchoReja * kp;
+    const largo = d.longitudReja * kp;
     for (let i = 1; i < 8; i++) {
-      planta.linea(d.transversalBarras ? [[-l + i * largo / 8, -b], [-l + i * largo / 8, -b + ancho]]
-        : [[-l, -b + i * ancho / 8], [-l + largo, -b + i * ancho / 8]], FINO);
+      planta.linea(d.transversalBarras ? [[-lp + i * largo / 8, -bp], [-lp + i * largo / 8, -bp + ancho]]
+        : [[-lp, -bp + i * ancho / 8], [-lp + largo, -bp + i * ancho / 8]], FINO);
     }
   }
-  if (r.tipo !== 'reja') planta.linea([[-l, -b], [-l + r.entrada.ventana * k, -b]], AGUA);
+  if (r.tipo !== 'reja') planta.linea([[-lp, -bp], [-lp + r.entrada.ventana * kp, -bp]], AGUA);
   dibujarIsometria(iso, geometriaSumidero(r));
+  const rasante = h - 5, fondo = -h - 5;
   for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
-    corte.linea([[-semi, h], [-semi, -h], [semi, -h], [semi, h]]);
-    dimension(corte, [-h, 44], [h, 44], metros(H), true);
+    corte.linea([[-semi, rasante], [-semi, fondo], [semi, fondo], [semi, rasante]]);
+    dimension(corte, [fondo, -45], [rasante, -45], metros(H), true, -4);
   }
   const d = r.entrada;
   const diametro = d.D * k;
-  transversal.linea([[b, -h], [b + 12, -h - 12 * d.Sconexion]], AGUA);
-  transversal.linea([[b, -h + diametro], [b + 12, -h + diametro - 12 * d.Sconexion]], AGUA);
-  transversal.texto(0, -27, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`);
-  dimension(transversal, [-h, b + 16], [-h + diametro / 2, b + 16],
-    `Eje +${metros(d.D / 2)}`, true);
-  if (r.tipo !== 'ventana') {
-    const extremo = -l + d.longitudReja * k;
-    for (let i = 0; i < 8; i++) {
-      const x = -l + i * (extremo + l) / 7;
-      longitudinal.linea([[x, h], [x, h - 1.5]], AGUA);
-    }
-    longitudinal.linea([[-l, h], [extremo, h]], AGUA);
+  transversal.linea([[b, fondo], [b + 12, fondo - 12 * d.Sconexion]], AGUA);
+  transversal.linea([[b, fondo + diametro], [b + 12, fondo + diametro - 12 * d.Sconexion]], AGUA);
+  transversal.texto(0, fondo - 5, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`);
+  const eje = fondo + diametro / 2;
+  const cota = b + 18;
+  transversal.linea([[b, rasante], [cota + 1, rasante]], FINO);
+  transversal.linea([[b + 12, eje - 12 * d.Sconexion], [cota + 1, eje]], FINO);
+  dimension(transversal, [eje, cota], [rasante, cota], '', true);
+  transversal.texto(cota + 12, (rasante + eje) / 2, `Eje a ${metros(H - d.D / 2)}`, 2, 90);
+  transversal.texto(cota + 17, (rasante + eje) / 2, 'bajo rasante', 2, 90);
+
+  const espesor = 0.10 * k;
+  const ventana = r.tipo !== 'reja';
+  const anchoVentana = ventana ? d.ventana * k : 0;
+  const dintel = rasante + espesor + (r.tipo === 'combinado' ? d.alturaVentana * k : 0);
+  if (ventana) {
+    const arriba = r.tipo === 'combinado' ? dintel : rasante;
+    const abajo = arriba - d.alturaVentana * k;
+    const izquierda = -l, derecha = izquierda + anchoVentana;
+    const jamba = Math.max(1.5, espesor / 2);
+    const muro = [[izquierda - jamba, rasante], [izquierda - jamba, arriba + jamba],
+      [derecha + jamba, arriba + jamba], [derecha + jamba, rasante]];
+    longitudinal.linea([...muro, [derecha, rasante], [derecha, arriba], [izquierda, arriba],
+      [izquierda, rasante]], undefined, undefined, '#CED4D9');
+    longitudinal.linea([[izquierda, abajo], [derecha, abajo], [derecha, arriba],
+      [izquierda, arriba], [izquierda, abajo]], AGUA);
+    longitudinal.linea([[izquierda, arriba], [izquierda, arriba + 3], [-l - 3, arriba + 3]], FINO);
+    longitudinal.texto(-l - 11, arriba + 2, 'Ventana', 2);
   }
-  longitudinal.texto(0, -27, `Configuración ${r.tipo}`);
-  if (r.tipo !== 'reja') {
-    const abertura = Math.min(l, d.ventana * k / 2);
-    longitudinal.linea([[-abertura, h], [-abertura, h - d.alturaVentana * k],
-      [abertura, h - d.alturaVentana * k], [abertura, h]], AGUA);
+  if (r.tipo !== 'ventana') {
+    const largo = d.longitudReja * k;
+    const paso = (d.separacionBarras + 0.01) * k;
+    const cantidad = Math.min(180, Math.ceil(largo / paso));
+    const barra = Math.max(0.35, 0.01 * k);
+    const alto = Math.max(0.7, 0.015 * k);
+    longitudinal.linea([[-l, rasante], [-l + largo, rasante]], AGUA);
+    if (d.transversalBarras) {
+      for (let i = 0; i < cantidad; i++) {
+        const x = -l + i * largo / cantidad;
+        longitudinal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto], [x, rasante - alto], [x, rasante]], AGUA);
+      }
+    } else {
+      longitudinal.linea([[-l, rasante - alto], [-l + largo, rasante - alto]], AGUA);
+      const ancho = d.anchoReja * k;
+      const barras = Math.min(180, Math.ceil(ancho / paso));
+      for (let i = 0; i < barras; i++) {
+        const x = -b + i * ancho / barras;
+        transversal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
+          [x, rasante - alto], [x, rasante]], AGUA);
+      }
+    }
+    longitudinal.linea([[l, rasante], [l + 3, rasante + 3], [l + 6, rasante + 3]], FINO);
+    longitudinal.texto(l + 10, rasante + 2.3, 'Reja', 2);
   }
   return {
     titulo: 'SUMIDERO DE DRENAJE PLUVIAL', subtitulo: r.tipo.toUpperCase(), escala, grupos: vistas,
@@ -180,7 +220,8 @@ function datosLaminaSumidero(r, meta = {}) {
 }
 
 const laminaSumideroHtml = (r, meta) => htmlEstructura(datosLaminaSumidero(r, meta));
-const dxfSumidero = (r, meta) => dxfEstructura(datosLaminaSumidero(r, meta));
+// El cajetín y la auditoría DXF emplean una escala común en los viewports.
+const dxfSumidero = (r, meta) => dxfEstructura(datosLaminaSumidero(r, meta, true));
 
 module.exports = { PROYECTO_PLUVIAL, CODIGO_SUMIDERO, vistaPlantaPluvial, vistaPerfilPluvial, curvaIdfSvg,
   seccionCuneta, vista3dSumidero, plantaEspaciamiento, datosLaminaSumidero, laminaSumideroHtml, dxfSumidero };
