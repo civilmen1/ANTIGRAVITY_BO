@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { OBRAS, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
+const { OBRAS, crearMenu, estadoInicial, abrir, volver, recientes } = require('../src/ui/menu');
 const { HERRAMIENTAS } = require('../src/ui/herramientas');
 
 test('el catálogo agrupa las trece obras en el orden del menú', () => {
@@ -57,4 +57,12 @@ test('toma de canal a canal ofrece memoria, plano A3, DXF y vista 3D', () => {
   const obra = OBRAS.find(({ id }) => id === 'tomaCanal');
   assert.equal(obra.titulo, 'Toma de canal a canal');
   assert.deepEqual(obra.entregables, ['Memoria', 'Plano A3', 'DXF', '3D']);
+});
+
+test('crearMenu navega un catálogo ajeno sin abrir obras de canal', () => {
+  const menu = crearMenu([{ id: 'poblacion' }]);
+  assert.equal(menu.abrir(menu.estadoInicial(), 'poblacion'), 'poblacion');
+  assert.equal(menu.abrir('poblacion', 'canal'), 'poblacion');
+  assert.equal(menu.volver('poblacion'), 'inicio');
+  assert.deepEqual(menu.recientes([], 'poblacion'), ['poblacion']);
 });

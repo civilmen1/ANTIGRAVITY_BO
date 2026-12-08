@@ -1,6 +1,12 @@
 import { LEADS_URL, APP_ID, APP_VERSION } from '../config';
 import { leer, guardar } from './almacen';
 
+let identidad = { app: APP_ID, version: APP_VERSION };
+
+export function configurarLeads({ app = APP_ID, version = APP_VERSION }) {
+  identidad = { app, version };
+}
+
 const COLA = 'leads_pendientes.json';
 
 async function enviar(registro) {
@@ -9,7 +15,7 @@ async function enviar(registro) {
   try {
     const res = await fetch(LEADS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Frava-App': APP_ID },
+      headers: { 'Content-Type': 'application/json', 'X-Frava-App': identidad.app },
       body: JSON.stringify(registro),
       signal: ctrl.signal,
     });
@@ -24,7 +30,7 @@ async function enviar(registro) {
 // Encola y trata de enviar todo lo pendiente. Sin señal, queda guardado para después.
 export async function registrar(tipo, datos) {
   const registro = {
-    tipo, app: APP_ID, version: APP_VERSION,
+    tipo, ...identidad,
     fecha: new Date().toISOString(), ...datos,
   };
   const cola = await leer(COLA, []);
