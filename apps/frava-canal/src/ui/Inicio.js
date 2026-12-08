@@ -4,9 +4,8 @@ import { OBRAS } from './menu';
 import IconoObra from './iconos';
 import { C, E, F, R, sombra } from './tema';
 
-const grupos = [...new Set(OBRAS.map(({ grupo }) => grupo))];
-
-export default function Inicio({ version, proyecto, depto, acento, ultimas, onAbrir, onCambiarDepto }) {
+export default function Inicio({ version, proyecto, depto, acento, ultimas, onAbrir, onCambiarDepto, obras = OBRAS, marca = 'FRAVA Canal', trazos }) {
+  const grupos = [...new Set(obras.map(({ grupo }) => grupo))];
   const { width } = useWindowDimensions();
   const columnas = width >= 600 ? 4 : 3;
   const anchoBaldosa = Math.max(96, Math.floor((width - 2 * E.pequeno - (columnas - 1) * E.pequeno) / columnas));
@@ -18,7 +17,7 @@ export default function Inicio({ version, proyecto, depto, acento, ultimas, onAb
           onPress={() => onAbrir(id)}
           onLongPress={() => Alert.alert(titulo, `${descripcion}\n\n${entregables.join(' · ')}`)}
           style={({ pressed }) => [s.baldosa, { width: anchoBaldosa }, pressed && s.presionada]}>
-          <View style={s.icono}><IconoObra id={id} color={acento} /></View>
+          <View style={s.icono}><IconoObra id={id} color={acento} trazos={trazos} /></View>
           <Text numberOfLines={2} style={s.titulo}>{titulo}</Text>
         </Pressable>
       ))}
@@ -29,7 +28,7 @@ export default function Inicio({ version, proyecto, depto, acento, ultimas, onAb
     <ScrollView contentContainerStyle={s.contenido}>
       <View style={s.cabecera}>
         <View style={s.identidad}>
-          <Text accessibilityRole="header" style={s.marca}>FRAVA Canal</Text>
+          <Text accessibilityRole="header" style={s.marca}>{marca}</Text>
           <Text style={s.version}>v{version}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Cambiar departamento. ${depto}`}
@@ -42,13 +41,13 @@ export default function Inicio({ version, proyecto, depto, acento, ultimas, onAb
       {ultimas.length > 0 && (
         <View style={s.grupo}>
           <Text accessibilityRole="header" style={s.encabezado}>Continuar</Text>
-          {baldosas(ultimas.map((id) => OBRAS.find((obra) => obra.id === id)))}
+          {baldosas(ultimas.map((id) => obras.find((obra) => obra.id === id)).filter(Boolean))}
         </View>
       )}
       {grupos.map((grupo) => (
         <View key={grupo} style={s.grupo}>
           <Text accessibilityRole="header" style={s.encabezado}>{grupo}</Text>
-          {baldosas(OBRAS.filter((obra) => obra.grupo === grupo))}
+          {baldosas(obras.filter((obra) => obra.grupo === grupo))}
         </View>
       ))}
       <Text style={s.pie}>Unidades SI · Fuentes citadas en cada memoria</Text>
