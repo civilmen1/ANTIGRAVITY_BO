@@ -1,6 +1,6 @@
 # 076 · FRAVA Agua: lámina del colector sanitario con guitarra, DXF, archivo SWMM y 3D de cámara de inspección
 Agente: codex
-Archivos: apps/frava-agua/src/draw/laminaColector.js (nuevo), apps/frava-agua/src/draw/swmm.js (nuevo), apps/frava-agua/src/draw/vista3dCamara.js (nuevo), apps/frava-agua/src/ui/pantallas/Sanitario.js, apps/frava-agua/src/ui/menu.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/laminaColector.test.js (nuevo), apps/frava-agua/test/swmm.test.js (nuevo)
+Archivos: apps/frava-agua/src/draw/laminaColector.js (nuevo), apps/frava-agua/src/draw/swmm.js (nuevo), apps/frava-agua/src/draw/vista3dCamara.js (nuevo), apps/frava-agua/src/ui/pantallas/Sanitario.js, apps/frava-agua/src/ui/menu.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/laminaColector.test.js (nuevo), apps/frava-agua/test/swmm.test.js (nuevo), apps/frava-agua/src/draw/documentoAgua.js (nuevo), apps/frava-agua/src/draw/memoriaSanitario.js, apps/frava-agua/src/draw/memoriaRed.js, apps/frava-agua/src/draw/memoriaTanque.js, apps/frava-agua/src/draw/memoriaRompePresion.js, apps/frava-agua/src/draw/memoriaAduccion.js, apps/frava-agua/src/draw/memoriaPoblacion.js, apps/frava-agua/test/documentoAgua.test.js (nuevo)
 Depende de: 075 (integrada).
 
 Pruebas: `codex/tareas/076.pruebas.sh`
@@ -111,6 +111,37 @@ Sanea los ids (sin espacios, ≤ 31 caracteres).
 - 3D con cara de boca de 0,60 m y diámetro de 1,20 m (mide sobre la geometría).
 - Sin «preliminar».
 - Rótulo NB 688 presente.
+
+## 6. Correcciones de la 075 encontradas por Claude al revisar: encabezado y numeración de las memorias
+
+Revisé la memoria sanitaria renderizada con una red de 6 cámaras. La hidráulica es correcta:
+- QMD = 9,1033 L/s; Harmon M = 3,0401; QDT = 30,458 L/s.
+- Los coeficientes de Smín corresponden a q/Q de la Tabla 2.11.
+
+El documento tiene defectos que vienen de usar directamente los helpers de `frava-canal/src/draw/controlDocumento.js`:
+
+1. **Proyecto por defecto «Canal de riego».** `cabecera` usa ese valor cuando `meta.proyecto` está vacío.
+2. **Programa «FRAVA Agua vs/v».** Sin `meta.version`, el helper escribe «s/v», y el `replaceAll` de «FRAVA Canal v» lo deja en «vs/v».
+3. **Numeración incoherente.** Hay un `<h2>Trazabilidad</h2>` vacío seguido de «5. Trazabilidad de datos y criterios», y después «8. Control del documento». Las demás secciones no llevan número.
+4. **«Observaciones» vacía** cuando no hay avisos.
+
+Corrección, sin tocar `frava-canal` (lo usan otras apps):
+
+- Crea `src/draw/documentoAgua.js`, que envuelve `cabecera`, `tablaTrazabilidad`, `cuadroFirmas` y `pie`. El envoltorio:
+  - pone el proyecto por defecto según la obra: «Sistema de agua potable» en población, aducción, tanque, CRP y red; «Sistema de alcantarillado sanitario» en sanitario;
+  - pone la versión por defecto: la `expo.version` de `apps/frava-agua/app.json`, leída con `require`;
+  - cambia «FRAVA Canal» por «FRAVA Agua»;
+  - numera todas las secciones `<h2>` de la memoria en orden 1, 2, 3… Elimina los números fijos que traen los helpers;
+  - escribe «Sin observaciones.» cuando la lista está vacía.
+- Usa el envoltorio en las seis memorias de agua: población, aducción, tanque, CRP, red y sanitario.
+  - Quita los `replace`/`replaceAll` sueltos que hoy parchan cada memoria.
+  - Quita el `<h2>Trazabilidad</h2>` duplicado.
+- Prueba (`test/documentoAgua.test.js`): por cada una de las seis memorias, generada con `meta = {}`:
+  - no contiene «Canal de riego», «vs/v», «s/v» ni «FRAVA Canal»;
+  - los números de sus `<h2>` son 1, 2, 3… sin saltos ni repeticiones;
+  - no tiene dos `<h2>` seguidos sin contenido entre ellos.
+
+No cambies cálculos ni textos normativos.
 
 ## Fuera de alcance
 
