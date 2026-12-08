@@ -1,7 +1,7 @@
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { TEXTOS, formatoAlturaSalida } = require('./planosAgua');
-const { esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } =
-  require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones } =
+  require('./documentoAgua');
 
 function filasTuberias(r) {
   const { Cd, entrada, salida, rebose, limpieza } = r.tuberias;
@@ -15,10 +15,9 @@ function filasTuberias(r) {
   ].map((datos) => [...datos.slice(0, 2), datos[2] ?? '', r.citas.tuberias]);
 }
 
-function memoriaObraAgua(r, datos, secciones) {
+function memoriaObraAgua(r, meta, secciones) {
   const { titulo, codigo: lamina } = TEXTOS[r.obra];
-  const meta = { ...datos, proyecto: datos.proyecto || 'Sistema de agua potable' };
-  const codigo = meta.codigo || codigoDocumento(lamina.split('-')[0], r.entrada).replace(/^FC-/, 'FA-');
+  const codigo = meta.codigo || codigoDocumento(lamina.split('-')[0], r.entrada);
   const encabezado = cabecera({ titulo: `Memoria · ${titulo}`, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta });
   const tuberias = [
     'Rebose: Q = Cd·A·√(2gh); diámetro ≥ al de entrada.',
@@ -31,11 +30,10 @@ function memoriaObraAgua(r, datos, secciones) {
     <table>${filas.map(([a, b, c]) => fila(a, b, c)).join('')}</table>`).join('');
   const trazabilidad = tablaTrazabilidad(bloques.flatMap(([, , filas]) => filas)
     .map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente })));
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+  return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>${CSS_BASE}</style></head><body>${encabezado}${contenido}${trazabilidad}
-    <h2>Observaciones</h2><ul>${[...r.errores, ...r.avisos, ...r.notas].map((nota) => `<li>${esc(nota)}</li>`).join('')}</ul>
-    ${cuadroFirmas(meta).replace('<h2>8. ', '<h2>')}${pie(codigo, meta)}</body></html>`
-    .replaceAll('FRAVA Canal v', 'FRAVA Agua v');
+    ${observaciones([...r.errores, ...r.avisos, ...r.notas])}
+    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
 }
 
 function memoriaTanqueHtml(r, meta = {}) {

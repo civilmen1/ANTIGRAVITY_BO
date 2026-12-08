@@ -35,7 +35,7 @@ const OBRAS = [{
   titulo: 'Alcantarillado sanitario',
   descripcion: 'Caudales, colectores a sección parcial, tensión tractiva y cámaras (NB 688 2007)',
   grupo: 'Alcantarillado sanitario',
-  entregables: ['Memoria', 'Planta', 'Perfil'],
+  entregables: ['Memoria', 'Planta', 'Perfil', 'DXF', 'SWMM', '3D'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

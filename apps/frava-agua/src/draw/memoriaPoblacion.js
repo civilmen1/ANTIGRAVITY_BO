@@ -1,8 +1,8 @@
 const { CITAS, METODOS, NOMBRES_METODOS, RANGOS_METODOS, ZONAS } = require('../calc/poblacion');
 const { CAUDALES, habitantes } = require('./graficosPoblacion');
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie,
-} = require('../../../frava-canal/src/draw/controlDocumento');
+  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones,
+} = require('./documentoAgua');
 
 const TITULO_MEMORIA = 'Memoria de población y caudales de diseño';
 const INTERPOLACION_K2 = 'interpolado por la app dentro del rango de la Tabla 2.3';
@@ -50,11 +50,10 @@ function tablaMetodos(elegido) {
       ${estados.map((estado) => `<td>${esc(estado === 'no' ? '—' : estado)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-function memoriaPoblacionHtml(r, datos = {}) {
-  const meta = { ...datos, proyecto: datos.proyecto || 'Sistema de agua potable' };
-  const codigo = meta.codigo || codigoDocumento('POB', r.entrada).replace(/^FC-/, 'FA-');
+function memoriaPoblacionHtml(r, meta = {}) {
+  const codigo = meta.codigo || codigoDocumento('POB', r.entrada);
   const e = r.entrada;
-  const observaciones = `<h2>Observaciones</h2><ul>${[...r.avisos, CLIMA].map((aviso) => `<li>${esc(aviso)}</li>`).join('')}</ul>`;
+  const avisos = observaciones([...r.avisos, CLIMA]);
   const trazas = [
     ['Proyección de población', NOMBRES_METODOS[e.metodo], '', CITAS.proyeccion],
     ['Métodos por tamaño de población', r.metodosPermitidos[e.metodo], '', CITAS.metodos],
@@ -98,13 +97,13 @@ function memoriaPoblacionHtml(r, datos = {}) {
       `${obra} · ${criterio} · ${fuente}`, formato(caudal), 'l/s',
     ]))}
     ${tablaTrazabilidad(trazas)}
-    ${observaciones}
-    ${cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Agua v')}` : `<h2>Errores</h2><ul>${r.errores.map((error) => `<li>${esc(error)}</li>`).join('')}</ul>${observaciones}`;
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
+    ${avisos}
+    ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${r.errores.map((error) => `<li>${esc(error)}</li>`).join('')}</ul>${avisos}`;
+  return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
     <style>${CSS_BASE}</style></head><body>
-    ${cabecera({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta }).replace('>FRAVA Canal v', '>FRAVA Agua v')}
-    ${contenido.replace(/<h2>\d+\. /g, '<h2>')}
-    ${pie(codigo, meta)}</body></html>`;
+    ${cabecera({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta })}
+    ${contenido}
+    ${pie(codigo, meta)}</body></html>`);
 }
 
 module.exports = { TITULO_MEMORIA, INTERPOLACION_K2, resultadosPoblacion, memoriaPoblacionHtml };

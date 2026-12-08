@@ -1,7 +1,7 @@
 const { ROTULO } = require('../calc/sanitario');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { esc, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } =
-  require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, PROYECTO_SANITARIO } =
+  require('./documentoAgua');
 
 const TITULO = 'Memoria · Alcantarillado sanitario';
 
@@ -12,7 +12,7 @@ function tabla(encabezados, filas) {
 
 function memoriaSanitarioHtml(r, meta = {}) {
   const c = r.caudales ?? {};
-  const codigo = codigoDocumento('AS', r.tramos).replace(/^FC-/, 'FA-');
+  const codigo = codigoDocumento('AS', r.tramos);
   const caudales = tabla(['Magnitud', 'Fórmula', 'Resultado (l/s)'], [
     ['QMD', 'C·P·Dot / 86 400', fmt(c.QMD, 4)], ['QMH', 'M·QMD', fmt(c.QMH, 4)],
     ['Qinf', 'qinf·L', fmt(c.Qinf, 4)], ['QCE', 'CE·QMH', fmt(c.QCE, 4)],
@@ -41,16 +41,16 @@ function memoriaSanitarioHtml(r, meta = {}) {
     ['Caídas', '0,40 / 0,75', 'm', r.citas.caidas],
     ['Separación de cámaras', '70 / 150', 'm', r.citas.distancia],
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente }));
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${TITULO}</title>
+  return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${TITULO}</title>
     <style>${CSS_BASE} th,td{font-size:9px}</style></head><body>
-    ${cabecera({ titulo: TITULO, subtitulo: ROTULO, codigo, meta })}
+    ${cabecera({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO })}
     <h2>Caudales</h2>${caudales}<h2>Tramos</h2>${tramos}<h2>Cámaras</h2>${camaras}
     <h2>Verificaciones</h2><p>y/D ≤ 0,75 y ≤ 0,50 cuando v &gt; Vc. Velocidad máxima de 5 m/s.
     Tensión tractiva de 1 Pa y de 0,60 Pa en tramos iniciales, con pendiente de tabla para Qp/Qll &lt; 0,10.</p>
     <p>${r.ok ? 'Diseño calculado. Ver observaciones.' : 'El cálculo tiene errores.'}</p>
-    <h2>Observaciones</h2><ul>${[...r.errores, ...r.avisos].map((v) => `<li>${esc(v)}</li>`).join('')}</ul>
-    <h2>Trazabilidad</h2>${tablaTrazabilidad(traza)}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`.replaceAll('FRAVA Canal v', 'FRAVA Agua v');
+    ${observaciones([...r.errores, ...r.avisos])}
+    ${tablaTrazabilidad(traza)}
+    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
 }
 
 module.exports = { TITULO, memoriaSanitarioHtml };
