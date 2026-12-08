@@ -79,6 +79,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 067 | [Pulido de Optimizar](067-optimizar-pulido.md) | codex | `optimizar.js`, `variablesDiseno.js`, pruebas | ACEPTADA · integrada (1 ronda) |
 | 068 | [Ancho mínimo, espesores y cambio climático](068-ancho-minimo-y-cambio-climatico.md) | codex | módulos de cálculo, `revestimientos.js`, `variablesDiseno.js`, tomas, pruebas | ACEPTADA · integrada (3 rondas) |
 | 070 | FRAVA Agua (app 9/10): estructura y Población y caudales (NB 689) | codex | apps/frava-agua/**, frava-canal Inicio/iconos/menu/leads | ACEPTADA · integrada (2 rondas) |
+| 071 | FRAVA Agua: aducción por gravedad (NB 689, Reglamento) | codex | apps/frava-agua calc/draw/pantallas aducción y tuberías | EN CURSO |
 
 ## Ciclo automático
 

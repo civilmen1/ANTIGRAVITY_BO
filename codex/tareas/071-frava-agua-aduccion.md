@@ -1,6 +1,6 @@
 # 071 · FRAVA Agua: obra «Aducción por gravedad» (NB 689 y su Reglamento, 2004)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/aduccion.js (nuevo), apps/frava-agua/src/calc/tuberias.js (nuevo), apps/frava-agua/src/draw/memoriaAduccion.js (nuevo), apps/frava-agua/src/draw/perfilAduccion.js (nuevo), apps/frava-agua/src/ui/pantallas/Aduccion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/test/aduccion.test.js (nuevo), apps/frava-agua/test/tuberias.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/aduccion.js (nuevo), apps/frava-agua/src/calc/tuberias.js (nuevo), apps/frava-agua/src/draw/memoriaAduccion.js (nuevo), apps/frava-agua/src/draw/perfilAduccion.js (nuevo), apps/frava-agua/src/ui/pantallas/Aduccion.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/test/aduccion.test.js (nuevo), apps/frava-agua/test/tuberias.test.js (nuevo), apps/frava-agua/src/draw/graficosPoblacion.js, apps/frava-agua/src/draw/memoriaPoblacion.js, apps/frava-agua/test/poblacion.test.js
 Depende de: 070 (integrada).
 
 Pruebas: `codex/tareas/071.pruebas.sh`
@@ -167,6 +167,15 @@ Tolerancia de 1e-4 relativa salvo que se indique otra.
    - contiene «NB 689» y «Reglamento»;
    - con un caso que cumpla todo, no lleva la palabra «Observaciones»;
    - no lleva la palabra «preliminar».
+
+## 5. Correcciones de la 070 encontradas por Claude al revisar
+- `graficosPoblacion.svgProyeccion`: el año del eje sale «2.046»; los años van sin separador de miles. Los
+  rótulos del eje Y y la leyenda muestran fracciones de habitante («8.243,606»): la población se muestra **entera**
+  (redondeo hacia arriba, que es conservador) en gráficos y memoria. El motor conserva el valor real para los caudales.
+- `memoriaPoblacionHtml`: la numeración de secciones es incoherente: «5. TRAZABILIDAD» y «8. CONTROL DEL
+  DOCUMENTO» aparecen numeradas y las demás no. Numera todas en orden o ninguna; sigue la memoria de canal.
+- La barra «Qi» con 0 l/s cuando no se considera incendio: omítela y escribe «Incendio no considerado» debajo.
+- Agrega pruebas para estos tres puntos.
 
 ## Fuera de alcance
 
