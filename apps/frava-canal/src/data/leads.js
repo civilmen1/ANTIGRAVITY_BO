@@ -15,7 +15,7 @@ async function enviar(registro) {
   try {
     const res = await fetch(LEADS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Frava-App': registro.app ?? identidad.app },
+      headers: { 'Content-Type': 'application/json', 'X-Frava-App': identidad.app },
       body: JSON.stringify(registro),
       signal: ctrl.signal,
     });
@@ -27,37 +27,24 @@ async function enviar(registro) {
   }
 }
 
-let pendiente = Promise.resolve();
-
-function enOrden(operacion) {
-  const siguiente = pendiente.then(operacion);
-  pendiente = siguiente.catch(() => {});
-  return siguiente;
-}
-
-async function enviarPendientes(cola) {
-  const quedan = [];
-  for (const registro of cola) {
-    if (!(await enviar(registro))) quedan.push(registro);
-  }
-  guardar(COLA, quedan);
-  return quedan.length === 0;
-}
-
-// Encola antes de enviar y conserva lo pendiente cuando no hay conexión.
-export function registrar(tipo, datos) {
+// Encola y trata de enviar todo lo pendiente. Sin señal, queda guardado para después.
+export async function registrar(tipo, datos) {
   const registro = {
     tipo, ...identidad,
     fecha: new Date().toISOString(), ...datos,
   };
-  return enOrden(async () => {
-    const cola = await leer(COLA, []);
-    cola.push(registro);
-    guardar(COLA, cola);
-    return enviarPendientes(cola);
-  });
+  const cola = await leer(COLA, []);
+  cola.push(registro);
+  guardar(COLA, cola);
+  return vaciarCola();
 }
 
-export function vaciarCola() {
-  return enOrden(async () => enviarPendientes(await leer(COLA, [])));
+export async function vaciarCola() {
+  const cola = await leer(COLA, []);
+  const quedan = [];
+  for (const r of cola) {
+    if (!(await enviar(r))) quedan.push(r);
+  }
+  guardar(COLA, quedan);
+  return quedan.length === 0;
 }
