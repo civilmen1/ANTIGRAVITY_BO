@@ -6,6 +6,12 @@ const OBRAS = [{
   descripcion: 'Proyecta la población y calcula los caudales de diseño (NB 689).',
   grupo: 'Agua potable',
   entregables: ['Memoria'],
+}, {
+  id: 'aduccion',
+  titulo: 'Aducción por gravedad',
+  descripcion: 'Diámetro, línea piezométrica, presiones, cámaras rompe-presión y válvulas (NB 689).',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Perfil'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };
