@@ -30,6 +30,12 @@ const OBRAS = [{
   descripcion: 'Redes abiertas y cerradas (Hardy Cross), presiones, velocidades y archivo EPANET (NB 689)',
   grupo: 'Agua potable',
   entregables: ['Memoria', 'Planta', 'EPANET', 'DXF'],
+}, {
+  id: 'sanitario',
+  titulo: 'Alcantarillado sanitario',
+  descripcion: 'Caudales, colectores a sección parcial, tensión tractiva y cámaras (NB 688 2007)',
+  grupo: 'Alcantarillado sanitario',
+  entregables: ['Memoria', 'Planta', 'Perfil'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

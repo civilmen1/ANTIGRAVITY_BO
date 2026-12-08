@@ -13,7 +13,9 @@ function planta(r, escala, caja) {
   const [cx, cy] = CENTRO;
   const trazos = [], rotulos = [];
   const linea = (puntos, contorno = '#0B6AA8') => trazos.push({ puntos, contorno, capa: 'C-CANL-AGUA' });
-  const texto = (p, valor, h = 2.3) => rotulos.push({ p, valor, h, capa: 'C-ANNO-TEXT', alineacion: 1 });
+  const texto = (p, valor, h = 2.3, ancla = 'middle') =>
+    rotulos.push({ p, valor, h, ancla, capa: 'C-ANNO-TEXT', alineacion: { start: 0, middle: 1, end: 2 }[ancla] });
+  const angulos = new Map(r.nudos.map((n) => [n.id, []]));
   const puntos = new Map(r.nudos.map((n) => [n.id, [cx + (n.x - x0 - dx / 2) / factor, cy + (n.y - y0 - dy / 2) / factor]]));
   for (const t of r.tramos) {
     const a = puntos.get(t.a), b = puntos.get(t.b);
@@ -24,7 +26,11 @@ function planta(r, escala, caja) {
       const ux = (b[0] - a[0]) / largo, uy = (b[1] - a[1]) / largo;
       const s = Math.sign(t.Q);
       if (s) linea([[x - 2 * s * ux - uy, y - 2 * s * uy + ux], [x, y], [x - 2 * s * ux + uy, y - 2 * s * uy - ux]]);
-      texto([x - 5 * uy, y + 5 * ux], `Ø ${fmt(t.D * 1000)} mm`);
+      const angulo = Math.atan2(uy, ux);
+      angulos.get(t.a).push(angulo);
+      angulos.get(t.b).push(Math.atan2(-uy, -ux));
+      const ancla = Math.abs(uy) > Math.abs(ux) ? (uy > 0 ? 'end' : 'start') : 'middle';
+      texto([x - 5 * uy, y + 5 * ux], `Ø ${fmt(t.D * 1000)} mm`, 2.3, ancla);
     }
   }
   for (const n of r.nudos) {
@@ -32,25 +38,42 @@ function planta(r, escala, caja) {
     const color = n.reservorio ? '#0B6AA8' : n.presion < r.presionMin || n.estatica > 70 ? '#B42318'
       : n.estatica > 50 ? '#9A6700' : '#087A55';
     linea([[x - 1.3, y], [x, y + 1.3], [x + 1.3, y], [x, y - 1.3], [x - 1.3, y]], color);
-    texto([x, y - 5], n.reservorio ? `${n.id} · Reservorio` : `${n.id} · ${fmt(n.presion, 1)} m`);
+    const incidentes = angulos.get(n.id).sort((a, b) => a - b);
+    let apertura = 0, bisectriz = -Math.PI / 2;
+    for (let i = 0; i < incidentes.length; i++) {
+      const fin = incidentes[i + 1] ?? incidentes[0] + 2 * Math.PI;
+      const sector = fin - incidentes[i];
+      if (sector <= apertura) continue;
+      apertura = sector;
+      bisectriz = incidentes[i] + sector / 2;
+    }
+    const ux = Math.cos(bisectriz), uy = Math.sin(bisectriz);
+    const ancla = Math.abs(ux) < 1e-9 ? 'middle' : ux > 0 ? 'start' : 'end';
+    texto([x + 5 * ux, y + 5 * uy], n.reservorio ? `${n.id} · Reservorio` : `${n.id} · ${fmt(n.presion, 1)} m`, 2.3, ancla);
   }
   const norte = [cx + 114, cy + 52];
   linea([[norte[0], norte[1] - 9], norte, [norte[0] - 2, norte[1] - 3], norte, [norte[0] + 2, norte[1] - 3]]);
   texto([norte[0], norte[1] + 3], 'N');
-  const distancia = 10 ** Math.floor(Math.log10(factor * 42));
-  const x = cx - 110, y = cy - 58, fin = x + distancia / factor;
-  linea([[x, y + 1], [x, y], [fin, y], [fin, y + 1]]);
+  const limite = 60 * factor;
+  const potencia = 10 ** Math.floor(Math.log10(limite));
+  const distancia = [5, 2, 1].map((m) => m * potencia).find((d) => d <= limite);
+  const x = cx - 110, y = cy - 58, fin = x + distancia / factor, medio = (x + fin) / 2;
+  const barra = (a, b) => [[a, y], [b, y], [b, y + 2], [a, y + 2], [a, y]];
+  const color = '#243D4C';
+  trazos.push({ puntos: barra(x, medio), capa: 'C-ANNO-TEXT', relleno: true, color });
+  linea(barra(x, medio), color);
+  linea(barra(medio, fin), color);
   texto([x, y - 4], '0');
-  texto([fin, y - 4], `${fmt(distancia)} m`);
+  texto([fin, y - 4], `${fmt(distancia, Number.isInteger(distancia) ? 0 : 2)} m`);
   return { centro: CENTRO, ancho: ANCHO, alto: ALTO, factor, trazos, rotulos };
 }
 
 function render({ trazos, rotulos }, P) {
-  return trazos.map(({ puntos, contorno }) =>
-    `<polyline points="${puntos.map(([x, y]) => P(x, y).join(',')).join(' ')}" fill="none" stroke="${contorno}" stroke-width=".45"/>`).join('') +
-    rotulos.map(({ p, valor, h }) => {
+  return trazos.map(({ puntos, contorno, relleno, color }) =>
+    `<polyline points="${puntos.map(([x, y]) => P(x, y).join(',')).join(' ')}" fill="${relleno ? color : 'none'}" stroke="${contorno ?? color}" stroke-width=".45"/>`).join('') +
+    rotulos.map(({ p, valor, h, ancla }) => {
       const [x, y] = P(...p);
-      return `<text x="${x}" y="${y}" font-size="${h}" text-anchor="middle">${esc(valor)}</text>`;
+      return `<text x="${x}" y="${y}" font-size="${h}" text-anchor="${ancla}">${esc(valor)}</text>`;
     }).join('');
 }
 

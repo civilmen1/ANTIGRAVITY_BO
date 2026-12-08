@@ -1,5 +1,6 @@
 const { INCREMENTO_DOTACION, K1 } = require('../calc/poblacion');
 const { maximoRegulacion } = require('../calc/tanque');
+const { DIAMETROS: DIAMETROS_SANITARIO } = require('../calc/sanitario');
 
 const { CLASES_PRESION, DIAMETROS_PVC } = require('../calc/tuberias');
 
@@ -53,3 +54,15 @@ function variablesRed(tramos) {
   }));
 }
 module.exports.variablesRed = variablesRed;
+
+function variablesSanitario(tramos) {
+  return [
+    { campo: 'C', min: 60, max: 80, paso: 1 },
+    { campo: 'CE', min: 5, max: 10, paso: 1 },
+    ...tramos.map((_, i) => ({
+      campo: `diametro${i}`, opciones: DIAMETROS_SANITARIO.map(String),
+      visible: (datos) => Boolean(datos[`diametro${i}`]),
+    })),
+  ];
+}
+module.exports.variablesSanitario = variablesSanitario;
