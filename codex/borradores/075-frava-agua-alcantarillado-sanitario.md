@@ -142,7 +142,7 @@ Pruebas: `codex/tareas/075.pruebas.sh`
    - P = 500 da M = 3,8 (recortado) y un aviso.
 4. **Caudales:** P = 8 193, Dot = 122,019, C = 0,80, Harmon, L = 5 000 m, freático bajo, PVC con anillo de goma
    (0,00005 l/s·m), CE de 10 %:
-   - QMD = 9,2566 l/s;
+   - QMD = 9,2565 l/s;
    - M de Harmon con P = 8,193 miles;
    - QMH, Q_inf = 0,25 l/s, Q_CE y QDT calculados a mano en un comentario.
 5. **Red de 5 cámaras en línea** sobre terreno con pendiente del 0,2 %:
