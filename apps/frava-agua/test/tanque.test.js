@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { calcularTanque } = require('../src/calc/tanque');
+const { DIAMETROS_PVC } = require('../src/calc/tuberias');
 const { memoriaTanqueHtml } = require('../src/draw/memoriaTanque');
 const { laminaAguaHtml, dxfAgua } = require('../src/draw/planosAgua');
 const { casosObras } = require('../tools/casos_agua');
@@ -23,14 +24,16 @@ test('tanque: mayor volumen, dos unidades y geometría circular', () => {
 });
 
 test('tanque: dimensiones rectangulares y controles hidráulicos', () => {
-  const r = calcularTanque({ ...base, forma: 'rectangular', relacion: 2, Dentrada: 0.2032, Dsalida: 0.6,
+  const Dsalida = 0.2032;
+  const r = calcularTanque({ ...base, forma: 'rectangular', relacion: 2, Dentrada: 0.2032, Dsalida,
     unidades: 3, nivelFreatico: 8.8, cotaFondo: 9 });
   assert.ok(r.ok);
   cerca(r.B * r.L * r.H, r.volumenUnidad);
   cerca(r.L / r.B, 2);
   assert.equal(r.tuberias.rebose.D, 0.2032);
-  cerca(r.tuberias.salida.alturaMin, 0.2);
-  assert.equal(r.tuberias.salida.alturaMax, 0.3);
+  cerca(r.tuberias.salida.alturaMin, 0.10);
+  cerca(r.tuberias.salida.alturaMax, 0.1016);
+  assert.ok(r.tuberias.limpieza.D > Dsalida);
   cerca(r.tuberias.entrada.Q, base.Qmaxd / 2);
   assert.match(r.avisos.join(' '), /nivel freático/i);
 });
@@ -77,5 +80,22 @@ test('tanque: limpieza de un diámetro comercial mayor que la salida', () => {
   const r = calcularTanque({ Qmaxd: 1, Dsalida: 0.0508 });
   assert.ok(r.ok);
   assert.equal(r.tuberias.limpieza.D, 0.0635);
-  assert.equal(calcularTanque({ Qmaxd: 1, Dsalida: 0.254 }).ok, false);
+});
+
+test('tanque: informa si el catálogo no tiene un diámetro de limpieza mayor que la salida', () => {
+  const [, maximoMm] = DIAMETROS_PVC.at(-1);
+  const r = calcularTanque({ Qmaxd: 1, Dsalida: maximoMm / 1000 });
+  assert.equal(r.ok, false);
+  assert.equal(r.tuberias.limpieza.D, null);
+  assert.match(r.errores.join('\n'), /diámetro de limpieza excede el catálogo PVC/i);
+});
+
+test('tanque: la memoria y la lámina muestran una sola cota cuando coinciden los extremos', () => {
+  const r = calcularTanque({ ...base, Dsalida: 0.1016 });
+  assert.ok(r.ok, r.errores.join('\n'));
+  const memoria = memoriaTanqueHtml(r);
+  assert.match(memoria, /Altura de salida<\/t[dh]><td>0,10<\/td>/);
+  for (const documento of [memoria, laminaAguaHtml(r), dxfAgua(r)]) {
+    assert.doesNotMatch(documento, /0,10–0,10/);
+  }
 });

@@ -1,5 +1,5 @@
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { TEXTOS } = require('./planosAgua');
+const { TEXTOS, formatoAlturaSalida } = require('./planosAgua');
 const { esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } =
   require('../../../frava-canal/src/draw/controlDocumento');
 
@@ -63,8 +63,7 @@ function memoriaTanqueHtml(r, meta = {}) {
       ...(r.D ? [['Diámetro del tanque', fmt(r.D, 3), 'm', 'Geometría circular']]
         : [['Largo × ancho', `${fmt(r.L)} × ${fmt(r.B)}`, 'm', 'Geometría rectangular']]),
       ['Pendiente del fondo', fmt(e.pendienteFondo), '%', c.tuberias],
-      ['Altura de salida', r.tuberias.salida.alturaMax == null ? '≥ 0,10'
-        : `${fmt(r.tuberias.salida.alturaMin)}–${fmt(r.tuberias.salida.alturaMax)}`, 'm', c.tuberias],
+      ['Altura de salida', formatoAlturaSalida(r.tuberias.salida), 'm', c.tuberias],
       ...(r.separacionFreatica == null ? [] : [['Fondo sobre nivel freático', fmt(r.separacionFreatica), 'm', c.ubicacion]]),
     ]],
   ]);
