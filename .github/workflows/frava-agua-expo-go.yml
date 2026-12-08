@@ -1,0 +1,84 @@
+name: FRAVA Agua - Expo Go (EAS Update)
+
+# Publica el JavaScript de la app en los servidores de Expo para abrirla en Expo Go (iPhone y Android).
+# Requiere el secreto EXPO_TOKEN del repositorio. Comparte el código de cálculo con FRAVA Canal (apps/frava-canal/src).
+# Sin el secreto, el flujo termina sin publicar y lo avisa en el resumen.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/frava-agua/**'
+      - 'apps/frava-canal/src/**'
+      - '.github/workflows/frava-agua-expo-go.yml'
+
+jobs:
+  expo-go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frava-agua
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: ¿Hay token de Expo?
+        id: token
+        working-directory: .
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+            echo "Falta el secreto EXPO_TOKEN: no se publica en Expo Go." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.listo == 'si'
+
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.listo == 'si'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/frava-agua/package-lock.json
+
+      - name: Dependencias
+        if: steps.token.outputs.listo == 'si'
+        run: npm ci
+
+      - name: Pruebas del motor de cálculo
+        if: steps.token.outputs.listo == 'si'
+        run: npm test
+
+      # Solo en esta máquina de CI: no cambia el APK ni el repositorio.
+      - name: Vincular el proyecto de Expo y preparar actualizaciones
+        if: steps.token.outputs.listo == 'si'
+        run: |
+          echo "CUENTA_EXPO=$(node -p "require('./app.json').expo.owner")" >> "$GITHUB_ENV"
+          # Si app.json todavía no tiene projectId, eas init crea o enlaza el proyecto frava-agua
+          # en la cuenta de app.json (owner) y escribe el ID en esta copia de app.json.
+          if [ -z "$(node -p "require('./app.json').expo.extra?.eas?.projectId || ''")" ]; then
+            npx --yes eas-cli@latest init --non-interactive --force
+            echo "Proyecto de Expo enlazado: $(node -p "require('./app.json').expo.extra.eas.projectId") (copiar a app.json)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          npx expo install expo-updates
+          node -e "
+            const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json','utf8'));
+            const sdk=require('expo/package.json').version.split('.')[0];
+            a.expo.runtimeVersion='exposdk:'+sdk+'.0.0';
+            a.expo.updates={...(a.expo.updates||{}),url:'https://u.expo.dev/'+a.expo.extra.eas.projectId};
+            fs.writeFileSync('app.json',JSON.stringify(a,null,2));"
+
+      - name: Publicar en el canal produccion
+        if: steps.token.outputs.listo == 'si'
+        run: |
+          npx --yes eas-cli@latest update --branch produccion --message "${GITHUB_SHA::7}" --non-interactive --json > update.json
+          node -e "
+            const u=JSON.parse(require('fs').readFileSync('update.json','utf8'));
+            const a=require('./app.json').expo;const id=a.extra.eas.projectId;const g=u[0].group;
+            const s=[
+              '## Abrir en Expo Go',
+              '- Página con código QR: https://expo.dev/accounts/'+process.env.CUENTA_EXPO+'/projects/'+a.slug+'/updates/'+g,
+              '- Enlace directo (desde el celular con Expo Go instalado): exp://u.expo.dev/'+id+'/group/'+g,
+            ].join('\n');
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,s+'\n');console.log(s);"
