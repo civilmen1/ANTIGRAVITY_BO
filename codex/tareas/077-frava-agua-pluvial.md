@@ -1,9 +1,47 @@
 # 077 · FRAVA Agua: drenaje pluvial (método racional, IDF con ajuste climático opcional, colectores y sumideros)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/pluvial.js (nuevo), apps/frava-agua/src/calc/sumideros.js (nuevo), apps/frava-agua/src/draw/memoriaPluvial.js (nuevo), apps/frava-agua/src/draw/esquemasPluvial.js (nuevo), apps/frava-agua/src/ui/pantallas/Pluvial.js (nuevo), apps/frava-agua/src/ui/pantallas/Sumidero.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/pluvial.test.js (nuevo), apps/frava-agua/test/sumideros.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/pluvial.js (nuevo), apps/frava-agua/src/calc/sumideros.js (nuevo), apps/frava-agua/src/draw/memoriaPluvial.js (nuevo), apps/frava-agua/src/draw/esquemasPluvial.js (nuevo), apps/frava-agua/src/ui/pantallas/Pluvial.js (nuevo), apps/frava-agua/src/ui/pantallas/Sumidero.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/pluvial.test.js (nuevo), apps/frava-agua/test/sumideros.test.js (nuevo), apps/frava-agua/src/draw/laminaColector.js, apps/frava-agua/src/draw/perfilComun.js, apps/frava-agua/src/draw/laminaCamara.js (nuevo), apps/frava-agua/src/ui/pantallas/Sanitario.js, apps/frava-agua/test/laminaColector.test.js, apps/frava-agua/test/laminaCamara.test.js (nuevo)
 Depende de: 076 (integrada).
 
 Pruebas: `codex/tareas/077.pruebas.sh`
+
+## 0. Correcciones de la 076 encontradas por Claude al revisar (hazlas primero: pluvial reutiliza esta lámina)
+
+El `.inp` de SWMM es correcto: lo corrí con swmm-toolkit 5.2 y el error de continuidad es ≈ 0 %. La lámina de aducción no se rompió con `perfilComun.js`.
+
+La lámina del colector (`tools/salida/colector_caidas_AS-01.png`, `colector_largo_AS-02.png`) no es entregable. Tiene cinco defectos:
+
+1. **La guitarra no está alineada con el perfil.**
+   - Hoy las columnas van equiespaciadas (`paso = (DERECHA − divisor)/n`). Cada columna debe estar en la abscisa real de su cámara, igual que en `laminaAduccion.js`, con la misma escala horizontal del perfil.
+   - En AS-02 la cámara C6 está en x≈280 en el perfil y en x≈318 en la guitarra.
+   - La columna «T5 (cont.)» va en el borde izquierdo de la hoja (abscisa de inicio), no como una cámara más.
+   - Prueba: para cada cámara de cada hoja, |x_guitarra − x_perfil| < 0,5 mm.
+2. **Rótulos con líneas de referencia diagonales.** Es el mismo defecto que se corrigió en la 072.
+   - El nombre de la cámara va directamente sobre ella, con una línea de referencia vertical desde la tapa.
+   - Si dos rótulos se tocan, se escalonan en altura, como en aducción.
+   - Prueba: todas las líneas de referencia tienen Δx = 0.
+3. **Falta el eje de cotas y la grilla.** Agrega lo mismo que tiene la lámina de aducción:
+   - eje vertical de cotas con valores redondos;
+   - líneas de grilla horizontales y verticales en las progresivas redondas;
+   - rótulos de progresiva bajo el perfil.
+   - Reutiliza el código de `laminaAduccion.js`/`perfilComun.js`: si el trazado de la grilla está en `laminaAduccion.js`, muévelo a `perfilComun.js` y úsalo desde las dos láminas. No lo copies.
+4. **El perfil queda flotando en el tercio superior y separado de la guitarra.**
+   - La ventana de cotas debe ocupar todo el alto entre `TECHO` y la guitarra, igual que en aducción.
+   - La escala vertical se elige para llenar ese alto, con exageración ≤ 20×.
+5. **Falta la lámina de la cámara de inspección.** Regla del usuario: toda estructura lleva planta, al menos 2 cortes, 3D y altura de muros, con grosores ISO 128.
+   - Crea `src/draw/laminaCamara.js` (código CI-01), con el mismo formato que la lámina de la CRP en `planosAgua.js`. Reutiliza sus funciones; no las copies. Contenido:
+     - planta con boca de 0,60 m y cámara de 1,20 m de diámetro interior;
+     - corte A-A en el eje del colector, con entrada, salida, canaleta y caída si existe;
+     - corte B-B transversal;
+     - 3D de `vista3dCamara.js`;
+     - cuadro con profundidad, diámetros y cotas de fondo;
+     - notas con cita NB 688:2007, 2.5.8 y el Reglamento de elementos de inspección, y el rótulo «NB 688 reglamento 2007; verificar contra NB 688:2023».
+   - La cámara dibujada es la más profunda de la red, o la que se elija en la pantalla.
+   - Agrega el entregable «Lámina cámara» en `Sanitario.js`.
+   - Agrega casos a `tools/casos_agua.js` (con caída y sin caída) para que `validar_dxf_agua.py` los audite.
+   - Prueba (`test/laminaCamara.test.js`): el SVG contiene «PLANTA», «CORTE A-A», «CORTE B-B» y «3D»; las cotas de fondo coinciden con `calcularSanitario`.
+
+No cambies `sanitario.js`, `colector.js` ni `swmm.js`.
 
 ## Fuente y rótulo
 
