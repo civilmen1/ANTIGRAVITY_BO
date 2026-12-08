@@ -1,6 +1,6 @@
 # 075 · FRAVA Agua: alcantarillado sanitario, caudales y red de colectores (NB 688, reglamentos 2007)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/sanitario.js (nuevo), apps/frava-agua/src/calc/colector.js (nuevo), apps/frava-agua/src/draw/memoriaSanitario.js (nuevo), apps/frava-agua/src/draw/esquemasSanitario.js (nuevo), apps/frava-agua/src/ui/pantallas/Sanitario.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/test/sanitario.test.js (nuevo), apps/frava-agua/test/colector.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/sanitario.js (nuevo), apps/frava-agua/src/calc/colector.js (nuevo), apps/frava-agua/src/draw/memoriaSanitario.js (nuevo), apps/frava-agua/src/draw/esquemasSanitario.js (nuevo), apps/frava-agua/src/ui/pantallas/Sanitario.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/test/sanitario.test.js (nuevo), apps/frava-agua/test/colector.test.js (nuevo), apps/frava-agua/src/draw/plantaRed.js, apps/frava-agua/test/plantaRed.test.js
 Depende de: 074 (integrada).
 
 Pruebas: `codex/tareas/075.pruebas.sh`
@@ -157,6 +157,25 @@ Pruebas: `codex/tareas/075.pruebas.sh`
    - profundidad > 5 m da aviso;
    - L = 90 m con limpieza manual da aviso.
 8. **Memoria:** contiene «NB 688 reglamento 2007; verificar contra NB 688:2023» y no lleva «preliminar».
+
+## 6. Correcciones de la 074 encontradas por Claude al revisar (`draw/plantaRed.js`)
+
+Revisé la lámina RD-01 renderizada (`tools/salida/red_cerrada_RD-01.png`). La hidráulica está bien (las presiones coinciden con EPANET/WNTR). La presentación tiene tres defectos:
+
+1. **Rótulo de diámetro encima del tramo vertical.** Hoy el texto se centra a 5 mm del eje (`text-anchor="middle"`). En los tramos casi verticales («Ø 38,10 mm» en D–A y C–B) el texto, de unos 15 mm de ancho, cruza la tubería.
+   - Si |uy| > |ux| (tramo más vertical que horizontal), alinea el texto a la izquierda o a la derecha según el lado del desplazamiento, para que empiece a ≥ 2 mm del eje y nunca lo cruce.
+   - En SVG eso es `text-anchor` start o end; en DXF, la `alineacion` equivalente. Agrega un campo `ancla` al rótulo; `render` y el DXF lo respetan.
+   - Prueba: para cada tramo vertical, la caja estimada del texto (ancho ≈ 0,6·h·n.º de caracteres) no cruza el segmento.
+2. **Barra de escala ilegible.** Hoy usa `10 ** floor(log10(factor·42))`. A 1:1250 eso da 10 m, que son 8 mm de papel, y «0» y «10,00 m» se pisan.
+   - Elige la distancia en la serie 1-2-5 × 10ⁿ: la mayor que mida ≤ 60 mm de papel y, si existe, ≥ 25 mm.
+   - Dibuja la barra en al menos 2 tramos alternados.
+   - Rotula sin decimales cuando la distancia es entera: «50 m», no «50,00 m».
+   - Prueba: a 1:1250, barra de 25 a 60 mm y texto «50 m».
+3. **Rótulo de nudo encima de las tuberías.** «D · 12,9 m» y «C · 12,0 m» quedan sobre los tramos que llegan al nudo.
+   - Coloca el rótulo en la bisectriz del mayor ángulo libre entre los tramos que inciden en el nudo, a 5 mm.
+   - Prueba: con la malla cuadrada del caso de prueba, ningún rótulo de nudo cruza un tramo (misma caja estimada).
+
+No cambies la hidráulica de `red.js` ni el `.inp`.
 
 ## Fuera de alcance
 
