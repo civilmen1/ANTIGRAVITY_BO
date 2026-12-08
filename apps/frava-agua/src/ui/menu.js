@@ -11,7 +11,7 @@ const OBRAS = [{
   titulo: 'Aducción por gravedad',
   descripcion: 'Diámetro, línea piezométrica, presiones, cámaras rompe-presión y válvulas (NB 689).',
   grupo: 'Agua potable',
-  entregables: ['Memoria', 'Perfil'],
+  entregables: ['Memoria', 'Perfil', 'DXF', '3D'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };
