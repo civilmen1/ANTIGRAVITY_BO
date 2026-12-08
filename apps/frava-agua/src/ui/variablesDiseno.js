@@ -82,3 +82,11 @@ function variablesSumidero(tipo) {
 
 module.exports.variablesPluvial = variablesPluvial;
 module.exports.variablesSumidero = variablesSumidero;
+
+function variablesCaptacion(tipo) {
+  const { DIAMETROS } = require('../calc/captacion');
+  const opciones = DIAMETROS.map(String);
+  return ['Dc', ...(tipo === 'ladera' ? ['dPantalla'] : []), 'Drebose'].map((campo) => ({ campo, opciones }));
+}
+
+module.exports.variablesCaptacion = variablesCaptacion;

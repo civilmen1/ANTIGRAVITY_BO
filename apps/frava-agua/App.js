@@ -21,13 +21,14 @@ import Poblacion from './src/ui/pantallas/Poblacion';
 import Tanque from './src/ui/pantallas/Tanque';
 import RompePresion from './src/ui/pantallas/RompePresion';
 import Red from './src/ui/pantallas/Red';
+import Captacion from './src/ui/pantallas/Captacion';
 import Pluvial from './src/ui/pantallas/Pluvial';
 import Sumidero from './src/ui/pantallas/Sumidero';
 import Sanitario from './src/ui/pantallas/Sanitario';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { poblacion: Poblacion, aduccion: Aduccion, tanque: Tanque, rompePresion: RompePresion, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
+const PANTALLAS = { captacion: Captacion, poblacion: Poblacion, aduccion: Aduccion, tanque: Tanque, rompePresion: RompePresion, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),

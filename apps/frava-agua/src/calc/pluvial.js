@@ -114,8 +114,10 @@ function tiempoEntrada({ metodo = 'FAA', L, S, C, m, a, urbano }) {
 
 const pendienteMinimaPluvial = (D) => pendienteMinima(D, { tau: 1.5, relacion: 0.10 });
 
-function dimensionarPluvial(D, Q, n, terreno) {
-  const pico = D * 0.938181216;
+const CRITERIO_YD = 'criterio adoptado por la app; NB 688:2007, 4.5.7 exige flujo libre sin fijar y/D';
+
+function dimensionarPluvial(D, Q, n, terreno, yDmax, ajustar) {
+  const pico = D * yDmax;
   const area = (y) => seccionParcial(D, y).A;
   if (Q / 5 > area(pico)) return null;
   const yp = bisecar(area, Q / 5, 0, pico);
@@ -126,6 +128,12 @@ function dimensionarPluvial(D, Q, n, terreno) {
   if (min > max) return null;
   const evaluar = (S) => manning({ D, S, n, Q });
   if (evaluar(max).tau < 1.5) return null;
+  const natural = Math.max(pendienteMinimaPluvial(D), terreno);
+  if (!ajustar) {
+    if (natural < minCapacidad || natural > max) return null;
+    const h = evaluar(natural);
+    return h.tau >= 1.5 ? { ...h, D, S: natural, n } : null;
+  }
   const base = Math.min(max, Math.max(min, terreno));
   const S = evaluar(base).tau >= 1.5 ? base : bisecar((s) => evaluar(s).tau, 1.5 + 1e-10, base, max);
   return { ...evaluar(S), D, S, n };
@@ -189,13 +197,13 @@ function lluviaDeDiseno(d, tc, A, AC, Qsanitario) {
   return { lluvia, caudal, Q };
 }
 
-function iterarViaje({ d, D, n, terreno, L, tcEntrada, A, AC, Qsanitario }) {
+function iterarViaje({ d, D, n, terreno, L, tcEntrada, A, AC, Qsanitario, ajustar }) {
   let tt = L / (60 * 5);
   let ultimo;
   for (let iteracion = 1; iteracion <= 40; iteracion++) {
     const tc = tcEntrada + tt;
     const { lluvia, caudal, Q } = lluviaDeDiseno(d, tc, A, AC, Qsanitario);
-    const h = dimensionarPluvial(D, Q, n, terreno);
+    const h = dimensionarPluvial(D, Q, n, terreno, d.yDmax, ajustar);
     if (!h) return null;
     const viaje = L / (60 * h.v);
     const diferencia = Math.abs(viaje - tt) / viaje;
@@ -228,11 +236,18 @@ function resolverTramo(t, a, b, d) {
   const impuesto = d.diametrosPorTramo?.[t.id];
   const n = t.n ?? d.n;
   if (!positivo(n)) throw new RangeError('El n de Manning debe ser positivo.');
+  const candidatos = DIAMETROS.filter((mm) => mm >= Dmin - 1e-8 && (impuesto === undefined || mm === impuesto));
   let diseno;
-  for (const mm of DIAMETROS) {
-    if (mm < Dmin - 1e-8 || (impuesto !== undefined && mm !== impuesto)) continue;
-    diseno = iterarViaje({ d, D: mm / 1000, n, terreno, L: t.L, tcEntrada, A, AC, Qsanitario });
-    if (diseno) break;
+  let ajustado = false;
+  for (const ajustar of [false, true]) {
+    for (const mm of candidatos) {
+      diseno = iterarViaje({ d, D: mm / 1000, n, terreno, L: t.L, tcEntrada, A, AC, Qsanitario, ajustar });
+      if (diseno) break;
+    }
+    if (diseno) {
+      ajustado = ajustar;
+      break;
+    }
   }
   if (!diseno) throw new RangeError('Sin diámetro admisible o sin convergencia del tiempo de viaje dentro de ±10 %.');
   const { h, lluvia, caudal, Q, tc, tt, iteracion, diferencia } = diseno;
@@ -242,6 +257,7 @@ function resolverTramo(t, a, b, d) {
   const fondoB = fondoA - h.S * t.L;
   const fondoCamara = Math.min(fondoB, fondoA - terreno * t.L);
   const avisos = [...entrada.avisos, ...lluvia.avisos, ...caudal.avisos];
+  if (ajustado) avisos.push('Se ajustó la pendiente porque ningún diámetro admisible cumplió con la pendiente base.');
   if (!previos.length && inicio !== entrada.te) avisos.push('Se limitó el tc de arranque al intervalo de 10 a 20 min.');
   if (d.f < referencia[1]) avisos.push(`Tr menor que el mínimo de ${referencia[1]} años para ${referencia[0]}.`);
   if (d.escurrimiento?.metodo === 'Kirpich' && (A > 50 || d.escurrimiento.S < 0.03 || d.escurrimiento.S > 0.10)) {
@@ -254,12 +270,16 @@ function resolverTramo(t, a, b, d) {
 }
 
 function calcularPluvial(datos = {}) {
-  const d = { f: 5, estacion: 'paz-baja', factorClimatico: 1, n: 0.013,
+  const d = { f: 5, estacion: 'paz-baja', factorClimatico: 1, n: 0.013, yDmax: 0.85,
     escurrimiento: { metodo: 'FAA', L: 30, S: 0.02, m: 0.10, a: 2 }, ...datos };
+  d.yDmax ??= 0.85;
   const red = typeof d.camaras === 'string' ? leerPluvial(d.camaras, d.tramos ?? '') : d;
   const r = { ok: false, camaras: [], tramos: [], avisos: [], errores: [...(red.errores ?? [])], entrada: d };
   if (r.errores.length) return r;
   try {
+    if (!(d.yDmax >= 0.50 && d.yDmax <= 0.90)) throw new RangeError('y/D máximo debe estar entre 0,50 y 0,90.');
+    r.avisos.push(`y/D máximo ${d.yDmax} · SELECCIONADO · ${CRITERIO_YD}.`);
+    r.coeficientes = [{ nombre: 'y/D máximo', valor: d.yDmax, fuente: CRITERIO_YD, estado: 'SELECCIONADO' }];
     if (d.superficie && d.C !== undefined && (!coeficiente(d.C) || d.C < d.superficie.min || d.C > d.superficie.max)) {
       throw new RangeError('El coeficiente C por defecto está fuera del rango de la superficie elegida.');
     }

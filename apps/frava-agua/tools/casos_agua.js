@@ -1,3 +1,5 @@
+const { calcularVertiente } = require('../src/calc/captacion');
+const { datosLaminaCaptacion, dxfCaptacion } = require('../src/draw/planosCaptacion');
 const { calcularPluvial } = require('../src/calc/pluvial');
 const { calcularSumidero } = require('../src/calc/sumideros');
 const { datosLaminaCamara, dxfCamara } = require('../src/draw/laminaCamara');
@@ -56,6 +58,8 @@ const casoPluvial = {
   tramos: 'T1 A B 0,3 0,6\nT2 B C 0,3 0,6\nT3 C D 0,3 0,6',
 };
 
+const casoVertiente = { Qdis: 1.5, QminFuente: 2, QmaxFuente: 3, Dc: 50.8, dCriba: 5, E: 0.30 };
+
 if (require.main === module) {
   const meta = { fecha: '08/12/2026', version: '1.0.0' };
   const salidas = Object.entries(casos).flatMap(([caso, entrada]) => {
@@ -90,6 +94,13 @@ if (require.main === module) {
     const { escala, cajetin } = datosLaminaCamara(r, meta);
     salidas.push({ tipo: 'obra', obra: 'camara', caso, escala, codigo: cajetin.lamina, dxf: dxfCamara(r, meta) });
   }
+  for (const tipo of ['ladera', 'fondo']) {
+    const r = calcularVertiente({ ...casoVertiente, tipo });
+    if (!r.ok) throw new Error(r.errores.join(' '));
+    const { escala, cajetin } = datosLaminaCaptacion(r, meta);
+    salidas.push({ tipo: 'obra', obra: 'vertiente', caso: `vertiente_${tipo}`,
+      escala, codigo: cajetin.lamina, dxf: dxfCaptacion(r, meta) });
+  }
   for (const [caso, entrada] of [['sumidero_ventana', {}], ['sumidero_combinado', { I: 0.07 }],
     ['sumidero_reja', { I: 0.10, puntoBajo: true, tipoBajo: 'reja' }]]) {
     const r = calcularSumidero(entrada);
@@ -109,3 +120,5 @@ if (require.main === module) {
 }
 
 module.exports = { casos, casosObras, casosRed, casosColector, casoPluvial };
+
+module.exports.casoVertiente = casoVertiente;
