@@ -1,6 +1,6 @@
 # 074 · FRAVA Agua: red de distribución abierta y cerrada con exportación a EPANET (NB 689 y Reglamento, 2004)
 Agente: codex
-Archivos: apps/frava-agua/src/calc/red.js (nuevo), apps/frava-agua/src/draw/epanet.js (nuevo), apps/frava-agua/src/draw/memoriaRed.js (nuevo), apps/frava-agua/src/draw/plantaRed.js (nuevo), apps/frava-agua/src/ui/pantallas/Red.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/red.test.js (nuevo), apps/frava-agua/test/epanet.test.js (nuevo)
+Archivos: apps/frava-agua/src/calc/red.js (nuevo), apps/frava-agua/src/draw/epanet.js (nuevo), apps/frava-agua/src/draw/memoriaRed.js (nuevo), apps/frava-agua/src/draw/plantaRed.js (nuevo), apps/frava-agua/src/ui/pantallas/Red.js (nuevo), apps/frava-agua/src/ui/menu.js, apps/frava-agua/src/ui/iconos.js, apps/frava-agua/src/ui/variablesDiseno.js, apps/frava-agua/App.js, apps/frava-agua/tools/casos_agua.js, apps/frava-agua/test/red.test.js (nuevo), apps/frava-agua/test/epanet.test.js (nuevo), apps/frava-agua/src/calc/rompePresion.js, apps/frava-agua/src/calc/tanque.js, apps/frava-agua/test/rompePresion.test.js, apps/frava-agua/test/tanque.test.js
 Depende de: 073 (integrada).
 
 Pruebas: `codex/tareas/074.pruebas.sh`
@@ -134,6 +134,26 @@ Los ids deben tener ≤ 31 caracteres y no llevar espacios ni `;`: sanéalos y a
    - v > 2 m/s después del automático da error con el tramo indicado.
 6. **EPANET:** secciones, conteos, diámetros en mm, `Units LPS` y `Headloss H-W`.
 7. **Lámina y memoria:** pasan `validar_dxf_agua.py` y no llevan «preliminar».
+
+## 6. Correcciones de la 073 encontradas por Claude al revisar
+
+Revisé las láminas `crp_automatica_CRP-01` y `tanque_circular_TA-01`.
+
+1. **Cámara rompe-presión demasiado angosta.**
+   - El caso da B = 0,58 m, con L₂ de 0,58 m y L total de 1,73 m. La tapa de inspección es de 0,60 × 0,60 m (la
+     misma lámina lo cita), así que no entra en la cámara y no se puede limpiar.
+   - Impón una dimensión interior mínima: B ≥ 0,60 m y cada cámara ≥ 0,60 m de largo, para que entre la tapa
+     de 0,60 × 0,60 (NB 689, 5.4.4, por analogía).
+   - Si el volumen de retención da menos, se agranda la cámara y se informa: «dimensión mínima por inspección;
+     el volumen resulta mayor que el de retención».
+   - Agrega una prueba con el caso Q = 2 l/s y 5 min.
+2. **Limpieza de Ø 12,70 mm (½").**
+   - La fórmula del orificio da un tubo impracticable en volúmenes chicos.
+   - Usa el mayor entre el diámetro de la fórmula y «un diámetro comercial mayor que la tubería de salida», con la
+     regla de la NB 689, 5.4.4, para la limpieza de captaciones, citada por analogía. Aplícalo también al tanque.
+   - Agrega una prueba.
+3. **Tanque:** «Cota de salida sobre fondo 0,10–0,10 m» es un rango degenerado. Si los dos extremos son iguales,
+   muestra un solo valor.
 
 ## Fuera de alcance
 

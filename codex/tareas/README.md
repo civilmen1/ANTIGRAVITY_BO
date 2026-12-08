@@ -81,7 +81,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 070 | FRAVA Agua (app 9/10): estructura y Población y caudales (NB 689) | codex | apps/frava-agua/**, frava-canal Inicio/iconos/menu/leads | ACEPTADA · integrada (2 rondas) |
 | 071 | FRAVA Agua: aducción por gravedad (NB 689, Reglamento) | codex | apps/frava-agua calc/draw/pantallas aducción y tuberías | ACEPTADA · integrada (1 ronda) |
 | 072 | FRAVA Agua: lámina del perfil de aducción con guitarra, DXF y 3D; correcciones de la 071 | codex | laminaAduccion, vista3dAduccion, Aduccion, tools DXF agua | ACEPTADA · integrada (2 rondas) |
-| 073 | FRAVA Agua: tanque de almacenamiento y cámara rompe-presión | codex | tanque, rompePresion, planosAgua, vista3dAgua, pantallas | EN CURSO |
+| 073 | FRAVA Agua: tanque de almacenamiento y cámara rompe-presión | codex | tanque, rompePresion, planosAgua, vista3dAgua, pantallas | ACEPTADA · integrada (5 rondas) |
+| 074 | FRAVA Agua: red de distribución (Hardy Cross) y EPANET; correcciones CRP/tanque | codex | red, epanet, plantaRed, memoriaRed, Red | EN CURSO |
 
 ## Ciclo automático
 
