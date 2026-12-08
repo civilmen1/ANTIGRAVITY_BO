@@ -4,7 +4,7 @@ const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { texto } = require('./graficosPoblacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { grupo, dimension, render } = require('./planosAgua');
-const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura } = require('./laminaCamara');
+const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura, seccionRayada } = require('./laminaCamara');
 const { vistaPlantaSanitario, vistaPerfilSanitario } = require('./esquemasSanitario');
 const { ROTULO: ROTULO_SANITARIO } = require('../calc/sanitario');
 const { ROTULO, intensidadIDF } = require('../calc/pluvial');
@@ -115,7 +115,7 @@ function datosLaminaSumidero(r, meta = {}) {
   const { L, B, H } = dimensionesSumidero(r);
   const escala = elegirEscala(Math.max(20, L * 1000 / 94, B * 1000 / 46, H * 1000 / 52, (H + 0.25) * 1000 / 66));
   const k = 1000 / escala;
-  const vistas = vistasEstructura(escala);
+  const vistas = vistasEstructura(escala, 84);
   const [, iso, longitudinal, transversal] = vistas;
   const planta = grupo([-66, 41], escala / 1000, `PLANTA 1:${escala}`, Math.max(58, B * k + 24));
   vistas[0] = planta;
@@ -142,26 +142,31 @@ function datosLaminaSumidero(r, meta = {}) {
   }
   if (r.tipo !== 'reja') planta.linea([[-l, -b], [-l + r.entrada.ventana * k, -b]], AGUA);
   dibujarIsometria(iso, geometriaSumidero(r));
-  const rasante = h - 7, fondo = -h - 7;
-  for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
-    corte.linea([[-semi, rasante], [-semi, fondo], [semi, fondo], [semi, rasante]]);
-    dimension(corte, [fondo, -45], [rasante, -45], metros(H), true, -4);
-  }
+  const rasante = h - 3, fondo = -h - 3;
   const d = r.entrada;
   const diametro = d.D * k;
-  const longitudTubo = 20;
-  const eje = fondo + diametro / 2;
-  const descenso = longitudTubo * d.Sconexion;
-  for (const nivel of [fondo, fondo + diametro]) {
-    transversal.linea([[b, nivel], [b + longitudTubo, nivel - descenso]], AGUA);
+  const espesorCaja = 0.15 * k;
+  const caja = (vista, x0, y0, x1, y1) =>
+    seccionRayada(vista, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
+    caja(corte, -semi - espesorCaja, fondo - espesorCaja, semi + espesorCaja, fondo);
+    caja(corte, -semi - espesorCaja, fondo, -semi, rasante);
+    const base = corte === transversal ? fondo + diametro : fondo;
+    caja(corte, semi, base, semi + espesorCaja, rasante);
+    const cotaAltura = -semi - espesorCaja - 5;
+    dimension(corte, [fondo, cotaAltura], [rasante, cotaAltura], metros(H), true, -4);
   }
-  transversal.linea([[b - 3, eje + 3 * d.Sconexion], [b + longitudTubo, eje - descenso]], AGUA, [2, 1]);
-  transversal.texto(b + 24, eje + diametro / 2 + 3, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
-  const cota = b + 34;
-  transversal.linea([[b, rasante], [cota + 1, rasante]], FINO);
-  transversal.linea([[b + longitudTubo, eje], [cota + 1, eje]], FINO);
-  dimension(transversal, [eje, cota], [rasante, cota], '', true);
-  transversal.texto(b + 25, eje - 3, `Eje −${metros(H - d.D / 2)}`, 2);
+  const extremo = b + espesorCaja + 14;
+  const eje = fondo + diametro / 2;
+  const descenso = (extremo - b) * d.Sconexion;
+  for (const nivel of [fondo, fondo + diametro]) {
+    transversal.linea([[b, nivel], [extremo, nivel - descenso]], AGUA);
+  }
+  transversal.linea([[b - 3, eje + 3 * d.Sconexion], [extremo + 2, eje - descenso - 2 * d.Sconexion]], AGUA, [2, 1]);
+  const rotuloTubo = Math.min(48, extremo + 4);
+  transversal.texto(rotuloTubo, fondo + diametro + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
+  transversal.linea([[extremo + 3, eje - descenso], [61, eje - descenso]], FINO);
+  transversal.texto(Math.max(rotuloTubo, 51), eje - descenso + 2, `Eje −${metros(H - d.D / 2)}`, 2);
 
   if (r.tipo !== 'reja') {
     const izquierda = -l, derecha = izquierda + d.ventana * k;
@@ -177,8 +182,7 @@ function datosLaminaSumidero(r, meta = {}) {
         [derecha + espesor, arriba + espesor], [izquierda - espesor, arriba + espesor]],
     ];
     for (const puntos of macizos) {
-      longitudinal.linea(puntos, undefined, undefined, '#CED4D9');
-      longitudinal.linea([...puntos, puntos[0]]);
+      seccionRayada(longitudinal, puntos);
     }
     longitudinal.linea([[izquierda, abajo], [derecha, abajo], [derecha, arriba],
       [izquierda, arriba], [izquierda, abajo]]);
@@ -196,6 +200,7 @@ function datosLaminaSumidero(r, meta = {}) {
       longitudinal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
         [x, rasante - alto], [x, rasante]], AGUA);
     }
+    transversal.linea([[-b, rasante], [b, rasante]], AGUA);
     if (!d.transversalBarras) {
       const ancho = d.anchoReja * k;
       const barras = Math.min(180, Math.ceil(ancho / paso));

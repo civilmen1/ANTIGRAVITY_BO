@@ -36,6 +36,28 @@ function dibujarIsometria(vista, caras) {
   }
 }
 
+// Mismo fondo gris de la CRP, con líneas de sección visibles en SVG y DXF.
+function seccionRayada(vista, puntos) {
+  vista.linea(puntos, 'C-CANL-SECT', undefined, '#CED4D9');
+  const contorno = [...puntos, puntos[0]];
+  const diagonales = puntos.map(([x, y]) => y - x);
+  for (let d = Math.ceil(Math.min(...diagonales) / 3) * 3; d < Math.max(...diagonales); d += 3) {
+    const cortes = [];
+    for (const [i, b] of contorno.slice(1).entries()) {
+      const a = contorno[i];
+      const desde = diagonales[i], hasta = b[1] - b[0];
+      if (d < Math.min(desde, hasta) || d >= Math.max(desde, hasta)) continue;
+      cortes.push(a[0] + (b[0] - a[0]) * (d - desde) / (hasta - desde));
+    }
+    cortes.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cortes.length; i += 2) {
+      const [a, b] = cortes.slice(i, i + 2);
+      if (b > a) vista.linea([[a, a + d], [b, b + d]], FINO);
+    }
+  }
+  vista.linea(contorno);
+}
+
 function datosLaminaCamara(r, meta = {}, id) {
   const camara = elegirCamara(r, id);
   if (!r.ok || !camara) throw new RangeError('Calcula el colector antes de generar la lámina.');
@@ -43,8 +65,8 @@ function datosLaminaCamara(r, meta = {}, id) {
   const entradas = r.tramos.filter((t) => t.b === camara.id);
   const salida = r.tramos.find((t) => t.a === camara.id);
   const altoCorte = 84;
-  const escala = elegirEscala(Math.max(50, (profundidad + 0.30) * 1000 / (altoCorte - 14),
-    (1.20 + 2 * 0.20) * 1000 / 42));
+  const minimo = Math.max(30, (profundidad + 0.30) * 1000 / (altoCorte - 14), 1600 / 48);
+  const escala = [40, 50].find((opcion) => opcion >= minimo) ?? elegirEscala(minimo);
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala, altoCorte);
   for (const corte of vistas.slice(2)) corte.rotulos[0].valor += ` 1:${escala}`;
@@ -85,47 +107,75 @@ function datosLaminaCamara(r, meta = {}, id) {
 
   const y = (cota) => (cota - fondo - profundidad / 2) * k;
   const hombro = y(terreno - Math.min(0.35, profundidad / 3));
+  const espesor = 0.20 * k;
+  const tubos = [
+    { tramo: entradas[0], signo: -1, clave: 'fondoB', nombre: 'Entrada' },
+    { tramo: salida, signo: 1, clave: 'fondoA', nombre: 'Salida' },
+  ];
+  const pie = y(fondo), rasante = y(terreno);
+  const pared = (nivel) => nivel <= hombro ? muro :
+    muro + (boca - muro) * (nivel - hombro) / (rasante - hombro);
   for (const vista of [longitudinal, transversal]) {
-    const espesor = 0.20 * k;
-    const caja = (puntos) => {
-      vista.linea(puntos, 'C-CANL-SECT', undefined, '#CED4D9');
-      vista.linea([...puntos, puntos[0]]);
-    };
-    for (const lado of [-1, 1]) {
-      caja([[lado * boca, y(terreno)], [lado * muro, hombro], [lado * muro, y(fondo)],
-        [lado * (muro + espesor), y(fondo)], [lado * (muro + espesor), hombro],
-        [lado * (boca + espesor), y(terreno)]]);
+    for (const { signo, tramo, clave } of tubos) {
+      const macizo = (desde, hasta) => {
+        if (hasta <= desde) return;
+        const niveles = [desde, ...(desde < hombro && hombro < hasta ? [hombro] : []), hasta];
+        seccionRayada(vista, [
+          ...niveles.map((nivel) => [signo * pared(nivel), nivel]),
+          ...niveles.reverse().map((nivel) => [signo * (pared(nivel) + espesor), nivel]),
+        ]);
+      };
+      if (vista === longitudinal && tramo) {
+        macizo(pie, Math.min(rasante, y(tramo[clave])));
+        macizo(Math.max(pie, y(tramo[clave] + tramo.D)), rasante);
+      } else macizo(pie, rasante);
     }
-    caja([[-muro - espesor, y(fondo)], [muro + espesor, y(fondo)],
-      [muro + espesor, y(fondo) - espesor], [-muro - espesor, y(fondo) - espesor]]);
-    caja([[-boca, y(terreno)], [boca, y(terreno)], [boca, y(terreno) + 0.10 * k], [-boca, y(terreno) + 0.10 * k]]);
-    if (vista === transversal) {
-      dimension(vista, [y(fondo), 32], [y(terreno), 32], metros(profundidad), true, 4);
-    }
+    seccionRayada(vista, [[-muro - espesor, pie], [muro + espesor, pie],
+      [muro + espesor, pie - espesor], [-muro - espesor, pie - espesor]]);
+    seccionRayada(vista, [[-boca, rasante], [boca, rasante],
+      [boca, rasante + 0.10 * k], [-boca, rasante + 0.10 * k]]);
+    vista.linea([[boca, rasante + 0.10 * k], [23, rasante + 0.10 * k]], FINO);
+    vista.texto(23, rasante - 2, 'Tapa', 2);
+    vista.linea([[-boca - espesor, rasante], [-29, rasante]], FINO);
+    vista.texto(-34, rasante + 2, 'Cono', 2);
+    vista.texto(0, pie - espesor - 4, 'Losa de fondo', 2);
   }
-  const cotaNivel = (borde, extremo, nivel, etiqueta) => {
-    longitudinal.linea([[borde, nivel], [extremo, nivel]], FINO);
-    longitudinal.linea([[extremo - 0.7, nivel - 0.7], [extremo + 0.7, nivel + 0.7]], FINO);
-    longitudinal.texto((borde + extremo) / 2, nivel + 2, etiqueta, 2);
-  };
-  cotaNivel(boca + 0.20 * k, 55, y(terreno), `Terreno ${metros(terreno)}`);
-  const base = y(fondo) - 0.20 * k;
-  longitudinal.linea([[0, y(fondo)], [0, base - 1], [-12, base - 1]], FINO);
-  longitudinal.texto(0, base - 4, `Fondo ${metros(fondo)}`, 2);
-  for (const [tramo, signo, extremo] of [[entradas[0], -1, 'fondoB'], [salida, 1, 'fondoA']]) {
+  dimension(transversal, [pie, muro + espesor + 15], [rasante, muro + espesor + 15],
+    metros(profundidad), true, 4);
+
+  for (const { tramo, signo, clave, nombre } of tubos) {
     if (!tramo) continue;
-    const nivel = tramo[extremo];
-    const borde = signo * muro;
-    const exterior = signo * 32;
+    const nivel = tramo[clave];
+    for (const borde of [nivel, nivel + tramo.D]) {
+      longitudinal.linea([[signo < 0 ? -37 : 28, y(borde)], [signo * pared(Math.min(rasante, y(borde))), y(borde)]], TUBO);
+    }
     const caida = camara.caidas.find((c) => c.tramo === tramo.id)?.caida ?? 0;
-    longitudinal.linea([[exterior, y(nivel)], [borde, y(nivel)],
-      [borde * 0.65, y(nivel)], [borde * 0.65, y(nivel - caida)], [0, y(fondo)]], TUBO);
-    longitudinal.linea([[exterior, y(nivel + tramo.D)], [borde, y(nivel + tramo.D)]], TUBO);
-    const nombre = signo < 0 ? 'Entrada' : 'Salida';
-    longitudinal.texto(signo * 30, y(nivel + tramo.D) + 2, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
-    cotaNivel(exterior, signo * 61, y(nivel), `${nombre} ${metros(nivel)}`);
+    if (signo < 0 && caida > 0) {
+      for (const [cota, x] of [[nivel, -muro * 0.55], [nivel + tramo.D, -muro * 0.55 + tramo.D * k]]) {
+        longitudinal.linea([[-pared(Math.min(rasante, y(cota))), y(cota)], [x, y(cota)], [x, pie]], TUBO);
+      }
+    }
+    const etiquetaY = signo < 0 ? y(nivel + tramo.D) + 3 : y(nivel) - 6;
+    longitudinal.texto(signo * 34, etiquetaY, `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
   }
-  transversal.linea([[-boca, y(fondo) + 2], [0, y(fondo)], [boca, y(fondo) + 2]], TUBO);
+
+  const niveles = [{ nivel: terreno, rotulo: `Terreno ${metros(terreno)}` }];
+  if (entradas[0]) niveles.push({ nivel: entradas[0].fondoB, rotulo: `Entrada ${metros(entradas[0].fondoB)}` });
+  const coincide = salida && metros(salida.fondoA) === metros(fondo);
+  if (salida && !coincide) niveles.push({ nivel: salida.fondoA, rotulo: `Salida ${metros(salida.fondoA)}` });
+  niveles.push({ nivel: fondo, rotulo: `Fondo${coincide ? ' = salida' : ''} ${metros(fondo)}` });
+  niveles.sort((a, b) => a.nivel - b.nivel);
+  const columna = 31;
+  longitudinal.linea([[columna, pie], [columna, rasante]], FINO);
+  let filaAnterior = -Infinity;
+  for (const { nivel, rotulo } of niveles) {
+    const cota = y(nivel);
+    const fila = Math.max(cota, filaAnterior + 6);
+    longitudinal.linea([[columna - 1.5, cota], [columna + 1.5, cota]], FINO);
+    longitudinal.linea([[columna + 1.5, cota], [columna + 2, fila], [61, fila]], FINO);
+    longitudinal.texto(48, fila + 2, rotulo, 1.8);
+    filaAnterior = fila;
+  }
   return {
     titulo: 'CÁMARA DE INSPECCIÓN', subtitulo: camara.id, escala, grupos: vistas,
     figura: (P) => vistas.map((v) => render(v, P)).join(''),
@@ -150,4 +200,4 @@ const laminaCamaraHtml = (...args) => htmlEstructura(datosLaminaCamara(...args))
 const dxfCamara = (...args) => dxfEstructura(datosLaminaCamara(...args));
 
 module.exports = { CODIGO_CAMARA, elegirCamara, datosLaminaCamara, laminaCamaraHtml, dxfCamara,
-  vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura };
+  vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura, seccionRayada };

@@ -27,7 +27,25 @@ function cruzaCaja([ax, ay], [bx, by], [x0, y0, x1, y1]) {
   return desde < hasta;
 }
 
-test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
+function assertLlamadasVertiente(corte) {
+  const afloramiento = corte.rotulos.find(({ valor }) => valor === 'Afloramiento');
+  const pantalla = corte.rotulos.find(({ valor }) => valor === 'Pantalla');
+  const separacion = 3; // mm en papel, también entre las llamadas cortas sobre la pantalla.
+  assert.ok(Math.abs(afloramiento.p[1] - pantalla.p[1]) >= separacion, 'Afloramiento / Pantalla');
+  const filas = ['Limpieza', 'Salida', 'Canastilla', 'Rebose'].map((nombre) => {
+    const { p: [x, y], h } = corte.rotulos.find(({ valor }) => valor === nombre);
+    const guia = corte.trazos.find(({ capa, puntos: vertices }) => {
+      if (capa !== 'C-ANNO-DIMS' || vertices.length < 3) return false;
+      const [[x0, y0], [x1, y1]] = vertices.slice(-2);
+      return y0 === y1 && x0 < x && x < x1 && y > y0 && y - y0 <= h * 1.5;
+    });
+    assert.ok(guia, nombre);
+    return guia.puntos.at(-1)[1];
+  });
+  for (const [i, fila] of filas.slice(1).entries()) assert.ok(fila - filas[i] >= separacion);
+}
+
+if (require.main === module) test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
   const r = calcularVertiente(casoVertiente);
   const datos = datosLaminaCaptacion(r);
   const html = laminaCaptacionHtml(r);
@@ -37,13 +55,21 @@ test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
   for (const corte of datos.grupos.slice(2)) {
     assert.ok(corte.rotulos.some(({ valor }) => valor === `Muros ${fmt(r.alturaTotal)} m`));
   }
-  for (const { rotulos, trazos } of datos.grupos) {
+  assert.deepEqual(datos.grupos[2].rotulos.filter(({ valor }) => /^[ABHDE] /.test(valor))
+    .map(({ valor }) => valor), ['A', 'B', 'H', 'D', 'E'].map((clave) => `${clave} ${fmt(r[clave])} m`));
+  assertLlamadasVertiente(datos.grupos[2]);
+  assertRotulosSeparados(datos.grupos);
+  assertRotulosSeparados([datos.grupos[2]], ['C-CANL-SECT']);
+});
+
+function assertRotulosSeparados(grupos, capas = ['C-ANNO-DIMS']) {
+  for (const { rotulos, trazos } of grupos) {
     for (const [i, a] of rotulos.entries()) {
       const limites = caja(a);
       const [x0, y0, x1, y1] = limites;
       const margenGuia = 0.5;
       const cajaConMargen = [x0 - margenGuia, y0 - margenGuia, x1 + margenGuia, y1 + margenGuia];
-      for (const { puntos } of trazos.filter(({ capa }) => capa === 'C-ANNO-DIMS')) {
+      for (const { puntos } of trazos.filter(({ capa, relleno }) => capas.includes(capa) && !relleno)) {
         for (const [j, p] of puntos.slice(1).entries()) {
           assert.ok(!cruzaCaja(puntos[j], p, cajaConMargen), `${a.valor} / línea ${puntos[j]} → ${p}`);
         }
@@ -55,4 +81,6 @@ test('CV-01 contiene las cuatro vistas, cotas y rótulos separados', () => {
       }
     }
   }
-});
+}
+
+module.exports = { assertLlamadasVertiente, assertRotulosSeparados };

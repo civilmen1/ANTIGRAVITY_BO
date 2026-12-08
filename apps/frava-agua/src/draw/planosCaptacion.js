@@ -3,7 +3,7 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { laminaTomaHtml, dxfToma, svgPlantaToma } = require('../../../frava-canal/src/draw/planos');
 const { ROTULO, AGUERO } = require('../calc/captacion');
 const { grupo, dimension, render } = require('./planosAgua');
-const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura } = require('./laminaCamara');
+const { vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura, seccionRayada } = require('./laminaCamara');
 const { geometriaVertiente } = require('./vista3dCaptacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
 
@@ -55,7 +55,7 @@ function corteVertiente(v, r, k, longitudinal) {
   const agua = fondo + (r.A + r.B + r.H) * k;
   const salida = fondo + r.A * k;
   const macizo = (x, y, ancho, alto) => {
-    if (alto > 0) rectangulo(v, x, y, ancho, alto, undefined, '#CED4D9');
+    if (alto > 0) seccionRayada(v, [[x, y], [x + ancho, y], [x + ancho, y + alto], [x, y + alto]]);
   };
   macizo(izquierda - muro, fondo - muro, 2 * (semi + muro), muro);
   macizo(izquierda - muro, fondo, muro, techo - fondo);
@@ -63,11 +63,15 @@ function corteVertiente(v, r, k, longitudinal) {
   macizo(centro - 0.30 * k, techo + muro, 0.60 * k, 0.05 * k);
   v.linea([[izquierda, agua], [derecha, agua]], AGUA, [3, 1]);
 
-  const cotaMuros = 58;
-  dimension(v, [fondo, cotaMuros], [techo, cotaMuros], '', true);
-  v.linea([[derecha + muro, techo], [cotaMuros + 1, techo]], FINO);
-  v.linea([[derecha + muro, fondo], [cotaMuros + 1, fondo]], FINO);
-  v.texto(43, 25, `Muros ${metros(r.alturaTotal)}`, 2);
+  const cotaMuros = derecha + muro + 5;
+  if (longitudinal) {
+    v.linea([[derecha + muro, techo], [47, techo]], FINO);
+    v.texto(50, techo + muro + 5, `Muros ${metros(r.alturaTotal)}`, 2);
+  } else {
+    dimension(v, [fondo, cotaMuros], [techo, cotaMuros], '', true);
+    for (const nivel of [fondo, techo]) v.linea([[derecha + muro, nivel], [cotaMuros + 1, nivel]], FINO);
+    v.texto(cotaMuros, techo + muro + 4, `Muros ${metros(r.alturaTotal)}`, 2);
+  }
   if (!longitudinal) {
     macizo(derecha, fondo, muro, techo - fondo);
     const radio = r.entrada.Dc * k / 2000;
@@ -76,8 +80,8 @@ function corteVertiente(v, r, k, longitudinal) {
       const angulo = i * Math.PI / 16;
       return [radio * Math.cos(angulo), ejeSalida + radio * Math.sin(angulo)];
     }), AGUA);
-    v.linea([[radio, ejeSalida], [5, ejeSalida + 5], [12, ejeSalida + 5]], FINO);
-    v.texto(18, ejeSalida + 4.3, 'Salida', 2);
+    v.linea([[radio, ejeSalida], [5, ejeSalida + 5], [10, ejeSalida + 5]], FINO);
+    v.texto(6, ejeSalida + 7, 'Salida', 2);
     if (!r.pantalla) {
       for (const x of [-semi / 2, 0, semi / 2]) v.linea([[x, fondo - muro - 4], [x, fondo]], AGUA);
     }
@@ -85,9 +89,9 @@ function corteVertiente(v, r, k, longitudinal) {
   }
 
   const tuberias = [
-    ['Limpieza', fondo, r.Dlimpieza, -27],
-    ['Salida', salida, r.entrada.Dc, -12],
-    ['Rebose', agua, r.Drebose, 7],
+    ['Limpieza', fondo, r.Dlimpieza, -26],
+    ['Salida', salida, r.entrada.Dc, -14],
+    ['Rebose', agua, r.Drebose, 6],
   ];
   let macizoDesde = fondo;
   for (const [nombre, y, D, fila] of tuberias) {
@@ -95,16 +99,16 @@ function corteVertiente(v, r, k, longitudinal) {
     macizo(derecha, macizoDesde, muro, y - macizoDesde);
     macizoDesde = Math.max(macizoDesde, y + alto);
     rectangulo(v, derecha, y, muro + 3, alto, AGUA);
-    v.linea([[derecha + muro + 3, y + alto / 2], [Math.min(derecha + muro + 5, 43), fila], [55, fila]], FINO);
-    v.texto(50, fila + 1.7, nombre, 2);
+    v.linea([[derecha + muro + 3, y + alto / 2], [derecha + muro + 5, fila], [61, fila]], FINO);
+    v.texto(52, fila + 2, nombre, 2);
   }
   macizo(derecha, macizoDesde, muro, techo - macizoDesde);
 
   const canastilla = salida + (r.B / 2 - r.Dcan / 2000) * k;
   const altoCriba = r.Dcan * k / 1000;
   rectangulo(v, derecha - r.Lcan * k, canastilla, r.Lcan * k, altoCriba, AGUA);
-  v.linea([[derecha - 2, canastilla + altoCriba], [derecha + muro + 5, -4], [55, -4]], FINO);
-  v.texto(50, -2.3, 'Canastilla', 2);
+  v.linea([[derecha - 2, canastilla + altoCriba], [derecha + muro + 5, -4], [61, -4]], FINO);
+  v.texto(52, -2, 'Canastilla', 2);
   v.linea([[centro, techo + muro], [centro, techo + muro + 4],
     [centro + 5, techo + muro + 4], [centro + 5, techo + muro + 2]], AGUA);
   v.texto(3, techo + muro + 6, 'Ventilación con malla', 2);
@@ -118,21 +122,22 @@ function corteVertiente(v, r, k, longitudinal) {
     const fuente = izquierda - muro - 5;
     v.linea([[fuente, agua + 5], [fuente + 3, agua + 2], [izquierda, agua]], AGUA);
     v.linea([[izquierda - muro, agua - 2], [izquierda - muro, agua + 7]], AGUA);
-    v.linea([[fuente, agua + 5], [fuente, 23], [-36, 23]], FINO);
-    v.texto(-40, 24.7, 'Afloramiento', 2);
-    v.linea([[izquierda - muro, agua + 7], [izquierda - muro, 21.5], [-24, 21.5]], FINO);
-    v.texto(-24, 23.2, 'Pantalla', 2);
+    v.linea([[fuente, agua + 5], [fuente, 21], [-60, 21]], FINO);
+    v.texto(-48, 23, 'Afloramiento', 2);
+    v.linea([[izquierda - muro, agua + 7], [izquierda - muro, 28], [-41, 28]], FINO);
+    v.texto(-35, 30, 'Pantalla', 2);
   }
   let nivel = fondo;
-  const cota = -46;
-  v.linea([[cota, fondo], [cota, fondo + (r.A + r.B + r.H + r.D + r.E) * k]], FINO);
+  const cota = -47;
+  const claves = ['A', 'B', 'H', 'D', 'E'];
+  v.linea([[cota, fondo], [cota, fondo + claves.reduce((suma, clave) => suma + r[clave], 0) * k]], FINO);
   v.linea([[cota - 1, fondo], [cota + 1, fondo]], FINO);
-  for (const [i, clave] of ['A', 'B', 'H', 'D', 'E'].entries()) {
+  for (const [i, clave] of claves.entries()) {
     const proximo = nivel + r[clave] * k;
-    const fila = -25 + 7 * i;
+    const fila = -26 + 8 * i;
     v.linea([[cota - 1, proximo], [cota + 1, proximo]], FINO);
-    v.linea([[cota, (nivel + proximo) / 2], [cota - 4, fila], [-61, fila]], FINO);
-    v.texto(-55.5, fila + 1.6, `${clave} ${metros(r[clave])}`, 1.7);
+    v.linea([[cota, (nivel + proximo) / 2], [cota - 2, fila], [-62, fila]], FINO);
+    v.texto(-55.5, fila + 2, `${clave} ${metros(r[clave])}`, 1.7);
     nivel = proximo;
   }
 }
