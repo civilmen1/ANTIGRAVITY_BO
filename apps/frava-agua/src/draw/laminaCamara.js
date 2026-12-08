@@ -108,6 +108,8 @@ function datosLaminaCamara(r, meta = {}, id) {
   const y = (cota) => (cota - fondo - profundidad / 2) * k;
   const hombro = y(terreno - Math.min(0.35, profundidad / 3));
   const espesor = 0.20 * k;
+  const espesorTubo = 0.02;
+  const interiorSalida = (0.6 - 0.08) * k;
   const tubos = [
     { tramo: entradas[0], signo: -1, clave: 'fondoB', nombre: 'Entrada' },
     { tramo: salida, signo: 1, clave: 'fondoA', nombre: 'Salida' },
@@ -126,8 +128,9 @@ function datosLaminaCamara(r, meta = {}, id) {
         ]);
       };
       if (vista === longitudinal && tramo) {
+        const diametroHueco = tramo.D + (signo > 0 ? 2 * espesorTubo : 0);
         macizo(pie, Math.min(rasante, y(tramo[clave])));
-        macizo(Math.max(pie, y(tramo[clave] + tramo.D)), rasante);
+        macizo(Math.max(pie, y(tramo[clave] + diametroHueco)), rasante);
       } else macizo(pie, rasante);
     }
     seccionRayada(vista, [[-muro - espesor, pie], [muro + espesor, pie],
@@ -143,16 +146,20 @@ function datosLaminaCamara(r, meta = {}, id) {
   dimension(transversal, [pie, muro + espesor + 15], [rasante, muro + espesor + 15],
     metros(profundidad), true, 4);
 
+  const canaleta = [];
   for (const { tramo, signo, clave, nombre } of tubos) {
     if (!tramo) continue;
     const nivel = tramo[clave];
-    const extremo = signo < 0 ? -42 : 28;
     for (const borde of [nivel, nivel + tramo.D]) {
       const altura = y(borde);
-      const cara = signo * pared(Math.min(rasante, altura));
-      longitudinal.linea([[Math.min(extremo, cara), altura], [Math.max(extremo, cara), altura]], TUBO);
+      const cara = pared(Math.min(rasante, altura));
+      const puntos = signo < 0 ? [[-42, altura], [-cara, altura]]
+        : [[interiorSalida, altura], [cara + espesor + 0.8 * k, altura]];
+      longitudinal.linea(puntos, TUBO);
     }
     const caida = camara.caidas.find((c) => c.tramo === tramo.id)?.caida ?? 0;
+    let inicioCanaleta = signo < 0 ? -pared(Math.min(rasante, y(nivel))) : interiorSalida;
+    let fondoCanaleta = y(nivel);
     if (signo < 0 && caida > 0) {
       const x = -muro * 0.55;
       const fin = y(nivel - caida);
@@ -162,12 +169,26 @@ function datosLaminaCamara(r, meta = {}, id) {
       };
       trazarCaida(nivel, x);
       trazarCaida(nivel + tramo.D, x + tramo.D * k);
+      inicioCanaleta = x + tramo.D * k;
+      fondoCanaleta = fin;
       const llamada = (fin + y(nivel)) / 2;
       longitudinal.linea([[-47, llamada], [x, llamada]], FINO);
       longitudinal.texto(-34, llamada + 2, `Caída ${metros(caida)}`, 2);
     }
-    longitudinal.texto(signo < 0 ? -34 : 44, y(nivel + tramo.D) + (signo < 0 ? 3 : 9),
+    canaleta.push({ x: inicioCanaleta, fondo: fondoCanaleta, radio: tramo.D * k / 2 });
+    longitudinal.texto(signo < 0 ? -34 : 44, signo < 0 ? y(nivel + tramo.D) + 3 : pie - 4,
       `${nombre} Ø ${fmt(tramo.D * 1000, 0)} mm`, 2);
+  }
+
+  if (canaleta.length) {
+    const radio = canaleta.at(-1).radio;
+    canaleta.splice(entradas.length ? 1 : 0, 0, { x: 0, fondo: pie, radio });
+    longitudinal.linea(canaleta.map(({ x, fondo }) => [x, fondo]));
+    longitudinal.linea(canaleta.map(({ x, fondo, radio }) => [x, fondo + radio]));
+    transversal.linea(Array.from({ length: 25 }, (_, i) => {
+      const angulo = i * Math.PI / 24;
+      return [radio * Math.cos(angulo), pie + radio * (1 - Math.sin(angulo))];
+    }));
   }
 
   const niveles = [{ nivel: terreno, rotulo: `Terreno ${metros(terreno)}` }];
