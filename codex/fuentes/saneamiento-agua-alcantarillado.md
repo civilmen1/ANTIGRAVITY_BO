@@ -144,6 +144,38 @@ menos 0,10 m sobre el fondo; criba con orificios de 2 a 5 mm; piso con pendiente
 diámetro comercial mayor que la aducción; tapa sanitaria 0,60 × 0,60 m; drenes con orificios de 2 a 4 mm en grava de
 1 a 8 cm.
 
+### 2.5.1 Reglamento técnico de diseño de obras de captación (Reg. 689, vol. 1, pp. 55–78) – verificado en texto oficial
+
+| Ítem | Valor | Documento, numeral, página | Cita / nota |
+|---|---|---|---|
+| Caudal captado, ríos | ≥ Qmáx.h si no hay tanque ni planta; ≥ Qmáx.d si los hay | 2.4.1 (1), p. 60 | — |
+| Límite ambiental, ríos | Promedio diario < 20 % del caudal mínimo diario del río (Tr ≥ 5 años), salvo justificación o convenio | 2.4.1 (2), p. 60; RMCH Ley 1333, art. 48 | "menores al 20% del caudal mínimo diario del río" |
+| Reja, área efectiva | 1,50 a 2,0 veces el área necesaria para Q | 2.5.1 (3), p. 60 | — |
+| Reja, variables | At, As = n·t·l, Af, c = 1,5–2,0, k = 0,82 rect. / 0,90 circ. / 0,98 parab., va = 0,60–1,00 m/s | 2.5.1 (4), pp. 60–61 | **La ecuación no aparece en el PDF oficial (pp. 60–61, la imagen falta); solo la lista de variables.** Reconstrucción adoptada: At = As + Af; Af = c·Q/(k·va) |
+| Dos rejas | Gruesa 2,0–2,5 cm; fina 3–5 mm; separación ≥ 0,80 m con canal de limpieza; barras paralelas al flujo; vertical o 45°–60° | 2.5.1 (5)–(8), p. 61 | — |
+| Tubería-filtro | Orificios pasan 2·Q; ranuras 1–5 mm; L = 2Q/(Af·v), v = 0,10–0,15 m/s; profundidad ≥ 1 m; ramales a ≥ 1,50 m | 2.5.2, pp. 61–62 | — |
+| Lecho filtrante | Áridos 6–40 mm, capas ≥ 0,20 m; colmatación 30 % para pérdida de carga | 2.5.3, pp. 62–63 | — |
+| Canales | v ≥ 0,60 m/s; b = 1,5–2,5 y | 2.5.4, p. 63 | — |
+| Cámara colectora, sólidos | Vs = c·t·Q/ρ; t ≤ 30 d; ρ = 1 800–2 200 kg/m³ | 2.5.5, p. 63 | — |
+| Presa derivadora | Q estiaje y crecida Tr ≥ 10 años; vertedero Tr ≥ 20 años; perfil Creager (Tabla 1, Azevedo Netto); FS vuelco ≥ 2,00, deslizamiento ≥ 1,50 | 2.6.1, pp. 65–66 | — |
+| Captación de vertiente, caudal | ≥ Qmáx.h sin tanque ni planta; ≥ Qmáx.d con ellos | 3.4, p. 72 | — |
+| Tipos de vertiente | De fondo, de ladera, de bofedal | 3.5.1, p. 73 | — |
+| Dispositivos | Cámara hermética, criba, rebose al nivel del afloramiento, aducción con válvula, limpieza, ventilación con malla, zanja de coronamiento, cerco | 3.5.2 (4), p. 73 | — |
+| Salida | ≥ 0,10 m sobre el fondo; criba con orificios de 2–5 mm; diámetro por el caudal de diseño | 3.5.2 (5b), p. 73 | — |
+| Rebose | Sin retrocargar el manantial; evacua el caudal máximo de la vertiente | 3.5.2 (5c), p. 73 | — |
+| Limpieza | Al nivel del piso; piso ≥ 1,50 %; un diámetro comercial mayor que la aducción | 3.5.2 (5e), p. 74 | — |
+| Tapa | 0,60 × 0,60 m hermética | 3.5.2 (5g), p. 74 | — |
+| Bofedal o línea | Tubos con ranuras de 2–4 mm en dren de grava de 1–8 cm | 3.5.2 (9), p. 74 | — |
+| Revestimiento | Impermeabilizante interior ≥ 2 cm | 3.5.2 (10), p. 74 | — |
+
+El reglamento no da fórmulas de dimensionamiento de la cámara de vertiente (velocidad en los orificios de la pantalla,
+altura de agua sobre la salida, distancia al afloramiento). La referencia práctica más usada en la región es Agüero
+Pittman, R. (1997), *Agua potable para poblaciones rurales*, SER, Lima, cap. 4 (§6, no es norma boliviana):
+- velocidad de paso por los orificios ≤ 0,60 m/s;
+- altura de agua sobre la salida H = 1,56·v²/(2g), mínimo 0,30 m;
+- altura total Ht = A + B + H + D + E, con A = 0,10 m de sedimentos, B = diámetro de salida, D ≥ 0,03 m y E = 0,10–0,30 m de borde libre;
+- canastilla de diámetro 2·Dc y longitud de 3·Dc a 6·Dc.
+
 ### 2.6 Aducción – NB 689, cap. 6, pp. 45–50, y Reg. 689 – verificado en texto oficial
 
 | Ítem | Valor | Documento, numeral, página | Cita / nota |
