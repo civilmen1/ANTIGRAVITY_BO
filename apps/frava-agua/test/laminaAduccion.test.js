@@ -19,13 +19,19 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.equal(hojas.at(-1).hasta, entrada.perfil.at(-1)[0]);
     assert.ok(Math.abs(hojas.reduce((suma, h) => suma + h.longitud, 0)
       - (hojas.at(-1).hasta - hojas[0].desde)) < 1e-8);
-    assert.doesNotMatch(html, /preliminar/i);
+    assert.doesNotMatch(html, /preliminar|El desnivel requiere reducirla para encajar/i);
+    const svg = vista3dAduccion(r);
     const paginas = html.split('<section>').slice(1);
     const encontrados = { CRP: 0, VA: 0, VP: 0 };
     hojas.forEach((h, i) => {
       if (i) assert.equal(h.desde, hojas[i - 1].hasta);
       assert.ok(h.escalaH >= 1000 && ESCALAS.includes(h.escalaH));
       assert.ok(ESCALAS.includes(h.escalaV));
+      assert.ok(h.exageracion >= 5 && h.exageracion <= 20, `Hoja ${h.numero}: ${h.exageracion}×`);
+      assert.equal(h.exageracion, hojas[0].exageracion);
+      const exageracion = `Exageración vertical ≈ ${formatoBO(h.exageracion, 1)}×`;
+      assert.ok(paginas[i].includes(exageracion));
+      assert.ok(svg.includes(exageracion));
       const cajetin = new RegExp(`HOJA ${h.numero} DE ${hojas.length}`);
       assert.match(paginas[i], cajetin);
       assert.match(dxfAduccion(r, {}, h.numero), cajetin);
@@ -54,15 +60,15 @@ for (const [caso, entrada] of Object.entries(casos)) {
       }
     });
     assert.deepEqual(encontrados, { CRP: r.camaras.length, VA: r.valvulasAire.length, VP: r.purgas.length });
-    if (caso === 'largo') assert.equal(r.camaras.length, 3);
+    if (caso === 'largo') {
+      assert.equal(r.camaras.length, 3);
+      assert.ok(html.includes("estática = 156,00 m"));
+    }
     if (caso === 'corto') {
       assert.equal(r.camaras.length, 0);
       assert.ok(r.valvulasAire.length && r.purgas.length);
-      assert.ok(hojas.every((h) => h.exageracion >= 5 && h.exageracion <= 20));
     }
     if (caso === 'diametros') assert.equal(r.tramos.length, 2);
-    const svg = vista3dAduccion(r);
-    assert.ok(svg.includes(`Exageración vertical ≈ ${formatoBO(hojas[0].exageracion, 1)}×`));
     assert.notEqual(svg, vista3dAduccion(r, { giro: 0, elevacion: 10 }));
     assert.match(vista3dAduccion(r, { zoom: 2 }), /viewBox="130 70 260 140"/);
   });

@@ -44,8 +44,19 @@ def validar(ruta, escala_h, escala_v):
                     eje, caja.extmin[eje], caja.extmax[eje], centro - semi, centro + semi,
                 )
     assert asignadas == set(entidades)
-    rotulos_guitarra = [e for e in doc.modelspace().query("TEXT") if e.dxf.rotation == 90]
-    cajas = [(e.dxf.text, bbox.extents([e])) for e in rotulos_guitarra]
+    # Las nueve divisiones horizontales de la guitarra abarcan casi toda la ventana.
+    divisiones = []
+    for linea in doc.modelspace().query("LWPOLYLINE"):
+        puntos = list(linea.get_points("xy"))
+        if len(puntos) == 2 and puntos[0][1] == puntos[1][1] and puntos[1][0] - puntos[0][0] > 1.9 * semiancho:
+            divisiones.append(puntos[0][1])
+    assert len(divisiones) == 9, (ruta.name, divisiones)
+    cajas = []
+    for rotulo in doc.modelspace().query("TEXT"):
+        caja = bbox.extents([rotulo])
+        if min(divisiones) <= caja.center.y <= max(divisiones):
+            cajas.append((rotulo.dxf.text, caja))
+    assert len(cajas) > 8, ruta.name
     for (a, caja_a), (b, caja_b) in combinations(cajas, 2):
         assert not caja_a.has_overlap(caja_b), (ruta.name, a, b)
     png = ruta.with_suffix(".png")
