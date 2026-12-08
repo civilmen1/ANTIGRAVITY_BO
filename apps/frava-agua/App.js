@@ -54,6 +54,7 @@ function Pantalla() {
   const [revision, setRevision] = useState(null);
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [ultimas, setUltimas] = useState([]);
+  const [poblacion, setPoblacion] = useState(null);
   const [visitadas, setVisitadas] = useState([]);
   const [pedido, setPedido] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -166,7 +167,7 @@ function Pantalla() {
           const Herramienta = PANTALLAS[id];
           return (
             <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
-              <Herramienta acento={acento} zonaInicial={ZONA_POR_REGION[region]} meta={meta(perfil)} ocupado={ocupado}
+              <Herramienta poblacion={poblacion} publicarPoblacion={setPoblacion} acento={acento} zonaInicial={ZONA_POR_REGION[region]} meta={meta(perfil)} ocupado={ocupado}
                 pedirDescarga={pedirDescarga} verMemoria={(abrirArchivo) => ejecutar({ abrir: abrirArchivo }, perfil, true)}
                 cabecera={<>
                   <Text style={s.texto}>Proyecto · {meta(perfil).proyecto}</Text>

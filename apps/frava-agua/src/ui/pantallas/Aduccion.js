@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { DatosNumericos, Mensajes, Resultados, formato, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { calcularAduccion, leerPerfil, CITAS } from '../../calc/aduccion';
 import { MATERIALES, DIAMETROS_PVC, C_ANCLAJE_CONTINUO } from '../../calc/tuberias';
 import { svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
+import { codigoHoja, dxfAduccion, laminaAduccionHtml, particionar } from '../../draw/laminaAduccion';
+import { vista3dAduccion } from '../../draw/vista3dAduccion';
 import { TITULO_MEMORIA, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
@@ -39,10 +41,10 @@ const ETIQUETAS = {
 };
 const NUMERICOS = [...Object.keys(ETIQUETAS), 'recubrimiento'];
 
-function calcularFormulario(d) {
+function calcularFormulario(d, poblacion) {
   const { Dmm, D2mm, e, ...numeros } = valoresNumericos(d, NUMERICOS);
   return calcularAduccion({
-    ...numeros, perfil: leerPerfil(d.perfil), material: d.material, metodo: d.metodo, destino: d.destino,
+    ...numeros, poblacion, perfil: leerPerfil(d.perfil), material: d.material, metodo: d.metodo, destino: d.destino,
     D: Dmm == null ? undefined : Dmm / 1000,
     D2: D2mm == null ? undefined : D2mm / 1000,
     e: e == null ? undefined : e / 1000,
@@ -51,8 +53,14 @@ function calcularFormulario(d) {
 }
 
 export default function Aduccion(props) {
-  const { acento, cabecera } = props;
-  const { d, r, set, setD } = useHerramienta(INICIAL, calcularFormulario);
+  const { acento, cabecera, poblacion } = props;
+  const calcular = useCallback((datos) => calcularFormulario(datos, poblacion), [poblacion]);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
+  const hojas = useMemo(() => particionar(r), [r]);
+  const [hoja, setHoja] = useState(1);
+  const hojaActiva = Math.max(1, Math.min(hoja, hojas.length));
+  const qPoblacion = d.destino === 'red' ? poblacion?.Qmaxh : poblacion?.Qmaxd;
+  const caudalSugerido = !d.Q.trim() && Number.isFinite(qPoblacion);
   const perfil = r.entrada.perfil;
   const elegirCombinacion = () => {
     const [a, b] = r.combinacion.tramos;
@@ -62,6 +70,7 @@ export default function Aduccion(props) {
   };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.puntos.length > 1} vistas={[
+      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAduccion(r, opciones) },
       { id: 'perfil', etiqueta: 'Perfil', generar: () => svgPerfilAduccion(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => svgPresionesAduccion(r) },
     ]}>
@@ -75,7 +84,10 @@ export default function Aduccion(props) {
       <Campo etiqueta={ETIQUETAS.llegada[0]} unidad="m" valor={d.llegada} onChange={set('llegada')}
         placeholder={formato(perfil.at(-1)?.[1])} />
       <Opciones opciones={[['tanque', 'A tanque'], ['red', 'A red']]} valor={d.destino} onChange={set('destino')} acento={acento} />
-      <DatosNumericos campos={d.destino === 'red' ? ['Q', 'residual', 'Qmaxd', 'estiaje'] : ['Q', 'estiaje']}
+      <Campo etiqueta="Caudal Q" unidad="l/s" valor={d.Q} onChange={set('Q')}
+        placeholder={caudalSugerido ? qPoblacion.toLocaleString('es-BO', { maximumFractionDigits: 3 }) : undefined}
+        ayuda={caudalSugerido ? `${d.destino === 'red' ? 'Qmáx.h' : 'Qmáx.d'} de Población y caudales` : ETIQUETAS.Q[2].ayuda} />
+      <DatosNumericos campos={d.destino === 'red' ? ['residual', 'Qmaxd', 'estiaje'] : ['estiaje']}
         etiquetas={ETIQUETAS} d={d} set={set} />
 
       <Titulo n="02">Tubería</Titulo>
@@ -120,13 +132,23 @@ export default function Aduccion(props) {
       <Mensajes mensajes={r.errores} error />
       <Mensajes mensajes={r.avisos} />
       {r.notas?.map((nota) => <Text key={nota} style={s.nota}>{nota}</Text>)}
-      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularFormulario} resultadoActual={r}
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular} resultadoActual={r}
         variables={variablesAduccion(d)} etiquetas={{ ...ETIQUETAS,
           presionTrabajo: ['Presión de trabajo', 'm.c.a.', OPCIONES_PRESION], Dmm: ['Primer diámetro', 'mm', DIAMETROS],
           D2mm: ['Segundo diámetro', 'mm', DIAMETROS],
         }} />
       <BotonesMemoria {...props} accion="memoria-aduccion" titulo={TITULO_MEMORIA}
         deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml(r, meta)} />
+      {hojas.length > 0 && <>
+        <Text style={s.nota}>Hoja para el DXF</Text>
+        <Opciones opciones={hojas.map(({ numero }) => [numero, String(numero)])}
+          valor={hojaActiva} onChange={setHoja} acento={acento} />
+      </>}
+      <BotonesPlano {...props} accion="aduccion" titulo="Perfil longitudinal de aducción"
+        deshabilitado={!r.ok || !hojas.length}
+        generarHtml={(meta) => laminaAduccionHtml(r, meta).html}
+        generarDxf={(meta) => dxfAduccion(r, meta, hojaActiva)}
+        nombreDxf={() => nombreDxf('aduccion', codigoHoja(hojaActiva), new Date())} />
     </PanelDiseno>
   );
 }
