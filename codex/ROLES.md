@@ -26,6 +26,10 @@ Así nadie escribe el mismo código dos veces.
    - cálculo hidráulico → `apps/frava-canal/src/calc/`
    - geometría, escala y dibujo → `apps/frava-canal/src/draw/seccion.js`
    - interfaz común → `apps/frava-canal/src/ui/piezas.js` y `tema.js`
+   - **FRAVA Agua (`apps/frava-agua`) no copia nada de FRAVA Canal:** importa por ruta relativa
+     (`../../frava-canal/src/...` desde `src/`, `../frava-canal/src/...` desde `App.js`). `metro.config.js`
+     ya resuelve esos módulos con el `node_modules` de FRAVA Agua. Si un módulo compartido necesita un
+     cambio, ese archivo debe estar en los `Archivos` de la tarea y deben pasar las pruebas de las dos apps.
    Antes de escribir una función nueva, el implementador busca si ya existe (`grep`) y la reutiliza. Si
    hace falta cambiarla y no está en sus `Archivos`, lo anota en su mensaje final y Claude abre otra tarea.
 4. **Tablero único:** `codex/tareas/README.md` lista cada tarea con agente, archivos y estado. Claude es el

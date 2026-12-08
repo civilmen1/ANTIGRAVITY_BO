@@ -80,6 +80,7 @@ jobs:
           npm install -g @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.336
           pip install ezdxf matplotlib
           (cd apps/frava-canal && npm ci)
+          if [ -f apps/frava-agua/package-lock.json ]; then (cd apps/frava-agua && npm ci); fi
           echo ".ciclo/" >> .git/info/exclude
           # el script del ciclo sale SIEMPRE de la rama de trabajo, no de la rama de la tarea
           cp .github/scripts/ciclo_codex_claude.sh "$RUNNER_TEMP/ciclo.sh"

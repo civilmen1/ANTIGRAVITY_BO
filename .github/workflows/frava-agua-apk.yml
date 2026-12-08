@@ -1,0 +1,47 @@
+name: FRAVA Agua - APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/frava-agua/**'
+      - 'apps/frava-canal/src/**'
+      - '.github/workflows/frava-agua-apk.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frava-agua
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/frava-agua/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
+      - name: Dependencias
+        run: npm ci
+
+      - name: Pruebas del motor de cálculo
+        run: npm test
+
+      - name: Generar proyecto nativo
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Compilar APK (release, firmado con clave de depuración)
+        run: cd android && ./gradlew assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frava-agua-apk
+          path: apps/frava-agua/android/app/build/outputs/apk/release/app-release.apk
