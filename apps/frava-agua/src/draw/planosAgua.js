@@ -15,6 +15,13 @@ const ANCHO = 126, ALTO_PLANTA = 112, ALTO_CORTE = 74;
 const metros = (m) => `${fmt(m)} m`;
 const diametro = (D) => D == null ? 'por definir' : `Ø ${fmt(D * 1000)} mm`;
 
+function formatoAlturaSalida({ alturaMin, alturaMax }) {
+  const minimo = fmt(alturaMin);
+  if (alturaMax == null) return `≥ ${minimo}`;
+  const maximo = fmt(alturaMax);
+  return minimo === maximo ? minimo : `${minimo}–${maximo}`;
+}
+
 function grupo(centro, factor, titulo, alto) {
   const trazos = [], rotulos = [];
   const trasladar = ([x, y]) => [x + centro[0], y + centro[1]];
@@ -168,8 +175,7 @@ function datosPlanoAgua(r, meta = {}) {
     ...['entrada', 'salida', 'rebose', 'limpieza'].map((nombre) => [nombre.toUpperCase(), diametro(r.tuberias[nombre].D)]),
   ];
   if (r.unidades) filas.push(['Pendiente del fondo', `${fmt(r.entrada.pendienteFondo)} %`],
-    ['Cota de salida sobre fondo', r.tuberias.salida.alturaMax == null ? '≥ 0,10 m'
-      : `${fmt(r.tuberias.salida.alturaMin)}–${fmt(r.tuberias.salida.alturaMax)} m`]);
+    ['Cota de salida sobre fondo', `${formatoAlturaSalida(r.tuberias.salida)} m`]);
   const notas = r.unidades
     ? [`Capacidad: ${r.citas.capacidad}. Tuberías y fondo: ${r.citas.tuberias}.`,
       `Inspección 0,60 × 0,60 m. ${r.citas.acceso}.`,
@@ -209,4 +215,4 @@ function dxfAgua(r, meta) {
   });
 }
 
-module.exports = { TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua };
+module.exports = { TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };

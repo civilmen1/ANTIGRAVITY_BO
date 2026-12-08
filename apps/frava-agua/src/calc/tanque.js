@@ -12,13 +12,14 @@ const CITAS_TANQUE = {
   revancha: 'NB 689, p. 68',
   acceso: 'NB 689, pp. 68–70',
 };
+const CITA_LIMPIEZA = 'NB 689, 5.4.4, limpieza de captaciones por analogía';
 const ALTURA_TANQUE = 'La NB 689 no fija relación altura/diámetro; criterio del proyectista.';
 const DISENO_ESTRUCTURAL = 'Diseño estructural no incluido.';
 const positivo = (v) => Number.isFinite(v) && v > 0;
 const enRango = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const maximoRegulacion = (alimentacion) => alimentacion === 'bombeo' ? 25 : 30;
 
-function tuberiasPorOrificio({ Q, S, H, Dentrada, cargaRebose, tiempoLimpieza }) {
+function tuberiasPorOrificio({ Q, S, H, Dentrada, Dsalida, cargaRebose, tiempoLimpieza }) {
   const Cd = 0.60;
   const rebose = Q / 1000 / (Cd * Math.sqrt(2 * G * cargaRebose));
   const limpieza = 2 * S * Math.sqrt(H) / (Cd * tiempoLimpieza * 3600 * Math.sqrt(2 * G));
@@ -27,7 +28,9 @@ function tuberiasPorOrificio({ Q, S, H, Dentrada, cargaRebose, tiempoLimpieza })
     const comercial = DIAMETROS_PVC.find(([, mm]) => mm / 1000 >= Dmin);
     return { area, Dmin, D: comercial ? comercial[1] / 1000 : null, nominal: comercial?.[0] };
   };
-  return { rebose: dimensionar(rebose, Dentrada), limpieza: dimensionar(limpieza), Cd };
+  const minimoLimpieza = Dsalida == null ? 0
+    : (DIAMETROS_PVC.find(([, mm]) => mm / 1000 > Dsalida)?.[1] ?? Infinity) / 1000;
+  return { rebose: dimensionar(rebose, Dentrada), limpieza: dimensionar(limpieza, minimoLimpieza), Cd };
 }
 
 function revisarOrificios(tuberias, errores) {
@@ -93,13 +96,15 @@ function calcularTanque(datos = {}) {
   const B = D ?? Math.sqrt(S / relacion);
   const L = D ?? B * relacion;
   const alturaTotal = H + revancha;
-  const tuberias = tuberiasPorOrificio({ Q: Qmaxd, S, H, Dentrada, cargaRebose, tiempoLimpieza });
+  const tuberias = tuberiasPorOrificio({ Q: Qmaxd, S, H, Dentrada, Dsalida, cargaRebose, tiempoLimpieza });
   tuberias.entrada = { Q: Qmaxd / Math.max(1, unidades - 1), D: Dentrada };
   tuberias.salida = { D: Dsalida, alturaMin: Math.max(0.1, (Dsalida ?? 0) / 3),
     alturaMax: Dsalida == null ? null : Math.max(0.1, Dsalida / 2) };
   if (![S, B, L, alturaTotal].every(positivo)) errores.push('La geometría está fuera del rango numérico.');
   revisarOrificios(tuberias, errores);
   if (!Dentrada) notas.push(`Confirma que el diámetro de rebose sea al menos el de entrada. ${CITAS.tuberias}.`);
+  notas.push(Dsalida == null ? `Confirma que la limpieza sea al menos un diámetro comercial mayor que la salida. ${CITA_LIMPIEZA}.`
+    : `Limpieza: al menos un diámetro comercial mayor que la salida. ${CITA_LIMPIEZA}.`);
   if (volumen > 50) notas.push(`Prever cámara de limpieza. ${CITAS.tuberias}.`);
   if (alturaTotal > 1.2) notas.push(`Prever escalera interior. ${CITAS.acceso}.`);
   const separacionFreatica = nivelFreatico == null ? null : cotaFondo - nivelFreatico;
@@ -111,5 +116,5 @@ function calcularTanque(datos = {}) {
     H, alturaTotal, unidades, tuberias, separacionFreatica };
 }
 
-module.exports = { calcularTanque, CITAS_TANQUE, ALTURA_TANQUE, DISENO_ESTRUCTURAL, positivo, enRango,
+module.exports = { calcularTanque, CITA_LIMPIEZA, CITAS_TANQUE, ALTURA_TANQUE, DISENO_ESTRUCTURAL, positivo, enRango,
   maximoRegulacion, tuberiasPorOrificio, revisarOrificios };

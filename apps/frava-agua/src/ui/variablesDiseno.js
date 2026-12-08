@@ -46,3 +46,10 @@ const variablesRompePresion = [
 ];
 
 module.exports = { variablesPoblacion, variablesAduccion, variablesTanque, variablesRompePresion, OPCIONES_PRESION };
+
+function variablesRed(tramos) {
+  return tramos.map(({ Dmin }, i) => ({
+    campo: `diametro${i}`, opciones: OPCIONES_DIAMETRO.filter((mm) => Number(mm) / 1000 >= Dmin),
+  }));
+}
+module.exports.variablesRed = variablesRed;
