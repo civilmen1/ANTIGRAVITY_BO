@@ -66,3 +66,19 @@ function variablesSanitario(tramos) {
   ];
 }
 module.exports.variablesSanitario = variablesSanitario;
+
+function variablesPluvial(tramos, superficie, diametros) {
+  const variables = superficie && superficie.min < superficie.max
+    ? [{ campo: 'C', min: superficie.min, max: superficie.max, paso: 0.01 }] : [];
+  return variables.concat(tramos.map((t) => ({
+    campo: `diametro-${t.id}`, opciones: diametros.map(String),
+    visible: (d) => Boolean(d[`diametro-${t.id}`]),
+  })));
+}
+
+function variablesSumidero(tipo) {
+  return tipo === 'reja' ? [] : [{ campo: 'ventana', min: 0.60, max: 1.50, paso: 0.05 }];
+}
+
+module.exports.variablesPluvial = variablesPluvial;
+module.exports.variablesSumidero = variablesSumidero;

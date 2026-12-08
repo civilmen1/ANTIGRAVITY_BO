@@ -1,3 +1,7 @@
+const { calcularPluvial } = require('../src/calc/pluvial');
+const { calcularSumidero } = require('../src/calc/sumideros');
+const { datosLaminaCamara, dxfCamara } = require('../src/draw/laminaCamara');
+const { datosLaminaSumidero, dxfSumidero } = require('../src/draw/esquemasPluvial');
 const { calcularSanitario } = require('../src/calc/sanitario');
 const { particionarColector, dxfColector, codigoColector } = require('../src/draw/laminaColector');
 const { calcularRed } = require('../src/calc/red');
@@ -47,6 +51,11 @@ const casosColector = {
   colector_caidas: colectorLineal(5, 45, 0.15, 100000),
 };
 
+const casoPluvial = {
+  camaras: 'A 0 0 100\nB 50 0 99\nC 100 0 98\nD 150 0 97',
+  tramos: 'T1 A B 0,3 0,6\nT2 B C 0,3 0,6\nT3 C D 0,3 0,6',
+};
+
 if (require.main === module) {
   const meta = { fecha: '08/12/2026', version: '1.0.0' };
   const salidas = Object.entries(casos).flatMap(([caso, entrada]) => {
@@ -75,7 +84,28 @@ if (require.main === module) {
         dxf: dxfColector(r, meta, numero) });
     }
   }
+  for (const [caso, entrada] of [['camara_con_caida', casosColector.colector_caidas],
+    ['camara_sin_caida', casosColector.colector_largo]]) {
+    const r = calcularSanitario(entrada);
+    const { escala, cajetin } = datosLaminaCamara(r, meta);
+    salidas.push({ tipo: 'obra', obra: 'camara', caso, escala, codigo: cajetin.lamina, dxf: dxfCamara(r, meta) });
+  }
+  for (const [caso, entrada] of [['sumidero_ventana', {}], ['sumidero_combinado', { I: 0.07 }],
+    ['sumidero_reja', { I: 0.10, puntoBajo: true, tipoBajo: 'reja' }]]) {
+    const r = calcularSumidero(entrada);
+    const { escala, cajetin } = datosLaminaSumidero(r, meta);
+    salidas.push({ tipo: 'obra', obra: 'sumidero', caso, escala, codigo: cajetin.lamina, dxf: dxfSumidero(r, meta) });
+  }
+  const pluvial = calcularPluvial(casoPluvial);
+  if (!pluvial.ok) throw new Error(pluvial.errores.join('\n'));
+  const metaPluvial = { ...meta, titulo: 'PERFIL LONGITUDINAL DEL COLECTOR PLUVIAL',
+    rotulo: require('../src/calc/pluvial').ROTULO, fuente: 'NB 688:2007, 4.4–4.6 y Reglamento de Drenaje 2010.',
+    codigo: (n) => `DP-${String(n).padStart(2, '0')}` };
+  for (const { numero, escalaH, escalaV } of particionarColector(pluvial)) {
+    salidas.push({ tipo: 'aduccion', caso: 'colector_pluvial', codigo: metaPluvial.codigo(numero), escalaH, escalaV,
+      dxf: dxfColector(pluvial, metaPluvial, numero) });
+  }
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casos, casosObras, casosRed, casosColector };
+module.exports = { casos, casosObras, casosRed, casosColector, casoPluvial };

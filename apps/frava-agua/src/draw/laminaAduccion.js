@@ -2,9 +2,9 @@ const { ZONA, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3'
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { CLASES_PRESION, MATERIALES } = require('../calc/tuberias');
-const { formatoBO, progresiva, marcas } = require('./perfilAduccion');
+const { formatoBO, progresiva } = require('./perfilAduccion');
 
-const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil } = require('./perfilComun');
+const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
 const GUITARRA = 205;
 const FILA = 4;
@@ -78,22 +78,14 @@ function dibujoHoja(r, hoja, total) {
     Math.max(...puntos.map((p) => p.estatica)) - rango / 2));
   const z = (v) => (BASE + TECHO) / 2 - (v - centroCotas) * 1000 / escalaV;
   const aLocal = ([u, v]) => [u - ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v];
-  const inicio = x(desde), fin = x(hasta);
+
   const trazos = [], rotulos = [], guitarra = [];
   const linea = (puntos, capa = COTA, contorno = '#87969B', trazo, linetype) =>
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
-  const cuadricula = [];
-  const paso = escalaV <= 250 ? 10 : 20;
-  for (const cota of marcas(centroCotas - rango / 2, centroCotas + rango / 2, paso)) {
-    cuadricula.push([[inicio, z(cota)], [fin, z(cota)]]);
-    texto(inicio - 3, z(cota) + 0.7, formatoBO(cota, 0), { alineacion: 2 });
-  }
-  for (const prog of marcas(desde, hasta, 100)) {
-    cuadricula.push([[x(prog), TECHO], [x(prog), BASE + 2]]);
-    texto(x(prog), BASE + 6, progresiva(prog, 0), { alineacion: 1 });
-  }
+  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango,
+    paso: escalaV <= 250 ? 10 : 20 }, (u, v, valor, alineacion) => texto(u, v, valor, { alineacion }));
   for (const [valor, capa, color, trazo, tipo] of [
     [(p) => p.terreno, TERRENO, '#866342'],
     [eje, TUBO, '#0E1B26'],
@@ -173,24 +165,7 @@ function dibujoHoja(r, hoja, total) {
   }
   for (const guia of guias) linea(guia, OBRA, '#A8571B');
   const antesDeCuadricula = trazos.length;
-  for (const [a, b] of cuadricula) {
-    const vertical = a[0] === b[0];
-    const fijo = a[vertical ? 0 : 1];
-    const eje = vertical ? 1 : 0;
-    const huecos = cajas.filter((c) => vertical
-      ? fijo >= c.izq - 1 && fijo <= c.der + 1
-      : fijo >= c.arriba - 1 && fijo <= c.abajo + 1)
-      .map((c) => vertical ? [c.arriba - 1, c.abajo + 1] : [c.izq - 1, c.der + 1])
-      .sort(([inicioA], [inicioB]) => inicioA - inicioB);
-    const punto = (valor) => vertical ? [fijo, valor] : [valor, fijo];
-    let inicioTramo = a[eje];
-    for (const [izq, der] of huecos) {
-      const finTramo = Math.min(izq, b[eje]);
-      if (finTramo > inicioTramo) linea([punto(inicioTramo), punto(finTramo)]);
-      inicioTramo = Math.max(inicioTramo, der);
-    }
-    if (b[eje] > inicioTramo) linea([punto(inicioTramo), b]);
-  }
+  trazarCuadricula(cuadricula, cajas, linea);
   trazos.unshift(...trazos.splice(antesDeCuadricula));
 
   const nombres = ['Progresiva', 'Cota de terreno (m)', 'Cota del eje (m)', 'Cota piezométrica (m)',
