@@ -1,4 +1,5 @@
 const { INCREMENTO_DOTACION, K1 } = require('../calc/poblacion');
+const { maximoRegulacion } = require('../calc/tanque');
 
 const { CLASES_PRESION, DIAMETROS_PVC } = require('../calc/tuberias');
 
@@ -28,4 +29,20 @@ function variablesPoblacion({ rangoDotacion, rangoK2 }) {
   return variables;
 }
 
-module.exports = { variablesPoblacion, variablesAduccion, OPCIONES_PRESION };
+// El límite mantiene los índices de la malla en el rango de enteros seguros.
+const mallaPositiva = (campo, paso) => ({ campo, min: paso, max: Number.MAX_SAFE_INTEGER * paso, paso });
+
+function variablesTanque(d) {
+  return [
+    { campo: 'C', min: 15, max: maximoRegulacion(d.alimentacion), paso: 1 },
+    mallaPositiva('H', 0.1),
+    ...(d.forma === 'rectangular' ? [mallaPositiva('relacion', 0.1)] : []),
+  ];
+}
+
+const variablesRompePresion = [
+  { campo: 'tiempo', min: 5, max: 10, paso: 1 },
+  mallaPositiva('H', 0.05),
+];
+
+module.exports = { variablesPoblacion, variablesAduccion, variablesTanque, variablesRompePresion, OPCIONES_PRESION };

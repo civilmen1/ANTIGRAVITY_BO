@@ -1,0 +1,54 @@
+import React, { useCallback } from 'react';
+import { DatosNumericos, formato, Mensajes, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
+import { calcularRompePresion } from '../../calc/rompePresion';
+import { memoriaRompePresionHtml } from '../../draw/memoriaRompePresion';
+import { progresiva } from '../../draw/perfilAduccion';
+import { valoresNumericos } from '../datosPoblacion';
+import { variablesRompePresion } from '../variablesDiseno';
+import { TUBERIAS, PanelObraAgua, ResultadosObraAgua, conSugerencia } from './Tanque';
+
+const ETIQUETAS = {
+  Q: ['Caudal', 'l/s'], tiempo: ['Tiempo de retención', 'min', { ayuda: '5–10 min. Reglamento NB 689, 6.1.2.' }],
+  H: ['Altura útil de agua', 'm', { ayuda: 'Criterio del proyectista.' }], B: ['Ancho', 'm'],
+  desnivel: ['Desnivel piezométrico', 'm'], ...TUBERIAS,
+};
+const INICIAL = { Q: '', tiempo: '5', H: '0.60', B: '', Dentrada: '', Dsalida: '',
+  cargaRebose: '0.10', tiempoLimpieza: '4', desnivel: '', camara: 0 };
+
+export default function RompePresion(props) {
+  const { aduccion, acento } = props;
+  const calcular = useCallback((d) => calcularRompePresion({
+    ...valoresNumericos(d, Object.keys(ETIQUETAS)), camara: d.camara, aduccion,
+  }), [aduccion]);
+  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
+  const etiquetas = {
+    ...ETIQUETAS,
+    Q: conSugerencia(ETIQUETAS.Q, aduccion?.entrada.Q),
+    B: conSugerencia(ETIQUETAS.B, r.B, 'Campo vacío: el ancho será igual al largo de la segunda cámara.'),
+    Dentrada: conSugerencia(ETIQUETAS.Dentrada, r.entrada.Dentrada, 'Campo vacío: diámetro de aducción.'),
+    Dsalida: conSugerencia(ETIQUETAS.Dsalida, r.entrada.Dsalida, 'Campo vacío: diámetro de aducción.'),
+    desnivel: conSugerencia(ETIQUETAS.desnivel, r.desnivel, 'Usa la diferencia piezométrica del cálculo de Aducción.'),
+  };
+  return (
+    <PanelObraAgua {...props} r={r} memoria={memoriaRompePresionHtml}>
+      <Titulo n="01">Retención y dimensiones</Titulo>
+      {!aduccion && <Mensajes mensajes={['Ingresa manualmente los diámetros de entrada y salida y el desnivel piezométrico de la aducción.']} />}
+      {aduccion?.camaras.length > 0 && <Opciones
+        opciones={aduccion.camaras.map(({ x }, i) => [i, `CRP ${i + 1} · ${progresiva(x)}`])}
+        valor={d.camara} onChange={set('camara')} acento={acento} />}
+      <DatosNumericos campos={['Q', 'tiempo', 'H', 'B', 'desnivel']} etiquetas={etiquetas} d={d} set={set} />
+      <Titulo n="02">Tuberías</Titulo>
+      <DatosNumericos campos={Object.keys(TUBERIAS)} etiquetas={etiquetas} d={d} set={set} />
+      <ResultadosObraAgua r={r} filas={[
+        ['Volumen', formato(r.volumen, 3), 'm³'], ['Ancho', formato(r.B), 'm'], ['Longitud', formato(r.L), 'm'],
+        ['Primera cámara', formato(r.L1), 'm'], ['Segunda cámara', formato(r.L2), 'm'],
+        ['Carga de Francis', formato(r.cargaFrancis, 4), 'm'], ['Altura de muros', formato(r.alturaTotal), 'm'],
+        ['Desnivel de aducción', formato(r.desnivel), 'm'],
+      ]} />
+      <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular} resultadoActual={r}
+        variables={variablesRompePresion} etiquetas={etiquetas} />
+    </PanelObraAgua>
+  );
+}

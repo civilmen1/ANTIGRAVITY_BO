@@ -12,6 +12,18 @@ const OBRAS = [{
   descripcion: 'Diámetro, línea piezométrica, presiones, cámaras rompe-presión y válvulas (NB 689).',
   grupo: 'Agua potable',
   entregables: ['Memoria', 'Perfil', 'DXF', '3D'],
+}, {
+  id: 'tanque',
+  titulo: 'Tanque de almacenamiento',
+  descripcion: 'Volúmenes de regulación, incendio y reserva, dimensiones y tuberías (NB 689)',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
+  id: 'rompePresion',
+  titulo: 'Cámara rompe-presión',
+  descripcion: 'Dimensiona la cámara con vertedero sumergido (Reglamento NB 689)',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

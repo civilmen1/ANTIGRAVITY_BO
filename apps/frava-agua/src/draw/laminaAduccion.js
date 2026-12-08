@@ -75,6 +75,21 @@ function accesorios(r) {
   ];
 }
 
+function cruzaCaja(a, b, { izq, der, arriba, abajo }) {
+  let desde = 0, hasta = 1;
+  for (const [i, min, max] of [[0, izq, der], [1, arriba, abajo]]) {
+    const cambio = b[i] - a[i];
+    if (cambio === 0) {
+      if (a[i] < min || a[i] > max) return false;
+      continue;
+    }
+    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde <= hasta;
+}
+
 function dibujoHoja(r, hoja, total) {
   const { desde, hasta, escalaH, escalaV, puntos, min, max } = hoja;
   const x = (v) => IZQUIERDA + (v - desde) * 1000 / escalaH;
@@ -89,13 +104,14 @@ function dibujoHoja(r, hoja, total) {
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
+  const cuadricula = [];
   const paso = escalaV <= 250 ? 10 : 20;
   for (const cota of marcas(centroCotas - rango / 2, centroCotas + rango / 2, paso)) {
-    linea([[inicio, z(cota)], [fin, z(cota)]]);
+    cuadricula.push([[inicio, z(cota)], [fin, z(cota)]]);
     texto(inicio - 3, z(cota) + 0.7, formatoBO(cota, 0), { alineacion: 2 });
   }
   for (const prog of marcas(desde, hasta, 100)) {
-    linea([[x(prog), TECHO], [x(prog), BASE + 2]]);
+    cuadricula.push([[x(prog), TECHO], [x(prog), BASE + 2]]);
     texto(x(prog), BASE + 6, progresiva(prog, 0), { alineacion: 1 });
   }
   for (const [valor, capa, color, trazo, tipo] of [
@@ -134,24 +150,68 @@ function dibujoHoja(r, hoja, total) {
   }
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
-  // Las llamadas se ubican en carriles horizontales, con un líder hasta el símbolo.
-  const carriles = Array.from({ length: 6 }, () => ZONA.x + 2);
+  const cajas = [];
+  const guias = singulares.map((p) => [[x(p.x), z(p.cota) - 1], [x(p.x), z(p.cota) - 4]]);
+  const perfiles = trazos.filter(({ capa }) => [TERRENO, TUBO, AGUA].includes(capa))
+    .map(({ puntos: vertices }) => vertices.map(([u, v]) => [u + ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v]));
+  const libreDePerfil = (c) => {
+    const margen = 0.8;
+    const caja = { izq: c.izq - margen, der: c.der + margen, arriba: c.arriba - margen, abajo: c.abajo + margen };
+    return perfiles.every((vertices) => vertices.slice(1).every((b, i) => !cruzaCaja(vertices[i], b, caja)));
+  };
+  const libreDeGuias = (c) => guias.every(([a, b]) => !cruzaCaja(a, b, c));
+  const anchoRotulo = (valor) => [...valor].reduce((ancho, letra) =>
+    ancho + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+  const encaja = ({ izq, der, arriba, abajo }) => izq >= ZONA.x + 1 && der <= DERECHA + 3
+    && arriba >= TECHO - 1 && abajo < GUITARRA - 2
+    && cajas.every((c) => der + 1 <= c.izq || izq >= c.der + 1
+      || abajo + 1 <= c.arriba || arriba >= c.abajo + 1);
   for (const p of singulares.sort((a, b) => a.x - b.x)) {
     const u = x(p.x), v = z(p.cota);
     const cuadrado = [[u - 1, v - 1], [u + 1, v - 1], [u + 1, v + 1], [u - 1, v + 1], [u - 1, v - 1]];
     const signo = p.tipo === 'VA' ? -1 : 1;
     const triangulo = [[u - 1.4, v], [u, v + signo * 2], [u + 1.4, v], [u - 1.4, v]];
     linea(p.D ? triangulo : cuadrado, OBRA, '#A8571B');
-    const ancho = p.etiqueta.length * 1.6 + 2;
-    const preferido = Math.min(u - ancho / 2, ZONA.x + ZONA.w - ancho - 2);
-    let carril = carriles.findIndex((libre) => libre <= preferido);
-    if (carril < 0) carril = carriles.indexOf(Math.min(...carriles));
-    const izquierda = Math.min(ZONA.x + ZONA.w - ancho - 2, Math.max(preferido, carriles[carril]));
-    const y = 44 + (carril % 2) * 4 + Math.floor(carril / 2) * 44;
-    carriles[carril] = izquierda + ancho;
-    linea([[u, v], [izquierda, y + 0.8]], OBRA, '#A8571B');
-    texto(izquierda, y, p.etiqueta);
+    const ancho = anchoRotulo(p.etiqueta);
+    const ubicaciones = [];
+    const horizontal = (cx, y) => ({ cx, y, giro: 0, alineacion: 1, izq: cx - ancho / 2, der: cx + ancho / 2,
+      arriba: y - 2.5, abajo: y + 0.6 });
+    ubicaciones.push(horizontal(u, v - 5));
+    for (const dy of [5, 10, 15, 20, 30, 40, 50]) {
+      for (const dx of [0, -4, 4, -8, 8, -12, 12, -16, 16]) {
+        const cx = u + dx, y = v - dy;
+        ubicaciones.push({ cx, y, giro: 90, alineacion: 0, izq: cx - 3, der: cx + 1,
+          arriba: y - ancho * 1.2, abajo: y + 0.6 });
+      }
+      for (const dx of [0, -5, 5, -10, 10, -20, 20]) ubicaciones.push(horizontal(u + dx, v - dy));
+    }
+    const sinGuias = ubicaciones.filter(libreDeGuias);
+    const elegida = sinGuias.find((c) => encaja(c) && libreDePerfil(c))
+      ?? sinGuias.find(encaja) ?? sinGuias[0] ?? ubicaciones[0];
+    cajas.push(elegida);
+    texto(elegida.cx, elegida.y, p.etiqueta, elegida);
   }
+  for (const guia of guias) linea(guia, OBRA, '#A8571B');
+  const antesDeCuadricula = trazos.length;
+  for (const [a, b] of cuadricula) {
+    const vertical = a[0] === b[0];
+    const fijo = a[vertical ? 0 : 1];
+    const eje = vertical ? 1 : 0;
+    const huecos = cajas.filter((c) => vertical
+      ? fijo >= c.izq - 1 && fijo <= c.der + 1
+      : fijo >= c.arriba - 1 && fijo <= c.abajo + 1)
+      .map((c) => vertical ? [c.arriba - 1, c.abajo + 1] : [c.izq - 1, c.der + 1])
+      .sort(([inicioA], [inicioB]) => inicioA - inicioB);
+    const punto = (valor) => vertical ? [fijo, valor] : [valor, fijo];
+    let inicioTramo = a[eje];
+    for (const [izq, der] of huecos) {
+      const finTramo = Math.min(izq, b[eje]);
+      if (finTramo > inicioTramo) linea([punto(inicioTramo), punto(finTramo)]);
+      inicioTramo = Math.max(inicioTramo, der);
+    }
+    if (b[eje] > inicioTramo) linea([punto(inicioTramo), b]);
+  }
+  trazos.unshift(...trazos.splice(antesDeCuadricula));
 
   const nombres = ['Progresiva', 'Cota de terreno (m)', 'Cota del eje (m)', 'Cota piezométrica (m)',
     'Presión dinámica (m.c.a.)', 'Presión estática (m.c.a.)', 'Tramo (D / material / clase)', 'Pendiente local del eje (%)'];
@@ -167,10 +227,11 @@ function dibujoHoja(r, hoja, total) {
   const columnas = [];
   for (const prog of [...estaciones.filter((p) => especiales.has(p)), ...estaciones.filter((p) => !especiales.has(p))]) {
     const centro = Math.max(IZQUIERDA + 4, Math.min(DERECHA - 2, x(prog)));
-    const offsets = especiales.has(prog) ? [0, 16, -16, 32, -32, 48, -48] : [0];
+    const offsets = especiales.has(prog) ? [0, 6, -6, 12, -12, 20, -20, 40, -40, 60, -60] : [0];
+    const anchoProgresiva = anchoRotulo(progresiva(prog)) + 5;
     const u = offsets.map((dx) => centro + dx).find((v) => v >= IZQUIERDA + 4 && v <= DERECHA - 2
-      && columnas.every((c) => Math.abs(c.u - v) >= 16));
-    if (u !== undefined) columnas.push({ prog, u });
+      && columnas.every((c) => Math.abs(c.u - v) >= Math.max(19, (c.anchoProgresiva + anchoProgresiva) / 2)));
+    if (u !== undefined) columnas.push({ prog, u, anchoProgresiva });
   }
   const clase = CLASES_PRESION.find(([, presion]) => presion === r.entrada.presionTrabajo)?.[0];
   for (const { prog, u } of columnas) {

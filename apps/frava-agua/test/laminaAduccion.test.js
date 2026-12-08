@@ -47,6 +47,23 @@ for (const [caso, entrada] of Object.entries(casos)) {
             || a.abajo <= b.arriba || b.abajo <= a.arriba, `${a.valor} · ${b.valor}`);
         }
       }
+      const perfiles = grupo.trazos.filter(({ capa }) =>
+        ['C-CANL-SECT', 'C-TOPO-EXST', 'C-CANL-AGUA'].includes(capa));
+      for (const { p: [x, y], valor, giro } of grupo.rotulos) {
+        if (!/^(CRP-|V[AP] Ø)/.test(valor)) continue;
+        const ancho = [...valor].reduce((suma, letra) => suma + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+        const [izq, der, inferior, superior] = giro === 90
+          ? [x - 3, x + 1, y - 0.6, y + ancho * 1.2] : [x - ancho / 2, x + ancho / 2, y - 0.6, y + 2.5];
+        for (const { puntos } of perfiles) {
+          for (let j = 1; j < puntos.length; j++) {
+            const [[a, c], [b, d]] = [puntos[j - 1], puntos[j]];
+            const desde = Math.max(a, izq), hasta = Math.min(b, der);
+            if (desde > hasta) continue;
+            const cotas = a === b ? [c, d] : [desde, hasta].map((u) => c + (d - c) * (u - a) / (b - a));
+            assert.ok(Math.max(...cotas) < inferior || Math.min(...cotas) > superior, `${caso} AD-${h.numero}: ${valor}`);
+          }
+        }
+      }
       const rotulos = new Set(grupo.rotulos.map((t) => t.valor));
       for (const [tipo, lista] of [['CRP', r.camaras], ['VA', r.valvulasAire], ['VP', r.purgas]]) {
         lista.forEach((p, j) => {
@@ -73,3 +90,27 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.match(vista3dAduccion(r, { zoom: 2 }), /viewBox="130 70 260 140"/);
   });
 }
+
+test('AD-02: llamadas de accesorios cortas y progresivas con separación', () => {
+  const r = calcularAduccion(casos.largo);
+  const hojas = particionar(r);
+  const { grupo, guitarra } = dibujoHoja(r, hojas[1], hojas.length);
+  const guias = grupo.trazos.filter((t) => t.capa === 'C-CANL-REVS' && t.puntos.length === 2);
+  assert.ok(guias.length > 0);
+  for (const { puntos: [[x1, y1], [x2, y2]] } of guias) {
+    assert.equal(x1, x2);
+    assert.ok(y2 > y1 && y2 - y1 <= 5);
+  }
+  const rotados = grupo.rotulos.filter(({ giro, valor }) => giro === 90 && /^(CRP-|V[AP] Ø)/.test(valor));
+  assert.ok(rotados.length > 0);
+  for (const { p: [x, y], valor } of rotados) {
+    const ancho = [...valor].reduce((suma, letra) => suma + (/[., ]/.test(letra) ? 0.65 : 1.6), 0);
+    for (const { puntos: [[u, abajo], [, arriba]] } of guias) {
+      assert.ok(u < x - 3 || u > x + 1 || arriba < y - 0.6 || abajo > y + ancho * 1.2, valor);
+    }
+  }
+  const progresivas = ['0+520,00', '0+600,00'].map((valor) => guitarra.find((g) => g.valor === valor));
+  assert.ok(progresivas.every(Boolean));
+  const [a, b] = progresivas;
+  assert.ok(b.izquierda - a.derecha >= 3);
+});
