@@ -91,7 +91,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 080 | FRAVA Agua: entrada de todas las redes por tabla PUNTO, NORTE, ESTE, Z, DESCRIPCIÓN, ANT. 1–4 | codex | tablaPuntos, TablaPuntos, Red, Sanitario, Pluvial, Aduccion | ACEPTADA · integrada (1 ronda) |
 | 081 | FRAVA Agua: plantilla Excel por red; copiar, pegar e importar .xlsx/.csv por encabezados; MATERIAL/C en red y n/escurrimiento en pluvial | codex | tablaPuntos, plantillas, xlsx, TablaPuntos | ACEPTADA · integrada (1 ronda) |
 | 082 | FRAVA Agua: exportar a SewerCAD/StormCAD (ModelBuilder), WaterCAD (ModelBuilder + EPANET) y Civil 3D (LandXML, PNEZD, polilíneas 3D) | codex | exportaciones, Exportaciones, Sanitario, Pluvial, Red, Aduccion | ACEPTADA · integrada (1 ronda) |
-| 083 | FRAVA Agua: planilla SewerCAD/StormCAD para verificar el diseño (hojas Verificacion, Comparacion y Resultados SewerCAD, Known Flow) | codex | exportaciones, xlsx | EN CURSO |
+| 083 | FRAVA Agua: planilla SewerCAD/StormCAD para verificar el diseño (hojas Verificacion, Comparacion y Resultados SewerCAD, Known Flow) | codex | exportaciones, xlsx | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
