@@ -1,5 +1,6 @@
-const { escribirXlsx } = require('../calc/xlsx');
-const { IDF, MATERIALES: MATERIALES_PLUVIALES } = require('../calc/pluvial');
+const { escribirXlsx, letraColumna } = require('../calc/xlsx');
+const { manning } = require('../calc/colector');
+const { IDF, pendienteMinimaPluvial, MATERIALES: MATERIALES_PLUVIALES } = require('../calc/pluvial');
 const { UNIONES } = require('../calc/sanitario');
 const { MATERIALES, viscosidad } = require('../calc/tuberias');
 const { version } = require('../../package.json');
@@ -55,22 +56,104 @@ const PASOS = [
   'Key field: Label.',
 ];
 
+const RESULTADOS = 'Resultados SewerCAD';
+const ENCABEZADOS_RESULTADOS = ['Label', 'Flow (L/s)', 'Velocity (m/s)', 'Depth/Rise', 'Tractive Stress (Pa)'];
+const HIDRAULICA = [
+  { campo: 'Q', nombre: 'Q', diferencia: 'Dif. Q %', limite: 5, porcentaje: true },
+  { campo: 'v', nombre: 'V', diferencia: 'Dif. V %', limite: 5, porcentaje: true },
+  { campo: 'yD', nombre: 'h/D', diferencia: 'Dif. h/D', limite: 0.05 },
+  { campo: 'tau', nombre: 'τ', diferencia: 'Dif. τ %', limite: 10, porcentaje: true },
+];
+
+function verificacion(tubos, sanitario, entrada) {
+  const encabezados = ['Tramo', 'De', 'A', 'Longitud',
+    ...(sanitario ? [] : ['Área propia', 'Área acumulada', 'C', 'Te', 'Tt', 'Intensidad']),
+    'Q diseño', 'Cota terreno inicial', 'Cota terreno final', 'Cota solera inicial', 'Cota solera final',
+    ...(sanitario ? [] : ['Altura cámara inicial', 'Altura cámara final', 'Caída']),
+    'Pendiente', 'Diámetro', 'Qll', 'Vll', 'Qp/Qll', 'Velocidad real', 'h/D', 'Tensión tractiva', 'Cumple', 'Observación'];
+  return hoja('Verificacion', encabezados, tubos.map((t) => {
+    const { Qll, Vll } = manning({ D: t.D, S: t.S, n: t.n, Q: 0 });
+    const limiteYD = sanitario ? (t.v > t.Vc ? 0.50 : 0.75) : entrada.yDmax;
+    const pendienteMin = sanitario ? t.Smin : pendienteMinimaPluvial(t.D);
+    const tensionMin = sanitario ? t.tauMin : 1.5;
+    const fallas = [];
+    if (t.yD > limiteYD + 1e-9) fallas.push(`h/D supera ${limiteYD}`);
+    if (t.v > 5 + 1e-9) fallas.push('Velocidad supera 5 m/s');
+    if (!t.tablaInicial && t.tau < tensionMin - 1e-9) fallas.push(`Tensión tractiva menor que ${tensionMin} Pa`);
+    if (t.S < pendienteMin - 1e-12) fallas.push('Pendiente inferior a la mínima');
+    const valores = [t.label, t.inicio.label, t.fin.label, t.L,
+      ...(sanitario ? [] : [t.area_ha, t.A, t.C, t.te, t.tt, t.i]),
+      t.Q, t.inicio.terreno, t.fin.terreno, t.fondoA, t.fondoB,
+      ...(sanitario ? [] : [t.inicio.profundidad, t.fin.profundidad,
+        t.fin.caidas?.find(({ tramo }) => tramo === t.id)?.caida]),
+      t.S * 1000, MM(t.D), Qll * 1000, Vll, t.Q / (Qll * 1000), t.v, t.yD, t.tau];
+    const sinCalcular = encabezados.filter((_, i) => i < valores.length && valores[i] == null);
+    const notas = [...fallas, ...sinCalcular.map((nombre) => `${nombre} (no calculado)`)];
+    return [...valores, fallas.length ? 'No' : 'Sí', notas.join('. ')];
+  }));
+}
+
+function comparacion(tubos) {
+  const encabezados = ['Tramo', ...HIDRAULICA.flatMap(({ nombre, diferencia }) =>
+    [`${nombre} app`, `${nombre} SewerCAD`, diferencia])];
+  const filas = tubos.map((t, i) => {
+    const fila = i + 2;
+    return [t.label, ...HIDRAULICA.flatMap(({ campo, porcentaje }, j) => {
+      const columna = letraColumna(j + 1);
+      const rango = `'${RESULTADOS}'!${columna}$2:${columna}$1048576`;
+      const indice = `INDEX(${rango},MATCH($A${fila},'${RESULTADOS}'!$A$2:$A$1048576,0))`;
+      const app = letraColumna(1 + 3 * j) + fila;
+      const externo = letraColumna(2 + 3 * j) + fila;
+      const diferencia = porcentaje ? `IF(${externo}=${app},0,(${externo}-${app})/${app}*100)` : `${externo}-${app}`;
+      return [
+        t[campo],
+        { formula: `IFERROR(IF(COUNT(${indice})=0,"",${indice}),"")`, entrada: true },
+        { formula: `IFERROR(IF(COUNT(${app},${externo})<2,"",${diferencia}),"")` },
+      ];
+    })];
+  });
+  const resaltados = HIDRAULICA.map(({ limite }, j) => {
+    const columna = letraColumna(3 + 3 * j);
+    return { rango: `${columna}2:${columna}${tubos.length + 1}`,
+      formula: `IF(ISNUMBER(${columna}2),ABS(${columna}2)>${limite},FALSE)` };
+  });
+  return {
+    ...hoja('Comparacion', encabezados, [...filas,
+      ['', 'Tolerancias de comparación entre programas (criterios de diseño en Verificacion).'],
+      ['', 'Q y V ±5 %, h/D ±0,05 y τ ±10 %. Pega los datos en Resultados SewerCAD.'],
+      ['', 'Si el valor de la app es cero y el de SewerCAD difiere, el porcentaje queda vacío.']]),
+    anchos: encabezados.map(() => 19), congelarFila1: true, resaltados,
+  };
+}
+
+const instrucciones = {
+  nombre: 'Instrucciones', anchos: [115],
+  filas: [
+    ['Importa con ModelBuilder y usa la geometría y las cargas de la planilla.'],
+    ['En Calculation Options elige Analysis para conservar diámetros y soleras.'],
+    ['Calcula.'],
+    ['Abre la FlexTable de Conduits con Label, Flow, Velocity, Depth/Rise y Tractive Stress.'],
+    ['Pega esas columnas en Resultados SewerCAD a partir de A2, en L/s, m/s, fracción y Pa.'],
+    ['Consulta las diferencias por Label en Comparacion.'],
+  ],
+};
+
 function colectorXlsx(tipo, r) {
   const sanitario = tipo === 'sanitario';
   const { nodos, tubos, cambios, asignar } = redEtiquetada(r.camaras, r.tramos);
   const salientes = new Map(tubos.map((t) => [t.a, t]));
   const entrantes = new Map();
   for (const t of tubos) entrantes.set(t.b, (entrantes.get(t.b) ?? 0) + t.Q);
-  const camaras = [], salidas = [], cargas = [];
+  const camaras = [], salidas = [], cargas = [], caudalesConocidos = [];
   for (const c of nodos) {
     const fila = [c.label, c.x, c.y, c.terreno];
     const salida = salientes.get(c.id);
     if (salida) camaras.push([...fila, c.terreno, c.fondo]);
     else salidas.push([...fila, c.fondo]);
-    if (sanitario) {
-      const caudal = salida ? salida.Q - (entrantes.get(c.id) ?? 0) : c.descarga ?? 0;
-      cargas.push([c.label, 'Known Flow', caudal]);
-    }
+    // El balance reproduce el Q de cada tramo, incluso cuando la lluvia de diseño cambia aguas abajo.
+    const caudal = salida ? salida.Q - (entrantes.get(c.id) ?? 0) : sanitario ? c.descarga ?? 0 : 0;
+    if (sanitario) cargas.push([c.label, 'Known Flow', caudal]);
+    else caudalesConocidos.push([c.label, caudal]);
   }
   const nombreCargas = sanitario ? 'Sanitary Loads' : 'Catchments';
   const entrada = r.entrada;
@@ -82,20 +165,36 @@ function colectorXlsx(tipo, r) {
     hoja('Conduits', [...ENLACE, 'Manning n', 'Start Invert Elevation', 'Stop Invert Elevation'],
       tubos.map((t) => [t.label, t.inicio.label, t.fin.label, t.L, MM(t.D), t.n ?? 0.013, t.fondoA, t.fondoB])),
     sanitario ? hoja(nombreCargas, ['Label', 'Load Type', 'Base Flow'], cargas)
-      : hoja(nombreCargas, ['Label', 'Outflow Node', 'Area', 'Runoff Coefficient'],
-        tubos.filter((t) => t.area_ha > 0).map((t) => [asignar(`A-${t.label}`), t.inicio.label, t.area_ha, t.C])),
+      : hoja(nombreCargas, ['Label', 'Outflow Node', 'Area', 'Runoff Coefficient', 'Time of Concentration', 'Intensity'],
+        tubos.filter((t) => t.area_ha > 0).map((t) => [asignar(`A-${t.label}`), t.inicio.label, t.area_ha, t.C, t.te, t.i])),
+    ...(!sanitario ? [hoja('Known Flows', ['Label', 'Known Flow'], caudalesConocidos)] : []),
     parametros(sanitario ? { ...r.caudales, 'Qsalida (L/s)': r.Qsalida, n: 0.013 }
       : { f: entrada.f, estacion: entrada.estacion, factorClimatico: entrada.factorClimatico,
         n: entrada.n, yDmax: entrada.yDmax, 'IDF c': idf?.c, 'IDF m': idf?.m, 'IDF n': idf?.n,
-        ...entrada.escurrimiento }, [
+        ...entrada.escurrimiento,
+        ...Object.fromEntries(tubos.flatMap((t) => [
+          [`Intensidad ${t.label} (mm/h)`, t.i], [`Tiempo de entrada ${t.label} (min)`, t.te],
+        ])) }, [
       PASOS[0], `Importa en orden Manholes, Outfalls y Conduits; después ${nombreCargas}.`,
       PASOS[1], PASOS[2],
-      ...(sanitario ? ['Alternativa: SewerGEMS/SewerCAD › File › Import › SWMM (.inp).'] : []),
+      ...(sanitario ? [
+        'Las cargas ya incluyen coeficiente de punta, infiltración y conexiones erradas: no asignes Unit Loads ni Extreme Flow Factors',
+        'Alternativa: SewerGEMS/SewerCAD › File › Import › SWMM (.inp).',
+      ] : [
+        'Usa Catchments para el método racional o Known Flows para reproducir los caudales de diseño. Importa una sola opción.',
+        'Cada Known Flow es el caudal de diseño saliente menos el entrante. Puede ser negativo si la intensidad baja aguas abajo.',
+      ]),
     ], {
       ...COORDENADAS, 'Ground Elevation': 'm', 'Rim Elevation': 'm', 'Invert Elevation': 'm',
       'Start Invert Elevation': 'm', 'Stop Invert Elevation': 'm', 'Manning n': 's/m^(1/3)',
-      ...(sanitario ? { 'Base Flow': 'L/s' } : { Area: 'ha', 'Runoff Coefficient': 'adimensional' }),
+      ...(sanitario ? { 'Base Flow': 'L/s' } : { Area: 'ha', 'Runoff Coefficient': 'adimensional',
+        'Time of Concentration': 'min', Intensity: 'mm/h', 'Known Flow': 'L/s', 'Período de retorno (f)': 'años' }),
     }, cambios),
+    verificacion(tubos, sanitario, entrada),
+    comparacion(tubos),
+    { ...hoja(RESULTADOS, ENCABEZADOS_RESULTADOS, []), anchos: [23, 18, 18, 18, 23],
+      columnasEntrada: [0, 1, 2, 3, 4], congelarFila1: true },
+    instrucciones,
   ]);
 }
 
