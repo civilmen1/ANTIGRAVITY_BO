@@ -13,6 +13,7 @@ import { TITULO_PLUVIAL, memoriaPluvialHtml } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesPluvial } from '../variablesDiseno';
+import Exportaciones from '../Exportaciones';
 import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
 import { BASE, EXTRAS, leerTablaPuntos, aPluvial } from '../../calc/tablaPuntos';
 
@@ -181,6 +182,7 @@ export default function Pluvial(props) {
         generarHtml={(meta) => laminaColectorHtml(r, { ...metaPluvial(meta), ...metaPerfil }).html}
         generarDxf={(meta) => dxfColector(r, { ...metaPluvial(meta), ...metaPerfil }, hojaActual)}
         nombreDxf={() => nombreDxf('pluvial', codigo(hojaActual), new Date())} />
+      <Exportaciones {...props} tipo="pluvial" r={r} tabla={tabla} />
     </PanelDiseno>
   );
 }

@@ -15,6 +15,7 @@ import { TITULO_MEMORIA, memoriaAduccionHtml } from '../../draw/memoriaAduccion'
 import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
 import TablaPuntos from '../TablaPuntos';
+import Exportaciones from '../Exportaciones';
 import { EXTRAS, leerTablaPuntos, aPerfil } from '../../calc/tablaPuntos';
 
 const INICIAL = {
@@ -155,6 +156,7 @@ export default function Aduccion(props) {
         generarHtml={(meta) => laminaAduccionHtml(r, meta).html}
         generarDxf={(meta) => dxfAduccion(r, meta, hojaActiva)}
         nombreDxf={() => nombreDxf('aduccion', codigoHoja(hojaActiva), new Date())} />
+      <Exportaciones {...props} tipo="aduccion" r={r} tabla={tabla} />
     </PanelDiseno>
   );
 }
