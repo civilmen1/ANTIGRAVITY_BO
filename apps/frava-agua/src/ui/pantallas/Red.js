@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import * as Sharing from 'expo-sharing';
-import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
@@ -10,11 +8,11 @@ import { calcularRed } from '../../calc/red';
 import { MATERIALES } from '../../calc/tuberias';
 import { memoriaRedHtml } from '../../draw/memoriaRed';
 import { CODIGO, TITULO, dxfRed, laminaRedHtml, vistaPlantaRed, vistaPresionesRed } from '../../draw/plantaRed';
-import { redEpanetInp } from '../../draw/epanet';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesRed } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
 import TablaPuntos from '../TablaPuntos';
+import Exportaciones from '../Exportaciones';
 import { EXTRAS, leerTablaPuntos, aRed, georreferenciarDxfRed } from '../../calc/tablaPuntos';
 
 const INICIAL = { filas: [], Pf: '', Qdis: '', conexiones: '', C: '', material: 'pvc' };
@@ -25,13 +23,8 @@ const ETIQUETAS = {
   C: ['Coeficiente de Hazen–Williams C'],
 };
 
-async function compartirInp(nombre, contenido) {
-  const uri = escribirTexto(nombre, contenido);
-  await Sharing.shareAsync(uri, { mimeType: 'text/plain', dialogTitle: 'Archivo EPANET (.inp)' });
-}
-
 export default function Red(props) {
-  const { acento, poblacion, cabecera, ocupado, pedirDescarga } = props;
+  const { acento, poblacion, cabecera } = props;
   const [manual, setManual] = useState(null);
   const [d, setD] = useState(INICIAL);
   const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
@@ -83,9 +76,7 @@ export default function Red(props) {
       <BotonesPlano {...props} accion="red" titulo={TITULO} deshabilitado={!r.nudos.length}
         generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => georreferenciarDxfRed(dxfRed(r, meta), r.nudos)}
         nombreDxf={() => nombreDxf('red', CODIGO, new Date())} />
-      <Boton texto="Archivo EPANET (.inp)" acento={acento} deshabilitado={!r.nudos.length || ocupado}
-        onPress={() => pedirDescarga((meta) => compartirInp(
-          nombreDxf('red', CODIGO, new Date()).replace(/\.dxf$/i, '.inp'), redEpanetInp(r, meta)), 'epanet-red')} />
+      <Exportaciones {...props} tipo="red" r={r} tabla={tabla} />
     </PanelDiseno>
   );
 }
