@@ -140,7 +140,9 @@ else:
         print('AVISO wntr no está instalado: se omite la simulación de aduccion.inp')
     if wntr:
         red = wntr.network.WaterNetworkModel(str(inp))
-        res = wntr.sim.EpanetSimulator(red).run_sim()
+        import tempfile as _tmp
+        with _tmp.TemporaryDirectory() as _d:
+            res = wntr.sim.EpanetSimulator(red).run_sim(file_prefix=str(pathlib.Path(_d) / 'sim'))
         presion = res.node['pressure'].iloc[0]
         for nudo, esperado in resumen['aduccion']['presiones'].items():
             if nudo not in presion:
