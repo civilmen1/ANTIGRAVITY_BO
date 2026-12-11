@@ -119,33 +119,42 @@ function leerXlsx(bytes, nombreHoja = 'PUNTOS') {
 
 const estilos = `<styleSheet xmlns="${HOJA}">
   <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FFE7E7E7"/><bgColor indexed="64"/></patternFill></fill></fills>
+  <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE7E7E7"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill></fills>
   <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>
     <border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>
+  <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/></cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  <dxfs count="1"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf></dxfs>
 </styleSheet>`;
 
-function escribirHoja({ filas, anchos = [], congelarFila1, validaciones = [] }) {
+function escribirHoja({ filas, anchos = [], congelarFila1, validaciones = [], resaltados = [], columnasEntrada = [] }) {
   const vista = congelarFila1 ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews>' : '';
-  const columnas = anchos.map((ancho, i) => `<col min="${i + 1}" max="${i + 1}" width="${ancho}" customWidth="1"/>`).join('');
+  const columnas = anchos.map((ancho, i) => `<col min="${i + 1}" max="${i + 1}" width="${ancho}" customWidth="1"${columnasEntrada.includes(i) ? ' style="2"' : ''}/>`).join('');
   const datos = filas.map((fila, i) => {
     const celdas = fila.map((valor, j) => {
       if (valor === '' || valor == null) return '';
       const ref = letraColumna(j) + (i + 1);
+      if (typeof valor.formula === 'string') {
+        const estilo = valor.entrada ? ' s="2"' : '';
+        return `<c r="${ref}"${estilo}><f>${escapar(valor.formula.replace(/^=/, ''))}</f></c>`;
+      }
       const estilo = i === 0 ? ' s="1"' : '';
       if (Number.isFinite(valor)) return `<c r="${ref}"${estilo}><v>${valor}</v></c>`;
       return `<c r="${ref}"${estilo} t="inlineStr"><is><t xml:space="preserve">${escapar(valor)}</t></is></c>`;
     }).join('');
     return `<row r="${i + 1}">${celdas}</row>`;
   }).join('');
+  const condicionales = resaltados.map(({ rango, formula }, i) =>
+    `<conditionalFormatting sqref="${escapar(rango)}"><cfRule type="expression" dxfId="0" priority="${i + 1}"><formula>${escapar(formula)}</formula></cfRule></conditionalFormatting>`).join('');
   const listas = validaciones.map(({ rango, opciones }) =>
     `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${escapar(rango)}"><formula1>"${escapar(opciones.join(','))}"</formula1></dataValidation>`).join('');
   return `<worksheet xmlns="${HOJA}">${vista}${columnas ? '<cols>' + columnas + '</cols>' : ''}
-    <sheetData>${datos}</sheetData>${listas ? `<dataValidations count="${validaciones.length}">${listas}</dataValidations>` : ''}</worksheet>`;
+    <sheetData>${datos}</sheetData>${condicionales}${listas ? `<dataValidations count="${validaciones.length}">${listas}</dataValidations>` : ''}</worksheet>`;
 }
 
 function escribirXlsx(hojas) {
@@ -161,7 +170,7 @@ function escribirXlsx(hojas) {
       ${hojas.map((_, i) => contenido(rutaHoja(i), 'worksheet')).join('')}</Types>`,
     '_rels/.rels': relaciones(relacion(1, 'officeDocument', 'xl/workbook.xml')),
     'xl/workbook.xml': `<workbook xmlns="${HOJA}" xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets>
-      ${hojas.map(({ nombre }, i) => `<sheet name="${escapar(nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+      ${hojas.map(({ nombre }, i) => `<sheet name="${escapar(nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
     'xl/_rels/workbook.xml.rels': relaciones(hojas.map((_, i) => relacion(i + 1, 'worksheet', rutaHoja(i))).join('')
       + relacion(hojas.length + 1, 'styles', 'styles.xml')),
     'xl/styles.xml': estilos,
