@@ -5,7 +5,7 @@ import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { ROTULO, NOTA_CLIMA, CLIMA, IDF, SUPERFICIES, RETORNOS, KERBY, SCS, MATERIALES, DIAMETROS,
-  leerPluvial, calcularPluvial } from '../../calc/pluvial';
+  calcularPluvial } from '../../calc/pluvial';
 import { caminoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_PLUVIAL, vistaPlantaPluvial, vistaPerfilPluvial, curvaIdfSvg } from '../../draw/esquemasPluvial';
 import { tablaTrazabilidad } from '../../draw/documentoAgua';
@@ -13,9 +13,11 @@ import { TITULO_PLUVIAL, memoriaPluvialHtml } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesPluvial } from '../variablesDiseno';
+import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
+import { BASE, EXTRAS, leerTablaPuntos, aPluvial } from '../../calc/tablaPuntos';
 
 const INICIAL = {
-  camaras: '', tramos: '', estacion: 'paz-baja', f: '5', factorClimatico: '1', clima: '', referenciaClima: '',
+  filas: [], estacion: 'paz-baja', f: '5', factorClimatico: '1', clima: '', referenciaClima: '',
   c: '', m: '', nIDF: '', n: '0.013', yDmax: '0.85', metodo: 'FAA', L: '30', S: '0.02', mKerby: '0.1', aSCS: '2',
   urbano: 'no', zona: 'residencial', area_ha: '', tablaC: SUPERFICIES[0].fuente, superficie: '', C: '0.60', justificacion150: '',
 };
@@ -62,8 +64,22 @@ export default function Pluvial(props) {
   const [hoja, setHoja] = useState(1);
   const [inicio, setInicio] = useState('');
   const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
-  const red = useMemo(() => leerPluvial(d.camaras, d.tramos), [d.camaras, d.tramos]);
-  const entrada = entradaCalculo(d, red);
+  const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.pluvial }), [d.filas]);
+  const red = useMemo(() => aPluvial(tabla), [tabla]);
+  const datosDiseno = useMemo(() => ({ ...d, ...Object.fromEntries(red.tramos.map(({ id }) =>
+    [campoDiametro(id), String(red.diametrosPorTramo[id] ?? '')])) }), [d, red]);
+  const entrada = entradaCalculo(datosDiseno, red);
+  const columnaDiametro = BASE.length + EXTRAS.pluvial.findIndex(([campo]) => campo === 'diametro');
+  const filaOrigen = (id) => d.filas.findIndex((fila) => fila[0]?.trim() === id);
+  const aplicarOptimizacion = (fn) => {
+    const datos = fn(datosDiseno);
+    const filas = red.tramos.reduce((actuales, { id, a }) => {
+      const campo = campoDiametro(id);
+      return datos[campo] === datosDiseno[campo] ? actuales
+        : cambiarCelda(actuales, filaOrigen(a), columnaDiametro, datos[campo]);
+    }, d.filas);
+    setD({ ...d, C: datos.C, filas });
+  };
   const calcular = (datos) => calcularPluvial(entradaCalculo(datos, red));
   const r = calcularPluvial(entrada);
   const metaPerfil = { inicio };
@@ -128,10 +144,8 @@ export default function Pluvial(props) {
         valor={d.urbano} onChange={set('urbano')} acento={acento} />}
       <Titulo>Red de colectores</Titulo>
       <DatosNumericos campos={['yDmax']} etiquetas={etiquetas} d={d} set={set} />
-      <Campo etiqueta="Cámaras" valor={d.camaras} onChange={set('camaras')} teclado="default" multiline
-        numberOfLines={4} textAlignVertical="top" ayuda="id x y cotaTerreno, en m" />
-      <Campo etiqueta="Tramos" valor={d.tramos} onChange={set('tramos')} teclado="default" multiline numberOfLines={4}
-        textAlignVertical="top" ayuda="id; cámaraA; cámaraB; L (m); P o V; área (ha); C; Q sanitario (l/s). Deja vacía la longitud para usar las coordenadas." />
+      <TablaPuntos {...props} tipo="pluvial" filas={d.filas} onChange={set('filas')} tabla={tabla}
+        errores={red.errores} avisos={red.avisos} />
       <Opciones opciones={MATERIALES.map(([material, n]) => [String(n), `${material} · n ${fmt(n, 3)}`])}
         valor={d.n} onChange={set('n')} acento={acento} />
       <Campo etiqueta="Justificación de Ø 150 mm en tramos iniciales" valor={d.justificacion150}
@@ -139,9 +153,10 @@ export default function Pluvial(props) {
       {red.tramos.map((t) => <React.Fragment key={t.id}>
         <Titulo>{`Diámetro · ${t.id}`}</Titulo>
         <Opciones opciones={[['', 'Automático'], ...DIAMETROS.map((mm) => [String(mm), `${mm} mm`])]}
-          valor={d[campoDiametro(t.id)] ?? ''} onChange={set(campoDiametro(t.id))} acento={acento} />
+          valor={datosDiseno[campoDiametro(t.id)]}
+          onChange={(valor) => set('filas')(cambiarCelda(d.filas, filaOrigen(t.a), columnaDiametro, valor))} acento={acento} />
       </React.Fragment>)}
-      <Mensajes mensajes={r.errores} error />
+      <Mensajes mensajes={r.errores.filter((error) => !red.errores.includes(error))} error />
       <Mensajes mensajes={r.avisos} />
       {r.ok && r.tramos.map((t) => <React.Fragment key={t.id}>
         <Titulo>{t.id}</Titulo>
@@ -151,7 +166,7 @@ export default function Pluvial(props) {
           ['Diámetro', fmt(t.D * 1000, 0), 'mm'], ['Velocidad', fmt(t.v), 'm/s'], ['Tensión tractiva', fmt(t.tau), 'Pa'],
         ]} />
       </React.Fragment>)}
-      {!!red.tramos.length && <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcular}
+      {!!red.tramos.length && <BotonOptimizar acento={acento} d={datosDiseno} setD={aplicarOptimizacion} calcular={calcular}
         resultadoActual={r} variables={variablesPluvial(red.tramos, entrada.superficie, DIAMETROS)} etiquetas={etiquetas} />}
       <BotonesMemoria {...props} accion="memoria-pluvial" titulo={TITULO_PLUVIAL} deshabilitado={!r.ok}
         generar={(meta) => memoriaConTirante(r, meta)} />

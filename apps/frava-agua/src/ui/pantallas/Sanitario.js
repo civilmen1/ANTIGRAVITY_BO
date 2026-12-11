@@ -2,11 +2,11 @@ import * as Sharing from 'expo-sharing';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import React, { useCallback, useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { calcularSanitario, leerSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../calc/sanitario';
+import { calcularSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../calc/sanitario';
 import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } from '../../draw/esquemasSanitario';
 import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_SANITARIO } from '../../draw/documentoAgua';
@@ -18,9 +18,11 @@ import { memoriaSanitarioHtml, TITULO } from '../../draw/memoriaSanitario';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesSanitario } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
+import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
+import { BASE, EXTRAS, leerTablaPuntos, aSanitario } from '../../calc/tablaPuntos';
 
 const INICIAL = {
-  camaras: '', tramos: '', P: '', Dot: '', C: '80', CE: '10', QDC: '', Dmin: '100',
+  filas: [], P: '', Dot: '', C: '80', CE: '10', QDC: '', Dmin: '100',
   k1: '', k2: '', metodo: 'harmon', freatico: 'bajo', union: 'plasticoGoma', limpieza: 'manual',
 };
 const ETIQUETAS = {
@@ -45,16 +47,16 @@ const NOMBRES_CAUDAL = [
 export default function Sanitario(props) {
   const { acento, cabecera, poblacion } = props;
   const [d, setD] = useState(INICIAL);
-  const [diametros, setDiametros] = useState(() => new Map());
   const [seccion, setSeccion] = useState(null);
   const [camara, setCamara] = useState(null);
   const [inicio, setInicio] = useState('');
   const [hoja, setHoja] = useState(1);
   const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
-  const red = useMemo(() => leerSanitario(d.camaras, d.tramos), [d.camaras, d.tramos]);
+  const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.sanitario }), [d.filas]);
+  const red = useMemo(() => aSanitario(tabla), [tabla]);
   const camposDiametro = useMemo(() => red.tramos.map((t, i) => ({ id: t.id, campo: `diametro${i}` })), [red]);
   const entrada = useMemo(() => ({ ...d, ...Object.fromEntries(
-    camposDiametro.map(({ id, campo }) => [campo, diametros.get(id) ?? ''])) }), [d, diametros, camposDiametro]);
+    camposDiametro.map(({ id, campo }) => [campo, String(red.diametrosPorTramo[id] ?? '')])) }), [d, red, camposDiametro]);
   const calcular = useCallback((datos) => calcularSanitario({
     ...red, ...datos, camaras: red.camaras, tramos: red.tramos, poblacion,
     ...valoresNumericos(datos, Object.keys(ETIQUETAS)),
@@ -77,10 +79,13 @@ export default function Sanitario(props) {
     k2: conSugerencia(ETIQUETAS.k2, poblacion?.k2),
     ...Object.fromEntries(camposDiametro.map(({ id, campo }) => [campo, [`Ø ${id}`, 'mm']])),
   };
+  const filaOrigen = (id) => d.filas.findIndex((fila) => fila[0]?.trim() === red.tramos.find((t) => t.id === id)?.a);
+  const columnaDiametro = BASE.length + EXTRAS.sanitario.findIndex(([campo]) => campo === 'diametro');
   const actualizar = (fn) => {
     const datos = fn(entrada);
-    setD((viejo) => ({ ...viejo, C: datos.C, CE: datos.CE }));
-    setDiametros(new Map(camposDiametro.map(({ id, campo }) => [id, datos[campo]])));
+    const filas = camposDiametro.reduce((actuales, { id, campo }) =>
+      datos[campo] === entrada[campo] ? actuales : cambiarCelda(actuales, filaOrigen(id), columnaDiametro, datos[campo]), d.filas);
+    setD({ ...d, C: datos.C, CE: datos.CE, filas });
   };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
@@ -91,10 +96,8 @@ export default function Sanitario(props) {
     ]}>
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Red de colectores</Titulo>
-      <Campo etiqueta="Cámaras" valor={d.camaras} onChange={set('camaras')} teclado="default"
-        multiline numberOfLines={5} textAlignVertical="top" ayuda="id x y cotaTerreno [descarga en l/s]" />
-      <Campo etiqueta="Tramos" valor={d.tramos} onChange={set('tramos')} teclado="default"
-        multiline numberOfLines={5} textAlignVertical="top" ayuda="id cámaraA cámaraB [longitud en m] [P peatonal | V vehicular]" />
+      <TablaPuntos {...props} tipo="sanitario" filas={d.filas} onChange={set('filas')} tabla={tabla}
+        errores={red.errores} avisos={red.avisos} />
       <Titulo>Caudales de diseño</Titulo>
       <Opciones opciones={METODOS} valor={d.metodo} onChange={set('metodo')} acento={acento} />
       <DatosNumericos campos={['P', 'Dot', 'C', 'CE', 'QDC', 'Dmin', ...(d.metodo === 'k1k2' ? ['k1', 'k2'] : [])]}
@@ -113,7 +116,7 @@ export default function Sanitario(props) {
         <React.Fragment key={campo}>
           <Titulo>{id}</Titulo>
           <Opciones opciones={[['', 'Automático'], ...DIAMETROS.map((mm) => [String(mm), `${mm} mm`])]}
-            valor={entrada[campo]} acento={acento} onChange={(valor) => setDiametros((previo) => new Map(previo).set(id, valor))} />
+            valor={entrada[campo]} acento={acento} onChange={(valor) => set('filas')(cambiarCelda(d.filas, filaOrigen(id), columnaDiametro, valor))} />
         </React.Fragment>
       ))}
       {tramo && r.ok && <>
@@ -129,7 +132,7 @@ export default function Sanitario(props) {
         <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}
           valor={origen} onChange={(valor) => { setInicio(valor); setHoja(1); }} acento={acento} />
       </>}
-      <Mensajes mensajes={r.errores} error />
+      <Mensajes mensajes={r.errores.filter((error) => !red.errores.includes(error))} error />
       <Mensajes mensajes={r.avisos} />
       {!!camposDiametro.length && <BotonOptimizar acento={acento} d={entrada} calcular={calcular}
         resultadoActual={r} setD={actualizar} variables={variablesSanitario(red.tramos)} etiquetas={etiquetas} />}
