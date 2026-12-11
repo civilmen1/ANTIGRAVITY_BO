@@ -2,21 +2,23 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
-import { DatosNumericos, Mensajes, Resultados, formato, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, F } from '../../../../frava-canal/src/ui/tema';
-import { calcularAduccion, leerPerfil, CITAS } from '../../calc/aduccion';
+import { calcularAduccion, CITAS } from '../../calc/aduccion';
 import { MATERIALES, DIAMETROS_PVC, C_ANCLAJE_CONTINUO } from '../../calc/tuberias';
-import { svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
+import { progresiva, svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
 import { codigoHoja, dxfAduccion, laminaAduccionHtml, particionar } from '../../draw/laminaAduccion';
 import { vista3dAduccion } from '../../draw/vista3dAduccion';
 import { TITULO_MEMORIA, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
+import TablaPuntos from '../TablaPuntos';
+import { EXTRAS, leerTablaPuntos, aPerfil } from '../../calc/tablaPuntos';
 
 const INICIAL = {
-  perfil: '', inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
+  filas: [], inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
   material: 'pvc', metodo: 'hw', temperatura: '15', presionTrabajo: '90', recubrimiento: '0.6',
   Dmm: '', D2mm: '', L1: '', e: '', E: '', c: '', vMax: '',
 };
@@ -41,10 +43,10 @@ const ETIQUETAS = {
 };
 const NUMERICOS = [...Object.keys(ETIQUETAS), 'recubrimiento'];
 
-function calcularFormulario(d, poblacion) {
+function calcularFormulario(d, poblacion, perfil) {
   const { Dmm, D2mm, e, ...numeros } = valoresNumericos(d, NUMERICOS);
   return calcularAduccion({
-    ...numeros, poblacion, perfil: leerPerfil(d.perfil), material: d.material, metodo: d.metodo, destino: d.destino,
+    ...numeros, poblacion, perfil, material: d.material, metodo: d.metodo, destino: d.destino,
     D: Dmm == null ? undefined : Dmm / 1000,
     D2: D2mm == null ? undefined : D2mm / 1000,
     e: e == null ? undefined : e / 1000,
@@ -54,14 +56,17 @@ function calcularFormulario(d, poblacion) {
 
 export default function Aduccion(props) {
   const { acento, cabecera, poblacion } = props;
-  const calcular = useCallback((datos) => calcularFormulario(datos, poblacion), [poblacion]);
-  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
+  const [d, setD] = useState(INICIAL);
+  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
+  const tabla = useMemo(() => leerTablaPuntos(d.filas), [d.filas]);
+  const perfil = useMemo(() => aPerfil(tabla), [tabla]);
+  const calcular = useCallback((datos) => calcularFormulario(datos, poblacion, perfil), [poblacion, perfil]);
+  const r = useMemo(() => calcular(d), [calcular, d]);
   const hojas = useMemo(() => particionar(r), [r]);
   const [hoja, setHoja] = useState(1);
   const hojaActiva = Math.max(1, Math.min(hoja, hojas.length));
   const qPoblacion = d.destino === 'red' ? poblacion?.Qmaxh : poblacion?.Qmaxd;
   const caudalSugerido = !d.Q.trim() && Number.isFinite(qPoblacion);
-  const perfil = r.entrada.perfil;
   const elegirCombinacion = () => {
     const [a, b] = r.combinacion.tramos;
     setD((previo) => ({
@@ -75,10 +80,8 @@ export default function Aduccion(props) {
       { id: 'presiones', etiqueta: 'Presiones', generar: () => svgPresionesAduccion(r) },
     ]}>
       <Titulo n="01">Perfil y caudal</Titulo>
-      <Campo etiqueta="Perfil longitudinal" valor={d.perfil} onChange={set('perfil')} teclado="default" multiline numberOfLines={4} textAlignVertical="top"
-        accessibilityLabel="Perfil longitudinal" placeholder={'0;3000\n100,5;2990,2'}
-        ayuda="Una progresiva y una cota en m por línea. Separa con espacio, tabulación o punto y coma." />
-      <Text style={s.nota}>{perfil.filter((p) => p.length === 2 && p.every(Number.isFinite)).length} puntos leídos</Text>
+      <TablaPuntos {...props} tipo="aduccion" filas={d.filas} onChange={set('filas')} tabla={tabla}
+        errores={perfil.errores} />
       <Campo etiqueta={ETIQUETAS.inicial[0]} unidad="m" valor={d.inicial} onChange={set('inicial')}
         placeholder={formato(perfil[0]?.[1])} />
       <Campo etiqueta={ETIQUETAS.llegada[0]} unidad="m" valor={d.llegada} onChange={set('llegada')}
@@ -138,7 +141,10 @@ export default function Aduccion(props) {
           D2mm: ['Segundo diámetro', 'mm', DIAMETROS],
         }} />
       <BotonesMemoria {...props} accion="memoria-aduccion" titulo={TITULO_MEMORIA}
-        deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml(r, meta)} />
+        deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml({
+          ...r, notas: [...r.notas, ...perfil.rotulos.map(({ progresiva: distancia, texto }) =>
+            `Punto ${progresiva(distancia)} · ${texto}`)],
+        }, meta)} />
       {hojas.length > 0 && <>
         <Text style={s.nota}>Hoja para el DXF</Text>
         <Opciones opciones={hojas.map(({ numero }) => [numero, String(numero)])}

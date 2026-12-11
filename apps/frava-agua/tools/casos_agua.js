@@ -1,12 +1,12 @@
 const { calcularVertiente } = require('../src/calc/captacion');
 const { datosLaminaCaptacion, dxfCaptacion } = require('../src/draw/planosCaptacion');
-const { calcularPluvial } = require('../src/calc/pluvial');
+const { calcularPluvial, leerPluvial } = require('../src/calc/pluvial');
 const { calcularSumidero } = require('../src/calc/sumideros');
 const { datosLaminaCamara, dxfCamara } = require('../src/draw/laminaCamara');
 const { datosLaminaSumidero, dxfSumidero } = require('../src/draw/esquemasPluvial');
-const { calcularSanitario } = require('../src/calc/sanitario');
+const { calcularSanitario, leerSanitario } = require('../src/calc/sanitario');
 const { particionarColector, dxfColector, codigoColector } = require('../src/draw/laminaColector');
-const { calcularRed } = require('../src/calc/red');
+const { calcularRed, leerRed } = require('../src/calc/red');
 const { datosPlantaRed, dxfRed } = require('../src/draw/plantaRed');
 const { calcularAduccion } = require('../src/calc/aduccion');
 const { particionar, dxfAduccion, codigoHoja } = require('../src/draw/laminaAduccion');
@@ -14,6 +14,11 @@ const { particionar, dxfAduccion, codigoHoja } = require('../src/draw/laminaAduc
 const { calcularTanque } = require('../src/calc/tanque');
 const { calcularRompePresion } = require('../src/calc/rompePresion');
 const { datosPlanoAgua, dxfAgua } = require('../src/draw/planosAgua');
+
+const { BASE, EXTRAS, leerTablaPuntos, aRed, aSanitario, aPluvial, aPerfil, georreferenciarDxfRed } = require('../src/calc/tablaPuntos');
+
+const ESTE = 590000.25, NORTE = 8175000.56;
+const adaptar = (tipo, filas, adaptador) => adaptador(leerTablaPuntos(filas, { extras: EXTRAS[tipo] }));
 
 const casos = {
   corto: { perfil: [[0, 100], [100, 96], [200, 97], [300, 94], [600, 90]], Q: 5, D: 0.1 },
@@ -24,12 +29,20 @@ const casos = {
   diametros: { perfil: [[0, 100], [210, 94], [350, 87], [700, 75]], Q: 5, D: 0.1016, D2: 0.0762, L1: 320 },
 };
 
+const casosAduccionTabla = Object.fromEntries(Object.entries(casos).map(([nombre, entrada]) => {
+  const filas = entrada.perfil.map(([distancia, z], i) => [
+    String(i + 1), NORTE, ESTE + distancia, z,
+    i === 0 ? 'Captación' : i === entrada.perfil.length - 1 ? 'Tanque' : '', i ? String(i) : '',
+  ]);
+  return [nombre, { ...entrada, perfil: adaptar('aduccion', filas, aPerfil) }];
+}));
+
 const casosObras = [
   ['tanque_circular', calcularTanque, { Qmaxd: 16.66186, Dentrada: 0.1524, Dsalida: 0.1524 }],
   ['tanque_rectangular', calcularTanque, { Qmaxd: 8, forma: 'rectangular', relacion: 1.5,
     incendio: true, Qi: 16, Dentrada: 0.1016, Dsalida: 0.1016 }],
   ['crp_automatica', calcularRompePresion, { Q: 2, Dentrada: 0.0508, Dsalida: 0.0508 }],
-  ['crp_aduccion', calcularRompePresion, { aduccion: calcularAduccion(casos.largo), tiempo: 8, B: 0.75 }],
+  ['crp_aduccion', calcularRompePresion, { aduccion: calcularAduccion(casosAduccionTabla.largo), tiempo: 8, B: 0.75 }],
 ];
 
 const casosRed = {
@@ -58,11 +71,41 @@ const casoPluvial = {
   tramos: 'T1 A B 0,3 0,6\nT2 B C 0,3 0,6\nT3 C D 0,3 0,6',
 };
 
+function filasRed(puntos, tramos, valores) {
+  const anteriores = new Map(puntos.map(({ id }) => [id, []]));
+  const salientes = new Map();
+  for (const tramo of tramos) {
+    anteriores.get(tramo.b).push(tramo.a);
+    salientes.set(tramo.a, tramo);
+  }
+  return puntos.map((punto) => {
+    const fila = [punto.id, NORTE + punto.y, ESTE + punto.x, punto.cota ?? punto.terreno,
+      punto.reservorio ? 'Reservorio' : '', ...anteriores.get(punto.id)];
+    return [...fila, ...Array(BASE.length - fila.length).fill(''), ...valores(punto, salientes.get(punto.id))];
+  });
+}
+
+const cerradaAnterior = casosRed.cerrada;
+const cerradaLeida = leerRed(cerradaAnterior.nudos, cerradaAnterior.tramos);
+const casoRedTabla = { Pf: cerradaAnterior.Pf, ...adaptar('red',
+  filasRed(cerradaLeida.nudos, cerradaLeida.tramos, (p) => [p.demanda]), aRed) };
+
+const casosColectorTabla = Object.fromEntries(Object.entries(casosColector).map(([nombre, entrada]) => {
+  const { P, Dot, camaras, tramos } = entrada;
+  const red = leerSanitario(camaras, tramos);
+  return [nombre, { P, Dot, ...adaptar('sanitario',
+    filasRed(red.camaras, red.tramos, (p, t) => [p.descarga, t?.via]), aSanitario) }];
+}));
+
+const pluvialLeido = leerPluvial(casoPluvial.camaras, casoPluvial.tramos);
+const casoPluvialTabla = adaptar('pluvial', filasRed(pluvialLeido.camaras, pluvialLeido.tramos,
+  (_, t) => [t?.area_ha, t?.C, t?.Qsanitario, t?.via]), aPluvial);
+
 const casoVertiente = { Qdis: 1.5, QminFuente: 2, QmaxFuente: 3, Dc: 50.8, dCriba: 5, E: 0.30 };
 
 if (require.main === module) {
   const meta = { fecha: '08/12/2026', version: '1.0.0' };
-  const salidas = Object.entries(casos).flatMap(([caso, entrada]) => {
+  const salidas = Object.entries(casosAduccionTabla).flatMap(([caso, entrada]) => {
     const r = calcularAduccion(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     return particionar(r).map(({ numero, escalaH, escalaV }) => ({
@@ -75,11 +118,12 @@ if (require.main === module) {
     const { escala, cajetin } = datosPlanoAgua(r, meta);
     salidas.push({ tipo: 'obra', caso, obra: r.obra, codigo: cajetin.lamina, escala, dxf: dxfAgua(r, meta) });
   }
-  const red = calcularRed(casosRed.cerrada);
+  const red = calcularRed(casoRedTabla);
   if (!red.ok) throw new Error(red.errores.join('\n'));
   const { escala, cajetin } = datosPlantaRed(red, meta);
-  salidas.push({ tipo: 'obra', caso: 'red_cerrada', obra: 'red', codigo: cajetin.lamina, escala, dxf: dxfRed(red, meta) });
-  for (const [caso, entrada] of Object.entries(casosColector)) {
+  salidas.push({ tipo: 'obra', caso: 'red_cerrada', obra: 'red', codigo: cajetin.lamina, escala,
+    dxf: georreferenciarDxfRed(dxfRed(red, meta), red.nudos) });
+  for (const [caso, entrada] of Object.entries(casosColectorTabla)) {
     const r = calcularSanitario(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     for (const { numero, escalaH, escalaV } of particionarColector(r)) {
@@ -88,8 +132,8 @@ if (require.main === module) {
         dxf: dxfColector(r, meta, numero) });
     }
   }
-  for (const [caso, entrada] of [['camara_con_caida', casosColector.colector_caidas],
-    ['camara_sin_caida', casosColector.colector_largo]]) {
+  for (const [caso, entrada] of [['camara_con_caida', casosColectorTabla.colector_caidas],
+    ['camara_sin_caida', casosColectorTabla.colector_largo]]) {
     const r = calcularSanitario(entrada);
     const { escala, cajetin } = datosLaminaCamara(r, meta);
     salidas.push({ tipo: 'obra', obra: 'camara', caso, escala, codigo: cajetin.lamina, dxf: dxfCamara(r, meta) });
@@ -107,7 +151,7 @@ if (require.main === module) {
     const { escala, cajetin } = datosLaminaSumidero(r, meta);
     salidas.push({ tipo: 'obra', obra: 'sumidero', caso, escala, codigo: cajetin.lamina, dxf: dxfSumidero(r, meta) });
   }
-  const pluvial = calcularPluvial(casoPluvial);
+  const pluvial = calcularPluvial(casoPluvialTabla);
   if (!pluvial.ok) throw new Error(pluvial.errores.join('\n'));
   const metaPluvial = { ...meta, titulo: 'PERFIL LONGITUDINAL DEL COLECTOR PLUVIAL',
     rotulo: require('../src/calc/pluvial').ROTULO, fuente: 'NB 688:2007, 4.4–4.6 y Reglamento de Drenaje 2010.',
@@ -119,6 +163,5 @@ if (require.main === module) {
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casos, casosObras, casosRed, casosColector, casoPluvial };
-
-module.exports.casoVertiente = casoVertiente;
+module.exports = { casos, casosObras, casosRed, casosColector, casoPluvial, casoVertiente,
+  casosAduccionTabla, casoRedTabla, casosColectorTabla, casoPluvialTabla, ESTE, NORTE };

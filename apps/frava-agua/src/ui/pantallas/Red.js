@@ -1,8 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import * as Sharing from 'expo-sharing';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
-import { DatosNumericos, Mensajes, Resultados, formato, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
@@ -14,8 +14,10 @@ import { redEpanetInp } from '../../draw/epanet';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesRed } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
+import TablaPuntos from '../TablaPuntos';
+import { EXTRAS, leerTablaPuntos, aRed, georreferenciarDxfRed } from '../../calc/tablaPuntos';
 
-const INICIAL = { nudos: '', tramos: '', Pf: '', Qdis: '', conexiones: '', C: '', material: 'pvc' };
+const INICIAL = { filas: [], Pf: '', Qdis: '', conexiones: '', C: '', material: 'pvc' };
 const ETIQUETAS = {
   Pf: ['Población de diseño', 'hab'],
   Qdis: ['Caudal de diseño', 'l/s', { ayuda: 'Mayor entre Qmáx.h y Qmáx.d + Qi. Se usa en el reparto por longitud.' }],
@@ -31,13 +33,19 @@ async function compartirInp(nombre, contenido) {
 export default function Red(props) {
   const { acento, poblacion, cabecera, ocupado, pedirDescarga } = props;
   const [manual, setManual] = useState(null);
-  const calcular = useCallback((d) => calcularRed({ ...d, ...valoresNumericos(d, Object.keys(ETIQUETAS)), poblacion }), [poblacion]);
-  const { d, r: automatico, set } = useHerramienta(INICIAL, calcular);
+  const [d, setD] = useState(INICIAL);
+  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
+  const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.red }), [d.filas]);
+  const red = useMemo(() => aRed(tabla), [tabla]);
+  const entrada = useMemo(() => ({
+    ...red, material: d.material, ...valoresNumericos(d, Object.keys(ETIQUETAS)), poblacion,
+  }), [d, red, poblacion]);
+  const automatico = useMemo(() => calcularRed(entrada), [entrada]);
   const base = useMemo(() => Object.fromEntries(automatico.tramos.map((t, i) =>
     [`diametro${i}`, String(t.D * 1000)])), [automatico]);
   const ajustes = manual?.entrada === d && manual?.poblacion === poblacion ? manual.diametros : base;
   const recalcular = (diametros) => calcularRed({
-    ...d, ...valoresNumericos(d, Object.keys(ETIQUETAS)), poblacion, automatico: false,
+    ...entrada, automatico: false,
     diametrosPorTramo: Object.fromEntries(automatico.tramos.map((t, i) => [t.id, Number(diametros[`diametro${i}`]) / 1000])),
   });
   const r = ajustes === base ? automatico : recalcular(ajustes);
@@ -52,13 +60,9 @@ export default function Red(props) {
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaRed(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => vistaPresionesRed(r) },
     ]}>
-      <Titulo n="01">Nudos y tramos</Titulo>
-      <Campo etiqueta="Nudos" valor={d.nudos} onChange={set('nudos')} teclado="default"
-        multiline numberOfLines={5} textAlignVertical="top"
-        ayuda="Una fila por nudo: id x y cota [demanda en l/s]. Usa R para el nivel mínimo del reservorio." />
-      <Campo etiqueta="Tramos" valor={d.tramos} onChange={set('tramos')} teclado="default"
-        multiline numberOfLines={5} textAlignVertical="top"
-        ayuda="id nudoA nudoB [longitud en m] [material] [C]. Usa punto y coma para saltar una columna opcional." />
+      <Titulo n="01">Tabla de puntos</Titulo>
+      <TablaPuntos {...props} tipo="red" filas={d.filas} onChange={set('filas')} tabla={tabla}
+        errores={red.errores} />
       <Titulo n="02">Datos de diseño</Titulo>
       <Opciones opciones={Object.entries(MATERIALES).map(([id, m]) => [id, m.nombre])} valor={d.material}
         onChange={set('material')} acento={acento} />
@@ -68,7 +72,7 @@ export default function Red(props) {
         ['Demanda total', formato(r.Qdemanda), 'l/s'],
         ...r.nudos.filter((n) => !n.reservorio).map((n) => [`Presión · ${n.id}`, formato(n.presion), 'm.c.a.']),
       ]} />}
-      <Mensajes mensajes={r.errores} error />
+      <Mensajes mensajes={r.errores.filter((error) => !red.errores.includes(error))} error />
       <Mensajes mensajes={[...r.avisos, ...r.notas]} />
       {!!r.tramos.length && <BotonOptimizar acento={acento} d={ajustes} calcular={recalcular} resultadoActual={r}
         setD={(actualizar) => setManual({ entrada: d, poblacion, diametros: actualizar(ajustes) })}
@@ -77,7 +81,7 @@ export default function Red(props) {
       <BotonesMemoria {...props} accion="memoria-red" titulo={`Memoria · ${TITULO}`}
         deshabilitado={!r.nudos.length} generar={(meta) => memoriaRedHtml(r, meta)} />
       <BotonesPlano {...props} accion="red" titulo={TITULO} deshabilitado={!r.nudos.length}
-        generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => dxfRed(r, meta)}
+        generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => georreferenciarDxfRed(dxfRed(r, meta), r.nudos)}
         nombreDxf={() => nombreDxf('red', CODIGO, new Date())} />
       <Boton texto="Archivo EPANET (.inp)" acento={acento} deshabilitado={!r.nudos.length || ocupado}
         onPress={() => pedirDescarga((meta) => compartirInp(
