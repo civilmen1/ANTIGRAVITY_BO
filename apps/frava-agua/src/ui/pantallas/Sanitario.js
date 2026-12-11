@@ -1,8 +1,6 @@
-import * as Sharing from 'expo-sharing';
-import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import React, { useCallback, useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
@@ -10,7 +8,6 @@ import { calcularSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../ca
 import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } from '../../draw/esquemasSanitario';
 import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_SANITARIO } from '../../draw/documentoAgua';
-import { redSwmmInp } from '../../draw/swmm';
 import { CODIGO_CAMARA, elegirCamara, laminaCamaraHtml, dxfCamara } from '../../draw/laminaCamara';
 import { vista3dCamara } from '../../draw/vista3dCamara';
 import { formatoBO } from '../../draw/perfilAduccion';
@@ -18,6 +15,7 @@ import { memoriaSanitarioHtml, TITULO } from '../../draw/memoriaSanitario';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesSanitario } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
+import Exportaciones from '../Exportaciones';
 import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
 import { BASE, EXTRAS, leerTablaPuntos, aSanitario } from '../../calc/tablaPuntos';
 
@@ -152,12 +150,7 @@ export default function Sanitario(props) {
         generarHtml={(meta) => laminaCamaraHtml(r, metaSanitaria(meta), elegida)}
         generarDxf={(meta) => dxfCamara(r, metaSanitaria(meta), elegida)}
         nombreDxf={() => nombreDxf('camara', CODIGO_CAMARA, new Date())} />
-      <Boton texto="Archivo SWMM (.inp)" acento={acento} deshabilitado={!r.ok || props.ocupado}
-        onPress={() => props.pedirDescarga((meta) => {
-          const nombre = nombreDxf('colector', 'SWMM', new Date()).replace(/\.dxf$/i, '.inp');
-          return Sharing.shareAsync(escribirTexto(nombre, redSwmmInp(r, metaSanitaria(meta))),
-            { mimeType: 'text/plain', dialogTitle: 'Archivo SWMM (.inp)' });
-        }, 'swmm-colector')} />
+      <Exportaciones {...props} tipo="sanitario" r={r} tabla={tabla} prepararMeta={metaSanitaria} />
     </PanelDiseno>
   );
 }
