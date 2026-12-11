@@ -244,5 +244,87 @@ for red in ('red', 'aduccion'):
             break
     print('revisado', ruta.name)
 
+
+# ---------- Tarea 083: verificación en SewerCAD/StormCAD ----------
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+VERIF_SAN = ['Tramo', 'De', 'A', 'Longitud', 'Q diseño', 'Cota terreno inicial', 'Cota terreno final',
+             'Cota solera inicial', 'Cota solera final', 'Pendiente', 'Diámetro', 'Qll', 'Vll', 'Qp/Qll',
+             'Velocidad real', 'h/D', 'Tensión tractiva', 'Cumple', 'Observación']
+VERIF_PLU = (VERIF_SAN[:4] + ['Área propia', 'Área acumulada', 'C', 'Te', 'Tt', 'Intensidad'] + VERIF_SAN[4:9]
+             + ['Altura cámara inicial', 'Altura cámara final', 'Caída'] + VERIF_SAN[9:])
+COMPARA = ['Tramo', 'Q app', 'Q SewerCAD', 'Dif. Q %', 'V app', 'V SewerCAD', 'Dif. V %',
+           'h/D app', 'h/D SewerCAD', 'Dif. h/D', 'τ app', 'τ SewerCAD', 'Dif. τ %']
+RESULT = ['Label', 'Flow (L/s)', 'Velocity (m/s)', 'Depth/Rise', 'Tractive Stress (Pa)']
+soffice = shutil.which('soffice') or shutil.which('libreoffice')
+for red, encab in (('sanitario', VERIF_SAN), ('pluvial', VERIF_PLU)):
+    ruta = carpeta / f'{red}-sewercad.xlsx'
+    if not ruta.exists():
+        continue
+    libro = openpyxl.load_workbook(ruta)
+    verif = hoja(libro, 'Verificacion', encab)
+    hoja(libro, 'Comparacion', COMPARA)
+    hoja(libro, 'Resultados SewerCAD', RESULT)
+    if 'Instrucciones' not in libro.sheetnames:
+        falla(f'{ruta.name}: falta la hoja Instrucciones')
+    if len(verif) != resumen[red]['tramos']:
+        falla(f'{ruta.name}: Verificacion con {len(verif)} filas y la app {resumen[red]["tramos"]} tramos')
+    for v in verif:
+        if numero(v['Qll']) and numero(v['Q diseño']) and numero(v['Qp/Qll']) and v['Qll'] > 0:
+            if abs(v['Q diseño'] / v['Qll'] - v['Qp/Qll']) > 1e-3:
+                falla(f'{ruta.name}: tramo {v["Tramo"]} Qp/Qll incoherente')
+    formulas = [c.value for fila in libro['Comparacion'].iter_rows(min_row=2) for c in fila
+                if isinstance(c.value, str) and c.value.startswith('=')] if 'Comparacion' in libro.sheetnames else []
+    if not formulas or not any('INDEX' in f.upper() and 'MATCH' in f.upper() for f in formulas):
+        falla(f'{ruta.name}: Comparacion sin fórmulas INDEX/MATCH')
+    with zipfile.ZipFile(ruta) as z:
+        if 'fullCalcOnLoad="1"' not in z.read('xl/workbook.xml').decode('utf-8'):
+            falla(f'{ruta.name}: workbook.xml sin calcPr fullCalcOnLoad="1"')
+    if red == 'sanitario':
+        conocidos = hoja(libro, 'Sanitary Loads', ['Label', 'Load Type', 'Base Flow'])
+        total = sum(c['Base Flow'] for c in conocidos if numero(c['Base Flow']))
+        if any(c['Load Type'] != 'Known Flow' for c in conocidos):
+            falla(f'{ruta.name}: Load Type debe ser Known Flow')
+    else:
+        conocidos = hoja(libro, 'Known Flows', ['Label', 'Known Flow'])
+        total = sum(c['Known Flow'] for c in conocidos if numero(c['Known Flow']))
+        hoja(libro, 'Catchments', ['Label', 'Outflow Node', 'Area', 'Runoff Coefficient',
+                                   'Time of Concentration', 'Intensity'])
+    if 'Qsalida' not in resumen[red] or abs(total - resumen[red]['Qsalida']) > 1e-3 * max(1, resumen[red]['Qsalida']):
+        falla(f'{ruta.name}: suma de caudales conocidos {total:.4f} y Qsalida de la app {resumen[red].get("Qsalida")}')
+    # FlexTable simulada: se pegan los valores de la app y las diferencias deben dar 0.
+    if not soffice:
+        print('AVISO LibreOffice no está instalado: se omite el recálculo de Comparacion')
+        continue
+    if not verif or 'Resultados SewerCAD' not in libro.sheetnames:
+        continue
+    pega = libro['Resultados SewerCAD']
+    for i, v in enumerate(verif, start=2):
+        for j, valor in enumerate([v['Tramo'], v['Q diseño'], v['Velocidad real'], v['h/D'], v['Tensión tractiva']], start=1):
+            pega.cell(row=i, column=j, value=valor)
+    with tempfile.TemporaryDirectory() as tmp:
+        entrada = pathlib.Path(tmp) / 'pegado.xlsx'
+        libro.save(entrada)
+        salida = pathlib.Path(tmp) / 'out'
+        subprocess.run([soffice, '--headless', '--convert-to', 'xlsx', '--outdir', str(salida), str(entrada)],
+                       capture_output=True, timeout=180)
+        recalculado = salida / 'pegado.xlsx'
+        if not recalculado.exists():
+            falla(f'{ruta.name}: LibreOffice no pudo recalcular el libro')
+            continue
+        comp = openpyxl.load_workbook(recalculado, data_only=True)['Comparacion']
+        filas = [f for f in comp.iter_rows(min_row=2, values_only=True) if f[0] not in (None, '')]
+        if len(filas) != len(verif):
+            falla(f'{ruta.name}: Comparacion con {len(filas)} filas')
+        for f in filas:
+            difs = [f[3], f[6], f[9], f[12]]
+            if not all(numero(d) and abs(d) < 1e-6 for d in difs):
+                falla(f'{ruta.name}: tramo {f[0]}: diferencias {difs} con la FlexTable igual a la app')
+                break
+    print('verificación revisada', ruta.name)
+
 print(f'{len(fallas)} fallas')
 sys.exit(1 if fallas else 0)

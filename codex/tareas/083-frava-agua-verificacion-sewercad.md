@@ -1,6 +1,6 @@
 # 083 · FRAVA Agua: planilla SewerCAD/StormCAD para verificar el diseño (Cuadro 1 NB 688 y Reglamento pluvial 2010)
 Agente: codex
-Archivos: apps/frava-agua/src/draw/exportaciones.js, apps/frava-agua/src/ui/Exportaciones.js, apps/frava-agua/tools/exportaciones_agua.js, apps/frava-agua/test/exportaciones.test.js
+Archivos: apps/frava-agua/src/calc/xlsx.js, apps/frava-agua/src/draw/exportaciones.js, apps/frava-agua/src/ui/Exportaciones.js, apps/frava-agua/tools/exportaciones_agua.js, apps/frava-agua/test/exportaciones.test.js
 Depende de: 082 (integrada).
 
 Pruebas: `codex/tareas/083.pruebas.sh`
@@ -123,6 +123,10 @@ En `test/exportaciones.test.js`:
 4. `Comparacion` tiene fórmulas `INDEX`/`MATCH` sobre `Resultados SewerCAD` y `workbook.xml` tiene `fullCalcOnLoad`.
 5. En sanitario, la suma de Known Flow = `r.Qsalida`. En pluvial, la suma de Known Flows = Q del tramo de salida.
 6. Una prueba simula una FlexTable pegada: escribe valores en `Resultados SewerCAD` iguales a los de la app y abre el libro con LibreOffice headless (`soffice --convert-to csv`, si está instalado). Las diferencias de `Comparacion` deben dar 0. Si LibreOffice no está, omite la prueba con un mensaje.
+
+## 6. `resumen.json`
+
+Agrega `pluvial.Qsalida`: el caudal del tramo de salida en L/s, tomado del resultado de la app. El validador lo compara con la suma de `Known Flows`.
 
 ## Fuera de alcance
 
