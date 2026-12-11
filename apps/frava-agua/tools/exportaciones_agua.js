@@ -48,7 +48,11 @@ function generar() {
     const datos = { tramos: r.tramos.length, puntos: tabla.puntos.length };
     if (gravedad) datos.camaras = r.camaras.length;
     if (tipo === 'sanitario') datos.Qsalida = r.Qsalida;
-    if (tipo === 'pluvial') datos.area_ha = casoPluvialTabla.tramos.reduce((s, t) => s + t.area_ha, 0);
+    if (tipo === 'pluvial') {
+      datos.area_ha = casoPluvialTabla.tramos.reduce((s, t) => s + t.area_ha, 0);
+      const aguasArriba = new Set(r.tramos.map((t) => t.a));
+      datos.Qsalida = r.tramos.reduce((q, t) => aguasArriba.has(t.b) ? q : q + t.Q, 0);
+    }
     if (tipo === 'red') datos.demanda = r.Qdemanda;
     if (tipo === 'aduccion') {
       if (!r.camaras.length) throw new Error('El caso de aducción debe tener cámaras rompe presión.');

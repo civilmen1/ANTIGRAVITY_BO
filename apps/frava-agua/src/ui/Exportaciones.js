@@ -19,16 +19,17 @@ const EPANET = ['epanet', 'EPANET/WaterCAD (.inp)', '', 'text/plain',
 const WATERCAD = ['watercad', 'WaterCAD (.xlsx)', 'watercad.xlsx', XLSX,
   'WaterCAD › ModelBuilder › Excel. Importa Reservoirs y Junctions antes que Pipes.'];
 
+const SEWERCAD = ['sewercad', 'SewerCAD: importar y verificar (.xlsx)', 'sewercad.xlsx', XLSX,
+  'Importa en SewerCAD, calcula en modo Analysis y pega la FlexTable de Conduits en la hoja Resultados SewerCAD: la hoja Comparacion muestra las diferencias'];
+
 const FORMATOS = {
   sanitario: [
-    ['sewercad', 'SewerCAD (.xlsx)', 'sewercad.xlsx', XLSX,
-      'SewerCAD › ModelBuilder › Excel. Importa Manholes, Outfalls, Conduits y Sanitary Loads en ese orden.'],
+    SEWERCAD,
     ['swmm', 'SWMM (.inp)', '', 'text/plain', 'SewerGEMS/SewerCAD › File › Import › SWMM.'],
     LANDXML, PUNTOS,
   ],
   pluvial: [
-    ['sewercad', 'StormCAD/SewerCAD (.xlsx)', 'sewercad.xlsx', XLSX,
-      'StormCAD/SewerCAD › ModelBuilder › Excel. Importa Manholes, Outfalls, Conduits y Catchments en ese orden.'],
+    SEWERCAD,
     LANDXML, PUNTOS,
   ],
   red: [WATERCAD, EPANET, DXF, PUNTOS],
