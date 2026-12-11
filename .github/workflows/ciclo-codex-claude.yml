@@ -78,7 +78,7 @@ jobs:
         if: steps.tarea.outputs.ruta != ''
         run: |
           npm install -g @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.336
-          pip install ezdxf matplotlib
+          pip install ezdxf matplotlib openpyxl
           (cd apps/frava-canal && npm ci)
           if [ -f apps/frava-agua/package-lock.json ]; then (cd apps/frava-agua && npm ci); fi
           echo ".ciclo/" >> .git/info/exclude

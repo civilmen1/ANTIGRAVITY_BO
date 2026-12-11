@@ -89,6 +89,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 078 | FRAVA Agua: captación de vertiente y toma de río (Reglamento de captación); correcciones pluvial y cámara | codex | captacion, planosCaptacion, Captacion, pluvial, laminaCamara | ACEPTADA · integrada (5 rondas) |
 | 079 | FRAVA Agua: cierre — tubería de salida y canaleta en el corte de la cámara de inspección | codex | laminaCamara | ACEPTADA · integrada (1 ronda) |
 | 080 | FRAVA Agua: entrada de todas las redes por tabla PUNTO, NORTE, ESTE, Z, DESCRIPCIÓN, ANT. 1–4 | codex | tablaPuntos, TablaPuntos, Red, Sanitario, Pluvial, Aduccion | ACEPTADA · integrada (1 ronda) |
+| 081 | FRAVA Agua: plantilla Excel por red; copiar, pegar e importar .xlsx/.csv por encabezados; MATERIAL/C en red y n/escurrimiento en pluvial | codex | tablaPuntos, plantillas, xlsx, TablaPuntos | EN CURSO |
 
 ## Ciclo automático
 
