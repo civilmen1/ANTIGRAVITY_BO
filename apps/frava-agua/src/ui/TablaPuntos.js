@@ -1,33 +1,21 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
+import { strFromU8 } from 'fflate';
 import * as Sharing from 'expo-sharing';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { Boton, Campo } from '../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../frava-canal/src/ui/pantallas/Resalto';
 import { C, F } from '../../../frava-canal/src/ui/tema';
-import { BASE, EXTRAS, pegarFilas, tablaCsv } from '../calc/tablaPuntos';
+import { EXTRAS, encabezadosTabla, esColumnaNumerica, filasTexto, ordenarColumnas, tablaCsv, tablaTsv } from '../calc/tablaPuntos';
+import { EJEMPLOS, plantillaCsv, plantillaXlsx } from '../calc/plantillas';
+import { leerXlsx } from '../calc/xlsx';
+import { escribirBytes, leerBytes } from '../data/archivos';
 
 const ANCHOS = [88, 130, 130, 95, 150, 76, 76, 76, 76];
-const LINEA = [
-  ['1', '8175000.25', '590000.50', '100', 'Captación'],
-  ['2', '8175000.25', '590100.50', '98', '', '1'],
-  ['3', '8175000.25', '590200.50', '96', '', '2'],
-  ['4', '8175000.25', '590300.50', '94', '', '3'],
-  ['5', '8175000.25', '590400.50', '92', 'Llegada', '4'],
-];
-const EJEMPLOS = {
-  aduccion: LINEA,
-  sanitario: LINEA,
-  pluvial: LINEA.map((fila, i) => i < LINEA.length - 1
-    ? [...fila, ...Array(BASE.length - fila.length).fill(''), '0,3', '0,6'] : fila),
-  red: [
-    ['R', '8175000.25', '589900.50', '100', 'Reservorio'],
-    ['A', '8175000.25', '590000.50', '80', '', 'R', 'D', '', '', '0,5'],
-    ['B', '8175000.25', '590100.50', '80', '', 'A', '', '', '', '0,75'],
-    ['C', '8175100.25', '590100.50', '80', '', 'B', '', '', '', '1'],
-    ['D', '8175100.25', '590000.50', '80', '', 'C', '', '', '', '0,5'],
-  ],
-};
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MIME_CSV = 'text/csv';
 
 export function cambiarCelda(filas, fila, columna, valor) {
   const celdas = filas[fila].slice();
@@ -38,9 +26,12 @@ export function cambiarCelda(filas, fila, columna, valor) {
 
 export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = tabla.errores, avisos = tabla.avisos,
   acento, ocupado, pedirDescarga }) {
-  const [pegado, setPegado] = useState(null);
+  const [previa, setPrevia] = useState(null);
+  const [leyendo, setLeyendo] = useState(false);
   const extras = EXTRAS[tipo];
-  const encabezados = [...BASE, ...extras.map(([, etiqueta]) => etiqueta)];
+  const encabezados = encabezadosTabla(extras);
+  const revision = previa && ordenarColumnas(previa.filas ?? filasTexto(previa.texto ?? ''), tipo);
+  const puedeImportar = !!revision?.filas.length && !revision.errores.length;
   const filasConError = new Set(errores.map((error) => Number(error.match(/^Fila (\d+):/)?.[1])));
   const longitudes = new Map();
   for (const { b, Lincl } of tabla.tramos) {
@@ -53,15 +44,62 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Eliminar', style: 'destructive', onPress: () => onChange(filas.filter((_, j) => j !== i)) },
   ]);
-  const importar = (agregarFilas) => {
-    const nuevas = pegarFilas(pegado);
-    if (!nuevas.length) return;
-    onChange(agregarFilas ? [...filas, ...nuevas] : nuevas);
-    setPegado(null);
+  const aplicarImportacion = (agregarFilas) => {
+    if (!puedeImportar) return;
+    onChange(agregarFilas ? [...filas, ...revision.filas] : revision.filas);
+    setPrevia(null);
   };
+  const copiar = async () => {
+    try {
+      const copiado = await Clipboard.setStringAsync(tablaTsv(filas, extras));
+      if (!copiado) throw new Error('El portapapeles no está disponible.');
+      Alert.alert('Tabla copiada: pégala en Excel');
+    } catch (error) {
+      Alert.alert('No se pudo copiar la tabla', error.message);
+    }
+  };
+  const pegarPortapapeles = async () => {
+    setLeyendo(true);
+    try {
+      setPrevia({ origen: 'Portapapeles', texto: await Clipboard.getStringAsync() });
+    } catch {
+      setPrevia({ origen: 'Portapapeles', texto: '', avisos: ['No se pudo leer el portapapeles. Usa Pegar texto.'] });
+    } finally {
+      setLeyendo(false);
+    }
+  };
+  const importarArchivo = async () => {
+    setLeyendo(true);
+    try {
+      const { canceled, assets } = await DocumentPicker.getDocumentAsync({
+        copyToCacheDirectory: true,
+        type: [MIME_XLSX, MIME_CSV, 'text/*', 'application/csv', 'application/vnd.ms-excel'],
+      });
+      if (canceled) return;
+      const { uri, name, file } = assets[0];
+      const bytes = file ? new Uint8Array(await file.arrayBuffer()) : await leerBytes(uri);
+      const origen = `Archivo ${name}`;
+      if (/\.xlsx?$/i.test(name) || (bytes[0] === 80 && bytes[1] === 75)) {
+        const { filas: datos, hoja, avisos: avisosXlsx } = leerXlsx(bytes);
+        setPrevia({ origen: `${origen} · hoja ${hoja}`, filas: datos, avisos: avisosXlsx });
+      } else setPrevia({ origen, filas: filasTexto(strFromU8(bytes)) });
+    } catch (error) {
+      Alert.alert('No se pudo importar el archivo', error.message);
+    } finally {
+      setLeyendo(false);
+    }
+  };
+  const descargarXlsx = () => pedirDescarga(() => Sharing.shareAsync(
+    escribirBytes(`plantilla-${tipo}.xlsx`, plantillaXlsx(tipo)),
+    { mimeType: MIME_XLSX, dialogTitle: 'Plantilla Excel' },
+  ), `plantilla-xlsx-${tipo}`);
+  const descargarCsv = () => pedirDescarga(() => Sharing.shareAsync(
+    escribirTexto(`plantilla-${tipo}.csv`, plantillaCsv(tipo)),
+    { mimeType: MIME_CSV, dialogTitle: 'Plantilla CSV' },
+  ), `plantilla-csv-${tipo}`);
   const exportar = () => pedirDescarga(() => Sharing.shareAsync(
     escribirTexto(`puntos-${tipo}.csv`, tablaCsv(filas, extras)),
-    { mimeType: 'text/csv', dialogTitle: 'Tabla de puntos (CSV)' },
+    { mimeType: MIME_CSV, dialogTitle: 'Tabla de puntos (CSV)' },
   ), `csv-puntos-${tipo}`);
   return (
     <View>
@@ -76,7 +114,7 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
             {filas.map((fila, i) => (
               <View key={i} style={[s.fila, filasConError.has(i + 1) && s.error]}>
                 {encabezados.map((etiqueta, j) => {
-                  const numerico = (j >= 1 && j <= 3) || (j >= BASE.length && extras[j - BASE.length][0] !== 'via');
+                  const numerico = esColumnaNumerica(j, extras);
                   return <TextInput key={etiqueta} accessibilityLabel={`${etiqueta}, fila ${i + 1}`}
                     value={String(fila[j] ?? '')} onChangeText={(valor) => onChange(cambiarCelda(filas, i, j, valor))}
                     keyboardType={numerico ? 'decimal-pad' : 'default'} autoCorrect={false}
@@ -89,10 +127,13 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
           </ScrollView>
         </View>
       </ScrollView>
+      <Text style={s.titulo}>Datos</Text>
       <View style={s.botones}>
         <Boton texto="Agregar punto" acento={acento} onPress={agregar} />
-        <Boton texto="Pegar desde Excel" secundario onPress={() => setPegado('')} />
-        <Boton texto="Exportar CSV" secundario deshabilitado={ocupado || !filas.length} onPress={exportar} />
+        <Boton texto="Copiar tabla" secundario deshabilitado={!filas.length} onPress={copiar} />
+        <Boton texto="Pegar del portapapeles" secundario deshabilitado={leyendo} onPress={pegarPortapapeles} />
+        <Boton texto="Importar archivo" secundario deshabilitado={leyendo} onPress={importarArchivo} />
+        <Boton texto="Pegar texto" secundario deshabilitado={leyendo} onPress={() => setPrevia({ origen: 'Pegar texto', texto: '' })} />
         <Boton texto="Ejemplo" secundario onPress={() => {
           if (!filas.length) onChange(EJEMPLOS[tipo]);
           else Alert.alert('Cargar ejemplo', '¿Reemplazar las filas con el ejemplo?', [
@@ -100,18 +141,42 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
           ]);
         }} />
       </View>
-      {pegado !== null && <>
-        <Campo etiqueta="Pegar desde Excel" valor={pegado} onChange={setPegado} teclado="default"
-          multiline numberOfLines={5} textAlignVertical="top" />
+      <Text style={s.titulo}>Archivos</Text>
+      <View style={s.botones}>
+        <Boton texto="Descargar plantilla Excel" secundario deshabilitado={ocupado} onPress={descargarXlsx} />
+        <Boton texto="Descargar plantilla CSV" secundario deshabilitado={ocupado} onPress={descargarCsv} />
+        <Boton texto="Exportar CSV" secundario deshabilitado={ocupado || !filas.length} onPress={exportar} />
+      </View>
+      {previa && <>
+        <Text style={s.titulo}>{previa.origen} · {revision.filas.length} filas leídas</Text>
+        <Mensajes mensajes={revision.errores} error />
+        <Mensajes mensajes={[...(previa.avisos ?? []), ...revision.avisos]} />
+        {!!revision.filas.length && (
+          <ScrollView horizontal keyboardShouldPersistTaps="handled">
+            <View>
+              <View style={[s.fila, s.encabezado]}>
+                {encabezados.map((etiqueta, i) => <Text key={etiqueta} style={[s.titulo, { width: ancho(i) }]}>{etiqueta}</Text>)}
+              </View>
+              {revision.filas.slice(0, 5).map((fila, i) => (
+                <View key={i} style={s.fila}>
+                  {encabezados.map((etiqueta, j) => <Text key={etiqueta} style={[s.texto, { width: ancho(j) }]}>{fila[j] ?? ''}</Text>)}
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+        <Campo etiqueta="Pegar texto" valor={previa.texto ?? ''} onChange={(texto) => setPrevia({ origen: 'Pegar texto', texto })}
+          teclado="default" multiline numberOfLines={5} textAlignVertical="top" />
         <View style={s.botones}>
-          <Boton texto="Reemplazar filas" acento={acento} deshabilitado={!pegado.trim()} onPress={() => importar(false)} />
-          <Boton texto="Agregar filas" secundario deshabilitado={!pegado.trim()} onPress={() => importar(true)} />
-          <Boton texto="Cancelar" secundario onPress={() => setPegado(null)} />
+          <Boton texto="Reemplazar filas" acento={acento} deshabilitado={!puedeImportar} onPress={() => aplicarImportacion(false)} />
+          <Boton texto="Agregar filas" secundario deshabilitado={!puedeImportar} onPress={() => aplicarImportacion(true)} />
+          <Boton texto="Cancelar" secundario onPress={() => setPrevia(null)} />
         </View>
       </>}
       <Text style={s.texto}>{tabla.puntos.length} puntos · {tabla.tramos.length} tramos</Text>
       <Mensajes mensajes={errores} error />
       <Mensajes mensajes={avisos} />
+      <Text style={s.texto}>Descarga la plantilla, llénala en Excel y vuelve con Importar archivo. Las columnas se reconocen por su encabezado.</Text>
       <Text style={s.texto}>Una fila por punto. NORTE, ESTE y Z en m. ANT. 1–4: puntos desde los que llega un tramo (sentido del flujo).</Text>
       {tipo === 'red' && <Text style={s.texto}>Escribe "Reservorio" en DESCRIPCIÓN para el nivel mínimo del reservorio (Z)</Text>}
     </View>

@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { BASE, EXTRAS, leerTablaPuntos, pegarFilas, tablaCsv, aRed, aSanitario, aPluvial, aPerfil,
   georreferenciarDxfRed } = require('../src/calc/tablaPuntos');
-const { calcularRed } = require('../src/calc/red');
+const { calcularRed, leerRed } = require('../src/calc/red');
 const { calcularSanitario } = require('../src/calc/sanitario');
-const { calcularPluvial } = require('../src/calc/pluvial');
+const { calcularPluvial, tiempoEntrada } = require('../src/calc/pluvial');
 const { calcularAduccion } = require('../src/calc/aduccion');
 const { dxfRed } = require('../src/draw/plantaRed');
 const { redEpanetInp } = require('../src/draw/epanet');
@@ -173,4 +173,54 @@ test('DXF, EPANET y SWMM conservan Este y Norte UTM con decimales', () => {
   assert.match(redEpanetInp(r), /\[COORDINATES\]\nR 589900\.25 8175000\.56\nA 590000\.25 8175000\.56/);
   const sanitario = calcularSanitario(casosColectorTabla.colector_largo);
   assert.match(redSwmmInp(sanitario), /\[COORDINATES\][\s\S]*\nC1 590000\.25 8175000\.56\n/);
+});
+
+test('material y C del punto se aplican a todos los tramos entrantes y coinciden con leerRed', () => {
+  const filas = [
+    [...A.slice(0, 3), '120', 'Reservorio'],
+    [...B, '', '', '', '1'],
+    [...C, 'D', '', '', '1', 'HDPE', '150'],
+    [...D, '', '', '', '1'],
+  ];
+  const red = aRed(leerTablaPuntos(filas, { extras: EXTRAS.red }));
+  assert.deepEqual(red.errores, []);
+  for (const tramo of red.tramos) {
+    if (tramo.b === 'C') assert.deepEqual([tramo.material, tramo.C], ['pead', 150]);
+    else assert.ok(!Object.hasOwn(tramo, 'material') && !Object.hasOwn(tramo, 'C'));
+  }
+  const manual = leerRed('A 0 0 120 R\nB 10 0 99 1\nC 10 10 98 1\nD 0 10 99 1',
+    'A-B A B 10\nB-C B C 10 pead 150\nD-C D C 10 pead 150\nA-D A D 10');
+  const datos = { Pf: 2500, C: 140, material: 'pvc' };
+  const calculado = calcularRed({ ...datos, ...red });
+  const esperado = calcularRed({ ...datos, ...manual });
+  assert.ok(calculado.ok, calculado.errores.join('\n'));
+  assert.ok(esperado.ok, esperado.errores.join('\n'));
+  comparar(calculado.nudos, esperado.nudos, ['presion', 'piezo', 'demanda']);
+  comparar(calculado.tramos, esperado.tramos, ['Q', 'D', 'C']);
+  assert.deepEqual(calculado.tramos.map((t) => t.material), esperado.tramos.map((t) => t.material));
+});
+
+test('material y C H-W inválidos se informan aunque no haya tramos entrantes', () => {
+  const tabla = leerTablaPuntos([[...A, 'Reservorio', '', '', '', '', '', 'xx', 'yy']], { extras: EXTRAS.red });
+  assert.deepEqual(tabla.errores, [
+    'Fila 1: MATERIAL desconocido (xx). Usa: PVC, PEAD, FG, ACERO, AC, HF, HD.',
+    'Fila 1: C H-W inválido (yy).',
+  ]);
+});
+
+test('la longitud de escurrimiento por tramo conserva la pendiente general', () => {
+  const filas = [
+    ['A', '0', '0', '100', '', '', '', '', '', '0,30', '0,60', '', '', '', '0,013', '144'],
+    ['B', '0', '50', '99', '', 'A'],
+  ];
+  const red = aPluvial(leerTablaPuntos(filas, { extras: EXTRAS.pluvial }));
+  assert.deepEqual(red.errores, []);
+  assert.deepEqual(red.tramos[0].escurrimiento, { L: 144 });
+  const general = { metodo: 'FAA', L: 30, S: 0.02 };
+  const calculado = calcularPluvial({ ...red, escurrimiento: general });
+  assert.ok(calculado.ok, calculado.errores.join('\n'));
+  const manual = 0.707 * (1.1 - 0.6) * Math.sqrt(144) / (0.02 ** (1 / 3));
+  cerca(tiempoEntrada({ ...general, ...red.tramos[0].escurrimiento, C: 0.6 }).te, manual);
+  cerca(calculado.tramos[0].te, manual);
+  cerca(calculado.tramos[0].tcEntrada, manual);
 });
