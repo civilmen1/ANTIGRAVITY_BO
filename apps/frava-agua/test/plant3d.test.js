@@ -14,10 +14,10 @@ const cabecera = [
 ];
 
 function componentes(pcf) {
-  return [...pcf.matchAll(/^(PIPE|ELBOW|TEE|VALVE)\n((?:    .*\n)+)/gm)]
+  return [...pcf.matchAll(/^(PIPE|ELBOW|TEE|VALVE|FLANGE)\n((?:    .*\n)+)/gm)]
     .map(([, tipo, atributos]) => ({
       tipo, atributos,
-      puertos: [...atributos.matchAll(/^    (?:END-POINT|BRANCH1-POINT) (.*)$/gm)]
+      puertos: [...atributos.matchAll(/^    END-POINT (.*)$/gm)]
         .map(([, valor]) => valor.split(' ').map(Number)),
     }));
 }
@@ -32,18 +32,50 @@ for (const tipo of ['aduccion', 'red']) {
     assert.equal(tubos.length, modelo.tubos[tipo].length);
     assert.deepEqual(tubos.map((t) => t.puertos[0][3]), modelo.tubos[tipo].map((t) => t.D * 1000));
 
-    // Un vértice con accesorio queda en CENTRE-POINT y los extremos verdaderos en END-POINT.
-    const coordenadas = [...pcf.matchAll(/^    (?:END-POINT|CENTRE-POINT) (\S+) (\S+) (\S+)/gm)]
-      .map(([, e, n, z]) => [Number(e) / 1000 + modelo.origen[0],
-        Number(n) / 1000 + modelo.origen[1], Number(z) / 1000]);
-    for (const punto of Object.values(modelo.puntos[tipo])) {
-      assert.ok(coordenadas.some((p) => Math.hypot(...p.map((v, i) => v - punto[i])) < 0.001));
+    const extremos = piezas.flatMap((p) => p.puertos);
+    const coordenadas = extremos.map(([e, n, z]) =>
+      [e / 1000 + modelo.origen[0], n / 1000 + modelo.origen[1], z / 1000]);
+    for (const [id, punto] of Object.entries(modelo.puntos[tipo])) {
+      assert.ok(coordenadas.some((p) => Math.hypot(...p.map((v, i) => v - punto[i])) < 0.001),
+        `Falta el END-POINT del nudo ${id}`);
     }
-    const puertos = piezas.flatMap((p) => p.puertos.map(([x, y, z]) => [x, y, z].join()));
-    const libres = puertos.filter((p, i) => puertos.indexOf(p) === i && puertos.lastIndexOf(p) === i);
-    const terminaciones = piezas.filter((p) => /END-POSITION-(VENT|DRAIN)/.test(p.atributos)).length;
-    assert.equal(libres.length, (tipo === 'aduccion' ? 2 : 1) + terminaciones);
-    assert.ok(piezas.some((p) => p.tipo === 'TEE'));
+
+    const clave = ([x, y, z]) => [x, y, z].map(Math.round).join();
+    const conexiones = new Map();
+    for (const pieza of piezas) {
+      for (const extremo of pieza.puertos) {
+        const k = clave(extremo);
+        if (!conexiones.has(k)) conexiones.set(k, new Set());
+        conexiones.get(k).add(pieza);
+      }
+    }
+    const libres = [...conexiones].filter(([, uniones]) => uniones.size === 1).map(([k]) => k);
+    const grados = new Map();
+    for (const { a, b } of modelo.tubos[tipo]) {
+      for (const id of [a, b]) grados.set(id, (grados.get(id) ?? 0) + 1);
+    }
+    const libresDelEje = [...grados].filter(([, grado]) => grado === 1).map(([id]) =>
+      clave(modelo.puntos[tipo][id].map((v, i) => (v - (modelo.origen[i] ?? 0)) * 1000)));
+    assert.deepEqual(new Set(libres), new Set(libresDelEje));
+    if (tipo === 'aduccion') assert.equal(libres.length, 2);
+
+    const codos = piezas.filter((p) => p.tipo === 'ELBOW');
+    assert.ok(codos.length > 0);
+    for (const codo of codos) {
+      const [, centro] = codo.atributos.match(/^    CENTRE-POINT (.*)$/m);
+      assert.equal(codo.puertos.length, 2);
+      for (const extremo of codo.puertos) {
+        assert.deepEqual(extremo.slice(0, 3), centro.split(' ').map(Number));
+      }
+    }
+    const tees = piezas.filter((p) => p.tipo === 'TEE');
+    assert.ok(tees.length > 0);
+    for (const tee of tees) {
+      const [, rama] = tee.atributos.match(/^    BRANCH1-POINT (.*)$/m);
+      const puertoRamal = rama.split(' ').map(Number).join();
+      assert.ok(piezas.some((p) => ['PIPE', 'VALVE'].includes(p.tipo) &&
+        p.puertos.some((extremo) => extremo.join() === puertoRamal)), `Ramal desconectado en ${rama}`);
+    }
     if (tipo === 'aduccion') {
       assert.equal(piezas.filter((p) => p.tipo === 'VALVE').length,
         sistema.aduccion.r.valvulasAire.length + sistema.aduccion.r.purgas.length);

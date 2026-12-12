@@ -238,10 +238,10 @@ const CABECERA_PCF = [
 
 const vector = (a, b) => b.map((valor, i) => valor - a[i]);
 const producto = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
-function orientar(punto, extremo, distancia, limite = 0.2) {
+function orientar(punto, extremo, distancia) {
   const delta = vector(punto, extremo);
   const largo = Math.hypot(...delta);
-  return punto.map((v, i) => v + delta[i] * Math.min(distancia / largo, limite));
+  return punto.map((v, i) => v + delta[i] * Math.min(distancia / largo, 0.2));
 }
 
 function escribirPcf(modelo, tipo) {
@@ -251,7 +251,7 @@ function escribirPcf(modelo, tipo) {
   const coordenada = (p) => p.map((v, i) => ((v - (modelo.origen[i] ?? 0)) * 1000).toFixed(3)).join(' ');
   const puerto = (nombre, p, D) => `${nombre} ${coordenada(p)} ${dn(D)}`;
   const componente = (clase, atributos) => [clase, ...atributos.map((a) => '    ' + a)];
-  const puertoTubo = (t, lado) => ({ t, lado, D: t.D, centro: t[lado],
+  const puertoTubo = (t, lado) => ({ t, D: t.D, centro: t[lado],
     otro: t[lado === 'inicio' ? 'fin' : 'inicio'] });
   const vecinos = grupos(tubos.flatMap((t) => [
     { ...puertoTubo(t, 'inicio'), id: t.a },
@@ -259,7 +259,6 @@ function escribirPcf(modelo, tipo) {
   ]), (extremo) => extremo.id);
   const accesorios = grupos(modelo.valvulas.filter((v) => v.linea.tipo === tipo), (v) => v.nodo);
   const piezas = new Map();
-  const puertos = new Map(tubos.map((t) => [t, { inicio: t.inicio, fin: t.fin }]));
   const agregar = (t, clase, atributos) => {
     if (!piezas.has(t)) piezas.set(t, []);
     piezas.get(t).push(...componente(clase, atributos));
@@ -276,44 +275,37 @@ function escribirPcf(modelo, tipo) {
     const valvulas = accesorios.get(id) ?? [];
     const codo = extremos.length === 2 &&
       entre(centro, extremos[0].otro, extremos[1].otro) > -Math.cos(5 * Math.PI / 180);
-    if (extremos.length === 2 && !codo && !valvulas.length) continue;
-    // Los puertos delimitan los accesorios. El vértice topográfico se conserva como CENTRE-POINT.
-    for (const e of extremos) {
-      e.puerto = orientar(centro, e.otro, e.D);
-      puertos.get(e.t)[e.lado] = e.puerto;
-    }
     if (extremos.length === 3) {
       const pares = [[0, 1, 2], [0, 2, 1], [1, 2, 0]];
       pares.sort(([a, b], [c, d]) => entre(centro, extremos[a].otro, extremos[b].otro)
         - entre(centro, extremos[c].otro, extremos[d].otro));
       const [a, b, rama] = pares[0].map((i) => extremos[i]);
-      agregar(a.t, 'TEE', [end(a.puerto, a.D), end(b.puerto, b.D), puerto('BRANCH1-POINT', rama.puerto, rama.D),
-        `CENTRE-POINT ${coordenada(centro)}`, 'SKEY TEBW']);
-    } else {
-      const [a, b] = extremos;
-      if (codo) agregar(a.t, 'ELBOW', [end(a.puerto, a.D), end(b.puerto, b.D),
-        `CENTRE-POINT ${coordenada(centro)}`, 'SKEY ELBW']);
-      let extremoInterior = codo ? a.puerto : b.puerto;
-      for (const [i, v] of valvulas.entries()) {
-        const extremoExterior = orientar(centro, a.otro, a.D * (3 + 2 * i), 0.4);
-        const centroTee = extremoInterior.map((valor, eje) => (valor + extremoExterior[eje]) / 2);
-        const signo = v.tipo === 'Aire' ? 1 : -1;
-        const rama = [centroTee[0], centroTee[1], centroTee[2] + signo * v.D];
-        const salida = [rama[0], rama[1], rama[2] + signo * v.D];
-        agregar(a.t, 'TEE', [end(extremoExterior, a.D), end(extremoInterior, a.D),
-          puerto('BRANCH1-POINT', rama, v.D), `CENTRE-POINT ${coordenada(codo || i ? centroTee : centro)}`, 'SKEY TEBW']);
-        agregar(a.t, 'VALVE', [end(rama, v.D), end(salida, v.D), 'SKEY VVFL', `TAG ${v.tag}`,
-          signo > 0 ? 'END-POSITION-VENT' : 'END-POSITION-DRAIN']);
-        extremoInterior = extremoExterior;
-      }
-      if (valvulas.length) puertos.get(a.t)[a.lado] = extremoInterior;
+      agregar(a.t, 'TEE', [end(a.centro, a.D), end(b.centro, b.D),
+        puerto('BRANCH1-POINT', rama.centro, rama.D), `CENTRE-POINT ${coordenada(centro)}`, 'SKEY TEBW']);
+      continue;
+    }
+
+    const [a, b] = extremos;
+    const extremosEje = [end(a.centro, a.D), end(b.centro, b.D)];
+    const puntoCentro = `CENTRE-POINT ${coordenada(centro)}`;
+    // Los accesorios se representan en el vértice del eje, con puertos coincidentes.
+    if (codo) agregar(a.t, 'ELBOW', [...extremosEje, puntoCentro, 'SKEY ELBW']);
+    for (const v of valvulas) {
+      const signo = v.tipo === 'Aire' ? 1 : -1;
+      const salida = [centro[0], centro[1], centro[2] + signo * v.D];
+      const extremoSalida = end(salida, v.D);
+      agregar(a.t, 'TEE', [...extremosEje, puerto('BRANCH1-POINT', centro, v.D), puntoCentro, 'SKEY TEBW']);
+      agregar(a.t, 'VALVE', [end(centro, v.D), extremoSalida, 'SKEY VVFL', `TAG ${v.tag}`]);
+      // La brida esquemática conserva el punto de descarga sin añadir longitud al ramal.
+      agregar(a.t, 'FLANGE', [extremoSalida, extremoSalida, 'SKEY FLFL',
+        signo > 0 ? 'END-POSITION-VENT' : 'END-POSITION-DRAIN']);
     }
   }
 
   for (const [linea, tramos] of grupos(tubos, (t) => t.linea)) {
     texto.push(`PIPELINE-REFERENCE ${linea.tag}`, `    PIPING-SPEC ${linea.spec}`);
     for (const t of tramos) {
-      const { inicio, fin } = puertos.get(t);
+      const { inicio, fin } = t;
       const vc = accesorios.get(t.id)?.find((v) => v.tipo === 'Compuerta');
       const espec = `PIPING-SPEC ${linea.spec}`;
       if (vc) {
