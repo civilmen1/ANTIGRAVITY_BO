@@ -10,7 +10,7 @@ const LINEA = [
 ];
 const EJEMPLOS = {
   aduccion: LINEA,
-  sanitario: LINEA,
+  sanitario: LINEA.map((fila) => [...fila, ...Array(BASE.length + EXTRAS.sanitario.length - fila.length).fill('')]),
   pluvial: LINEA.map((fila, i) => i < LINEA.length - 1
     ? [...fila, ...Array(BASE.length - fila.length).fill(''), '0,3', '0,6', '', '', '', i === 0 ? '0,013' : ''] : fila),
   red: [
@@ -62,7 +62,9 @@ function instrucciones(tipo, etiquetas) {
       const [campo, , { aplica }] = extras[i - BASE.length] ?? ['', '', { aplica: i >= 5 ? 'entrantes' : 'punto' }];
       const unidad = esColumnaNumerica(i, extras) ? etiqueta.match(/\(([^)]+)\)/)?.[1] ?? '—' : '—';
       return [etiqueta, unidad, i < 4 ? 'Sí' : 'No', ALCANCES[aplica],
-        campo === 'C' ? DESCRIPCIONES_C[tipo] : DESCRIPCIONES_EXTRAS[campo] ?? DESCRIPCIONES_BASE[i]];
+        campo === 'area_ha' && tipo === 'sanitario'
+          ? 'Área tributaria del tramo saliente. Llena todos los tramos para repartir por área o deja todos en blanco para repartir por longitud.'
+          : campo === 'C' ? DESCRIPCIONES_C[tipo] : DESCRIPCIONES_EXTRAS[campo] ?? DESCRIPCIONES_BASE[i]];
     }),
     [],
     ['Cómo importar', '', '', '', 'Llena la hoja PUNTOS, guarda como .xlsx o CSV y usa Importar archivo; o copia las filas y usa Pegar del portapapeles. Puedes cambiar el orden de las columnas o borrar las opcionales: se leen por su encabezado.'],

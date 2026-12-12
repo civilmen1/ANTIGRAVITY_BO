@@ -105,3 +105,10 @@ test('lee decimales, entidades, booleanos y fórmulas sin caché con referencias
     avisos: ['La celda D2 tiene una fórmula sin valor calculado: abre y guarda el archivo en Excel.'],
   });
 });
+
+test('sanitario agrega el área al final y la deja vacía en el ejemplo', () => {
+  const { filas } = leerXlsx(plantillaXlsx('sanitario'), 'EJEMPLO');
+  assert.equal(filas[0].at(-1), 'ÁREA (ha)');
+  const i = filas[0].length - 1;
+  assert.ok(filas.slice(1).every((fila) => !fila[i]));
+});

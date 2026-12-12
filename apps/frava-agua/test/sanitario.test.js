@@ -157,3 +157,40 @@ test('el optimizador corrige un diámetro impuesto y conserva las entradas de la
   assert.equal(r.datos.tramos, datos.tramos);
   assert.equal(r.datos.P, datos.P);
 });
+
+test('el reparto por longitud conserva los caudales y diámetros de referencia', () => {
+  const r = calcularSanitario(linea());
+  verificarTramos(r);
+  assert.equal(r.modo, 'longitud');
+  assert.deepEqual(r.tramos.map(({ Q, D }) => [Q, D]), [
+    [7.741236684081711, 0.2], [15.482473368163422, 0.2],
+    [23.22371005224513, 0.25], [30.964946736326844, 0.3],
+  ]);
+  assert.ok(r.tramos.every((t) => t.Apropia === null && t.Aacum === null && t.Qmax === t.Q));
+});
+
+test('reparto por área en confluencia con infiltración y descargas concentradas', () => {
+  const datos = { ...BASE, QDC: 2, camaras: 'A 0 0 100 1\nB 50 40 100\nC 50 0 99\nD 110 0 98',
+    tramos: 'T1 A C\nT2 B C\nT3 C D' };
+  const red = leerSanitario(datos.camaras, datos.tramos);
+  const longitud = calcularSanitario(datos);
+  verificarTramos(longitud);
+  const calcularArea = (areas) => calcularSanitario({ ...datos, ...red,
+    tramos: red.tramos.map((t, i) => ({ ...t, area_ha: areas[i] })) });
+  const proporcional = calcularArea(longitud.tramos.map((t) => t.L * 0.001));
+  verificarTramos(proporcional);
+  assert.equal(proporcional.modo, 'area');
+  for (const [i, tramo] of proporcional.tramos.entries()) {
+    assert.ok(Math.abs(tramo.Q - longitud.tramos[i].Q) < 1e-9);
+  }
+  const desigual = calcularArea([0.2, 0.4, 0.8]);
+  verificarTramos(desigual);
+  const salida = desigual.tramos.at(-1);
+  cerca(desigual.tramos.reduce((s, t) => s + t.Qdom, 0), desigual.caudales.QMH, 1e-9);
+  cerca(salida.Qmax, desigual.caudales.QDT, 1e-9);
+  cerca(salida.Aacum, 1.4);
+  assert.equal(salida.Qmax, salida.Q);
+  assert.match(calcularArea([0.2, undefined, 0]).errores.join(), /Faltan: T2, T3/);
+  assert.match(calcularArea([-1, 0.4, 0.8]).errores.join(), /T1: ÁREA \(ha\) inválida/);
+  assert.match(calcularArea([0.2, 'x', 0.8]).errores.join(), /T2: ÁREA \(ha\) inválida/);
+});

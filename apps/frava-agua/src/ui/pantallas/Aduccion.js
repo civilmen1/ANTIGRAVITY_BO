@@ -12,6 +12,7 @@ import { progresiva, svgPerfilAduccion, svgPresionesAduccion } from '../../draw/
 import { codigoHoja, dxfAduccion, laminaAduccionHtml, particionar } from '../../draw/laminaAduccion';
 import { vista3dAduccion } from '../../draw/vista3dAduccion';
 import { TITULO_MEMORIA, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
+import { entradaMemoria } from '../../draw/documentoAgua';
 import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
 import TablaPuntos from '../TablaPuntos';
@@ -63,6 +64,18 @@ export default function Aduccion(props) {
   const perfil = useMemo(() => aPerfil(tabla), [tabla]);
   const calcular = useCallback((datos) => calcularFormulario(datos, poblacion, perfil), [poblacion, perfil]);
   const r = useMemo(() => calcular(d), [calcular, d]);
+  const datosMemoria = () => entradaMemoria('aduccion', d.filas, d, {
+    ...Object.fromEntries(Object.entries(ETIQUETAS).map(([campo, [nombre, unidad]]) =>
+      [campo, [nombre, unidad, campo === 'Dmm' ? 'Automático' : r.entrada[campo], {
+        inicial: CITAS.piezo, llegada: CITAS.piezo, residual: CITAS.presion,
+        Q: CITAS.caudal, Qmaxd: CITAS.caudal, Dmm: CITAS.combinacion, temperatura: CITAS.dw,
+        E: CITAS.celeridad, c: CITAS.celeridad, presionTrabajo: CITAS.presion,
+      }[campo]]])),
+    destino: ['Destino', '', r.entrada.destino, CITAS.caudal],
+    material: ['Material', '', r.entrada.material, CITAS.combinacion],
+    metodo: ['Método de pérdidas', '', r.entrada.metodo, CITAS[r.entrada.metodo]],
+    recubrimiento: ['Recubrimiento', 'm', r.entrada.recubrimiento, CITAS.recubrimiento],
+  }, INICIAL);
   const hojas = useMemo(() => particionar(r), [r]);
   const [hoja, setHoja] = useState(1);
   const hojaActiva = Math.max(1, Math.min(hoja, hojas.length));
@@ -145,7 +158,7 @@ export default function Aduccion(props) {
         deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml({
           ...r, notas: [...r.notas, ...perfil.rotulos.map(({ progresiva: distancia, texto }) =>
             `Punto ${progresiva(distancia)} · ${texto}`)],
-        }, meta)} />
+        }, meta, datosMemoria())} />
       {hojas.length > 0 && <>
         <Text style={s.nota}>Hoja para el DXF</Text>
         <Opciones opciones={hojas.map(({ numero }) => [numero, String(numero)])}

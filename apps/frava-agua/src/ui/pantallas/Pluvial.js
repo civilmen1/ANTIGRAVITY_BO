@@ -8,8 +8,8 @@ import { ROTULO, NOTA_CLIMA, CLIMA, IDF, SUPERFICIES, RETORNOS, KERBY, SCS, MATE
   calcularPluvial } from '../../calc/pluvial';
 import { caminoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_PLUVIAL, vistaPlantaPluvial, vistaPerfilPluvial, curvaIdfSvg } from '../../draw/esquemasPluvial';
-import { tablaTrazabilidad } from '../../draw/documentoAgua';
-import { TITULO_PLUVIAL, memoriaPluvialHtml } from '../../draw/memoriaPluvial';
+import { entradaMemoria, tablaTrazabilidad } from '../../draw/documentoAgua';
+import { TITULO_PLUVIAL, memoriaPluvialHtml, CITAS as CITAS_MEMORIA } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesPluvial } from '../variablesDiseno';
@@ -38,8 +38,8 @@ const metaPluvial = (meta) => ({ ...meta,
 const numericas = [...Object.keys(ETIQUETAS), 'n', 'mKerby', 'aSCS'];
 const campoDiametro = (id) => `diametro-${id}`;
 
-function memoriaConTirante(r, meta) {
-  const html = memoriaPluvialHtml(r, metaPluvial(meta));
+function memoriaConTirante(r, meta, entrada) {
+  const html = memoriaPluvialHtml(r, metaPluvial(meta), entrada);
   const filas = tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
     dato: nombre, valor: fmt(valor, 2), fuente, estado,
   }))).match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1];
@@ -83,6 +83,26 @@ export default function Pluvial(props) {
   };
   const calcular = (datos) => calcularPluvial(entradaCalculo(datos, red));
   const r = calcularPluvial(entrada);
+  const datosMemoria = () => entradaMemoria('pluvial', d.filas, d, {
+    ...Object.fromEntries(Object.entries(ETIQUETAS).map(([campo, [nombre, unidad]]) =>
+      [campo, [nombre, unidad, INICIAL[campo] || undefined, {
+        f: CITAS_MEMORIA.retorno, L: CITAS_MEMORIA.concentracion, S: CITAS_MEMORIA.concentracion,
+        C: CITAS_MEMORIA.racional, yDmax: CITAS_MEMORIA.hidraulica,
+        factorClimatico: NOTA_CLIMA,
+      }[campo]]])),
+    estacion: ['Estación IDF', '', INICIAL.estacion, CITAS_MEMORIA.idf],
+    clima: ['Referencia climática', '', undefined, NOTA_CLIMA],
+    referenciaClima: ['Referencia del factor propio'],
+    tablaC: ['Fuente del coeficiente C', '', INICIAL.tablaC, CITAS_MEMORIA.racional],
+    superficie: ['Superficie de escorrentía'],
+    zona: ['Zona', '', INICIAL.zona, CITAS_MEMORIA.retorno],
+    metodo: ['Método de tiempo de entrada', '', INICIAL.metodo, CITAS_MEMORIA.concentracion],
+    ...(d.metodo === 'Kerby' && { mKerby: ['Coeficiente de Kerby', '', INICIAL.mKerby, CITAS_MEMORIA.concentracion] }),
+    ...(d.metodo === 'SCS' && { aSCS: ['Coeficiente SCS', '', INICIAL.aSCS, CITAS_MEMORIA.concentracion] }),
+    ...(d.metodo === 'Kirpich' && { urbano: ['Condición urbana', '', INICIAL.urbano, CITAS_MEMORIA.concentracion] }),
+    n: ['Rugosidad de Manning', '', INICIAL.n, CITAS_MEMORIA.hidraulica],
+    justificacion150: ['Justificación de Ø 150 mm en tramos iniciales'],
+  }, INICIAL);
   const metaPerfil = { inicio };
   const hojas = r.ok ? particionarColector(r, metaPerfil) : [];
   const hojaActual = hojas.some((h) => h.numero === hoja) ? hoja : 1;
@@ -170,7 +190,7 @@ export default function Pluvial(props) {
       {!!red.tramos.length && <BotonOptimizar acento={acento} d={datosDiseno} setD={aplicarOptimizacion} calcular={calcular}
         resultadoActual={r} variables={variablesPluvial(red.tramos, entrada.superficie, DIAMETROS)} etiquetas={etiquetas} />}
       <BotonesMemoria {...props} accion="memoria-pluvial" titulo={TITULO_PLUVIAL} deshabilitado={!r.ok}
-        generar={(meta) => memoriaConTirante(r, meta)} />
+        generar={(meta) => memoriaConTirante(r, meta, datosMemoria())} />
       {r.ok && <>
         <Titulo>Cámara de inicio del perfil</Titulo>
         <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}

@@ -1,16 +1,11 @@
 const { ROTULO } = require('../calc/sanitario');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { esc, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, PROYECTO_SANITARIO } =
+const { CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
   require('./documentoAgua');
 
 const TITULO = 'Memoria · Alcantarillado sanitario';
 
-function tabla(encabezados, filas) {
-  return `<table><thead><tr>${encabezados.map((v) => `<th>${esc(v)}</th>`).join('')}</tr></thead>
-    <tbody>${filas.map((fila) => `<tr>${fila.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-}
-
-function memoriaSanitarioHtml(r, meta = {}) {
+function memoriaSanitarioHtml(r, meta = {}, entrada) {
   const c = r.caudales ?? {};
   const codigo = codigoDocumento('AS', r.tramos);
   const caudales = tabla(['Magnitud', 'Fórmula', 'Resultado (l/s)'], [
@@ -19,10 +14,17 @@ function memoriaSanitarioHtml(r, meta = {}) {
     ['ΣQDC', 'Suma de descargas concentradas', fmt(c.QDC, 4)],
     ['QDT', 'QMH + Qinf + QCE + ΣQDC', fmt(c.QDT, 4)],
   ]);
-  const tramos = tabla(['Tramo', 'Desde', 'Hasta', 'L (m)', 'Ø (mm)', 'S (‰)', 'Q (l/s)', 'y/D', 'v (m/s)', 'Vc (m/s)',
-    'τ (Pa)', 'Fondo inicial (m)', 'Fondo final (m)', 'Rec. mín. (m)', 'Verificación'], r.tramos.map((t) =>
-    [t.id, t.a, t.b, fmt(t.L), fmt(t.D * 1000, 0), fmt(t.S * 1000, 3), fmt(t.Q), fmt(t.yD, 3),
-      fmt(t.v), fmt(t.Vc), fmt(t.tau, 3), fmt(t.fondoA, 3), fmt(t.fondoB, 3), fmt(t.rec), t.tablaInicial ? 'Pendiente tabulada' : 'Cumple']));
+  const unidad = r.modo === 'area' ? 'L/s·ha' : 'L/s·m';
+  const tramos = tabla(['De', 'A', 'Tramo', 'A propia (ha)', 'A acum. (ha)', `qu (${unidad})`,
+    'Q dom. propio (L/s)', 'Q dom. acum. (L/s)', 'Q CE propio (L/s)', 'Q CE acum. (L/s)',
+    'Q inf. propio (L/s)', 'Q inf. acum. (L/s)', 'Qmáx (L/s)', 'Terreno inicial (m)', 'Terreno final (m)',
+    'Solera inicial (m)', 'Solera final (m)', 'L (m)', 'S (‰)', 'D (mm)', 'Qll (L/s)', 'Vll (m/s)',
+    'Qp/Qll', 'Vp (m/s)', 'h/D', 'τ (Pa)'], r.tramos.map((t) =>
+    [t.a, t.b, t.id, fmt(t.Apropia, 6), fmt(t.Aacum, 6), fmt(t.qu, 8),
+      ...[t.Qdom, t.QdomAcum, t.QCE, t.QCEAcum, t.Qinf, t.QinfAcum, t.Qmax,
+        t.terrenoA, t.terrenoB, t.fondoA, t.fondoB].map((v) => fmt(v, 3)),
+      fmt(t.L, 2), fmt(t.S * 1000, 3), fmt(t.D * 1000, 0), fmt(t.Qll, 3), fmt(t.Vll, 2),
+      fmt(t.QpQll, 3), fmt(t.v, 2), fmt(t.yD, 3), fmt(t.tau, 3)]));
   const camaras = tabla(['Cámara', 'Terreno (m)', 'Fondo (m)', 'Prof. (m)', 'Caídas por tramo (m)'],
     r.camaras.map((n) => [n.id, fmt(n.terreno), fmt(n.fondo, 3), fmt(n.profundidad, 3),
       n.caidas.filter((c) => c.caida).map((c) => `${c.tramo} · ${fmt(c.caida, 3)} · ${c.tipoCaida}`).join(', ') || '—']));
@@ -34,17 +36,21 @@ function memoriaSanitarioHtml(r, meta = {}) {
     ['Longitud de la red', fmt(c.L), 'm', r.citas.caudales],
     ['Infiltración unitaria', fmt(c.qinf, 5), 'l/(s·m)', r.citas.caudales],
     ['Conexiones erradas', fmt(c.CE * 100), '%', r.citas.caudales],
-    ['Caudal unitario total', fmt(c.q, 6), 'l/(s·m)', r.citas.reparto],
-    ['Caudal unitario repartido', fmt(c.qDistribuido, 6), 'l/(s·m)', r.citas.reparto],
+    ['Modo de reparto', r.modo ?? '—', '', r.citas.reparto],
+    ['Caudal unitario doméstico', fmt(c.qu, 8), unidad, r.citas.reparto],
     ['Colectores', 'Manning n = 0,013', '', r.citas.hidraulica],
     ['Recubrimientos', '0,75 / 1,00', 'm', r.citas.cotas],
     ['Caídas', '0,40 / 0,75', 'm', r.citas.caidas],
     ['Separación de cámaras', '70 / 150', 'm', r.citas.distancia],
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente }));
   return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${TITULO}</title>
-    <style>${CSS_BASE} th,td{font-size:9px}</style></head><body>
+    <style>${CSS_BASE} th,td{font-size:9px} ${CSS_CUADRO_1}</style></head><body>
     ${cabecera({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO })}
-    <h2>Caudales</h2>${caudales}<h2>Tramos</h2>${tramos}<h2>Cámaras</h2>${camaras}
+    ${seccionEntrada(entrada)}
+    <h2>Caudales</h2>${caudales}
+    <h2>Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
+    <p>Qmáx incluye las descargas concentradas acumuladas.</p>
+    <h2>Cámaras</h2>${camaras}
     <h2>Verificaciones</h2><p>y/D ≤ 0,75 y ≤ 0,50 cuando v &gt; Vc. Velocidad máxima de 5 m/s.
     Tensión tractiva de 1 Pa y de 0,60 Pa en tramos iniciales, con pendiente de tabla para Qp/Qll &lt; 0,10.</p>
     <p>${r.ok ? 'Diseño calculado. Ver observaciones.' : 'El cálculo tiene errores.'}</p>

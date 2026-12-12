@@ -1,13 +1,10 @@
 const { MATERIALES, viscosidad } = require('../calc/tuberias');
 const { svgPerfilAduccion, formatoBO: formato, progresiva } = require('./perfilAduccion');
 const {
-  esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones,
+  esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, tabla, seccionEntrada,
 } = require('./documentoAgua');
 
 const TITULO_MEMORIA = 'Memoria de aducción por gravedad';
-const tabla = (columnas, filas) => `<table><thead><tr>${columnas.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
-  <tbody>${filas.map((f) => `<tr>${f.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-
 function puntosNotables(r) {
   const puntos = r.puntos;
   if (puntos.length <= 40) return puntos;
@@ -22,7 +19,7 @@ function puntosNotables(r) {
     || accesorios.has(p.x) || cambios.has(p.x) || extremos.has(p));
 }
 
-function memoriaAduccionHtml(r, meta = {}) {
+function memoriaAduccionHtml(r, meta = {}, entrada) {
   const e = r.entrada;
   const codigo = meta.codigo || codigoDocumento('ADU', e);
   const hw = e.metodo === 'hw';
@@ -92,6 +89,7 @@ function memoriaAduccionHtml(r, meta = {}) {
   return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
     <style>${CSS_BASE}</style></head><body>
     ${encabezado}
+    ${seccionEntrada(entrada)}
     ${contenido}
     ${observaciones(avisos)}
     ${cuadroFirmas(meta)}
