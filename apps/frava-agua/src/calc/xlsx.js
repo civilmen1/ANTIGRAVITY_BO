@@ -117,7 +117,13 @@ function leerXlsx(bytes, nombreHoja = 'PUNTOS') {
   }
 }
 
+const formatos = ['0', '0.00', '0.000'];
+const estiloNumero = (formato, entrada) => {
+  const indice = formatos.indexOf(formato);
+  return indice < 0 ? (entrada ? ' s="2"' : '') : ` s="${3 + indice * 2 + Number(!!entrada)}"`;
+};
 const estilos = `<styleSheet xmlns="${HOJA}">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts>
   <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
   <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE7E7E7"/><bgColor indexed="64"/></patternFill></fill>
@@ -125,14 +131,16 @@ const estilos = `<styleSheet xmlns="${HOJA}">
   <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>
     <border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+  <cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/></cellXfs>
+    <xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>
+    ${[1, 2, 164].map((id) => [0, 3].map((fill) =>
+    `<xf numFmtId="${id}" fontId="0" fillId="${fill}" borderId="0" xfId="0" applyNumberFormat="1"${fill ? ' applyFill="1"' : ''}/>`).join('')).join('')}</cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   <dxfs count="1"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf></dxfs>
 </styleSheet>`;
 
-function escribirHoja({ filas, anchos = [], congelarFila1, validaciones = [], resaltados = [], columnasEntrada = [] }) {
+function escribirHoja({ filas, anchos = [], congelarFila1, validaciones = [], resaltados = [], columnasEntrada = [], numFmt = [] }) {
   const vista = congelarFila1 ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews>' : '';
   const columnas = anchos.map((ancho, i) => `<col min="${i + 1}" max="${i + 1}" width="${ancho}" customWidth="1"${columnasEntrada.includes(i) ? ' style="2"' : ''}/>`).join('');
   const datos = filas.map((fila, i) => {
@@ -140,11 +148,11 @@ function escribirHoja({ filas, anchos = [], congelarFila1, validaciones = [], re
       if (valor === '' || valor == null) return '';
       const ref = letraColumna(j) + (i + 1);
       if (typeof valor.formula === 'string') {
-        const estilo = valor.entrada ? ' s="2"' : '';
+        const estilo = estiloNumero(numFmt[j], valor.entrada);
         return `<c r="${ref}"${estilo}><f>${escapar(valor.formula.replace(/^=/, ''))}</f></c>`;
       }
       const estilo = i === 0 ? ' s="1"' : '';
-      if (Number.isFinite(valor)) return `<c r="${ref}"${estilo}><v>${valor}</v></c>`;
+      if (Number.isFinite(valor)) return `<c r="${ref}"${i === 0 ? estilo : estiloNumero(numFmt[j], false)}><v>${valor}</v></c>`;
       return `<c r="${ref}"${estilo} t="inlineStr"><is><t xml:space="preserve">${escapar(valor)}</t></is></c>`;
     }).join('');
     return `<row r="${i + 1}">${celdas}</row>`;
