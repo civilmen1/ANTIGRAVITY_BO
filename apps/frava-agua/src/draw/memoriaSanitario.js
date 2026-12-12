@@ -14,13 +14,15 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
     ['ΣQDC', 'Suma de descargas concentradas', fmt(c.QDC, 4)],
     ['QDT', 'QMH + Qinf + QCE + ΣQDC', fmt(c.QDT, 4)],
   ]);
-  const unidad = r.modo === 'area' ? 'L/s·ha' : 'L/s·m';
+  const porArea = r.modo === 'area';
+  const unidad = porArea ? 'L/s·ha' : 'L/s·m';
+  const decimalesQu = porArea ? 4 : 6;
   const tramos = tabla(['De', 'A', 'Tramo', 'A propia (ha)', 'A acum. (ha)', `qu (${unidad})`,
     'Q dom. propio (L/s)', 'Q dom. acum. (L/s)', 'Q CE propio (L/s)', 'Q CE acum. (L/s)',
     'Q inf. propio (L/s)', 'Q inf. acum. (L/s)', 'Qmáx (L/s)', 'Terreno inicial (m)', 'Terreno final (m)',
     'Solera inicial (m)', 'Solera final (m)', 'L (m)', 'S (‰)', 'D (mm)', 'Qll (L/s)', 'Vll (m/s)',
     'Qp/Qll', 'Vp (m/s)', 'h/D', 'τ (Pa)'], r.tramos.map((t) =>
-    [t.a, t.b, t.id, fmt(t.Apropia, 6), fmt(t.Aacum, 6), fmt(t.qu, 8),
+    [t.a, t.b, t.id, fmt(t.Apropia, 3), fmt(t.Aacum, 3), fmt(t.qu, decimalesQu),
       ...[t.Qdom, t.QdomAcum, t.QCE, t.QCEAcum, t.Qinf, t.QinfAcum, t.Qmax,
         t.terrenoA, t.terrenoB, t.fondoA, t.fondoB].map((v) => fmt(v, 3)),
       fmt(t.L, 2), fmt(t.S * 1000, 3), fmt(t.D * 1000, 0), fmt(t.Qll, 3), fmt(t.Vll, 2),
@@ -37,7 +39,7 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
     ['Infiltración unitaria', fmt(c.qinf, 5), 'l/(s·m)', r.citas.caudales],
     ['Conexiones erradas', fmt(c.CE * 100), '%', r.citas.caudales],
     ['Modo de reparto', r.modo ?? '—', '', r.citas.reparto],
-    ['Caudal unitario doméstico', fmt(c.qu, 8), unidad, r.citas.reparto],
+    ['Caudal unitario doméstico', fmt(c.qu, decimalesQu), unidad, r.citas.reparto],
     ['Colectores', 'Manning n = 0,013', '', r.citas.hidraulica],
     ['Recubrimientos', '0,75 / 1,00', 'm', r.citas.cotas],
     ['Caídas', '0,40 / 0,75', 'm', r.citas.caidas],
