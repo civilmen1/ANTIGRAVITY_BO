@@ -104,6 +104,68 @@ else:
     for tag in [t['Tag'] for lista in tags.values() for t in lista]:
         if str(tag) not in todo:
             falla(f'{ruta.name}: falta el rótulo {tag}')
+    # 085: símbolos (PID-EQUIPO, PID-VALVULA) sin superponerse entre sí, y rótulos
+    # de PID-TEXTO sin superponerse entre sí (cajas en coordenadas del modelo).
+    from ezdxf import bbox as _bbox
+    def _cajas(capa, tipos):
+        out = []
+        for e in doc.modelspace().query(tipos):
+            if e.dxf.layer != capa:
+                continue
+            b = _bbox.extents([e])
+            if b.has_data:
+                out.append(((b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y), e))
+        return out
+    def _cruzan(a, b, tol):
+        return a[0] < b[2] - tol and b[0] < a[2] - tol and a[1] < b[3] - tol and b[1] < a[3] - tol
+    simbolos = _cajas('PID-EQUIPO', 'LWPOLYLINE POLYLINE INSERT CIRCLE') + _cajas('PID-VALVULA', 'LWPOLYLINE POLYLINE INSERT CIRCLE')
+    for i in range(len(simbolos)):
+        for j in range(i + 1, len(simbolos)):
+            if _cruzan(simbolos[i][0], simbolos[j][0], 0.05):
+                falla(f'{ruta.name}: símbolos superpuestos en {simbolos[i][0]} y {simbolos[j][0]}')
+                break
+    # El código de lámina cabe en su casilla del cajetín (como «AS-01»): máx. 8 caracteres.
+    for lay in [l for l in doc.layouts if l.name != 'Model']:
+        for ins in lay.query('INSERT'):
+            for a in ins.attribs:
+                if a.dxf.tag == 'LAMINA' and len(a.dxf.text) > 8:
+                    falla(f'{ruta.name}: código de lámina «{a.dxf.text}» no cabe en el cajetín (máx. 8)')
+    # Ninguna línea de proceso atraviesa el interior de un símbolo (puede llegar a su borde).
+    cruces = 0
+    for e in doc.modelspace().query('LWPOLYLINE'):
+        if e.dxf.layer != 'PID-LINEA':
+            continue
+        pts = [(x, y) for x, y, *_ in e.get_points()]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            for k in range(1, 40):
+                t = k / 40
+                x, y = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+                for caja, _ in simbolos:
+                    if caja[0] + 0.3 < x < caja[2] - 0.3 and caja[1] + 0.3 < y < caja[3] - 0.3:
+                        cruces += 1
+                        break
+    if cruces:
+        falla(f'{ruta.name}: líneas de proceso que atraviesan símbolos ({cruces} muestras)')
+    rot = []
+    for e in doc.modelspace().query('TEXT'):
+        if e.dxf.layer != 'PID-TEXTO':
+            continue
+        h = e.dxf.height
+        ancho = 0.6 * h * len(e.dxf.text)
+        x, y = e.dxf.insert.x, e.dxf.insert.y
+        if e.dxf.halign in (1, 4):
+            x -= ancho / 2
+        elif e.dxf.halign == 2:
+            x -= ancho
+        rot.append(((x, y, x + ancho, y + h), e.dxf.text))
+    chicos = [e.dxf.text for e in doc.modelspace().query('TEXT')
+              if e.dxf.layer == 'PID-TEXTO' and e.dxf.height < 2.5 - 1e-6]
+    if chicos:
+        falla(f'{ruta.name}: {len(chicos)} rótulos de menos de 2,5 mm en la lámina (p. ej. «{chicos[0]}»)')
+    for i in range(len(rot)):
+        for j in range(i + 1, len(rot)):
+            if _cruzan(rot[i][0], rot[j][0], 0.0):
+                falla(f'{ruta.name}: rótulos superpuestos «{rot[i][1]}» y «{rot[j][1]}»')
     print('revisado', ruta.name)
 
 # ---------- PCF ----------
@@ -137,6 +199,8 @@ for red in ('aduccion', 'red'):
                     falla(f'{ruta.name}: END-POINT mal formado: {l.strip()}')
             elif partes and partes[0] == 'CENTRE-POINT':
                 actual['cp'] = tuple(float(v) for v in partes[1:4])
+            elif partes and partes[0] == 'BRANCH1-POINT':
+                actual['br'] = tuple(float(v) for v in partes[1:4])
     tubos = [c for c in comps if c['tipo'] == 'PIPE']
     if len(tubos) < p3d[f'{red}_tubos']:
         falla(f'{ruta.name}: {len(tubos)} PIPE y la app tiene {p3d[f"{red}_tubos"]} tramos')
@@ -144,15 +208,38 @@ for red in ('aduccion', 'red'):
         if c['tipo'] in ('PIPE', 'ELBOW', 'VALVE', 'TEE') and len(c['ep']) < 2:
             falla(f'{ruta.name}: {c["tipo"]} con menos de 2 END-POINT')
             break
+    # 085: ninguna pieza de longitud cero. Tubos, válvulas y bridas: extremos a >= 1 mm.
+    # Codos y tees: cada puerto (END-POINT y BRANCH1-POINT) a >= 1 mm del CENTRE-POINT.
+    for c in comps:
+        ep = [p[:3] for p in c['ep']]
+        if c['tipo'] in ('PIPE', 'VALVE', 'FLANGE', 'REDUCER-CONCENTRIC') and len(ep) >= 2 \
+                and math.dist(ep[0], ep[1]) < 1.0:
+            falla(f'{ruta.name}: {c["tipo"]} de longitud cero en {ep[0]}')
+            break
+        if c['tipo'] in ('ELBOW', 'TEE'):
+            puertos = ep + ([c['br']] if c.get('br') else [])
+            if c['cp'] is None or (c['tipo'] == 'TEE' and not c.get('br')):
+                falla(f'{ruta.name}: {c["tipo"]} sin CENTRE-POINT o sin BRANCH1-POINT')
+                break
+            if any(math.dist(x, c['cp']) < 1.0 for x in puertos):
+                falla(f'{ruta.name}: {c["tipo"]} con un puerto en su CENTRE-POINT (longitud cero) en {c["cp"]}')
+                break
+    # Un tubo no puede terminar en el centro de un codo o tee: debe llegar a su puerto.
+    centros = [c['cp'] for c in comps if c['tipo'] in ('ELBOW', 'TEE') and c['cp']]
+    for c in tubos:
+        if any(math.dist(p[:3], x) < 1.0 for p in c['ep'] for x in centros):
+            falla(f'{ruta.name}: PIPE que termina en el centro de un accesorio')
+            break
     maximo = max((abs(v) for c in comps for p in c['ep'] for v in p[:3]), default=0)
     if maximo > 1e8:
         falla(f'{ruta.name}: coordenadas de {maximo:.0f} mm: usa el origen local')
     # Recuperación UTM: cada punto de la tabla debe coincidir con algún END-POINT (< 1 mm)
-    extremos = [p[:3] for c in comps for p in c['ep']]
+    extremos = [p[:3] for c in comps for p in c['ep']] + [c['br'] for c in comps if c.get('br')]
+    vertices = extremos + [c['cp'] for c in comps if c['cp']]
     for pid, (e, n, z) in p3d[f'{red}_puntos'].items():
         objetivo = ((e - E0) * 1000, (n - N0) * 1000, z * 1000)
-        if not any(math.dist(objetivo, x) < 1.0 for x in extremos):
-            falla(f'{ruta.name}: el punto {pid} (E {e}, N {n}, eje {z}) no coincide con ningún END-POINT')
+        if not any(math.dist(objetivo, x) < 1.0 for x in vertices):
+            falla(f'{ruta.name}: el punto {pid} (E {e}, N {n}, eje {z}) no coincide con ningún END-POINT ni CENTRE-POINT')
             break
     # Encadenamiento: todo extremo de PIPE toca otro componente o es un extremo libre de la red
     conteo = {}
