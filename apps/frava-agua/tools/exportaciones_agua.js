@@ -53,7 +53,7 @@ function generarPlant3d(casos, carpeta) {
     const { r, tabla } = sistema[tipo];
     writeFileSync(join(carpeta, nombre), exportarAgua(tipo, formato, r, tabla, {}, sistema));
   }
-  const { origen, puntos } = modeloPlant3d(sistema);
+  const { origen, puntos, valvulas } = modeloPlant3d(sistema);
   const grados = new Map();
   for (const { a, b } of red.r.tramos) {
     for (const id of [a, b]) grados.set(id, (grados.get(id) ?? 0) + 1);
@@ -64,8 +64,9 @@ function generarPlant3d(casos, carpeta) {
     aduccion_puntos: Object.fromEntries(aduccion.tabla.puntos.map(({ id, x, y, z }) =>
       [id, [x, y, z - aduccion.r.entrada.recubrimiento]])),
     red_puntos: puntos.red,
-    aduccion_extremos_libres: 2,
-    red_extremos_libres: [...grados.values()].filter((grado) => grado === 1).length,
+    aduccion_extremos_libres: 2 + valvulasAire.length + purgas.length,
+    red_extremos_libres: [...grados.values()].filter((grado) => grado === 1).length
+      + valvulas.filter((v) => v.linea.tipo === 'red' && v.tipo !== 'Compuerta').length,
   };
 }
 

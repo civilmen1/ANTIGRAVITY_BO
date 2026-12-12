@@ -1,7 +1,7 @@
 const { escribirXlsx } = require('../calc/xlsx');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { ZONA } = require('../../../frava-canal/src/draw/laminaA3');
-const { datosRevision, codigoDocumento } = require('./documentoAgua');
+const { ZONA, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
+const { datosRevision } = require('./documentoAgua');
 const { version } = require('../../package.json');
 
 const sigla = (valor) => String(valor ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'ND';
@@ -63,7 +63,7 @@ function prepararPlant3d(casos, modeloAduccion, cotaEje) {
         ? 'Red' : tanque?.ok ? 'TK-01' : 'Tanque';
       return porEstacion.get(x).label;
     };
-    const lineasAduccion = aduccion.tramos.map((t, i) => {
+    const lineasAduccion = aduccion.tramos.map((t) => {
       const presiones = aduccion.puntos.filter((p) => p.x >= t.desde && p.x <= t.hasta);
       return crearLinea('aduccion', 'AP', t.D, t.material, referencia(t.desde), referencia(t.hasta),
         t.hasta - t.desde, aduccion.entrada.Q, Math.max(...presiones.map((p) => p.pEst)), t.v);
@@ -75,6 +75,7 @@ function prepararPlant3d(casos, modeloAduccion, cotaEje) {
     }
     aduccion.camaras.forEach(({ x, cota }, i) =>
       equipo('CRP-' + secuencia(i + 1), 'CRP', 'Cámara rompe presión', cota, porEstacion.get(x), null, x));
+    for (const e of equipos.filter((e) => e.tipo === 'CRP')) e.linea = lineaEn(e.estacion);
     for (const [lista, prefijo, tipo] of [[aduccion.valvulasAire, 'VA', 'Aire'], [aduccion.purgas, 'VP', 'Purga']]) {
       lista.forEach(({ x, cota, D }, i) => valvula(prefijo, tipo, i, D, lineaEn(x), x, cota, porEstacion.get(x).label));
     }
@@ -145,88 +146,118 @@ function listasPid({ lineas, equipos, valvulas, origen }) {
 function dxfPid({ lineas, equipos, valvulas }, meta = {}) {
   const trazos = [], rotulos = [];
   const trazo = (capa, puntos) => trazos.push({ capa, puntos });
-  const texto = (x, y, valor, h = 2.2) => rotulos.push({ capa: 'PID-TEXTO', p: [x, y], valor, h });
-  const simbolo = (x, y, etiqueta, capa, ancho = 24) => {
-    const a = ancho / 2;
-    trazo(capa, [[x - a, y - 3], [x + a, y - 3], [x + a, y + 3], [x - a, y + 3], [x - a, y - 3]]);
-    texto(x, y - 0.8, etiqueta);
-  };
-  const flecha = (a, b, y) => {
-    trazo('PID-LINEA', [[a, y], [b, y]]);
-    trazo('PID-LINEA', [[b - 3, y + 1.5], [b, y], [b - 3, y - 1.5]]);
-  };
-  const principal = lineas.filter((l) => l.tipo === 'aduccion');
-  const destino = principal.at(-1)?.fila[6] ?? 'Red';
-  const inicio = principal[0]?.fila[5] ?? 'Alimentación';
-  const estaciones = [
-    { tag: inicio },
-    ...equipos.filter((e) => e.tipo === 'CRP').concat(valvulas.filter((v) => v.linea.tipo === 'aduccion'))
-      .sort((a, b) => a.estacion - b.estacion),
-    { tag: destino },
+  const texto = (x, y, valor, h = 2.5) => rotulos.push({ capa: 'PID-TEXTO', p: [x, y], valor, h });
+  const proceso = (puntos) => trazo('PID-LINEA', puntos);
+  const flecha = (x, y, sentido) =>
+    proceso([[x - sentido * 3, y + 1.5], [x, y], [x - sentido * 3, y - 1.5]]);
+  const equipo = (tag) => ({ tag, equipo: true });
+  const elementos = (l) => [l, ...valvulas.filter((v) => v.linea === l)];
+  const aduccion = lineas.filter((l) => l.tipo === 'aduccion');
+  const red = lineas.filter((l) => l.tipo === 'red');
+  const sanitario = lineas.filter((l) => l.tipo === 'sanitario');
+  const tanque = equipos.find((e) => e.tag === 'TK-01');
+  const captacion = equipos.find((e) => e.tag === 'CAP-01');
+  const potable = [
+    ...(captacion || aduccion.length ? [equipo(captacion?.tag ?? 'Captación')] : []),
+    ...aduccion.flatMap((l) => [l, ...equipos.filter((e) => e.tipo === 'CRP' && e.linea === l)
+      .concat(valvulas.filter((v) => v.linea === l)).sort((a, b) => a.estacion - b.estacion)
+      .map((e) => e.tipo === 'CRP' ? equipo(e.tag) : e)]),
+    ...(tanque ? [equipo(tanque.tag)] : []),
+    ...red.flatMap(elementos),
+    ...(red.length ? [equipo('Distribución')] : aduccion.length && !tanque ? [equipo(aduccion.at(-1).fila[6])] : []),
   ];
-  const ancho = ZONA.w;
-  const filas = Math.ceil(estaciones.length / 8);
-  const margenContinuacion = ancho / 2 - 1;
-  const xInicio = -ancho / 2 + 17;
-  const xFin = ancho / 2 - 17;
-  texto(0, 71, 'Captación y aducción', 3);
-  for (let i = 0; i < filas; i++) {
-    const estacionesFila = estaciones.slice(i * 8, i * 8 + 8);
-    const y = 60 - 13 * i;
-    const paso = (xFin - xInicio) / Math.max(1, estacionesFila.length - 1);
-    estacionesFila.forEach((estacion, j) => {
-      const x = xInicio + j * paso;
-      const ramal = estacion.tipo === 'Aire' || estacion.tipo === 'Purga';
-      if (ramal) {
-        const offset = estacion.tipo === 'Aire' ? 5.5 : -5.5;
-        trazo('PID-LINEA', [[x - 12, y], [x + 12, y]]);
-        trazo('PID-LINEA', [[x, y], [x, y + offset - Math.sign(offset) * 3]]);
-        simbolo(x, y + offset, estacion.tag, 'PID-VALVULA');
-      } else simbolo(x, y, estacion.tag, 'PID-EQUIPO');
-      if (j) flecha(x - paso + 12, x - 12, y);
-      if (!j && i) flecha(-margenContinuacion, x - 12, y);
-    });
-    if (i + 1 < filas) {
-      trazo('PID-LINEA', [[xFin + 12, y], [margenContinuacion, y], [margenContinuacion, y - 6.5],
-        [-margenContinuacion, y - 6.5], [-margenContinuacion, y - 13]]);
+  const descargas = equipos.filter((e) => e.tipo === 'Descarga');
+  const colector = sanitario.length ? [equipo('Colector'), ...sanitario.flatMap(elementos)] : [];
+  const secciones = [
+    ['Sistema de agua potable', potable, []],
+    ['Colector sanitario y descarga', colector, descargas],
+  ].filter(([, items]) => items.length);
+
+  // Las filas alternan de sentido. El retorno queda en el margen lateral.
+  const borde = ZONA.w / 2 - 3;
+  const porFila = 6;
+  const filas = secciones.reduce((n, [, items]) => n + Math.ceil(items.length / porFila), 0);
+  const pasoY = Math.min(54, (ZONA.h - 14 * secciones.length - 22) / Math.max(1, filas - 1));
+  let y = ZONA.h / 2 - 5;
+  const mono = (x, py, vertical) => {
+    const forma = [[-4, -2.5], [-4, 2.5], [0, 0], [4, -2.5], [4, 2.5], [0, 0], [-4, -2.5]];
+    trazo('PID-VALVULA', forma.map(([dx, dy]) => vertical ? [x + dy, py + dx] : [x + dx, py + dy]));
+  };
+  const rectangulo = (x, py, tag) => {
+    trazo('PID-EQUIPO', [[x - 13, py - 3.5], [x + 13, py - 3.5],
+      [x + 13, py + 3.5], [x - 13, py + 3.5], [x - 13, py - 3.5]]);
+    texto(x, py - 0.9, tag);
+  };
+  for (const [titulo, items, salidas] of secciones) {
+    texto(0, y, titulo, 3.5);
+    y -= 14;
+    let salidaAnterior;
+    for (let i = 0; i < items.length; i += porFila) {
+      const fila = items.slice(i, i + porFila);
+      const sentido = i / porFila % 2 ? -1 : 1;
+      const pasoX = 2 * (borde - 22) / Math.max(2, fila.length + (salidas.length ? 1 : 0) - 1);
+      const margen = sentido * -borde;
+      let salida = margen;
+      if (salidaAnterior) proceso([salidaAnterior, [margen, salidaAnterior[1]], [margen, y]]);
+      fila.forEach((item, j) => {
+        const x = margen + sentido * (22 + j * pasoX);
+        const ancho = item.equipo ? 13 : item.tipo === 'Compuerta' ? 4 : 0;
+        const entrada = x - sentido * ancho;
+        if (j || i) proceso([[salida, y], [entrada, y]]);
+        if (item.equipo) rectangulo(x, y, item.tag);
+        else if (item.tipo === 'Compuerta') {
+          mono(x, y, false);
+          texto(x, y + 4, item.tag);
+        } else if (item.tipo === 'Aire' || item.tipo === 'Purga') {
+          const signo = item.tipo === 'Aire' ? 1 : -1;
+          mono(x, y + signo * 6, true);
+          proceso([[x, y], [x, y + signo * 2]]);
+          texto(x + 8, y + signo * 6 - 1, item.tag);
+        } else texto(x, y + 4, item.tag);
+        salida = x + sentido * ancho;
+      });
+      salidaAnterior = [salida, y];
+      if (i + porFila >= items.length && salidas.length) {
+        const x = sentido * (borde - 16);
+        const entrada = x - sentido * 13;
+        const xRamal = entrada - sentido * 5;
+        proceso([[salida, y], [xRamal, y]]);
+        salidas.forEach(({ tag }, j) => {
+          const py = y - j * 9;
+          rectangulo(x, py, tag);
+          proceso([[xRamal, py], [entrada, py]]);
+          flecha(entrada, py, sentido);
+        });
+        if (salidas.length > 1) proceso([[xRamal, y], [xRamal, y - (salidas.length - 1) * 9]]);
+      }
+      y -= pasoY;
     }
   }
-  const dibujarResumen = (items, y) => {
-    items.forEach((item, i) => texto(xInicio + 10 + (i % 7) * 34, y - Math.floor(i / 7) * 4, item));
-    return y - Math.ceil(items.length / 7) * 4;
-  };
-  let y = dibujarResumen(principal.map((l) => l.tag), 62 - filas * 13);
-  const cabeceras = [
-    ['red', 'Red de distribución', equipos.filter((e) => e.tag === 'TK-01' && destino !== 'TK-01')],
-    ['sanitario', 'Colector sanitario y descarga', equipos.filter((e) => e.tipo === 'Descarga')],
-  ];
-  for (const [tipo, titulo, simbolos] of cabeceras) {
-    const seccion = lineas.filter((l) => l.tipo === tipo);
-    if (!seccion.length && !simbolos.length) continue;
-    texto(0, y - 5, titulo, 3);
-    flecha(xInicio, xFin, y - 10);
-    y = dibujarResumen(seccion.map((l) => l.tag), y - 16);
-    simbolos.forEach((e, i) => simbolo(xInicio + i % 8 * 32, y - 4 - Math.floor(i / 8) * 8, e.tag, 'PID-EQUIPO'));
-    y -= 8 * Math.ceil(simbolos.length / 8);
-    const propias = valvulas.filter((v) => v.linea.tipo === tipo);
-    propias.forEach((v, i) => simbolo(xInicio + i % 8 * 32, y - 4 - Math.floor(i / 8) * 8, v.tag, 'PID-VALVULA'));
-    y -= 8 * Math.ceil(propias.length / 8);
-  }
-  const alto = ZONA.h;
-  const escala = Math.min(1, (alto - 4) / (73 - y));
-  const ajustar = ([x, py]) => [x, 72 - (72 - py) * escala];
+
   const titulo = 'P&ID esquemático del sistema';
+  const vistas = [{ centro: [0, 0], ancho: ZONA.w, alto: ZONA.h, factor: 1, trazos, rotulos }];
+  if (lineas.length) {
+    const centro = 348 - ORIGEN_VISTAS[0];
+    const columnas = [-41, -12, 11, 31, 51];
+    const datos = [['Tag', 'DN (mm)', 'L (m)', 'Q (L/s)', 'v (m/s)'],
+      ...lineas.map(({ fila }) => [fila[0], ...[2, 7, 8, 10].map((i) => fila[i].toFixed(2))])];
+    const rotulosTabla = [{ capa: 'PID-TEXTO', p: [0, 70], valor: 'CUADRO DE DATOS HIDRÁULICOS', h: 3.5 }];
+    datos.forEach((fila, i) => fila.forEach((valor, j) =>
+      rotulosTabla.push({ capa: 'PID-TEXTO', p: [columnas[j], 62 - i * 4], valor, h: 2.5 })));
+    vistas.push({ centro: [centro, 0], ancho: 120, alto: ZONA.h, factor: 1,
+      trazos: [], rotulos: rotulosTabla.map((r) => ({ ...r, p: [r.p[0] + centro, r.p[1]] })) });
+  }
   const dxf = dxfLaminaComun({
     titulo, subtitulo: 'Diagrama de flujo', escala: 'S/E', filas: [],
     notas: ['Símbolos esquemáticos. Dibuja los objetos inteligentes en Plant 3D y usa las listas del Data Manager.'],
-    grupos: [{ centro: [0, 0], ancho, alto, factor: 1,
-      trazos: trazos.map((t) => ({ ...t, puntos: t.puntos.map(ajustar) })),
-      rotulos: rotulos.map((r) => ({ ...r, p: ajustar(r.p), h: r.h * escala })) }],
+    grupos: vistas,
     cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', elaborado: meta.usuario,
-      fecha: meta.fecha, lamina: codigoDocumento('PID', meta), contenido: titulo, ...datosRevision({ version, ...meta }) },
+      fecha: meta.fecha, lamina: 'PID-01', contenido: titulo, ...datosRevision({ version, ...meta }) },
   }).dxf;
-  // Capas del cajetín que el esquema no utiliza, con grosores ISO 128 de la plantilla.
-  return dxf.replaceAll('C-CANL-REVS', 'PID-LINEA').replaceAll('C-ANNO-MURO', 'PID-EQUIPO')
+  // Retira el título fijo de la plantilla y conserva sus capas y grosores.
+  return dxf.replace(/^  0\nTEXT\n(?:(?!^  0\n)[\s\S])*?\nCUADRO DE DATOS HIDRÁULICOS\n(?:(?!^  0\n)[\s\S])*/gm,
+    (registro) => registro.includes(' 67\n1\n') ? '' : registro)
+    .replaceAll('C-CANL-REVS', 'PID-LINEA').replaceAll('C-ANNO-MURO', 'PID-EQUIPO')
     .replaceAll('C-CANL-AGUA', 'PID-VALVULA').replaceAll('C-ANNO-ISOM', 'PID-TEXTO')
     .replace('FRAVA Canal v', 'FRAVA Agua v');
 }
@@ -238,24 +269,33 @@ const CABECERA_PCF = [
 
 const vector = (a, b) => b.map((valor, i) => valor - a[i]);
 const producto = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const distancia3d = (a, b) => Math.hypot(...vector(a, b));
 function orientar(punto, extremo, distancia) {
   const delta = vector(punto, extremo);
   const largo = Math.hypot(...delta);
-  return punto.map((v, i) => v + delta[i] * Math.min(distancia / largo, 0.2));
+  return punto.map((v, i) => v + delta[i] * distancia / largo);
 }
 
 function escribirPcf(modelo, tipo) {
   const [E, N] = modelo.origen;
-  const texto = [...CABECERA_PCF, `    ORIGEN UTM (m) ESTE ${E} NORTE ${N}`];
+  const texto = [...CABECERA_PCF, `    ORIGEN UTM (m) ESTE ${E} NORTE ${N}`,
+    '    Geometria esquematica. Plant 3D sustituye cada pieza por la de su spec al mapearla.'];
   const tubos = modelo.tubos[tipo];
   const coordenada = (p) => p.map((v, i) => ((v - (modelo.origen[i] ?? 0)) * 1000).toFixed(3)).join(' ');
   const puerto = (nombre, p, D) => `${nombre} ${coordenada(p)} ${dn(D)}`;
   const componente = (clase, atributos) => [clase, ...atributos.map((a) => '    ' + a)];
-  const puertoTubo = (t, lado) => ({ t, D: t.D, centro: t[lado],
-    otro: t[lado === 'inicio' ? 'fin' : 'inicio'] });
+  const minimo = 0.001;
+  // Margen para que el redondeo a milésimas de mm conserve 1 mm.
+  const retiroMinimo = 0.001002;
+  const ejes = new Map(tubos.map((t) => [t, { inicio: t.inicio, fin: t.fin }]));
+  const puertoTubo = (t, lado, opuesto) => {
+    const largo = distancia3d(t.inicio, t.fin);
+    return { t, lado, D: t.D, centro: t[lado], otro: t[opuesto],
+      limite: Math.min(0.4 * largo, (largo - retiroMinimo) / 2) };
+  };
   const vecinos = grupos(tubos.flatMap((t) => [
-    { ...puertoTubo(t, 'inicio'), id: t.a },
-    { ...puertoTubo(t, 'fin'), id: t.b },
+    { ...puertoTubo(t, 'inicio', 'fin'), id: t.a },
+    { ...puertoTubo(t, 'fin', 'inicio'), id: t.b },
   ]), (extremo) => extremo.id);
   const accesorios = grupos(modelo.valvulas.filter((v) => v.linea.tipo === tipo), (v) => v.nodo);
   const piezas = new Map();
@@ -269,49 +309,97 @@ function escribirPcf(modelo, tipo) {
     return producto(va, vb) / (Math.hypot(...va) * Math.hypot(...vb));
   };
 
+  const centroPcf = (p) => `CENTRE-POINT ${coordenada(p)}`;
+  const ajustar = (e, punto) => { ejes.get(e.t)[e.lado] = punto; };
+  const angulo = (centro, a, b) => Math.acos(Math.max(-1, Math.min(1, -entre(centro, a, b))));
+  const retiroCodo = (D, theta) => 1.5 * D * Math.tan(theta / 2);
+  // PCF serializa ANGLE en centésimas de grado.
+  const codo = (t, centro, a, b, A, B, theta) => agregar(t, 'ELBOW', [
+    end(a, A), end(b, B), centroPcf(centro), `ANGLE ${Math.round(theta * 18000 / Math.PI)}`, 'SKEY ELBW',
+  ]);
+  const quiebre = 5 * Math.PI / 180;
+
   for (const [id, extremos] of vecinos) {
     if (extremos.length !== 2 && extremos.length !== 3) continue;
     const centro = extremos[0].centro;
-    const valvulas = accesorios.get(id) ?? [];
-    const codo = extremos.length === 2 &&
-      entre(centro, extremos[0].otro, extremos[1].otro) > -Math.cos(5 * Math.PI / 180);
     if (extremos.length === 3) {
       const pares = [[0, 1, 2], [0, 2, 1], [1, 2, 0]];
       pares.sort(([a, b], [c, d]) => entre(centro, extremos[a].otro, extremos[b].otro)
         - entre(centro, extremos[c].otro, extremos[d].otro));
       const [a, b, rama] = pares[0].map((i) => extremos[i]);
-      agregar(a.t, 'TEE', [end(a.centro, a.D), end(b.centro, b.D),
-        puerto('BRANCH1-POINT', rama.centro, rama.D), `CENTRE-POINT ${coordenada(centro)}`, 'SKEY TEBW']);
+      const c = Math.min(a.D, a.limite, b.limite, rama.limite);
+      if (c < retiroMinimo) continue;
+      const [pa, pb, pr] = [a, b, rama].map((e) => {
+        const p = orientar(centro, e.otro, c);
+        ajustar(e, p);
+        return p;
+      });
+      agregar(a.t, 'TEE', [end(pa, a.D), end(pb, b.D),
+        puerto('BRANCH1-POINT', pr, rama.D), centroPcf(centro), 'SKEY TEBW']);
       continue;
     }
 
-    const [a, b] = extremos;
-    const extremosEje = [end(a.centro, a.D), end(b.centro, b.D)];
-    const puntoCentro = `CENTRE-POINT ${coordenada(centro)}`;
-    // Los accesorios se representan en el vértice del eje, con puertos coincidentes.
-    if (codo) agregar(a.t, 'ELBOW', [...extremosEje, puntoCentro, 'SKEY ELBW']);
-    for (const v of valvulas) {
-      const signo = v.tipo === 'Aire' ? 1 : -1;
-      const salida = [centro[0], centro[1], centro[2] + signo * v.D];
-      const extremoSalida = end(salida, v.D);
-      agregar(a.t, 'TEE', [...extremosEje, puerto('BRANCH1-POINT', centro, v.D), puntoCentro, 'SKEY TEBW']);
-      agregar(a.t, 'VALVE', [end(centro, v.D), extremoSalida, 'SKEY VVFL', `TAG ${v.tag}`]);
-      // La brida esquemática conserva el punto de descarga sin añadir longitud al ramal.
-      agregar(a.t, 'FLANGE', [extremoSalida, extremoSalida, 'SKEY FLFL',
-        signo > 0 ? 'END-POSITION-VENT' : 'END-POSITION-DRAIN']);
+    // En aducción el tramo con inicio en el nudo es el tramo siguiente.
+    const [a, b] = extremos[0].lado === 'fin' ? extremos : [...extremos].reverse();
+    const D = a.D;
+    const limite = Math.min(a.limite, b.limite);
+    const theta = angulo(centro, a.otro, b.otro);
+    const v = accesorios.get(id)?.find((v) => v.tipo === 'Aire' || v.tipo === 'Purga');
+    if (!v) {
+      const c = Math.min(retiroCodo(D, theta), limite);
+      if (!(theta > quiebre && c >= retiroMinimo)) continue;
+      const pa = orientar(centro, a.otro, c), pb = orientar(centro, b.otro, c);
+      ajustar(a, pa);
+      ajustar(b, pb);
+      codo(a.t, centro, pa, pb, a.D, b.D, theta);
+      continue;
     }
+
+    const c = Math.min(D, limite);
+    if (c < retiroMinimo) continue;
+    const pa = orientar(centro, a.otro, c);
+    let pb = orientar(centro, b.otro, c);
+    let puertoSiguiente = pb;
+    const signo = v.tipo === 'Aire' ? 1 : -1;
+    const vertical = (d) => [centro[0], centro[1], centro[2] + signo * d];
+    if (theta > quiebre) {
+      // Prolonga el eje de paso de la tee hasta un codo que apunta al siguiente nudo.
+      const separacion = c + D + retiroCodo(D, theta);
+      const vertice = orientar(centro, a.otro, -separacion);
+      const giro = angulo(vertice, centro, b.otro);
+      const retiro = retiroCodo(D, giro);
+      if (retiro >= retiroMinimo && separacion - c - retiro >= minimo
+          && separacion + retiro <= b.limite) {
+        pb = orientar(centro, a.otro, -c);
+        const entrada = orientar(vertice, centro, retiro);
+        const salida = orientar(vertice, b.otro, retiro);
+        agregar(b.t, 'PIPE', [end(pb, b.D), end(entrada, b.D), `PIPING-SPEC ${b.t.linea.spec}`]);
+        codo(b.t, vertice, entrada, salida, b.D, b.D, giro);
+        puertoSiguiente = salida;
+      }
+    }
+    ajustar(a, pa);
+    ajustar(b, puertoSiguiente);
+    agregar(a.t, 'TEE', [end(pa, a.D), end(pb, b.D),
+      puerto('BRANCH1-POINT', vertical(D), v.D), centroPcf(centro), 'SKEY TEBW']);
+    agregar(a.t, 'VALVE', [end(vertical(D), v.D), end(vertical(2 * D), v.D), 'SKEY VVFL', `TAG ${v.tag}`]);
   }
 
   for (const [linea, tramos] of grupos(tubos, (t) => t.linea)) {
     texto.push(`PIPELINE-REFERENCE ${linea.tag}`, `    PIPING-SPEC ${linea.spec}`);
     for (const t of tramos) {
-      const { inicio, fin } = t;
+      const { inicio, fin } = ejes.get(t);
       const vc = accesorios.get(t.id)?.find((v) => v.tipo === 'Compuerta');
       const espec = `PIPING-SPEC ${linea.spec}`;
-      if (vc) {
+      if (distancia3d(inicio, fin) < minimo) continue;
+      if (vc && distancia3d(inicio, fin) >= 3 * retiroMinimo && vc.D >= retiroMinimo) {
         const f = Math.max(0.25, Math.min(0.75, (vc.estacion ?? t.L / 2) / t.L));
-        const centro = inicio.map((v, i) => v + f * (fin[i] - v));
-        const a = orientar(centro, inicio, vc.D / 2), b = orientar(centro, fin, vc.D / 2);
+        const largo = distancia3d(inicio, fin);
+        const desdeInicio = f * distancia3d(t.inicio, t.fin) - distancia3d(t.inicio, inicio);
+        const margen = Math.min(vc.D / 2 + retiroMinimo, largo / 2);
+        const centro = Math.max(margen, Math.min(largo - margen, desdeInicio));
+        const mitad = Math.min(vc.D / 2, centro - retiroMinimo, largo - centro - retiroMinimo);
+        const a = orientar(inicio, fin, centro - mitad), b = orientar(inicio, fin, centro + mitad);
         texto.push(...componente('PIPE', [end(inicio, t.D), end(a, t.D), espec]),
           ...componente('VALVE', [end(a, vc.D), end(b, vc.D), 'SKEY VVFL', `TAG ${vc.tag}`, espec]),
           ...componente('PIPE', [end(b, t.D), end(fin, t.D), espec]));
