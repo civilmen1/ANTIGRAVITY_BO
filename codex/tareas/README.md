@@ -93,7 +93,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 082 | FRAVA Agua: exportar a SewerCAD/StormCAD (ModelBuilder), WaterCAD (ModelBuilder + EPANET) y Civil 3D (LandXML, PNEZD, polilíneas 3D) | codex | exportaciones, Exportaciones, Sanitario, Pluvial, Red, Aduccion | ACEPTADA · integrada (1 ronda) |
 | 083 | FRAVA Agua: planilla SewerCAD/StormCAD para verificar el diseño (hojas Verificacion, Comparacion y Resultados SewerCAD, Known Flow) | codex | exportaciones, xlsx | ACEPTADA · integrada (1 ronda) |
 | 084 | FRAVA Agua: Plant 3D — P&ID esquemático DXF, listas para Data Manager y PCF (PLANTPCFTOPIPE); formato numérico de verificación | codex | plant3d, exportaciones, xlsx | ACEPTADA · integrada (2 rondas) |
-| 085 | FRAVA Agua: Plant 3D — codos/tees PCF con geometría real (sin piezas de longitud cero) y P&ID sin superposiciones, con símbolos de válvula y cuadro de datos | codex | plant3d | EN CURSO |
+| 085 | FRAVA Agua: Plant 3D — codos/tees PCF con geometría real (sin piezas de longitud cero) y P&ID sin superposiciones, con símbolos de válvula y cuadro de datos | codex | plant3d | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
