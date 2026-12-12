@@ -1,7 +1,7 @@
 # 084 · FRAVA Agua: AutoCAD Plant 3D — P&ID del sistema, listas para el Data Manager y PCF para tubería 3D
 Agente: codex
-Archivos: apps/frava-agua/src/draw/plant3d.js (nuevo), apps/frava-agua/src/ui/Exportaciones.js, apps/frava-agua/src/ui/pantallas/Aduccion.js, apps/frava-agua/src/ui/pantallas/Red.js, apps/frava-agua/tools/exportaciones_agua.js, apps/frava-agua/test/plant3d.test.js (nuevo)
-Depende de: 082 y 083 (integradas).
+Archivos: apps/frava-agua/src/draw/plant3d.js (nuevo), apps/frava-agua/src/draw/exportaciones.js, apps/frava-agua/src/calc/xlsx.js, apps/frava-agua/src/ui/Exportaciones.js, apps/frava-agua/src/ui/pantallas/Aduccion.js, apps/frava-agua/src/ui/pantallas/Red.js, apps/frava-agua/tools/exportaciones_agua.js, apps/frava-agua/test/plant3d.test.js (nuevo)
+Depende de: 082 y 083 (integradas). El usuario confirmó que se mantienen también las exportaciones a Civil 3D de la 082.
 
 Pruebas: `codex/tareas/084.pruebas.sh`
 
@@ -93,6 +93,34 @@ Ayuda: «PCF: en Plant 3D usa PCF to Pipe (PLANTPCFTOPIPE) y mapea el spec. P&ID
 1. **PCF:** cabecera exacta y un `PIPE` por tramo. Los `END-POINT` encadenan: el final de un componente es el inicio del siguiente, salvo en las `TEE`. El DN coincide con el D del tramo. Al sumar el origen se recupera la coordenada UTM (error < 1 mm).
 2. **DXF:** pasa `ezdxf audit`, tiene las capas `PID-*` y contiene un texto por cada Tag de las listas.
 3. **Listas:** cada Tag de `Valves` y `Equipment` aparece en el DXF. El número de válvulas de aire y de purga es el de `r.valvulasAire` y `r.purgas`, y el de cámaras rompe presión el de `r.camaras`.
+
+## 6. Archivos de salida y `resumen.json`
+
+`tools/exportaciones_agua.js` escribe también en `tools/salida/exportaciones/` los archivos `sistema-pid.dxf`, `sistema-listas-pid.xlsx`, `aduccion.pcf` y `red.pcf`, con los mismos casos de la 082. El caso de aducción tiene válvulas de aire, purgas y al menos una CRP. Agrega a `resumen.json`, tomado del resultado de la app y no de los archivos:
+
+```json
+"plant3d": {
+  "origen": [E0, N0],
+  "valvulasAire": N, "purgas": N, "crp": N,
+  "aduccion_tubos": N_tramos, "red_tubos": N_tramos,
+  "aduccion_puntos": { "<PUNTO>": [ESTE, NORTE, cota_eje], … },
+  "red_puntos": { "<PUNTO>": [ESTE, NORTE, cota_eje], … },
+  "aduccion_extremos_libres": 2, "red_extremos_libres": N_nudos_con_un_solo_tramo
+}
+```
+
+`cota_eje` es la cota del eje de la tubería que se usa en el PCF, en m. `tools/validar_plant3d.py` (de Claude) revisa estos archivos; léelo y no lo modifiques. Agrégalo a las pruebas como `python3 tools/validar_plant3d.py`.
+
+## 7. Formato numérico de las hojas de verificación (pendiente de la 083)
+
+En `Verificacion` y `Comparacion` de los Excel de SewerCAD los números salen sin redondear. Agrega a `escribirXlsx` formatos numéricos por columna (`numFmt`) sin cambiar el valor guardado:
+
+- 2 decimales: longitudes, cotas, Q, velocidades y alturas;
+- 3 decimales: pendiente ‰, h/D y Qp/Qll;
+- 0 decimales: diámetros;
+- 2 decimales: diferencias.
+
+Las pruebas de la 083 deben seguir pasando.
 
 ## Fuera de alcance
 
