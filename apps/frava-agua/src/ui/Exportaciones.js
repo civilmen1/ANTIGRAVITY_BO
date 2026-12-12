@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
@@ -22,6 +22,14 @@ const WATERCAD = ['watercad', 'WaterCAD (.xlsx)', 'watercad.xlsx', XLSX,
 const SEWERCAD = ['sewercad', 'SewerCAD: importar y verificar (.xlsx)', 'sewercad.xlsx', XLSX,
   'Importa en SewerCAD, calcula en modo Analysis y pega la FlexTable de Conduits en la hoja Resultados SewerCAD: la hoja Comparacion muestra las diferencias'];
 
+const AYUDA_PLANT3D = 'PCF: en Plant 3D usa PCF to Pipe (PLANTPCFTOPIPE) y mapea el spec. P&ID: el DXF es un esquema; los símbolos inteligentes se dibujan en Plant 3D y las listas se cargan con el Data Manager.';
+const PCF = ['pcf', 'Plant 3D: tubería (PCF)', '', 'text/plain'];
+const PID = ['pid', 'Plant 3D: P&ID (.dxf)', 'sistema-pid.dxf', 'text/plain'];
+const LISTAS = ['listas-pid', 'Plant 3D: listas P&ID (.xlsx)', 'sistema-listas-pid.xlsx', XLSX];
+
+// El publicador de Población identifica la sesión de las pantallas montadas por App.
+const redesPorSesion = new WeakMap();
+
 const FORMATOS = {
   sanitario: [
     SEWERCAD,
@@ -32,11 +40,17 @@ const FORMATOS = {
     SEWERCAD,
     LANDXML, PUNTOS,
   ],
-  red: [WATERCAD, EPANET, DXF, PUNTOS],
-  aduccion: [WATERCAD, EPANET, DXF, PUNTOS],
+  red: [WATERCAD, EPANET, DXF, PUNTOS, PCF],
+  aduccion: [WATERCAD, EPANET, DXF, PUNTOS, PID, LISTAS, PCF],
 };
 
-export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDescarga, prepararMeta }) {
+export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDescarga, prepararMeta, publicarPoblacion }) {
+  useEffect(() => {
+    if (tipo !== 'red' || !publicarPoblacion || !r.ok) return undefined;
+    redesPorSesion.set(publicarPoblacion, { r, tabla });
+    return () => redesPorSesion.delete(publicarPoblacion);
+  }, [tipo, publicarPoblacion, r, tabla]);
+
   return (
     <View>
       <Titulo>Exportar a otros programas</Titulo>
@@ -44,14 +58,19 @@ export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDe
         <View key={formato}>
           <Boton texto={texto} acento={acento} deshabilitado={!r.ok || ocupado}
             onPress={() => pedirDescarga((meta) => {
-              const contenido = exportarAgua(tipo, formato, r, tabla, prepararMeta ? prepararMeta(meta) : meta);
-              const nombre = sufijo ? `${tipo}-${sufijo}` : `${tipo}.inp`;
+              const red = redesPorSesion.get(publicarPoblacion);
+              const contenido = exportarAgua(tipo, formato, r, tabla, prepararMeta ? prepararMeta(meta) : meta, { red });
+              const nombre = formato === 'pcf' ? `${tipo}.pcf`
+                : formato === 'pid' || formato === 'listas-pid' ? sufijo
+                  : sufijo ? `${tipo}-${sufijo}` : `${tipo}.inp`;
               const uri = (mimeType === XLSX ? escribirBytes : escribirTexto)(nombre, contenido);
               return Sharing.shareAsync(uri, { mimeType, dialogTitle: texto });
             }, `exportar-${formato}-${tipo}`)} />
-          <Text style={{ color: C.gris, fontFamily: F.texto, fontSize: 12 }}>{ayuda}</Text>
+          {ayuda && <Text style={{ color: C.gris, fontFamily: F.texto, fontSize: 12 }}>{ayuda}</Text>}
         </View>
       ))}
+      {(tipo === 'aduccion' || tipo === 'red') &&
+        <Text style={{ color: C.gris, fontFamily: F.texto, fontSize: 12 }}>{AYUDA_PLANT3D}</Text>}
     </View>
   );
 }

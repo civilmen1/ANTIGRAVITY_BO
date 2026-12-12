@@ -1,3 +1,4 @@
+const { prepararPlant3d, listasPid, dxfPid, escribirPcf } = require('./plant3d');
 const { escribirXlsx, letraColumna } = require('../calc/xlsx');
 const { manning } = require('../calc/colector');
 const { IDF, pendienteMinimaPluvial, MATERIALES: MATERIALES_PLUVIALES } = require('../calc/pluvial');
@@ -71,7 +72,7 @@ function verificacion(tubos, sanitario, entrada) {
     'Q diseño', 'Cota terreno inicial', 'Cota terreno final', 'Cota solera inicial', 'Cota solera final',
     ...(sanitario ? [] : ['Altura cámara inicial', 'Altura cámara final', 'Caída']),
     'Pendiente', 'Diámetro', 'Qll', 'Vll', 'Qp/Qll', 'Velocidad real', 'h/D', 'Tensión tractiva', 'Cumple', 'Observación'];
-  return hoja('Verificacion', encabezados, tubos.map((t) => {
+  const verificacionHoja = hoja('Verificacion', encabezados, tubos.map((t) => {
     const { Qll, Vll } = manning({ D: t.D, S: t.S, n: t.n, Q: 0 });
     const limiteYD = sanitario ? (t.v > t.Vc ? 0.50 : 0.75) : entrada.yDmax;
     const pendienteMin = sanitario ? t.Smin : pendienteMinimaPluvial(t.D);
@@ -91,6 +92,8 @@ function verificacion(tubos, sanitario, entrada) {
     const notas = [...fallas, ...sinCalcular.map((nombre) => `${nombre} (no calculado)`)];
     return [...valores, fallas.length ? 'No' : 'Sí', notas.join('. ')];
   }));
+  const formatos = { Pendiente: '0.000', 'h/D': '0.000', 'Qp/Qll': '0.000', Diámetro: '0' };
+  return { ...verificacionHoja, numFmt: encabezados.map((nombre) => formatos[nombre] ?? '0.00') };
 }
 
 function comparacion(tubos) {
@@ -123,6 +126,10 @@ function comparacion(tubos) {
       ['', 'Q y V ±5 %, h/D ±0,05 y τ ±10 %. Pega los datos en Resultados SewerCAD.'],
       ['', 'Si el valor de la app es cero y el de SewerCAD difiere, el porcentaje queda vacío.']]),
     anchos: encabezados.map(() => 19), congelarFila1: true, resaltados,
+    numFmt: [null, ...HIDRAULICA.flatMap(({ campo }) => {
+      const formato = campo === 'yD' ? '0.000' : '0.00';
+      return [formato, formato, '0.00'];
+    })],
   };
 }
 
@@ -252,7 +259,7 @@ function puntosPnezd(puntos) {
   }).join('\n') + '\n';
 }
 
-function modeloAduccion(r, tabla, incluirCamaras) {
+function modeloAduccion(r, tabla, incluirCamaras, adicionales = []) {
   const { perfil, inicial, Q, material } = r.entrada;
   const puntos = new Map(tabla.puntos.map((p) => [p.id, p]));
   const salientes = new Map(tabla.tramos.map((t) => [t.a, t.b]));
@@ -265,7 +272,7 @@ function modeloAduccion(r, tabla, incluirCamaras) {
   const { asignar, cambios } = etiquetas();
   const labels = new Map([...topografia].map(([x, p]) => [x, asignar(p.id)]));
   const camaras = new Set(incluirCamaras ? r.camaras.map((c) => c.x) : []);
-  const estaciones = [...new Set([...topografia.keys(), ...r.tramos.map((t) => t.desde), ...camaras])].sort((a, b) => a - b);
+  const estaciones = [...new Set([...topografia.keys(), ...r.tramos.map((t) => t.desde), ...camaras, ...adicionales])].sort((a, b) => a - b);
   const hidraulica = new Map();
   for (const p of r.puntos) {
     if (!hidraulica.has(p.x)) hidraulica.set(p.x, []);
@@ -286,7 +293,7 @@ function modeloAduccion(r, tabla, incluirCamaras) {
     const despues = resto.at(-1) ?? antes;
     const reservorio = i === 0;
     const label = labels.get(x) ?? asignar(`P-${i + 1}`);
-    const nodo = { ...posicion, label, reservorio, demanda: i === estaciones.length - 1 ? Q : 0,
+    const nodo = { ...posicion, label, estacion: x, reservorio, demanda: i === estaciones.length - 1 ? Q : 0,
       cota: reservorio ? inicial : incluirCamaras ? antes.tubo : terreno,
       presion: reservorio ? 0 : antes.pDin };
     nodos.push(nodo);
@@ -361,6 +368,8 @@ function presionXlsx(tipo, r, modelo) {
   ]);
 }
 
+const cotaEje = (n, recubrimiento) => (n.terreno ?? n.cota) - recubrimiento;
+
 function tuberiasDxf(tubos, recubrimiento) {
   const dxf = [];
   const agregar = (...pares) => { dxf.push(...pares); };
@@ -385,7 +394,7 @@ function tuberiasDxf(tubos, recubrimiento) {
       66, 1, 10, 0, 20, 0, 30, 0, 70, 8);
     for (const n of [t.inicio, t.fin]) {
       agregar(0, 'VERTEX', 5, handle(), 330, polilinea, 100, 'AcDbEntity', 8, capa, 100, 'AcDbVertex',
-        100, 'AcDb3dPolylineVertex', 10, n.x, 20, n.y, 30, (n.terreno ?? n.cota) - recubrimiento, 70, 32);
+        100, 'AcDb3dPolylineVertex', 10, n.x, 20, n.y, 30, cotaEje(n, recubrimiento), 70, 32);
     }
     agregar(0, 'SEQEND', 5, handle(), 330, polilinea, 100, 'AcDbEntity', 8, capa);
   }
@@ -404,9 +413,29 @@ function sanitarioSwmm(r, meta) {
   return inp.replace('[TITLE]\n', '[TITLE]\n' + comentarios);
 }
 
-function exportarAgua(tipo, formato, r, tabla, meta = {}) {
+function modeloPlant3d(casos) {
+  const { aduccion, red } = casos;
+  const r = aduccion?.r;
+  const aduccionModelo = r?.ok ? modeloAduccion(r, aduccion.tabla, false, [
+    ...r.camaras, ...r.valvulasAire, ...r.purgas,
+  ].map(({ x }) => x)) : null;
+  return prepararPlant3d(casos, aduccionModelo, {
+    aduccion: (n) => cotaEje(n, r.entrada.recubrimiento),
+    red: (n) => cotaEje(n, RECUBRIMIENTO_RED),
+  });
+}
+
+function exportarAgua(tipo, formato, r, tabla, meta = {}, sistema = {}) {
   if (!r.ok) throw new RangeError('Se requiere un cálculo válido para exportar.');
   switch (formato) {
+    case 'pid':
+    case 'listas-pid':
+    case 'pcf': {
+      const modelo = modeloPlant3d({ ...sistema, [tipo]: { r, tabla } });
+      if (formato === 'pid') return dxfPid(modelo, meta);
+      if (formato === 'listas-pid') return listasPid(modelo);
+      return escribirPcf(modelo, tipo);
+    }
     case 'pnezd': return puntosPnezd(tabla.puntos);
     case 'landxml': return colectorLandXml(tipo, r, meta);
     case 'swmm': return sanitarioSwmm(r, meta);
@@ -423,4 +452,4 @@ function exportarAgua(tipo, formato, r, tabla, meta = {}) {
   }
 }
 
-module.exports = { exportarAgua, aduccionEpanet };
+module.exports = { exportarAgua, aduccionEpanet, modeloPlant3d };
