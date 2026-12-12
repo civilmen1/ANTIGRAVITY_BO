@@ -17,7 +17,7 @@ import openpyxl
 BASE = ['PUNTO', 'NORTE (m)', 'ESTE (m)', 'Z (m)', 'DESCRIPCIÓN', 'ANT. 1', 'ANT. 2', 'ANT. 3', 'ANT. 4']
 EXTRAS = {
     'red': ['DEMANDA (L/s)', 'MATERIAL', 'C H-W'],
-    'sanitario': ['DESCARGA (L/s)', 'VÍA (P/V)', 'Ø IMPUESTO (mm)'],
+    'sanitario': ['DESCARGA (L/s)', 'VÍA (P/V)', 'Ø IMPUESTO (mm)', 'ÁREA (ha)'],
     'pluvial': ['ÁREA (ha)', 'C', 'Q SANIT. (L/s)', 'VÍA (P/V)', 'Ø IMPUESTO (mm)',
                 'n MANNING', 'L ESCURR. (m)', 'S ESCURR. (m/m)'],
     'aduccion': [],
