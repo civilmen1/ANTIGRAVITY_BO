@@ -161,6 +161,15 @@ for caso in ('sanitario-longitud', 'sanitario-area'):
         falla(f'{nombre}: con reparto por área qu va en L/s·ha (encabezado «{unidad}»)')
     if not por_area and 'm' not in unidad.replace('(', ' ').split()[-1]:
         falla(f'{nombre}: con reparto por longitud qu va en L/s·m (encabezado «{unidad}»)')
+    # 087: decimales del Cuadro 1 (área 3; qu 4 en L/s·ha y 6 en L/s·m) para que no se partan las celdas.
+    def decimales(celda):
+        return len(celda.split(',')[1]) if ',' in celda else 0
+    limite = {3: 3, 4: 3, 5: 4 if por_area else 6}
+    for t in textos:
+        exceso = [(tabla['enc'][k], t[k]) for k, d in limite.items() if t[k] != '—' and decimales(t[k]) > d]
+        if exceso:
+            falla(f'{nombre}: tramo {t[2]}: demasiados decimales en {exceso}')
+            break
     for t, f in zip(textos, filas):
         if any(v is None for k, v in enumerate(f) if k >= 3 and not (not por_area and k in (3, 4))):
             falla(f'{nombre}: tramo {t[2]} con celdas vacías o no numéricas')

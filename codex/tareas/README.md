@@ -95,6 +95,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 084 | FRAVA Agua: Plant 3D — P&ID esquemático DXF, listas para Data Manager y PCF (PLANTPCFTOPIPE); formato numérico de verificación | codex | plant3d, exportaciones, xlsx | ACEPTADA · integrada (2 rondas) |
 | 085 | FRAVA Agua: Plant 3D — codos/tees PCF con geometría real (sin piezas de longitud cero) y P&ID sin superposiciones, con símbolos de válvula y cuadro de datos | codex | plant3d | ACEPTADA · integrada (1 ronda) |
 | 086 | FRAVA Agua: memorias alineadas con los Cuadros 1 (NB 688 sanitario, Reg. 2010 pluvial), «Datos de entrada» en todas, verificación por nudo/tramo en red; área tributaria opcional en sanitario | codex | sanitario, tablaPuntos, memorias, pantallas | ACEPTADA · integrada (1 ronda) |
+| 087 | FRAVA Agua: decimales del Cuadro 1 sanitario (área 3, qu 4 en L/s·ha / 6 en L/s·m) | codex | memoriaSanitario | EN CURSO |
 
 ## Ciclo automático
 
