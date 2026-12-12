@@ -7,7 +7,7 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal
 import { calcularSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../calc/sanitario';
 import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } from '../../draw/esquemasSanitario';
 import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
-import { PROYECTO_SANITARIO } from '../../draw/documentoAgua';
+import { PROYECTO_SANITARIO, entradaMemoria } from '../../draw/documentoAgua';
 import { CODIGO_CAMARA, elegirCamara, laminaCamaraHtml, dxfCamara } from '../../draw/laminaCamara';
 import { vista3dCamara } from '../../draw/vista3dCamara';
 import { formatoBO } from '../../draw/perfilAduccion';
@@ -62,6 +62,18 @@ export default function Sanitario(props) {
       .map(({ id, campo }) => [id, Number(datos[campo])])),
   }), [red, camposDiametro, poblacion]);
   const r = useMemo(() => calcular(entrada), [calcular, entrada]);
+  const c = r.caudales ?? {};
+  const datosMemoria = () => entradaMemoria('sanitario', d.filas, d, {
+    ...Object.fromEntries(Object.entries(ETIQUETAS).map(([campo, [nombre, unidad]]) =>
+      [campo, [nombre, unidad, {
+        P: c.P, Dot: c.Dot, C: c.C * 100, CE: c.CE * 100, QDC: 0,
+        Dmin: INICIAL.Dmin, k1: c.k1, k2: c.k2,
+      }[campo], campo === 'Dmin' ? r.citas.hidraulica : r.citas.caudales]])),
+    metodo: ['Método de punta', '', INICIAL.metodo, r.citas.caudales],
+    freatico: ['Nivel freático', '', INICIAL.freatico, r.citas.caudales],
+    union: ['Unión', '', INICIAL.union, r.citas.caudales],
+    limpieza: ['Limpieza', '', INICIAL.limpieza, r.citas.distancia],
+  }, INICIAL);
   const elegida = elegirCamara(r, camara)?.id;
   const tramo = r.tramos.find((t) => t.id === seccion) ?? r.tramos[0];
   const origen = r.tramos.some((t) => t.a === inicio) ? inicio : '';
@@ -135,7 +147,7 @@ export default function Sanitario(props) {
       {!!camposDiametro.length && <BotonOptimizar acento={acento} d={entrada} calcular={calcular}
         resultadoActual={r} setD={actualizar} variables={variablesSanitario(red.tramos)} etiquetas={etiquetas} />}
       <BotonesMemoria {...props} accion="memoria-sanitario" titulo={TITULO}
-        deshabilitado={!r.ok} generar={(meta) => memoriaSanitarioHtml(r, metaSanitaria(meta))} />
+        deshabilitado={!r.ok} generar={(meta) => memoriaSanitarioHtml(r, metaSanitaria(meta), datosMemoria())} />
       {hojas.length > 1 && <>
         <Titulo>Hoja para el DXF</Titulo>
         <Opciones opciones={hojas.map(({ numero }) => [numero, codigoColector(numero)])}

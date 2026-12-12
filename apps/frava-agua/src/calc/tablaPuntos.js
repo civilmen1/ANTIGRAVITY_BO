@@ -6,12 +6,13 @@ const punto = { tipo: 'numero', aplica: 'punto' };
 const saliente = { tipo: 'numero', aplica: 'saliente' };
 const via = ['via', 'VÍA (P/V)', { tipo: 'via', aplica: 'saliente' }];
 const diametro = ['diametro', 'Ø IMPUESTO (mm)', saliente];
+const area = ['area_ha', 'ÁREA (ha)', saliente];
 const EXTRAS = {
   red: [['demanda', 'DEMANDA (L/s)', punto],
     ['material', 'MATERIAL', { tipo: 'material', aplica: 'entrantes' }],
     ['C', 'C H-W', { tipo: 'numero', aplica: 'entrantes' }]],
-  sanitario: [['descarga', 'DESCARGA (L/s)', punto], via, diametro],
-  pluvial: [['area_ha', 'ÁREA (ha)', saliente], ['C', 'C', saliente], ['Qsanitario', 'Q SANIT. (L/s)', saliente],
+  sanitario: [['descarga', 'DESCARGA (L/s)', punto], via, diametro, area],
+  pluvial: [area, ['C', 'C', saliente], ['Qsanitario', 'Q SANIT. (L/s)', saliente],
     via, diametro, ['n', 'n MANNING', saliente], ['Lesc', 'L ESCURR. (m)', saliente], ['Sesc', 'S ESCURR. (m/m)', saliente]],
   aduccion: [],
 };
@@ -81,6 +82,7 @@ const SINONIMOS_BASE = [
 ];
 SINONIMOS_BASE[5].push('ANT', 'ANTERIOR');
 const SINONIMOS_EXTRAS = {
+  area_ha: ['AREA', 'AREA TRIBUTARIA', 'A (ha)', 'A HA'],
   demanda: ['Q NUDO'], descarga: ['Q DESCARGA'],
   diametro: ['O IMPUESTO', 'Ø IMPUESTO', 'DIAMETRO', 'DIAMETRO IMPUESTO', 'D'],
   Qsanitario: ['Q SANITARIO', 'QSANIT'],
@@ -265,7 +267,7 @@ function aColector(tabla, campos, camposAviso, datosAdicionales = () => ({})) {
   return { camaras, tramos, errores, avisos, diametrosPorTramo: Object.fromEntries(diametros) };
 }
 
-const aSanitario = (tabla) => aColector(tabla, ['via'], ['via']);
+const aSanitario = (tabla) => aColector(tabla, ['via', 'area_ha'], ['via', 'area_ha']);
 const camposPluviales = EXTRAS.pluvial.filter(([, , { aplica }]) => aplica === 'saliente').map(([campo]) => campo);
 
 function aPluvial(tabla) {

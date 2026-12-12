@@ -2,7 +2,7 @@ const { ROTULO, NOTA_CLIMA, CLIMA, RETORNOS, intensidadIDF } = require('../calc/
 const { FUENTE } = require('../calc/sumideros');
 const { PROYECTO_PLUVIAL } = require('./esquemasPluvial');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { CSS_BASE, esc, codigoDocumento, cabecera, numerarSecciones, observaciones,
+const { CSS_BASE, esc, codigoDocumento, cabecera, numerarSecciones, observaciones, CSS_CUADRO_1, tabla, seccionEntrada,
   tablaTrazabilidad, cuadroFirmas, pie } = require('./documentoAgua');
 
 const TITULO_PLUVIAL = 'Memoria · Drenaje pluvial';
@@ -16,49 +16,53 @@ const CITAS = {
 };
 const traza = (filas) => tablaTrazabilidad(filas.map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente })));
 
-function tabla(encabezados, filas) {
-  return `<table><thead><tr>${encabezados.map((v) => `<th scope="col">${esc(v)}</th>`).join('')}</tr></thead>
-    <tbody>${filas.map((fila) => `<tr>${fila.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-}
-
 function documento(titulo, tipo, datos, meta, contenido, r) {
   const codigo = codigoDocumento(tipo, datos);
   return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} th,td{font-size:9px}</style></head><body>
+    <style>${CSS_BASE} th,td{font-size:9px} ${tipo === 'DP' ? CSS_CUADRO_1 : ''}</style></head><body>
     ${cabecera({ titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL })}
     ${contenido}${observaciones([...r.errores, ...r.avisos])}
     ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
 }
 
-function memoriaPluvialHtml(r, meta = {}) {
+function memoriaPluvialHtml(r, meta = {}, entrada) {
   const d = r.entrada;
   const referencia = CLIMA.find(([id, factor]) => id === d.clima && factor === d.factorClimatico);
   const fuenteClima = referencia ? `Referencia internacional (no boliviana), confianza: fragmento · ${referencia[2]}.`
     : d.factorClimatico === 1 ? 'Intensidad base.' : d.referenciaClima || 'Factor propio adoptado para el proyecto.';
   const curva = r.tramos.length ? intensidadIDF({ ...d, t: r.tramos[0].tc }).curva : null;
-  const aportes = tabla(['Tramo', 'Área directa (ha)', 'C directo', 'ΣA (ha)', 'ΣA·C (ha)', 'Reducción',
-    'tₑ (min)', 't꜀ inicial (min)', 'tₜ (min)', 't꜀ diseño (min)', 'i base (mm/h)', 'i de cálculo (mm/h)', 'Q pluvial (m³/s)', 'Q sanitario (l/s)'],
-  r.tramos.map((t) => [t.id, fmt(t.area_ha, 3), fmt(t.C, 3), fmt(t.A, 3), fmt(t.AC, 3), fmt(t.reduccion),
-    fmt(t.te), fmt(t.tcEntrada), fmt(t.tt), fmt(t.tc), fmt(t.iBase), fmt(t.i), fmt(t.Qpluvial, 4), fmt(t.Qsanitario)]));
-  const tramos = tabla(['Tramo', 'Ø (mm)', 'S (‰)', 'n', 'Q diseño (l/s)', 'v (m/s)', 'y/D', 'τ (Pa)',
-    'Fondo inicial (m)', 'Fondo final (m)'], r.tramos.map((t) =>
-    [t.id, fmt(t.D * 1000, 0), fmt(t.S * 1000, 3), fmt(t.n, 3), fmt(t.Q), fmt(t.v), fmt(t.yD, 3),
-      fmt(t.tau, 3), fmt(t.fondoA, 3), fmt(t.fondoB, 3)]));
+  const porId = new Map(r.camaras.map((c) => [c.id, c]));
+  const tramos = tabla(['De', 'A', 'Tramo', 'A propia (ha)', 'A acum. (ha)', 'Te (min)', 'Tt (min)',
+    'I (mm/h)', 'C', 'Qmáx (L/s)', 'Terreno inicial (m)', 'Terreno final (m)', 'Solera inicial (m)',
+    'Solera final (m)', 'Altura cámara inicial (m)', 'Altura cámara final (m)', 'Caída (m)', 'L (m)',
+    'S (‰)', 'D (mm)', 'Qll (L/s)', 'Vll (m/s)', 'Qp/Qll', 'Vp (m/s)', 'h/D', 'τ (Pa)'],
+  r.tramos.map((t) => {
+    const terrenoA = porId.get(t.a)?.terreno, final = porId.get(t.b);
+    const terrenoB = final?.terreno;
+    const caida = final?.caidas.find(({ tramo }) => tramo === t.id)?.caida;
+    return [t.a, t.b, t.id, fmt(t.area_ha, 3), fmt(t.A, 3), fmt(t.te), fmt(t.tt), fmt(t.i),
+      fmt(t.AC / t.A, 3), ...[t.Q, terrenoA, terrenoB, t.fondoA, t.fondoB,
+        terrenoA - t.fondoA, terrenoB - t.fondoB, caida].map((v) => fmt(v, 3)),
+      fmt(t.L), fmt(t.S * 1000, 3), fmt(t.D * 1000, 0), fmt(t.Qll, 3), fmt(t.Vll),
+      fmt(t.Q / t.Qll, 3), fmt(t.v), fmt(t.yD, 3), fmt(t.tau, 3)];
+  }));
   const camaras = tabla(['Cámara', 'Terreno (m)', 'Fondo (m)', 'Profundidad (m)', 't꜀ (min)', 'Caída máxima (m)'],
     r.camaras.map((c) => [c.id, fmt(c.terreno, 3), fmt(c.fondo, 3), fmt(c.profundidad, 3), fmt(c.tc), fmt(c.caida, 3)]));
   const te = { FAA: '0,707·(1,1 − C)·L^½/S^⅓', Kerby: '1,44·(L·m/S^½)^0,467',
     SCS: 'L/(60·a·S^½)', Kirpich: '3,989·L^0,77·S^−0,385 (L en km; ×0,60 si urbano)' }[d.escurrimiento.metodo];
   return documento(TITULO_PLUVIAL, 'DP', r.tramos, meta, `
+    ${seccionEntrada(entrada)}
     <h2>Escorrentía e intensidad</h2>
     <p>C ponderado = Σ(A·C)/ΣA. Q = Σ(A·C)·I/360, en m³/s, con área en ha e intensidad en mm/h.
     I base = c·Tr^m/t^n. I de cálculo = I base × factor climático.</p>
-    <p>${esc(NOTA_CLIMA)}.</p>${aportes}
+    <p>${esc(NOTA_CLIMA)}.</p>
     <h2>Colectores y cámaras</h2>
     <p>t꜀ = tₑ + tₜ para cada camino. tₑ por ${esc(d.escurrimiento.metodo)} = ${esc(te)}. tₜ = L/(60·v).
     En confluencias se adopta el mayor tiempo. Se recalcula la lluvia con el tiempo de llegada y se itera con la velocidad hasta ±10 %. Q sanitario se suma si supera el 5 % de Q pluvial.</p>
     <p>Manning Q = A·RH^(2/3)·S^½/n; τ = ρ·g·RH·S. Pendiente mínima 1,1964/D en ‰ con Qp/Qll = 0,10.
     Verificaciones de τ ≥ 1,5 Pa, v ≤ 5 m/s, recubrimiento ≥ 1,00 m, profundidad ≤ 6,00 m y caída ≤ 2,50 m.</p>
-    ${tramos}${camaras}
+    <h2>Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
+    <h2>Cámaras</h2>${camaras}
     <h2>Período de retorno</h2>${tabla(['Tipo', 'Mínimo (años)', 'Aceptable (años)', 'Recomendado (años)'], RETORNOS)}
     ${traza([
       ['Método racional', 'Q = C·I·A/360', 'm³/s', CITAS.racional],
@@ -106,4 +110,4 @@ function memoriaSumideroHtml(r, meta = {}) {
     ])}`, r);
 }
 
-module.exports = { TITULO_PLUVIAL, TITULO_SUMIDERO, memoriaPluvialHtml, memoriaSumideroHtml };
+module.exports = { TITULO_PLUVIAL, TITULO_SUMIDERO, CITAS, memoriaPluvialHtml, memoriaSumideroHtml };

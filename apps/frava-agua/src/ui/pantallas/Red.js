@@ -7,6 +7,7 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal
 import { calcularRed } from '../../calc/red';
 import { MATERIALES } from '../../calc/tuberias';
 import { memoriaRedHtml } from '../../draw/memoriaRed';
+import { entradaMemoria } from '../../draw/documentoAgua';
 import { CODIGO, TITULO, dxfRed, laminaRedHtml, vistaPlantaRed, vistaPresionesRed } from '../../draw/plantaRed';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesRed } from '../variablesDiseno';
@@ -42,6 +43,14 @@ export default function Red(props) {
     diametrosPorTramo: Object.fromEntries(automatico.tramos.map((t, i) => [t.id, Number(diametros[`diametro${i}`]) / 1000])),
   });
   const r = ajustes === base ? automatico : recalcular(ajustes);
+  const datosMemoria = () => entradaMemoria('red', d.filas, { ...d, ...ajustes }, {
+    Pf: [...ETIQUETAS.Pf, r.Pf, r.citas.diametro],
+    Qdis: [ETIQUETAS.Qdis[0], ETIQUETAS.Qdis[1], r.Qdis, r.citas.demanda],
+    conexiones: [ETIQUETAS.conexiones[0]],
+    C: [ETIQUETAS.C[0], '', MATERIALES[d.material].C, r.citas.mallas],
+    material: ['Material general', '', INICIAL.material, r.citas.diametro],
+    ...(ajustes !== base && Object.fromEntries(r.tramos.map((t, i) => [`diametro${i}`, [`Ø ${t.id}`, 'mm']]))),
+  }, INICIAL);
   const etiquetas = {
     ...ETIQUETAS,
     Pf: conSugerencia(ETIQUETAS.Pf, poblacion?.Pf),
@@ -72,7 +81,7 @@ export default function Red(props) {
         variables={variablesRed(r.tramos)} etiquetas={Object.fromEntries(r.tramos.map((t, i) =>
           [`diametro${i}`, [`Ø ${t.id} (mm)`]]))} />}
       <BotonesMemoria {...props} accion="memoria-red" titulo={`Memoria · ${TITULO}`}
-        deshabilitado={!r.nudos.length} generar={(meta) => memoriaRedHtml(r, meta)} />
+        deshabilitado={!r.nudos.length} generar={(meta) => memoriaRedHtml(r, meta, datosMemoria())} />
       <BotonesPlano {...props} accion="red" titulo={TITULO} deshabilitado={!r.nudos.length}
         generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => georreferenciarDxfRed(dxfRed(r, meta), r.nudos)}
         nombreDxf={() => nombreDxf('red', CODIGO, new Date())} />

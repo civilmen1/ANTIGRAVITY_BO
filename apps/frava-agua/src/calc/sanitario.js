@@ -19,6 +19,7 @@ const METODOS = [['harmon', 'Harmon'], ['babbit', 'Babbit'], ['flores', 'Flores'
 const CITAS = {
   caudales: 'NB 688:2007, 2.3.3–2.3.8 y Tablas 2.5–2.7.',
   reparto: 'Reparto por longitud adoptado por la app. NB 688:2007, 2.3.5.1 y 2.3.8 definen las contribuciones y el caudal total.',
+  repartoArea: 'NB 688 Reglamento (2007), p. 27 · Reparto por área tributaria.',
   hidraulica: 'NB 688:2007, 2.4.1–2.4.8 y Tablas 2.9–2.11. Smín proporcional a τ según Smín = τ/(ρ·g·RH).',
   cotas: 'NB 688:2007, Tabla 2.12 y 2.5.2. Empalme por clave al cambiar de diámetro como práctica adoptada por la app.',
   caidas: 'NB 688:2007, 2.5.10 y Reglamento de elementos de inspección, pp. 55–59.',
@@ -157,7 +158,8 @@ function calcularSanitario(d = {}) {
   }
   if (camaras.size < 2) errores.push('Ingresa al menos dos cámaras.');
   const ids = new Set();
-  let L = 0;
+  let L = 0, sumaA = 0;
+  const sinArea = [];
   for (const t of leidos.tramos ?? []) {
     const a = camaras.get(t.a), b = camaras.get(t.b);
     const via = t.via ?? 'V';
@@ -166,11 +168,21 @@ function calcularSanitario(d = {}) {
       errores.push(`Tramo inválido, repetido o con salida múltiple: ${t.id ?? 'sin identificador'}.`);
       continue;
     }
+    if (t.area_ha != null && (!Number.isFinite(t.area_ha) || t.area_ha < 0)) {
+      errores.push(`Tramo ${t.id}: ÁREA (ha) inválida.`);
+    } else if (t.area_ha > 0) {
+      sumaA += t.area_ha;
+    } else {
+      sinArea.push(t.id);
+    }
     ids.add(t.id);
     a.salida = { ...t, L: longitud, via };
     b.pendientes += 1;
     L += longitud;
   }
+  const porArea = sumaA > 0;
+  if (porArea && sinArea.length) errores.push(`Ingresa ÁREA (ha) en todos los tramos o en ninguno. Faltan: ${sinArea.join(', ')}.`);
+  if (!Number.isFinite(sumaA)) errores.push('La suma de ÁREA (ha) debe ser finita.');
   const salidas = [...camaras.values()].filter((c) => !c.salida);
   const orden = [...camaras.values()].filter((c) => c.pendientes === 0);
   for (const { salida } of orden) {
@@ -192,14 +204,29 @@ function calcularSanitario(d = {}) {
   if (!Number.isFinite(d.QDC ?? 0) || (d.QDC ?? 0) < 0) errores.push('Revisa las descargas sin cámara asignada.');
   if (errores.length) return r;
   const qDistribuido = (caudales.QMH + caudales.Qinf + caudales.QCE + (d.QDC ?? 0)) / L;
-  Object.assign(caudales, { qDistribuido, sumaLocal });
+  const qu = caudales.QMH / (porArea ? sumaA : L);
+  Object.assign(r, { modo: porArea ? 'area' : 'longitud', sumaA: porArea ? sumaA : null,
+    citas: porArea ? { ...CITAS, reparto: CITAS.repartoArea } : CITAS });
+  Object.assign(caudales, { qDistribuido: porArea ? null : qDistribuido, sumaLocal, qu });
 
   for (const a of orden) {
     const t = a.salida;
     if (!t) continue;
     const b = camaras.get(t.b);
     const terreno = (a.terreno - b.terreno) / t.L;
-    const Q = qDistribuido * t.L + (a.descarga ?? 0) + a.afluentes.reduce((s, af) => s + af.Q, 0);
+    const acumular = (campo, propio) => propio + a.afluentes.reduce((s, af) => s + af[campo], 0);
+    const Apropia = porArea ? t.area_ha : null;
+    const Aacum = porArea ? acumular('Aacum', Apropia) : null;
+    const Qdom = qu * (Apropia ?? t.L);
+    const QCE = caudales.CE * Qdom;
+    const Qinf = caudales.qinf * t.L;
+    const QdomAcum = acumular('QdomAcum', Qdom);
+    const QCEAcum = acumular('QCEAcum', QCE);
+    const QinfAcum = acumular('QinfAcum', Qinf);
+    const QDCPropio = (d.QDC ?? 0) * ((Apropia ?? t.L) / (porArea ? sumaA : L)) + (a.descarga ?? 0);
+    const QDCAcum = acumular('QDCAcum', QDCPropio);
+    const Q = porArea ? QdomAcum + QCEAcum + QinfAcum + QDCAcum
+      : qDistribuido * t.L + (a.descarga ?? 0) + a.afluentes.reduce((s, af) => s + af.Q, 0);
     const Dmin = Math.max(minimo, ...a.afluentes.map((af) => af.D * 1000));
     const impuestos = d.diametrosPorTramo;
     const impuesto = impuestos && Object.hasOwn(impuestos, t.id) ? impuestos[t.id] : undefined;
@@ -219,7 +246,9 @@ function calcularSanitario(d = {}) {
     const fondoB = fondoA - h.S * t.L;
     // En terreno pronunciado la caída recupera el desnivel que no absorbe el tramo.
     const fondoCamara = Math.min(fondoB, fondoA - terreno * t.L);
-    const tramo = { ...t, ...h, Q, Dmin, fondoA, fondoB, fondoCamara, rec, cumple: true };
+    const tramo = { ...t, ...h, Q, Qmax: Q, Apropia, Aacum, qu, Qdom, QdomAcum, QCE, QCEAcum,
+      Qinf, QinfAcum, QDCPropio, QDCAcum, QpQll: Q / h.Qll, terrenoA: a.terreno, terrenoB: b.terreno,
+      Dmin, fondoA, fondoB, fondoCamara, rec, cumple: true };
     b.afluentes.push(tramo);
     r.tramos.push(tramo);
     if ((limpieza === 'manual' && h.D <= 0.4 && t.L > 70) || (limpieza === 'mecanica' && t.L > 150)) {
@@ -251,4 +280,4 @@ function calcularSanitario(d = {}) {
   return r;
 }
 
-module.exports = { caudalesSanitarios, calcularSanitario, leerSanitario, DIAMETROS, UNIONES, METODOS, ROTULO };
+module.exports = { caudalesSanitarios, calcularSanitario, leerSanitario, DIAMETROS, UNIONES, METODOS, ROTULO, CITAS };

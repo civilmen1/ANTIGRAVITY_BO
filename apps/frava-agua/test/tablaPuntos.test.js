@@ -224,3 +224,12 @@ test('la longitud de escurrimiento por tramo conserva la pendiente general', () 
   cerca(calculado.tramos[0].te, manual);
   cerca(calculado.tramos[0].tcEntrada, manual);
 });
+
+test('los sinónimos de área sanitaria se aplican al tramo saliente', () => {
+  for (const encabezado of ['ÁREA (ha)', 'AREA', 'AREA TRIBUTARIA', 'A (ha)', 'A HA']) {
+    const contenido = ['PUNTO;NORTE;ESTE;Z;ANT;' + encabezado, 'A;10;20;100;;0,35', 'B;10;70;99;A;'].join('\n');
+    const red = aSanitario(leerTablaPuntos(contenido, { extras: EXTRAS.sanitario }));
+    assert.deepEqual(red.errores, []);
+    assert.equal(red.tramos[0].area_ha, 0.35);
+  }
+});
