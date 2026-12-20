@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Sitio web generado (tarea 088)
+web/sitio/
+web/capturas/
+web/node_modules/

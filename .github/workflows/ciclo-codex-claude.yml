@@ -81,6 +81,7 @@ jobs:
           pip install ezdxf matplotlib openpyxl
           (cd apps/frava-canal && npm ci)
           if [ -f apps/frava-agua/package-lock.json ]; then (cd apps/frava-agua && npm ci); fi
+          if [ -f web/package-lock.json ]; then (cd web && npm ci && npx playwright install --with-deps chromium); fi
           echo ".ciclo/" >> .git/info/exclude
           # el script del ciclo sale SIEMPRE de la rama de trabajo, no de la rama de la tarea
           cp .github/scripts/ciclo_codex_claude.sh "$RUNNER_TEMP/ciclo.sh"
