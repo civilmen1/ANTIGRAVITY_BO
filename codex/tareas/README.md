@@ -128,6 +128,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 117 | FRAVA Columna versión 2: sección circular y refuerzo transversal (motor) | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 118 | FRAVA Columna versión 2: pantallas y memorias de la sección circular y del refuerzo transversal | codex | apps/frava-columna, web | ACEPTADA · integrada (1 ronda) |
 | 119 | FRAVA Muro versión 2: armado del muro en voladizo (motor) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
+| 120 | FRAVA Muro versión 2: pantalla y memoria del armado del muro en voladizo | codex | apps/frava-muro, web | EN CURSO |
 
 ## Ciclo automático
 
