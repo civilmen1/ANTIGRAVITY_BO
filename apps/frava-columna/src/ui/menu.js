@@ -4,7 +4,8 @@ const OBRAS = [
   ['diagrama', 'Diagrama de interacción', 'Curva φPn–φMn de una columna rectangular y sus puntos notables'],
   ['verificar', 'Verificar una columna', 'Carga axial con flexión en una o dos direcciones (Bresler)'],
   ['esbeltez', 'Esbeltez', 'Amplificación de momentos en pórticos sin desplazamiento lateral'],
-].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Columnas', entregables: ['Memoria'] }));
+].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Columnas',
+  entregables: id === 'esbeltez' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
 
 const TRAZOS = {
   diagrama: 'M3 2 V22 M2 16 H23 M3 5 H10 Q30 13 3 21',

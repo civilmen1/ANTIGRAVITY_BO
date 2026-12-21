@@ -1,0 +1,52 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { acerosCsv } = require('../src/draw/acerosColumna');
+const { datosPlanoColumna, planoColumnaHtml, planoColumnaDxf } = require('../src/draw/planosColumna');
+const { OBRAS } = require('../src/ui/menu');
+
+const datos = { b: 400, h: 600, armado: { barrasX: 4, barrasY: 3, diametro: 20 } };
+const caso = { tipo: 'diagrama', altura: 3.07, separacionEstribos: 150, datos };
+
+test('Despiece sin duplicar esquinas, con separación no divisible y valores predeterminados', () => {
+  assert.equal(acerosCsv(caso), [
+    'Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg',
+    'Longitudinal,20,10,3.07,75.7', 'Estribo,10,21,1.68,21.8', 'Total,,,,97.5', '',
+  ].join('\n'));
+  assert.match(acerosCsv({ ...caso, altura: 4.2, separacionEstribos: 200 }), /Estribo,10,22,/);
+});
+
+test('Sección rectangular con diez barras en tres capas y radio real en DXF', () => {
+  const html = planoColumnaHtml(caso);
+  assert.equal(html.match(/<circle /g).length, 10);
+  assert.match(html, /Escala 1:10/);
+  const dxf = planoColumnaDxf(caso);
+  const barras = [...dxf.matchAll(/AcDbCircle\n 10\n(.+)\n 20\n(.+)\n 30\n0\n 40\n(.+)\n/g)];
+  assert.equal(barras.length, 10);
+  assert.deepEqual(barras.map(m => Math.round(m[2] * 1000)), [240,240,240,240,0,0,-240,-240,-240,-240]);
+  for (const m of barras) assert.ok(Math.abs(m[3] - .01) < 1e-9);
+  assert.ok(Math.abs(barras[3][1] - barras[0][1] - .28) < 1e-9);
+});
+
+test('Verificación biaxial con proyección sobre X y curva de diseño limitada', () => {
+  const ver = { ...caso, tipo: 'verificar', datos: { ...datos, Pu: 900, Mux: -80, Muy: 60 } };
+  const { grupos, filas } = datosPlanoColumna(ver);
+  const curvas = grupos[1].trazos.filter(t => t.capa === 'C-ANNO-GRAF');
+  assert.equal(curvas[0].puntos.length, 26);
+  const reducida = curvas[1].puntos;
+  assert.equal(reducida[0][1], reducida[1][1]);
+  assert.ok(reducida.every(p => p[1] <= reducida[0][1]));
+  assert.ok(filas.some(([k]) => k === 'Pu/φPn'));
+  assert.match(planoColumnaHtml(ver), /Proyección sobre X/);
+  assert.match(planoColumnaDxf(ver), /Pu = 900 kN/);
+});
+
+test('Se rechazan datos de obra y cargas inválidos. Esbeltez conserva solo la memoria', () => {
+  for (const invalido of [{ altura: 0 }, { separacionEstribos: NaN }]) {
+    assert.throws(() => acerosCsv({ ...caso, ...invalido }), /positivas/);
+    assert.throws(() => planoColumnaHtml({ ...caso, ...invalido }), /positivas/);
+  }
+  assert.throws(() => planoColumnaDxf({ ...caso, tipo: 'verificar' }), /Pu/);
+  for (const { id, entregables } of OBRAS) {
+    assert.deepEqual(entregables, id === 'esbeltez' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros']);
+  }
+});
