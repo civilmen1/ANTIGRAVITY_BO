@@ -20,6 +20,7 @@ import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 function PlanoColumna({ tipo, entrada, ok, ...props }) {
   const [obra, cambiar] = useState({ altura: '3.00', separacionEstribos: '150' });
   const caso = { tipo, datos: entrada, ...valoresNumericos(obra, Object.keys(obra)) };
+  const espiral = entrada?.seccion === 'circular' && entrada.refuerzoTransversal === 'espiral';
   const error = errorObra(caso);
   const csv = () => {
     const nombre = tipo + '-aceros.csv';
@@ -29,7 +30,7 @@ function PlanoColumna({ tipo, entrada, ok, ...props }) {
     <Titulo>Datos de la obra</Titulo>
     <Campo etiqueta="Altura de la columna" unidad="m" valor={obra.altura}
       onChange={altura => cambiar({ ...obra, altura })} />
-    <Campo etiqueta="Separación de estribos · dato del calculista" unidad="mm" valor={obra.separacionEstribos}
+    <Campo etiqueta={(espiral ? campos.paso[0] : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
       onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />
     {error && <Text>{error}</Text>}
     {ok && <>
@@ -103,6 +104,6 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
-    {armado && !circular && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
+    {armado && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
   </ScrollView>;
 }

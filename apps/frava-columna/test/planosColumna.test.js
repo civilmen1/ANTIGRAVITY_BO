@@ -50,3 +50,30 @@ test('Se rechazan datos de obra y cargas inválidos. Esbeltez y refuerzo transve
     assert.deepEqual(entregables, id === 'esbeltez' || id === 'transversal' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros']);
   }
 });
+
+const circular = { ...caso, separacionEstribos: 300,
+  datos: { seccion: 'circular', D: 500, armado: { barras: 8, diametro: 20 } } };
+
+test('Sección circular con la primera barra arriba y estribos medidos por el eje', () => {
+  const html = planoColumnaHtml(circular);
+  assert.equal(html.match(/<circle /g).length, 10);
+  assert.match(html, /D = 0.50/);
+  assert.match(html, /Estribos circulares Ø10 c\/300 mm/);
+  assert.doesNotMatch(html, /undefined|NaN|vueltas/);
+  const centros = [...planoColumnaDxf(circular).matchAll(/AcDbCircle\n 10\n(.+)\n 20\n(.+)\n 30\n0\n 40\n(.+)\n/g)];
+  assert.equal(centros.length, 10);
+  assert.ok(Math.abs(centros[2][1] - centros[0][1]) < 1e-9);
+  assert.ok(Math.abs(centros[2][2] - centros[0][2] - .19) < 1e-9);
+  assert.match(acerosCsv(circular), /Estribo,10,11,1\.29,8\.7\nTotal,,,,69\.3/);
+});
+
+test('Espiral continua con paso no divisible y anclaje en ambos extremos', () => {
+  const espiral = { ...circular, separacionEstribos: 60,
+    datos: { ...circular.datos, refuerzoTransversal: 'espiral' } };
+  const html = planoColumnaHtml(espiral);
+  assert.match(html, /Espiral Ø10 paso 60 mm/);
+  assert.match(html, /1,5 vueltas adicionales/);
+  assert.match(html, /C\.7\.10\.4\.4/);
+  assert.ok(datosPlanoColumna(espiral).filas.some(([k, v]) => k === 'factorPnMax' && v === '0.8'));
+  assert.match(acerosCsv(espiral), /Longitudinal,20,8,3\.07,60\.6\nEspiral,10,1,69\.85,43\.1\nTotal,,,,103\.6/);
+});
