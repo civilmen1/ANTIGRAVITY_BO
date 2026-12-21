@@ -14,7 +14,7 @@ function calcularDiagrama(datos) {
       curva: Array.from({ length: 26 }, (_, i) => punto(h * (1.30 - 0.05 * i))),
     };
   });
-  return conObservaciones(caso);
+  return conObservaciones(caso, false, datos?.seccion);
 }
 
 module.exports = { calcularDiagrama };

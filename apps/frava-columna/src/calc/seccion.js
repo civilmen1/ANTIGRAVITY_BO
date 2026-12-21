@@ -2,34 +2,49 @@
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 
+const { areaCircular, capasCirculares, bloqueCircular } = require('./circular');
+
 const Es = 200000; // MPa, NSR-10 C.8.5.2
 
-function crearSeccion({ b, h, armado, fc = 21, fy = 420, refuerzoTransversal = 'estribos',
-  factorPnMax = refuerzoTransversal === 'espiral' ? 0.80 : 0.75, cuantiaMax = 0.04 }, girada = false) {
+function dimensionesColumna({ seccion = 'rectangular', D, b, h }) {
+  const circular = seccion === 'circular';
+  exigir(circular || seccion === 'rectangular', 'Sección no válida.');
+  if (circular) {
+    exigir(positivo(D), 'El diámetro de la columna debe ser positivo.');
+    return { circular, b: D, h: D };
+  }
+  exigir([b, h].every(positivo), 'El ancho y la altura deben ser positivos.');
+  return { circular, b, h };
+}
+
+function crearSeccion({ armado, fc = 21, fy = 420, refuerzoTransversal = 'estribos',
+  factorPnMax = refuerzoTransversal === 'espiral' ? 0.80 : 0.75, cuantiaMax = 0.04, ...dimensiones }, girada = false) {
+  let { b, h, circular } = dimensionesColumna(dimensiones);
   let { barrasX, barrasY, diametro, recubrimiento = 40, estribo = 10 } = armado ?? {};
-  exigir([b, h, diametro].every(positivo), 'El ancho, la altura y el diámetro deben ser positivos.');
+  exigir(positivo(diametro), 'El diámetro de las barras debe ser positivo.');
   exigir(enRango(fc, 17, 70) && enRango(fy, 280, 550), 'Resistencia del material fuera de rango.');
   exigir(['estribos', 'espiral'].includes(refuerzoTransversal), 'Refuerzo transversal no válido.');
   exigir(enRango(factorPnMax, 0.5, 1), 'El factor de carga máxima debe estar entre 0,5 y 1.');
   exigir(positivo(cuantiaMax), 'La cuantía máxima debe ser positiva.');
-  exigir([barrasX, barrasY].every(n => Number.isSafeInteger(n) && n >= 2),
+  if (!circular) exigir([barrasX, barrasY].every(n => Number.isSafeInteger(n) && n >= 2),
     'Se requieren al menos dos barras por cara y cantidades enteras.');
   exigir([recubrimiento, estribo].every(v => Number.isFinite(v) && v >= 0),
     'El recubrimiento y el diámetro del estribo deben ser no negativos.');
-  if (girada) {
+  if (girada && !circular) {
     [b, h] = [h, b];
     [barrasX, barrasY] = [barrasY, barrasX];
   }
   const d0 = recubrimiento + estribo + diametro / 2;
   exigir(Math.min(b, h) > 2 * d0, 'El armado no cabe en la sección.');
-  const Ab = Math.PI * diametro ** 2 / 4;
-  const capas = Array.from({ length: barrasY }, (_, i) => ({
-    d: d0 + i * (h - 2 * d0) / (barrasY - 1),
-    As: (i === 0 || i === barrasY - 1 ? barrasX : 2) * Ab,
-  }));
-  const dt = h - d0;
-  const Ast = capas.reduce((suma, capa) => suma + capa.As, 0);
-  const Ag = b * h;
+  const Ab = areaCircular(diametro);
+  const capas = circular ? capasCirculares(h, d0, armado.barras, Ab, refuerzoTransversal === 'espiral')
+    : Array.from({ length: barrasY }, (_, i) => ({
+      d: d0 + i * (h - 2 * d0) / (barrasY - 1),
+      As: (i === 0 || i === barrasY - 1 ? barrasX : 2) * Ab,
+    }));
+  const dt = circular ? capas[capas.length - 1].d : h - d0;
+  const Ast = circular ? armado.barras * Ab : capas.reduce((suma, capa) => suma + capa.As, 0);
+  const Ag = circular ? areaCircular(h) : b * h;
   const cuantia = Ast / Ag;
   const cumpleCuantia = enRango(cuantia, 0.01, cuantiaMax); // C.10.9.1
   const phiC = refuerzoTransversal === 'espiral' ? 0.75 : 0.65;
@@ -42,8 +57,9 @@ function crearSeccion({ b, h, armado, fc = 21, fy = 420, refuerzoTransversal = '
   function punto(c) {
     // C.10.2 y ficha §10.4. No se descuenta el hormigón desplazado por las barras.
     const a = Math.min(beta1 * c, h);
-    const Cc = 0.85 * fc * a * b;
-    let P = Cc, M = Cc * (h - a) / 2;
+    const { area, brazo } = circular ? bloqueCircular(h, a) : { area: a * b, brazo: (h - a) / 2 };
+    const Cc = 0.85 * fc * area;
+    let P = Cc, M = Cc * brazo;
     for (const { d, As } of capas) {
       const fs = Math.max(-fy, Math.min(fy, Es * 0.003 * (c - d) / c));
       P += fs * As;
@@ -61,4 +77,4 @@ function crearSeccion({ b, h, armado, fc = 21, fy = 420, refuerzoTransversal = '
   return { h, dt, fy, Ast, beta1, phiC, balanceado, punto, resumen: { cuantia, cumpleCuantia, Po, phiPnMax } };
 }
 
-module.exports = { crearSeccion };
+module.exports = { crearSeccion, dimensionesColumna };
