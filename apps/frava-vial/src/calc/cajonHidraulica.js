@@ -107,29 +107,19 @@ function calcularCajonHidraulica(datos) {
 
   const notas = notasClima(fClima);
   const Qd = Q * fClima;
-  const qCelda = Qd / nCeldas;
   const barril = { B, D, L, S, TW, n };
   const evaluar = q => cargas(q, barril, ENTRADAS_CAJON[entrada]);
-  const inicial = evaluar(qCelda);
-  if (inicial.regimen === 'transicion') {
-    notas.push('HDS-5, Ap. A. La interpolación lineal entre x = 3.5 y 4 aproxima la curva de transición trazada a mano.');
-  }
-  if (inicial.metodoSalida === 'aproximado' && inicial.HWo < 1.2 * D) {
-    avisos.push('El barril puede ir parcialmente lleno. Conviene verificar con HY-8 (HDS-5, p. 3.24).');
-  }
-
-  // El contrato conserva los controles a Qd. HW y la descarga reflejan el reparto.
-  let HW = inicial.HW;
+  let estado = evaluar(Qd / nCeldas);
   let sobrevertido = { hay: false, Qcajon: Qd, Qcorona: 0, HWr: 0 };
   if (cotaCorona != null) {
     notas.push('Confirme Cr en la Fig. 3.11 de HDS-5. El ejemplo DG 1.5 usa de 2.7 a 3.04 en grava.');
-    if (cotaEntrada + HW > cotaCorona) {
+    if (cotaEntrada + estado.HW > cotaCorona) {
       const Cd = 0.552 * kt * Cr; // HDS-5, Ec. 3.9 en SI
       const descarga = (qb) => Cd * longitudCorona *
         Math.max(0, cotaEntrada + evaluar(qb / nCeldas).HW - cotaCorona) ** 1.5;
       const Qcajon = bisecar(qb => qb + descarga(qb), Qd, 0, Qd);
-      HW = evaluar(Qcajon / nCeldas).HW;
-      const HWr = cotaEntrada + HW - cotaCorona;
+      estado = evaluar(Qcajon / nCeldas);
+      const HWr = cotaEntrada + estado.HW - cotaCorona;
       if (!(HWr > 0) || Math.abs(Qcajon + descarga(Qcajon) - Qd) > 1e-7 * Qd) {
         return { ok: false, errores: ['No hay un reparto consistente. Revise la corona y el nivel aguas abajo.'] };
       }
@@ -138,15 +128,23 @@ function calcularCajonHidraulica(datos) {
     }
   }
 
+  if (estado.regimen === 'transicion') {
+    notas.push('HDS-5, Ap. A. La interpolación lineal entre x = 3.5 y 4 aproxima la curva de transición trazada a mano.');
+  }
+  if (estado.metodoSalida === 'aproximado' && estado.HWo < 1.2 * D) {
+    avisos.push('El barril puede ir parcialmente lleno. Conviene verificar con HY-8 (HDS-5, p. 3.24).');
+  }
+
+  const { HW } = estado;
   // HDS-5, §3.1.6. Para pendiente nula se adopta la altura del barril.
   const qs = sobrevertido.Qcajon / nCeldas;
   const yn = S === 0 ? D : tiranteNormal({ Q: qs, S, n, b: B, seccion: 'rectangular', modo: 'fijo' });
-  const ySalida = Math.min(D, inicial.control === 'entrada' ? yn : Math.max(TW, Math.cbrt((qs / B) ** 2 / G)));
+  const ySalida = Math.min(D, estado.control === 'entrada' ? yn : Math.max(TW, estado.dc));
   const vSalida = qs / (B * ySalida);
   const FrSalida = vSalida / Math.sqrt(G * ySalida);
   if (vAdm != null && vSalida > vAdm) avisos.push('Proteja la salida o instale un disipador según HEC-14 (FHWA-NHI-06-086).');
   if (HWadm != null && HW > HWadm) errores.push('La carga HW supera la máxima admisible HWadm.');
-  const resultado = { Qd, qCelda, ...inicial, HW, cotaHW: cotaEntrada + HW, sobrevertido,
+  const resultado = { Qd, qCelda: qs, ...estado, cotaHW: cotaEntrada + HW, sobrevertido,
     yn, ySalida, vSalida, FrSalida, cumple: !errores.length, avisos, notas };
   if (Object.values(resultado).some(v => typeof v === 'number' && !Number.isFinite(v))) {
     return { ok: false, errores: ['Cálculo fuera del rango numérico.'] };

@@ -21,11 +21,12 @@ vh = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vh)
 
 CASOS = {
-    'cajon-dg14': lambda r: r['sobrevertido']['hay'] is False and r['control'] == 'entrada',
-    'cajon-sobrevertido': lambda r: r['sobrevertido']['hay'] is True,
-    'cajon-salida': lambda r: r['control'] == 'salida',
-    'cuneta-racional': lambda r: r.get('Lmax') is not None and r['cumple'] is True,
-    'cuneta-desborda': lambda r: r['cumple'] is False,
+    'cajon-dg14': lambda r, e: r['sobrevertido']['hay'] is False and r['control'] == 'entrada',
+    'cajon-sobrevertido': lambda r, e: r['sobrevertido']['hay'] is True,
+    'cajon-salida': lambda r, e: r['control'] == 'salida',
+    # Lmax lo calcula la memoria (L·Qmax/Qd) solo con caudal racional, es decir con 'C' en la entrada.
+    'cuneta-racional': lambda r, e: 'C' in e and r['cumple'] is True,
+    'cuneta-desborda': lambda r, e: r['cumple'] is False,
 }
 
 FILAS_CAJON = [  # (etiqueta exacta, campo de la referencia, decimales)
@@ -100,7 +101,7 @@ def main():
         datos = json.load(open(ruta_j, encoding='utf-8'))
         tipo, entrada, res = datos['tipo'], datos['entrada'], datos['resultado']
         ref = vh.cajon(entrada) if tipo == 'cajon' else vh.cuneta(entrada)
-        if not condicion(ref):
+        if not condicion(ref, entrada):
             falla(f'{cid}: el caso no cumple lo que su nombre pide (revisa la entrada del caso)')
 
         titulos = [texto(t) for t in re.findall(r'<h2[^>]*>(.*?)</h2>', doc, re.S)]
