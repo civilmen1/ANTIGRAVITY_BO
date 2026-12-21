@@ -123,6 +123,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 112 | FRAVA Viga versión 2: pantallas y memorias de sección T y L, dos capas y alternativas hasta 15 m | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 113 | FRAVA Losa versión 2: maciza en una dirección, voladizo y nervada vaciada en sitio (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 114 | FRAVA Losa versión 2: pantallas y memorias de losa en una dirección, voladizo y nervada | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
+| 115 | FRAVA Zapata versión 2: zapata combinada y cabezal de pilotes (motor) | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
 
