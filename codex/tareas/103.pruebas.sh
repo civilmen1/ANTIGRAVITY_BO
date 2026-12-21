@@ -5,8 +5,8 @@ falla=0
 cd apps/frava-columna
 [ -d node_modules ] || npm ci > /tmp/columna-ci.log 2>&1 || { tail -20 /tmp/columna-ci.log; falla=1; }
 echo "== frava-columna npm test";                 npm test || falla=1
-echo "== validar_columna.py";                python3 tools/validar_zapata.py || falla=1
-echo "== validar_memorias_columna.py";      python3 tools/validar_memorias_zapata.py || falla=1
+echo "== validar_columna.py";                python3 tools/validar_columna.py || falla=1
+echo "== validar_memorias_columna.py";      python3 tools/validar_memorias_columna.py || falla=1
 echo "== frava-columna expo export android"; npx expo export --platform android --output-dir /tmp/exp-columna > /tmp/exp-columna.log 2>&1 && tail -3 /tmp/exp-columna.log || { tail -30 /tmp/exp-columna.log; falla=1; }
 for app in muro pavimento vial; do
   cd ../frava-$app
