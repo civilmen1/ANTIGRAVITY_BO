@@ -162,3 +162,24 @@ c=100;100.00;289.2;200.83;0.00720;0.90;260.3;180.75
 3. Ábacos o diagramas adimensionales de interacción (tipo Apéndice de McCormac/Nilson) y método del contorno de carga (PCA).
 4. Requisitos de estribos/espiral de columnas (C.7.10) y disposiciones sísmicas (C.21): no se transcribieron (fuera del alcance pedido); están en NSR PDF p. 112-115 y cap. C.21.
 5. Capítulos de columnas de McCormac (caps. 9–11): el PDF pesa 12,8 MB y sólo se leen sus primeras 80 páginas.
+
+---
+
+## 10. Decisiones de Claude para FRAVA Columna (tarea 102)
+
+No es fuente: es cómo se combinan las ecuaciones de esta ficha en la app. Todo queda a la vista en la memoria.
+
+1. **Norma declarada:** «ACI 318-08, según el texto de NSR-10 Título C». La app no dice que cumple NB 1225001 ni ACI 318-19.
+2. **Parámetros de norma, editables:** `factorPnMax` (0,75 con estribos y 0,80 con espiral, que es lo que imprime NSR-10,
+   §4) y `cuantiaMax` (0,04, §5). Quien tenga a la vista otra norma puede cambiarlos; la memoria imprime el valor usado y
+   su origen.
+3. **Sección:** rectangular `b × h`, con armado perimetral simétrico. La flexión principal es en la dirección de `h`.
+4. **Diagrama:** hipótesis de §2, sin descontar el hormigón desplazado por las barras comprimidas (igual que el caso de
+   control de §8). `εty = fy/Es`. `φ` según §3.
+5. **Verificación de un par (Pu, Mu):** se busca el punto del diagrama con la misma excentricidad `e = Mu/Pu` y se compara
+   `Pu` con `φPn` de ese punto, limitado por `φPn,máx`. Solo compresión (`Pu > 0`).
+6. **Flexión en dos direcciones:** carga recíproca de Bresler (§7) con resistencias de diseño:
+   `1/φPni = 1/φPnx + 1/φPny − 1/φPo`, con `φPo = φc·Po`. Si `φPnx` o `φPny` queda por debajo del punto balanceado, la app
+   avisa que la fórmula pierde precisión (§7, cita literal).
+7. **Esbeltez:** solo pórticos sin desplazamiento lateral (§6, C.10.10.6), con `EI = 0,4·Ec·Ig/(1 + βdns)` (C.10-15) y
+   `r = 0,30·h`. Si `M2 = 0`, `Cm = 1`. La app marca «No cumple» si `δ > 1,4` (C.10.10.2.1).
