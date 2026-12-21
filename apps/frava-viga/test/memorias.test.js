@@ -53,7 +53,7 @@ test('Control documental y observaciones de los cuatro ejemplos', () => {
     const html = memorias[tipo](entrada, resultado, { proyecto: 'A & B' });
     assert.match(html, /A &amp; B/);
     assert.match(html, /6\. Control del documento/);
-    assert.match(html, /Cálculo: FRAVA Viga v1\.0\.0/);
+    assert.match(html, /Cálculo: FRAVA Viga v1\.1\.0/);
     assert.doesNotMatch(html, /FRAVA Canal|FRAVA Muro/);
     const observaciones = html.split('5. Observaciones')[1];
     for (const m of [...resultado.notas, ...resultado.avisos]) assert.ok(observaciones.includes(m));
