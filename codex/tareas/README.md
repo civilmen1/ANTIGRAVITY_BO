@@ -106,7 +106,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 095 | FRAVA Pavimento: lámina A3 de sección típica y detalle de capas; CSV de parámetros para el corredor de Civil 3D | codex | apps/frava-pavimento, apps/frava-canal (plantilla) | ACEPTADA · integrada (1 ronda) |
 | 096 | FRAVA Muro (app 6): motor de empujes, muro en voladizo, gravedad, gavión y taludes (Bishop) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 097 | FRAVA Muro: app Expo (voladizo, gravedad, gavión y talud), memorias FM-, web en /muro/ | codex | apps/frava-muro, web | ACEPTADA · integrada (1 ronda) |
-| 098 | FRAVA Muro: láminas del muro en voladizo, de gravedad, de gaviones y del talud con su círculo crítico | codex | apps/frava-muro, plantilla de láminas | ACEPTADA · integrada (1 ronda) |
+| 098 | FRAVA Muro: láminas del muro en voladizo, de gravedad, de gaviones y del talud con su círculo crítico | codex | apps/frava-muro, plantilla de láminas | ACEPTADA · integrada (5 rondas; el defecto era del validador de Claude) |
 | 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 100 | FRAVA Zapata: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-zapata, web | ACEPTADA · integrada (1 ronda) |
 | 101 | FRAVA Zapata: lámina de la zapata con su armado y planilla de aceros | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
