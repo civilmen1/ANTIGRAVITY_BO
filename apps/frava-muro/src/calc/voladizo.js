@@ -50,7 +50,7 @@ function calcularVoladizo(datos) {
       r.sismo = equilibrio(r.dEae, inerciaRelleno ? pesos : muro);
     }
     return estabilidad(d, r, B);
-  });
+  }, 'muro');
 }
 
 module.exports = { calcularVoladizo };
