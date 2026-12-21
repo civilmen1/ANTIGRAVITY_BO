@@ -4,7 +4,7 @@ import { Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
-import { calcular, campos, inicial } from '../datos';
+import { calcular, campos, inicial, camposLosa, fuentes, origenLosa } from '../datos';
 import { OBRAS } from '../menu';
 
 export function usePavimento(tipo, transito) {
@@ -16,10 +16,37 @@ export function usePavimento(tipo, transito) {
   return { d, cambiar, tipo, calculo };
 }
 
-export function Campos({ d, cambiar, lista }) {
+// Los campos editados prevalecen sobre los nuevos resultados de Pavimento rígido.
+export function useLosa(tipo, { rigido, acento }) {
+  const [edicion, editar] = useState({});
+  const heredados = rigido ? { h: rigido.D / 100, ...(tipo === 'amarre' ? {} : { k: rigido.k }) } : {};
+  const d = { ...inicial[tipo], ...heredados, ...edicion };
+  const cambiar = nuevo => {
+    const cambios = {};
+    for (const [k, v] of Object.entries(nuevo)) {
+      if (k in edicion || v !== d[k]) cambios[k] = v;
+    }
+    editar(cambios);
+  };
+  // Los campos de texto se conservan como cadenas incluso cuando se vuelve a escribir el ejemplo.
+  const origenes = {};
+  for (const [k, v] of Object.entries(edicion)) {
+    if (typeof v === 'string') origenes[k] = 'Usuario';
+  }
+  for (const k of Object.keys(heredados)) {
+    if (!(k in edicion)) origenes[k] = 'Pavimento rígido · AASHTO 93';
+  }
+  const calculo = calcular(tipo, d);
+  return { d, cambiar, tipo, acento, calculo, origenes };
+}
+
+export function Campos({ d, cambiar, lista, tipo, origenes }) {
   return lista.map(k => {
-    const [etiqueta, unidad] = campos[k];
-    return <Campo key={k} etiqueta={etiqueta} unidad={unidad} valor={String(d[k] ?? '')}
+    const [etiqueta, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
+    const ayuda = fuentes[tipo] && (origenes?.[k] ?? origenLosa(tipo, k, Number(d[k])));
+    return <Campo key={k} ayuda={ayuda === 'Usuario' ? undefined : ayuda}
+      teclado={['dTsuperior', 'dTinferior'].includes(k) ? 'default' : 'decimal-pad'}
+      etiqueta={etiqueta} unidad={unidad} valor={String(d[k] ?? '')}
       onChange={v => cambiar({ ...d, [k]: v })} />;
   });
 }
@@ -91,6 +118,10 @@ export function Drenaje({ flexible }) {
 
 export default function CalculoPavimento({ children, tipo, calculo, filas, memoria, detalle, ...props }) {
   const { entrada, resultado, ok, errores, avisos, notas } = calculo;
+  const { comunicarRigido } = props;
+  useEffect(() => {
+    if (tipo === 'rigido') comunicarRigido?.(ok ? resultado : null);
+  }, [tipo, ok, resultado, comunicarRigido]);
   return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -106,6 +137,20 @@ export default function CalculoPavimento({ children, tipo, calculo, filas, memor
       {detalle?.(resultado)}
     </>}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
-      deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta)} />
+      deshabilitado={!ok} generar={meta => memoria(entrada, resultado, { ...meta, origenes: props.origenes })} />
   </ScrollView>;
+}
+
+export function SelectorEditable({ datos, campo, titulo, opciones }) {
+  const { d, cambiar, acento } = datos;
+  const [manual, elegirManual] = useState(false);
+  return <>
+    <Titulo>{titulo}</Titulo>
+    <Opciones acento={acento} valor={manual ? 'otro' : d[campo]}
+      opciones={[...opciones, ['otro', 'Escribir valor']]} onChange={v => {
+        elegirManual(v === 'otro');
+        if (v !== 'otro') cambiar({ ...d, [campo]: v });
+      }} />
+    {manual && <Campos {...datos} lista={[campo]} />}
+  </>;
 }

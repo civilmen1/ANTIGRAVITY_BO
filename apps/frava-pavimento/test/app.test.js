@@ -4,7 +4,7 @@ const { calcular, inicial } = require('../src/ui/datos');
 const { casos, memorias } = require('../tools/memorias_pavimento');
 const { OBRAS, abrir, volver } = require('../src/ui/menu');
 
-test('Las tres obras abren con memoria válida y conservan el historial', () => {
+test('Las siete obras abren con memoria válida y conservan el historial', () => {
   for (const { id } of OBRAS) {
     assert.equal(volver(abrir('inicio', id)), 'inicio');
     const { entrada, resultado, ok } = calcular(id, inicial[id]);
@@ -14,7 +14,7 @@ test('Las tres obras abren con memoria válida y conservan el historial', () => 
     ] });
     assert.match(html, /6\. Control del documento/);
     assert.match(html, /Emisión.*Ajuste de prueba/s);
-    assert.match(html, /Cálculo: FRAVA Pavimento v1\.0\.0/);
+    assert.match(html, /Cálculo: FRAVA Pavimento v1\.1\.0/);
     assert.doesNotMatch(html, /FRAVA Canal|undefined|NaN/);
   }
 });
@@ -49,4 +49,43 @@ test('Flota TESA, LEF rígidos y escape de texto del usuario', () => {
   assert.match(html, /DAP-04 p. 12/);
   assert.match(html, /Factor camión: &lt;bus&gt;/);
   assert.doesNotMatch(html, /<bus>/);
+});
+
+test('Losa de hormigón ofrece solo memorias y valida los campos de las secciones activas', () => {
+  const obras = OBRAS.filter(o => o.grupo === 'Losa de hormigón');
+  assert.deepEqual(obras.map(o => o.id), ['losa', 'juntas', 'pasadores', 'amarre']);
+  for (const { id, entregables } of obras) {
+    assert.deepEqual(entregables, ['Memoria']);
+    assert.equal(calcular(id, { ...inicial[id], h: '' }).ok, false);
+  }
+  const ambos = { ...casos['losa-alabeo'], Sc: '4,5' };
+  const { entrada, resultado } = calcular('losa', ambos);
+  assert.equal(resultado.alabeo.dTa, -3);
+  assert.ok(resultado.fatiga);
+  const html = memorias.losa(entrada, resultado, { origenes: { h: 'Pavimento rígido · AASHTO 93' } });
+  assert.match(html, /Pavimento rígido · AASHTO 93/);
+  assert.match(html, /Coeficiente de Bradbury Cx/);
+  assert.match(html, /Repeticiones admisibles/);
+  assert.equal(calcular('losa', { ...ambos, dTsuperior: '' }).ok, false);
+  assert.equal(calcular('losa', { ...ambos, Sc: '' }).ok, false);
+});
+
+test('El croquis y el reparto identifican el pasador crítico y distribuyen media carga', () => {
+  const { repartoPasadores } = require('../src/draw/memoriaPasadores');
+  for (const posicion of ['borde', 'interior']) {
+    const { entrada, resultado } = calcular('pasadores', { ...inicial.pasadores, posicion });
+    const { filas, svg } = repartoPasadores(entrada, resultado);
+    assert.equal(filas.length, resultado.pasadores + 1);
+    assert.equal(filas[posicion === 'borde' ? 1 : 7][2], '1.000');
+    const carga = filas.slice(1).reduce((s, fila) => s + Number(fila[3]), 0);
+    assert.ok(Math.abs(carga - entrada.P / 2) <= resultado.pasadores * 0.005);
+    assert.ok(memorias.pasadores(entrada, resultado).includes(svg));
+  }
+});
+
+test('La memoria de amarre distingue los dos orígenes de longitud', () => {
+  for (const [id, origen] of [['amarre-fhwa', 'Tabla FHWA'], ['amarre-sin-tabla', 'Adherencia']]) {
+    const { entrada, resultado } = calcular('amarre', casos[id]);
+    assert.ok(memorias.amarre(entrada, resultado).includes('Origen de la longitud</td><td>' + origen));
+  }
 });
