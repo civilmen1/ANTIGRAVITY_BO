@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "FRAVA Viga",
+    "slug": "frava-viga",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#F4F1E8",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F4F1E8"
+    },
+    "android": {
+      "package": "com.civilmens.fravaviga",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14130F"
+      },
+      "permissions": [
+        "INTERNET"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "owner": "civilmen",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "FRAVA Viga",
+      "shortName": "Viga",
+      "favicon": "./assets/icon.png",
+      "backgroundColor": "#F6F8F7",
+      "themeColor": "#0E1B26"
+    },
+    "experiments": {
+      "baseUrl": "/viga"
+    }
+  }
+}

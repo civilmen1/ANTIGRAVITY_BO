@@ -1,5 +1,6 @@
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
-const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
+const { exigir } = require('../../../frava-muro/src/calc/empujes');
+const { resolverViga } = require('./observaciones');
 const { Es, areaBarra, seccionViga } = require('./seccion');
 
 // McCormac §2.3. Eje neutro por momentos de área, sin acero de compresión.
@@ -54,5 +55,5 @@ function verificarFlecha(datos) {
     limiteViva, limiteTotal, hMinimo, cumpleViva, cumpleTotal, cumple: cumpleViva && cumpleTotal };
 }
 
-const calcularFlecha = datos => resolverCaso(datos, verificarFlecha);
+const calcularFlecha = datos => resolverViga('flecha', datos, verificarFlecha);
 module.exports = { calcularFlecha, seccionAgrietada };

@@ -1,5 +1,6 @@
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
-const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
+const { exigir } = require('../../../frava-muro/src/calc/empujes');
+const { resolverViga } = require('./observaciones');
 const { areaBarra, seccionViga } = require('./seccion');
 
 function verificarCortante(datos) {
@@ -34,5 +35,5 @@ function verificarCortante(datos) {
     s, phiVn, cumple: Vs <= VsMax };
 }
 
-const calcularCortante = datos => resolverCaso(datos, verificarCortante);
+const calcularCortante = datos => resolverViga('cortante', datos, verificarCortante);
 module.exports = { calcularCortante };
