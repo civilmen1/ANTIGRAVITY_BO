@@ -1,0 +1,37 @@
+const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { refuerzoTemperatura } = require('../calc/tramo');
+const { documentoLosa, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
+
+function resumenUnaDireccion(d, r, imprimir = false) {
+  const filas = [...cargasTramo(r), ['Acero mínimo', num(r.AsMin, 0), 'mm²/m'],
+    ['Separación máxima', num(r.sMax, 0), 'mm']];
+  const controles = [];
+  const armado = s => s == null ? '—' : 'ϕ' + d.diametro + ' c/ ' + num(s, 0) + ' mm';
+  for (const [clave, nombre] of Object.entries(zonas)) {
+    const f = r.franjas[clave];
+    if (!imprimir && !f) continue;
+    filas.push(['Momento ' + nombre, num(f?.M, 2), 'kN·m/m'], ['Acero ' + nombre, num(f?.As, 0), 'mm²/m'],
+      imprimir ? ['Separación ' + nombre, num(f?.s, 0), 'mm'] : ['Armado ' + nombre, armado(f.s)],
+      ['Momento resistente ' + nombre, num(f?.phiMn, 2), 'kN·m/m']);
+    if (f) controles.push(controlFlexion(nombre, f, 'kN·m/m'));
+  }
+  filas.push(['Acero de repartición', num(r.temperatura.As, 0), 'mm²/m'],
+    imprimir ? ['Separación del acero de repartición', num(r.temperatura.s, 0), 'mm'] :
+      ['Armado de repartición', armado(r.temperatura.s)]);
+  const { sMax } = refuerzoTemperatura(d.h, d.fy);
+  controles.push(['Acero de repartición', '0 < s ≤ ' + num(sMax, 1) + ' mm (C.7.12.2.2)',
+    r.temperatura.s > 0 && r.temperatura.s <= sMax]);
+  cortanteYEspesor(r, filas, controles);
+  return { filas, controles };
+}
+
+function memoriaUnaDireccionHtml(d, r, meta) {
+  return documentoLosa('unaDireccion', d, r, meta, resumenUnaDireccion(d, r, true), [
+    'Franja de un metro. b = 1000 mm, peso propio = γ·h/1000 y wu = qu·1 m.',
+    ...metodoTramo(d),
+    'C.10.5.4 y C.7.12. As mínimo = ρ·1000·h. Para flexión, s ≤ min(3h, 450 mm). Se redondea 1000·π·Ø²/(4As) hacia abajo a decenas de mm sin exceder el límite correspondiente.',
+    'K = 20, 24, 28 o 10 para tramo simple, extremo, interior o voladizo, respectivamente.',
+  ]);
+}
+
+module.exports = { resumenUnaDireccion, memoriaUnaDireccionHtml };
