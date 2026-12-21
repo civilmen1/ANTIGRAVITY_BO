@@ -159,3 +159,30 @@ Vc = 0.17·5·300·450 = 114.75 kN; φVc = 86.06 kN.
 5. Ejemplo resuelto de longitud de desarrollo y empalmes; factores de empalme clase A/B (C.12.15, no leído).
 6. Áreas nominales de barras SI (#25 = 510 mm² se deduce de «3 #25 = 1 530 mm²»; el resto de la Tabla B.4 de McCormac no se pudo leer).
 7. Capítulos 3–8 de McCormac (diseño de vigas, T, doblemente armadas, cortante, deflexiones, adherencia): el PDF pesa 12,8 MB y sólo se leen 80 páginas.
+
+---
+
+## 10. Decisiones de Claude para FRAVA Viga (tarea 105)
+
+No es fuente: es cómo se combinan las ecuaciones de esta ficha en la app. Todo queda a la vista en la memoria.
+
+1. **Norma declarada:** «ACI 318-08, según el texto de NSR-10 Título C». La app no dice que cumple NB 1225001 ni ACI 318-19.
+2. **Alcance:** viga rectangular con acero de tracción en una capa. La viga T y la doblemente armada por resistencia quedan
+   fuera, porque sus ecuaciones de diseño no están en la biblioteca (§9.2).
+3. **Canto útil:** `d = h − recubrimiento − estribo − diametro/2`.
+4. **Flexión:** se dimensiona con `φ = 0,90` y se comprueba con las barras adoptadas: `φ` según `εt` (§3), `φMn ≥ Mu` y
+   `εt ≥ 0,004` (C.10.3.5). Si no cumple, la app pide más sección; no agrega acero de compresión.
+5. **Acero mínimo:** (C.10-3), con la dispensa de C.10.5.3: basta `4/3` del acero requerido si es menor que el mínimo.
+6. **Fisuración:** (C.10-4) con `fs = 2/3·fy` y `cc = recubrimiento + estribo`, contra la separación entre ejes de las
+   barras adoptadas.
+7. **Cortante:** `Vc` de (C.11-3), estribos perpendiculares y `√f'c ≤ 8,3 MPa`. Sin estribos si `Vu ≤ 0,5·φVc`; mínimos
+   si `Vu ≤ φVc`; calculados en otro caso. La separación adoptada se redondea hacia abajo a múltiplos de 10 mm. Si
+   `Vs > 0,66·√f'c·bw·d`, no cumple.
+8. **Flecha:** viga simplemente apoyada con carga uniforme, `δ = 5·w·L⁴/(384·Ec·Ie)` (resistencia de materiales; no es un
+   criterio de norma). `Ie` de Branson (C.9-8) evaluado en cada nivel de carga, con la sección agrietada de McC §2.3 sin
+   contar el acero de compresión. La flecha diferida es `λΔ` por la flecha de la carga sostenida (`wD` más la fracción
+   sostenida de `wL`, 0 por defecto). Se compara la flecha inmediata por carga viva con `L/360` y la suma de la diferida
+   y la de carga viva con `L/240` (límites editables, tabla C.9.5(b)).
+9. **Longitud de desarrollo:** caso simplificado de la tabla C.12.2.2 para barras inferiores sin recubrimiento epóxico en
+   hormigón de peso normal: `ld = fy·db/(2,1·√f'c)` hasta 20 mm y `fy·db/(1,7·√f'c)` para diámetros mayores, nunca menos
+   de 300 mm. Vale con estribos al menos mínimos y separación libre no menor que `db`; la memoria lo dice.
