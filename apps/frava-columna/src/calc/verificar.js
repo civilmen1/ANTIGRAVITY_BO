@@ -26,9 +26,12 @@ function verificarColumna(datos) {
     exigir(positivo(Pu), 'Solo se admite compresión. Pu debe ser positivo.');
     exigir([Mux, Muy].every(Number.isFinite), 'Los momentos deben ser números finitos.');
     const sx = crearSeccion(d);
-    const x = capacidad(sx, Pu, Mux);
-    const resultado = { ...sx.resumen, biaxial: Muy !== 0 };
-    if (Muy === 0) {
+    const circular = d.seccion === 'circular';
+    const Mu = circular ? Math.hypot(Mux, Muy) : Mux;
+    const x = capacidad(sx, Pu, Mu);
+    const resultado = { ...sx.resumen, biaxial: !circular && Muy !== 0 };
+    if (circular) resultado.Mu = Mu;
+    if (!resultado.biaxial) {
       Object.assign(resultado, x);
     } else {
       // Bresler, NSR-10 CR10.3.6–CR10.3.7 con resistencias de diseño (ficha §10.6).
@@ -44,7 +47,7 @@ function verificarColumna(datos) {
     const relacion = Pu / resultado.phiPn;
     return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia };
   });
-  return conObservaciones({ ...caso, avisos });
+  return conObservaciones({ ...caso, avisos }, false, datos?.seccion);
 }
 
 module.exports = { verificarColumna };
