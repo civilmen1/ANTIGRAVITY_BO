@@ -41,3 +41,19 @@ test('borrar un dato obligatorio no activa valores implícitos ni cambia de mét
   }
   assert.match(formularioCuneta({ ...inicialCuneta, Q: '' }).errores[0], /caudal Q/);
 });
+
+test('estructura TESA presenta fuentes, recubrimientos, armadura y falla por cortante', () => {
+  const { calcularCajonEstructura } = require('../src/calc/cajonEstructura');
+  const { memoriaEstructuraHtml } = require('../src/draw/memoriaEstructura');
+  const d = casos['estructura-tesa'];
+  const r = calcularCajonEstructura(d).resultado;
+  const html = memoriaEstructuraHtml(d, r);
+  assert.deepEqual([...html.matchAll(/<h2>\d+\. (.*?)<\/h2>/g)].map(m => m[1]), [
+    'Datos de entrada', 'Método y ecuaciones', 'Cargas', 'Solicitaciones', 'Armadura',
+    'Verificaciones', 'Observaciones', 'Control del documento',
+  ]);
+  for (const cita of ['FV-EST-', 'AASHTO LRFD', 'Rodríguez', 'CulvertCalc', 'LTRC', 'TESA',
+    'Recubrimiento exterior de losa inferior', 'Ø16 c/12.5', 'FRAVA Vial v']) assert.ok(html.includes(cita), cita);
+  assert.match(html.split('Verificaciones')[1].split('Observaciones')[0], /No cumple.*cortante/);
+  assert.doesNotMatch(html, /preliminar|NaN|Infinity|undefined/i);
+});

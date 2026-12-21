@@ -9,7 +9,22 @@ const DG14 = { Q: 8.4950539776, B: 1.524, D: 1.524, nCeldas: 1, L: 76.2, S: 0.02
 const EJ53 = { Q: 0.05, z1: 4, z2: 25, SL: 0.01, n: 0.016, h: 0.3, fClima: 1 };
 const LLUVIA = { C: 0.8, i: 90, anchoTributario: 10, longitud: 500 };
 
+const { calcularCajonEstructura, defecto, recubrimientos } = require('../calc/cajonEstructura');
+const TESA = { luz: 1.5, altura: 1.5, espesorLosaSuperior: 0.25, espesorLosaInferior: 0.25,
+  espesorMuro: 0.25, relleno: 2.5, gammaSuelo: 21.6, phiSuelo: 29, fc: 21, fy: 420 };
+
 const CAMPOS = {
+  luz: ['Luz libre por celda S', 'm'], altura: ['Altura libre H', 'm'], celdas: ['Número de celdas', '', { ayuda: 'De 1 a 6' }],
+  espesorLosaSuperior: ['Espesor de losa superior', 'm'], espesorLosaInferior: ['Espesor de losa inferior', 'm'],
+  espesorMuro: ['Espesor de muros', 'm'], relleno: ['Relleno Hf', 'm', { ayuda: 'Desde la rasante hasta la losa, incluido el pavimento' }],
+  gammaConcreto: ['Peso unitario del hormigón', 'kN/m³'], gammaSuelo: ['Peso unitario del suelo', 'kN/m³'],
+  phiSuelo: ['Ángulo de fricción del suelo', '°'], k: ['Coeficiente de empuje k', '', { ayuda: 'Vacío para usar el empuje activo de Rankine' }],
+  fc: ["Resistencia del hormigón f’c", 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
+  heq: ['Altura equivalente de sobrecarga LS', 'm'], qadm: ['Presión admisible del suelo', 'kPa', { ayuda: 'Opcional para verificar la capacidad del suelo' }],
+  compactado: ['Relleno compactado junto a los muros'], rellenoGranular: ['Relleno granular seleccionado'],
+  gammaE: ['Exposición γe'], losaSuperior: ['Recubrimiento de losa superior', 'mm'], muros: ['Recubrimiento de muros', 'mm'],
+  losaInferiorInterior: ['Recubrimiento interior de losa inferior', 'mm'],
+  losaInferiorExterior: ['Recubrimiento exterior de losa inferior', 'mm'],
   Q: ['Caudal Q', 'm³/s'], fClima: ['Multiplicador climático', '', {
     ayuda: 'criterio del proyectista; no hay factor reglamentario',
   }],
@@ -31,7 +46,7 @@ const inicialCajon = textos({ ...DG14, cotaCorona: '', longitudCorona: '', Cr: 3
 const inicialCuneta = textos({ ...EJ53, ...LLUVIA, metodo: 'directo', revestimiento: '' });
 const corona = ['longitudCorona', 'Cr', 'kt'];
 
-// Solo los tres campos opcionales pueden quedar vacíos. Evita que el motor
+// Evita que el motor
 // sustituya un dato borrado por un valor que no figura en la memoria.
 function datosViales(d, campos) {
   const entrada = valoresNumericos(d, campos);
@@ -54,14 +69,38 @@ function formularioCuneta(d) {
   return { entrada, ...calcularCuneta(entrada) };
 }
 
-function filasEntrada(datos) {
+const inicialEstructura = textos({ ...defecto, ...TESA, ...recubrimientos, k: '', qadm: '' });
+const opcionesEstructura = {
+  compactado: [['true', 'Sí'], ['false', 'No']],
+  rellenoGranular: [['true', 'Sí'], ['false', 'No']],
+  gammaE: [['1', 'Clase 1'], ['0.75', 'Clase 2']],
+};
+
+function formularioEstructura(d) {
+  const campos = Object.keys(inicialEstructura).filter(k => !['compactado', 'rellenoGranular', 'k', 'qadm'].includes(k));
+  const entrada = datosViales(d, campos);
+  Object.assign(entrada, valoresNumericos(d, ['k', 'qadm']));
+  for (const k of ['compactado', 'rellenoGranular']) entrada[k] = d[k] === 'true';
+  entrada.recubrimientos = {};
+  for (const k of Object.keys(recubrimientos)) {
+    entrada.recubrimientos[k] = entrada[k];
+    delete entrada[k];
+  }
+  return { entrada, ...calcularCajonEstructura(entrada) };
+}
+
+function filasEntrada(datos, origen) {
+  if (datos.luz != null) datos = { ...datos, ...datos.recubrimientos };
   return Object.entries(CAMPOS).filter(([k]) => datos[k] != null).map(([k, [nombre, unidad]]) => {
     let valor = datos[k];
+    if (typeof valor === 'boolean') valor = valor ? 'Sí' : 'No';
     if (k === 'entrada') valor = `${valor} · ${ENTRADAS_CAJON[valor].nombre}`;
     if (k === 'revestimiento') valor = REVESTIMIENTOS[valor].nombre;
-    return [nombre, valor, unidad];
+    const fila = [nombre, valor, unidad];
+    if (origen) fila.push(origen(k));
+    return fila;
   });
 }
 
-module.exports = { DG14, EJ53, LLUVIA, CAMPOS, inicialCajon, inicialCuneta, corona,
+module.exports = { TESA, inicialEstructura, formularioEstructura, opcionesEstructura, DG14, EJ53, LLUVIA, CAMPOS, inicialCajon, inicialCuneta, corona,
   formularioCajon, formularioCuneta, filasEntrada };
