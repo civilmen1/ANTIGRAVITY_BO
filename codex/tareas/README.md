@@ -98,6 +98,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 087 | FRAVA Agua: decimales del Cuadro 1 sanitario (área 3, qu 4 en L/s·ha / 6 en L/s·m) | codex | memoriaSanitario | ACEPTADA · integrada (1 ronda) |
 | 088 | FRAVA web: Agua y Canal como sitio estático en apps.frava.com.bo (react-native-web, archivos/descargas/impresión por plataforma, portada, construir.sh) | codex | app.json, *.web.js, web/ | ACEPTADA · implementada por Claude |
 | 089 | FRAVA Vial (app 8): motor hidráulico de alcantarilla cajón (HDS-5: control de entrada y salida, remanso, sobrevertido, velocidad de salida) y cuneta en V (HEC-22 4.ª ed.), multiplicador climático | codex | apps/frava-vial/src/calc, tools/casos_vial.js | ACEPTADA · integrada (1 ronda) |
+| 090 | FRAVA Vial: app Expo (pantallas cajón y cuneta, registro), memorias con curva de desempeño, versión web /vial/; estado hidráulico con Qcajon en sobrevertido | codex | apps/frava-vial, web/construir.sh, web/inicio | EN CURSO |
 
 ## Ciclo automático
 

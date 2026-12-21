@@ -170,7 +170,10 @@ def cajon(d):
         hwb = hw_de(qb / nc)[0]
         hr = d['cotaEntrada'] + hwb - d['cotaCorona']
         sob = {'hay': True, 'Qcajon': qb, 'Qcorona': Qd - qb, 'HWr': hr}
-        HW, cota = hwb, d['cotaEntrada'] + hwb
+        # Con sobrevertido, todo el estado hidráulico se informa con el caudal que pasa por el cajón.
+        HW, HWi, HWo, x, reg, dc, met = hw_de(qb / nc)
+        control = 'entrada' if HWo is None or HWi >= HWo else 'salida'
+        cota = d['cotaEntrada'] + HW
     qs = sob['Qcajon'] / nc
     dcs = min(((qs / B) ** 2 / G) ** (1 / 3), D)
     if control == 'entrada':
@@ -178,7 +181,7 @@ def cajon(d):
     else:
         ys = min(max(dcs, TW), D)
     vs = qs / (B * ys)
-    return {'Qd': Qd, 'qCelda': q, 'x': x, 'regimen': reg, 'dc': dc, 'HWi': HWi, 'HWo': HWo,
+    return {'Qd': Qd, 'qCelda': sob['Qcajon'] / nc, 'x': x, 'regimen': reg, 'dc': dc, 'HWi': HWi, 'HWo': HWo,
             'metodoSalida': met, 'control': control, 'HW': HW, 'cotaHW': cota, 'ke': ke,
             'sobrevertido': sob, 'ySalida': ys, 'vSalida': vs}
 

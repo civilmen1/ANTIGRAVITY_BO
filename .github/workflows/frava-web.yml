@@ -10,6 +10,7 @@ on:
     paths:
       - 'apps/frava-agua/**'
       - 'apps/frava-canal/**'
+      - 'apps/frava-vial/**'
       - 'web/**'
       - '.github/workflows/frava-web.yml'
 
@@ -34,6 +35,7 @@ jobs:
         run: |
           (cd apps/frava-canal && npm ci)
           (cd apps/frava-agua && npm ci)
+          if [ -f apps/frava-vial/package-lock.json ]; then (cd apps/frava-vial && npm ci); fi
 
       - name: Construir el sitio
         run: bash web/construir.sh

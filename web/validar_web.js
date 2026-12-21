@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validador independiente de la tarea 088 (de Claude; Codex no lo modifica).
 // Sirve web/sitio con un servidor estático local, como GitHub Pages, y abre la portada,
-// /agua/ y /canal/ en Chromium. Falla si hay errores de JavaScript, recursos 404,
+// /agua/, /canal/ y /vial/ en Chromium. Falla si hay errores de JavaScript, recursos 404,
 // textos faltantes o archivos de publicación ausentes.
 const http = require('node:http');
 const fs = require('node:fs');
@@ -14,7 +14,7 @@ const falla = (m) => { fallas.push(m); console.log('FALLA', m); };
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
-for (const f of ['index.html', '404.html', 'CNAME', '.nojekyll', 'agua/index.html', 'canal/index.html']) {
+for (const f of ['index.html', '404.html', 'CNAME', '.nojekyll', 'agua/index.html', 'canal/index.html', 'vial/index.html']) {
   if (!fs.existsSync(path.join(SITIO, f))) falla(`web/sitio/${f}: no existe`);
 }
 if (fs.existsSync(path.join(SITIO, 'CNAME')) && fs.readFileSync(path.join(SITIO, 'CNAME'), 'utf8').trim() !== 'apps.frava.com.bo') {
@@ -43,9 +43,10 @@ const servidor = http.createServer((req, res) => {
   const capturas = path.join(__dirname, 'capturas');
   fs.mkdirSync(capturas, { recursive: true });
   const paginas = [
-    ['/', ['FRAVA Agua', 'FRAVA Canal'], 'portada'],
+    ['/', ['FRAVA Agua', 'FRAVA Canal', 'FRAVA Vial'], 'portada'],
     ['/agua/', ['FRAVA'], 'agua'],
     ['/canal/', ['FRAVA'], 'canal'],
+    ['/vial/', ['FRAVA'], 'vial'],
   ];
   for (const [ruta, textos, nombre] of paginas) {
     for (const [ancho, alto, sufijo] of [[1366, 900, 'escritorio'], [390, 844, 'movil']]) {
@@ -60,7 +61,7 @@ const servidor = http.createServer((req, res) => {
         catch { falla(`${ruta} (${sufijo}): no aparece «${t}»`); }
       }
       if (ruta === '/') {
-        for (const enlace of ['agua/', 'canal/']) {
+        for (const enlace of ['agua/', 'canal/', 'vial/']) {
           const n = await pagina.locator(`a[href$="${enlace}"]`).count();
           if (!n) falla(`/: falta el enlace a ${enlace}`);
         }
