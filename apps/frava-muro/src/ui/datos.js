@@ -1,11 +1,12 @@
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { RAD } = require('../calc/empujes');
 const { calcularVoladizo } = require('../calc/voladizo');
+const { calcularArmado } = require('../calc/armado');
 const { calcularGravedad } = require('../calc/gravedad');
 const { calcularGavion } = require('../calc/gavion');
 const { calcularTalud } = require('../calc/talud');
 
-const motores = { voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion, talud: calcularTalud };
+const motores = { voladizo: calcularVoladizo, armado: calcularArmado, gravedad: calcularGravedad, gavion: calcularGavion, talud: calcularTalud };
 const G = 9.80665;
 const criterios = { fsVuelco: 2, fsDeslizamiento: 1.5, excentricidad: 1 / 6,
   fsVuelcoSismo: 1.5, fsDeslizamientoSismo: 1.1, excentricidadSismo: 1 / 4 };
@@ -20,7 +21,19 @@ const inicial = {
   talud: { H: 8, beta: 33.69, gamma: 19, c: 10, phi: 28, ru: 0, kh: 0, dovelas: 30 },
 };
 
+const geometria = ['H', 'B', 'puntera', 'espesorCorona', 'espesorBase', 'espesorZapata', 'gammaHormigon'];
+const suelo = ['gamma', 'phi', 'i', 'q', 'mu', 'qadm'];
+inicial.armado = {
+  ...Object.fromEntries([...geometria, ...suelo].map(k => [k, inicial.voladizo[k]])),
+  fc: 25, fy: 420, recubrimientoPantalla: 50, recubrimientoZapata: 75,
+  diametroPantalla: 16, diametroZapata: 16, diametroHorizontal: 12, diametroTemperatura: 12,
+};
+
 const campos = {
+  fc: ['Resistencia del hormigón f′c', 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
+  recubrimientoPantalla: ['Recubrimiento de pantalla', 'mm'], recubrimientoZapata: ['Recubrimiento de zapata', 'mm'],
+  diametroPantalla: ['Ø vertical de pantalla', 'mm'], diametroZapata: ['Ø de puntera y talón', 'mm'],
+  diametroHorizontal: ['Ø horizontal de pantalla', 'mm'], diametroTemperatura: ['Ø de temperatura', 'mm'],
   H: ['Altura H', 'm'], B: ['Ancho de base B', 'm'], puntera: ['Puntera', 'm'],
   espesorCorona: ['Espesor de corona', 'm'], espesorBase: ['Espesor al pie de pantalla', 'm'],
   espesorZapata: ['Espesor de zapata', 'm'], gammaHormigon: ['Peso unitario del hormigón', 'kN/m³'],
@@ -48,6 +61,7 @@ function conSismo(d) {
 
 // Los valores dependientes siguen al dato de referencia hasta que se editan.
 function completar(tipo, d) {
+  if (tipo === 'armado') return d;
   if (tipo === 'talud') return { profundidadMax: d.H, fsMinimo: conSismo(d) ? 1.1 : 1.5, ...d };
   const datos = { ...(tipo === 'gavion' && { delta: d.phi }), qadmSismo: d.qadm, ...d };
   if (!conSismo(d)) for (const k of sismicos) delete datos[k];
@@ -68,4 +82,4 @@ function calcular(tipo, d) {
   return { entrada, ...salida };
 }
 
-module.exports = { inicial, campos, completar, calcular, conSismo, criterios };
+module.exports = { geometria, suelo, inicial, campos, completar, calcular, conSismo, criterios };

@@ -47,10 +47,47 @@ test('Memorias conservan el control documental, observaciones y verificaciones a
     const html = memorias[tipo](entrada, resultado, { proyecto: 'A & B' });
     assert.match(html, /A &amp; B/);
     assert.match(html, /6\. Control del documento/);
-    assert.match(html, /Cálculo: FRAVA Muro v1\.0\.0/);
+    assert.match(html, /Cálculo: FRAVA Muro v1\.1\.0/);
     const observaciones = html.split('5. Observaciones')[1];
     for (const m of [...resultado.notas, ...resultado.avisos]) assert.ok(observaciones.includes(m));
     if (tipo === 'talud') assert.equal(html.includes('Fellenius'), !entrada.kh);
     if (tipo === 'gavion') assert.equal(html.match(/esfuerzo (normal|cortante) admisible/g).length, 6);
   }
+});
+
+test('Armado ofrece solo memoria, parte del voladizo estático y valida los datos editables', () => {
+  const { OBRAS } = require('../src/ui/menu');
+  const obra = OBRAS[OBRAS.findIndex(o => o.id === 'voladizo') + 1];
+  assert.equal(obra.id, 'armado');
+  assert.deepEqual(obra.entregables, ['Memoria']);
+  const base = calcular('armado', inicial.armado);
+  assert.equal(base.resultado.cumple, true);
+  assert.equal(base.resultado.horizontal.capas, 2);
+  assert.equal(base.entrada.H, inicial.voladizo.H);
+  assert.equal(calcular('armado', { ...inicial.armado, fc: '25,5' }).entrada.fc, 25.5);
+  for (const k of Object.keys(inicial.armado)) {
+    assert.equal(calcular('armado', { ...inicial.armado, [k]: '' }).ok, false, k);
+  }
+});
+
+test('Armado muestra la cara calculada y solo las verificaciones estructurales', () => {
+  for (const [cara, cambios] of [['superior', {}], ['inferior', { H: 1, B: 4, puntera: 0.75 }]]) {
+    const { entrada, resultado } = calcular('armado', { ...inicial.armado, ...cambios });
+    assert.equal(resultado.talonZapata.cara, cara);
+    const html = memorias.armado(entrada, resultado);
+    assert.ok(html.includes('Talón · cara ' + cara));
+    assert.equal(html.match(/Ø \d+ c\/ \d+<\/text>/g).length, 5);
+    assert.doesNotMatch(html, /Bishop|undefined|NaN/);
+    assert.equal(html.match(/ · Separación libre<\/td>/g).length, 5);
+    assert.equal(html.match(/ · Cortante<\/td>/g).length, 3);
+    assert.equal(html.match(/ · Flexión<\/td>/g).length, 3);
+  }
+});
+
+test('Sección insuficiente conserva la memoria sin dibujar una barra inexistente', () => {
+  const { entrada, resultado } = calcular('armado', casos['armado-pantalla-delgada']);
+  const html = memorias.armado(entrada, resultado);
+  assert.match(html, /Pantalla: acero adoptado<\/td><td>—<\/td>/);
+  assert.match(html, /Veredicto global · No cumple/);
+  assert.doesNotMatch(html, /stroke="#ad2929"|null|NaN/);
 });
