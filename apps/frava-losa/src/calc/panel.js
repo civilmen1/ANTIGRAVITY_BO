@@ -80,5 +80,23 @@ function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20
     cortante, cargaVigaLarga: Vua, cargaVigaCorta, hMinimo, cumpleEspesor, cumple };
 }
 
-const calcularPanel = datos => resolverCaso(datos, verificarPanel);
+const { norma, franjas } = require('./notas');
+
+function calcularPanel(datos) {
+  const salida = resolverCaso(datos, verificarPanel);
+  const { notas, avisos, resultado: r } = salida;
+  notas.push('Norma: ' + norma + '.',
+    'Método de coeficientes de NSR-10 C.13.9: panel apoyado en sus cuatro bordes sobre muros o vigas rígidas.',
+    'Coeficientes con interpolación lineal en m; la norma no escribe la regla.',
+    'Momentos de la franja central, por metro de ancho.');
+  if (r) {
+    if (!r.cumpleEspesor) avisos.push('El espesor no alcanza el mínimo.');
+    if (!r.cortante.cumple) avisos.push('El cortante supera la resistencia disponible.');
+    for (const [clave, f] of Object.entries(r.armado)) {
+      if (f && !f.cumple) avisos.push('No cumple el armado para el momento ' + franjas[clave] + '.');
+    }
+  }
+  return salida;
+}
+
 module.exports = { calcularPanel };

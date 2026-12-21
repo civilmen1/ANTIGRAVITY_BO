@@ -36,5 +36,16 @@ function repartirMomentos({ qu, l1, l2, ln, vano = 'interior', bordeExterior = '
     franjaColumna, franjaCentral };
 }
 
-const calcularDirecto = datos => resolverCaso(datos, repartirMomentos);
+const { norma } = require('./notas');
+
+function calcularDirecto(datos) {
+  const salida = resolverCaso(datos, repartirMomentos);
+  salida.notas.push('Norma: ' + norma + '.',
+    'Método directo para losa sin vigas interiores; no se arma ni se revisa el punzonamiento.');
+  if (salida.ok && datos.ln < salida.resultado.lnEfectiva) {
+    salida.avisos.push('La luz libre es menor que 0,65·l1 y se usó ese mínimo.');
+  }
+  return salida;
+}
+
 module.exports = { calcularDirecto };
