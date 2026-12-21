@@ -133,7 +133,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 122 | FRAVA Pavimento versión 2: pantallas y memorias de la losa rígida, juntas, pasadores y barras de amarre | codex | apps/frava-pavimento, web | ACEPTADA · integrada (1 ronda) |
 | 123 | FRAVA Muro versión 2: lámina del armado del muro en voladizo | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 124 | FRAVA Columna versión 2: lámina y planilla de aceros de la columna circular | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
-| 125 | FRAVA Viga versión 2: lámina y planilla de aceros de la viga T, L y de dos capas | codex | apps/frava-viga | EN CURSO |
+| 125 | FRAVA Viga versión 2: lámina y planilla de aceros de la viga T, L y de dos capas | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
