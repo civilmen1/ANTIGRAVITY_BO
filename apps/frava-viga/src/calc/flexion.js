@@ -1,5 +1,6 @@
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
-const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
+const { exigir } = require('../../../frava-muro/src/calc/empujes');
+const { resolverViga } = require('./observaciones');
 const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/src/calc/aashto93');
 const { Es, areaBarra, seccionViga } = require('./seccion');
 
@@ -54,5 +55,5 @@ function verificarFlexion(datos) {
     cumple: cumpleResistencia && cumpleDuctilidad && cumpleMinimo && cumpleFisuracion };
 }
 
-const calcularFlexion = datos => resolverCaso(datos, verificarFlexion);
+const calcularFlexion = datos => resolverViga('flexion', datos, verificarFlexion);
 module.exports = { calcularFlexion, momentoNominal };
