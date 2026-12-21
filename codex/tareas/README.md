@@ -97,7 +97,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 086 | FRAVA Agua: memorias alineadas con los Cuadros 1 (NB 688 sanitario, Reg. 2010 pluvial), «Datos de entrada» en todas, verificación por nudo/tramo en red; área tributaria opcional en sanitario | codex | sanitario, tablaPuntos, memorias, pantallas | ACEPTADA · integrada (1 ronda) |
 | 087 | FRAVA Agua: decimales del Cuadro 1 sanitario (área 3, qu 4 en L/s·ha / 6 en L/s·m) | codex | memoriaSanitario | ACEPTADA · integrada (1 ronda) |
 | 088 | FRAVA web: Agua y Canal como sitio estático en apps.frava.com.bo (react-native-web, archivos/descargas/impresión por plataforma, portada, construir.sh) | codex | app.json, *.web.js, web/ | ACEPTADA · implementada por Claude |
-| 089 | FRAVA Vial (app 8): motor hidráulico de alcantarilla cajón (HDS-5: control de entrada y salida, remanso, sobrevertido, velocidad de salida) y cuneta en V (HEC-22 4.ª ed.), multiplicador climático | codex | apps/frava-vial/src/calc, tools/casos_vial.js | EN CURSO |
+| 089 | FRAVA Vial (app 8): motor hidráulico de alcantarilla cajón (HDS-5: control de entrada y salida, remanso, sobrevertido, velocidad de salida) y cuneta en V (HEC-22 4.ª ed.), multiplicador climático | codex | apps/frava-vial/src/calc, tools/casos_vial.js | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
