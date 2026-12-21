@@ -18,7 +18,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 DATASET = os.environ.get("DATASET_REPO", "civilmen/frava-leads")
 TOKEN = os.environ.get("HF_TOKEN")
-APPS = {"frava-canal", "frava-agua", "frava-vial"}
+APPS = {"frava-canal", "frava-agua", "frava-vial", "frava-pavimento", "frava-muro", "frava-losa",
+        "frava-viga", "frava-columna", "frava-mezclas", "frava-zapata"}
 # Origen de la versión web (apps.frava.com.bo); las apps nativas no envían Origin.
 ORIGENES_WEB = [o for o in os.environ.get("ORIGENES_WEB", "https://apps.frava.com.bo").split(",") if o]
 CONTACTO = os.environ.get("CONTACTO_PRIVACIDAD", "el mismo número o correo desde el que FRAVA te contacte")

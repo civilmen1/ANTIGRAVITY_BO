@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Validador independiente de la tarea 088 (de Claude; Codex no lo modifica).
 // Sirve web/sitio con un servidor estático local, como GitHub Pages, y abre la portada,
-// /agua/, /canal/ y /vial/ en Chromium. Falla si hay errores de JavaScript, recursos 404,
+// cada app publicada (/agua/, /canal/, /vial/ y las que tengan app.json, como /pavimento/) en Chromium. Falla si hay errores de JavaScript, recursos 404,
 // textos faltantes o archivos de publicación ausentes.
 const http = require('node:http');
 const fs = require('node:fs');
@@ -11,10 +11,14 @@ const { chromium } = require('playwright');
 const SITIO = path.join(__dirname, 'sitio');
 const fallas = [];
 const falla = (m) => { fallas.push(m); console.log('FALLA', m); };
+// Una app nueva entra al sitio en cuanto su carpeta tiene app.json (p. ej. /pavimento/ desde la tarea 094).
+const APPS = ['agua', 'canal', 'vial', 'pavimento']
+  .filter((a) => fs.existsSync(path.join(__dirname, '..', 'apps', `frava-${a}`, 'app.json')));
+const nombre = (a) => `FRAVA ${a[0].toUpperCase()}${a.slice(1)}`;
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
-for (const f of ['index.html', '404.html', 'CNAME', '.nojekyll', 'agua/index.html', 'canal/index.html', 'vial/index.html']) {
+for (const f of ['index.html', '404.html', 'CNAME', '.nojekyll', ...APPS.map((a) => `${a}/index.html`)]) {
   if (!fs.existsSync(path.join(SITIO, f))) falla(`web/sitio/${f}: no existe`);
 }
 if (fs.existsSync(path.join(SITIO, 'CNAME')) && fs.readFileSync(path.join(SITIO, 'CNAME'), 'utf8').trim() !== 'apps.frava.com.bo') {
@@ -43,10 +47,8 @@ const servidor = http.createServer((req, res) => {
   const capturas = path.join(__dirname, 'capturas');
   fs.mkdirSync(capturas, { recursive: true });
   const paginas = [
-    ['/', ['FRAVA Agua', 'FRAVA Canal', 'FRAVA Vial'], 'portada'],
-    ['/agua/', ['FRAVA'], 'agua'],
-    ['/canal/', ['FRAVA'], 'canal'],
-    ['/vial/', ['FRAVA'], 'vial'],
+    ['/', APPS.map(nombre), 'portada'],
+    ...APPS.map((a) => [`/${a}/`, ['FRAVA'], a]),
   ];
   for (const [ruta, textos, nombre] of paginas) {
     for (const [ancho, alto, sufijo] of [[1366, 900, 'escritorio'], [390, 844, 'movil']]) {
@@ -61,7 +63,7 @@ const servidor = http.createServer((req, res) => {
         catch { falla(`${ruta} (${sufijo}): no aparece «${t}»`); }
       }
       if (ruta === '/') {
-        for (const enlace of ['agua/', 'canal/', 'vial/']) {
+        for (const enlace of APPS.map((a) => `${a}/`)) {
           const n = await pagina.locator(`a[href$="${enlace}"]`).count();
           if (!n) falla(`/: falta el enlace a ${enlace}`);
         }
