@@ -55,11 +55,11 @@ test('Memorias conservan el control documental, observaciones y verificaciones a
   }
 });
 
-test('Armado ofrece solo memoria, parte del voladizo estático y valida los datos editables', () => {
+test('Armado ofrece memoria, plano y DXF, parte del voladizo estático y valida los datos editables', () => {
   const { OBRAS } = require('../src/ui/menu');
   const obra = OBRAS[OBRAS.findIndex(o => o.id === 'voladizo') + 1];
   assert.equal(obra.id, 'armado');
-  assert.deepEqual(obra.entregables, ['Memoria']);
+  assert.deepEqual(obra.entregables, ['Memoria', 'Plano', 'DXF']);
   const base = calcular('armado', inicial.armado);
   assert.equal(base.resultado.cumple, true);
   assert.equal(base.resultado.horizontal.capas, 2);
