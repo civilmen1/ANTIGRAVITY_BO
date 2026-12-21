@@ -6,7 +6,7 @@ Comprueba:
   - la lámina A3 con las reglas comunes de apps/frava-vial/tools/validar_planos_vial.py (R2010, cajetín, escalas
     normalizadas, texto ≥ 2.0 mm, grosores ISO 128, sin solapes), con cajetín «Indicadas» y un rótulo de escala por
     ventana;
-  - la sección con sus barras y su estribo, el diagrama de interacción y la vista isométrica contra
+  - la sección con sus barras y su estribo, el alzado con los estribos y la vista isométrica contra
     validar_viga.py;
   - la planilla de aceros en CSV.
 
