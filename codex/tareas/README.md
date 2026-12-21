@@ -106,7 +106,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 095 | FRAVA Pavimento: lámina A3 de sección típica y detalle de capas; CSV de parámetros para el corredor de Civil 3D | codex | apps/frava-pavimento, apps/frava-canal (plantilla) | EN CURSO |
 | 096 | FRAVA Muro (app 6): motor de empujes, muro en voladizo, gravedad, gavión y taludes (Bishop) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 097 | FRAVA Muro: app Expo (voladizo, gravedad, gavión y talud), memorias FM-, web en /muro/ | codex | apps/frava-muro, web | EN CURSO |
-| 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | EN CURSO |
+| 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
