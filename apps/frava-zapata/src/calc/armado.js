@@ -18,8 +18,10 @@ function cantos(h, rec, db, empotramiento = 0) {
   return { base, dx, dy, d };
 }
 
-function aceroMinimo(ancho, h) {
-  return 0.0018 * (ancho * 1000) * h * 1000;
+// NSR-10 C.7.12.2.1, p. 116.
+function aceroMinimo(ancho, h, fy = 420) {
+  const rho = fy < 420 ? 0.0020 : Math.max(0.0014, 0.0018 * 420 / fy);
+  return rho * 1000 * h * 1000 * ancho;
 }
 
 // NSR-10 C.11.11.1.1 y C.11-3. Vu y φVc en kN.
@@ -41,8 +43,8 @@ function flexion(Mu, ancho, d, h, fc, fy, rec, db) {
   const Mn = Mu * 1e6 / 0.9;
   const b = ancho * 1000, k = fy / (1.7 * fc * b);
   const disc = d ** 2 - 4 * k * Mn / fy;
-  // NSR-10 C.10.5.4 y C.7.12.2.1. Cuantía fijada por el validador 099.
-  const AsMin = aceroMinimo(ancho, h);
+  // NSR-10 C.10.5.4 y C.7.12.2.1.
+  const AsMin = aceroMinimo(ancho, h, fy);
   if (disc < 0) {
     return { Mu, AsReq: null, AsMin, As: null, barras: null, separacion: null, cumple: false };
   }
@@ -55,6 +57,11 @@ function flexion(Mu, ancho, d, h, fc, fy, rec, db) {
 
 // Los avisos informativos se agregan después de decidir el cumplimiento.
 function comprobar(resultado, pruebas) {
+  // En la combinada, el mínimo por metro fuera de las franjas tiene la misma cuantía.
+  if (resultado.transversal1) {
+    const { AsMin, ancho } = resultado.transversal1;
+    resultado = { ...resultado, transversalMinimo: AsMin / ancho };
+  }
   const avisos = pruebas.filter(([cumple]) => !cumple).map(([, mensaje]) => mensaje);
   return { ...resultado, cumple: avisos.length === 0, avisos };
 }

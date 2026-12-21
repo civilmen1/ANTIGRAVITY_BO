@@ -1,0 +1,67 @@
+import React, { useState } from 'react';
+import { ScrollView, Text } from 'react-native';
+import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
+import { estado } from '../../draw/documentoZapata';
+import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombinada';
+import { calcular, inicial, campos, completar } from '../datos';
+import { OBRAS } from '../menu';
+
+export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...props }) {
+  const [datos, cambiar] = useState(inicial[tipo]);
+  const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
+  const texto = Object.fromEntries(Object.entries(completar(datos, tipo)).map(([k, v]) => [k, String(v)]));
+  const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
+  const { ok, entrada, resultado: r, errores, avisos, notas } = calcular(tipo, datos);
+  const informe = ok && resumen(entrada, r);
+  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+    <Text>ACI 318-08, según el texto de NSR-10 Título C</Text>
+    {props.cabecera}
+    <Titulo n="01">Datos de entrada</Titulo>
+    <Text>Sustituya los valores del ejemplo por los datos del proyecto.</Text>
+    {formulario(inputs, datos, set)}
+    <Titulo>Materiales y armado</Titulo>
+    {inputs('fc', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro')}
+    <Titulo n="02">Resultados</Titulo>
+    <Mensajes mensajes={errores} error />
+    {ok && <>
+      <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
+      {planta && <>
+        <Resultados valores={informe.filas.slice(0, 2)} />
+        {planta(entrada, r)}
+      </>}
+      <Resultados valores={planta ? informe.filas.slice(2) : informe.filas} />
+      <Titulo>Verificaciones</Titulo>
+      <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />
+    </>}
+    <Mensajes mensajes={avisos} />
+    <Mensajes mensajes={notas} />
+    <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
+      deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
+  </ScrollView>;
+}
+
+function formularioCombinada(inputs) {
+  return <>
+    <Titulo>Geometría de la zapata</Titulo>
+    <Text>El largo L sigue el eje X. Ambas columnas se centran en el ancho B.</Text>
+    {inputs('L', 'B', 'h', 'a1', 's')}
+    {[1, 2].map(i => <React.Fragment key={i}>
+      <Titulo>Columna {i} · cargas de servicio</Titulo>
+      {inputs('c' + i + 'x', 'c' + i + 'y', 'PD' + i, 'PL' + i)}
+    </React.Fragment>)}
+    <Titulo>Franjas transversales</Titulo>
+    <Text>Deje el ancho en blanco para usar cx + d limitado por el borde.</Text>
+    {inputs('franja1', 'franja2')}
+    <Titulo>Suelo · del estudio geotécnico</Titulo>
+    {inputs('qadm', 'Df', 'gammaSuelo')}
+  </>;
+}
+
+export default function Combinada(props) {
+  return <Cimentacion {...props} tipo="combinada" formulario={formularioCombinada}
+    resumen={resumenCombinada} memoria={memoriaCombinadaHtml} />;
+}
