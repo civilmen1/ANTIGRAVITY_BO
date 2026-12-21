@@ -15,11 +15,12 @@ import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
 import Panel from './src/ui/pantallas/Panel';
+import Plano from './src/ui/pantallas/Plano';
 import Directo from './src/ui/pantallas/Directo';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { panel: Panel, directo: Directo };
+const PANTALLAS = { panel: Panel, directo: Directo, plano: Plano };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
