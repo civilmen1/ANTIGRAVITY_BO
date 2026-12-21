@@ -38,7 +38,15 @@ jobs:
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Compilar APK (release, firmado con clave de depuración)
-        run: cd android && ./gradlew assembleRelease --no-daemon
+        # El portal de plugins de Gradle falla a veces al resolver un plugin: se reintenta hasta tres veces.
+        run: |
+          cd android
+          for intento in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Intento $intento fallido; se reintenta en 30 s."
+            sleep 30
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
