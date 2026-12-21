@@ -111,7 +111,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 101 | FRAVA Zapata: lámina de la zapata con su armado y planilla de aceros | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 102 | FRAVA Columna (app 3): motor del diagrama de interacción, verificación uniaxial y biaxial (Bresler) y esbeltez | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 103 | FRAVA Columna: app Expo con el diagrama de interacción dibujado, memorias y versión web | codex | apps/frava-columna, web | ACEPTADA · integrada (1 ronda) |
-| 104 | FRAVA Columna: lámina de la columna con su diagrama y planilla de aceros | codex | apps/frava-columna, plantilla de láminas | EN CURSO |
+| 104 | FRAVA Columna: lámina de la columna con su diagrama y planilla de aceros | codex | apps/frava-columna, plantilla de láminas | ACEPTADA · integrada (1 ronda) |
 | 105 | FRAVA Viga (app 4): motor de flexión, cortante con estribos y flecha (Branson) de una viga rectangular | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 106 | FRAVA Viga: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-viga, web | ACEPTADA · integrada (1 ronda) |
 | 107 | FRAVA Viga: lámina de la viga con su armado y planilla de aceros | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
