@@ -1,10 +1,12 @@
+const { calcularCajonEstructura } = require('../src/calc/cajonEstructura');
 const fs = require('node:fs');
 const { calcularCajonHidraulica } = require('../src/calc/cajonHidraulica');
 const { calcularCuneta } = require('../src/calc/cuneta');
 
 function ejecutarCaso(caso) {
   const { id = null, tipo, datos } = caso ?? {};
-  const calcular = tipo === 'cajon' ? calcularCajonHidraulica : tipo === 'cuneta' ? calcularCuneta : null;
+  const calcular = tipo === 'cajon' ? calcularCajonHidraulica : tipo === 'cuneta' ? calcularCuneta :
+    tipo === 'estructura' ? calcularCajonEstructura : null;
   if (!calcular) return { id, ok: false, errores: ['Tipo de caso desconocido.'], resultado: null };
   const { ok, errores, resultado = null } = calcular(datos);
   return { id, ok, errores, resultado };
