@@ -1,9 +1,12 @@
 const fs = require('node:fs');
 const { calcularZapata } = require('../src/calc/zapata');
 const { dimensionarZapata } = require('../src/calc/dimensionar');
+const { calcularCombinada } = require('../src/calc/combinada');
+const { calcularCabezal } = require('../src/calc/cabezal');
 
 const calculos = new Map([
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['combinada', calcularCombinada], ['cabezal', calcularCabezal],
 ]);
 function ejecutarCaso(caso) {
   const { id = null, tipo, datos } = caso ?? {};
