@@ -7,9 +7,11 @@ import CalculoColumna from './CalculoColumna';
 
 export default function Verificar(props) {
   return <CalculoColumna {...props} tipo="verificar" memoria={memoriaVerificarHtml} filas={filasVerificar} grafico={graficoVerificacion}>
-    {({ inputs }) => <>
+    {({ inputs, d }) => <>
       <Titulo>Solicitaciones</Titulo>
-      <Text>Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.</Text>
+      {d.seccion === 'circular'
+        ? <Text>Use Pu positivo. Momento compuesto Mu = √(Mux² + Muy²).</Text>
+        : <Text>Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.</Text>}
       {inputs('Pu', 'Mux', 'Muy')}
     </>}
   </CalculoColumna>;

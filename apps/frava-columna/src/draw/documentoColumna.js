@@ -2,6 +2,7 @@ const { esc, num, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = req
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
+const { croquisCircular } = require('./diagramaSvg');
 const { norma } = require('../calc/observaciones');
 const { inicial, completar, campos } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
@@ -12,16 +13,18 @@ function datosEntrada(tipo, d) {
   const fuentes = { factorPnMax: 'NSR-10 C.10.3.6', cuantiaMax: 'NSR-10 C.10.9.1',
     recubrimiento: 'NSR-10 C.7.7.1 · sin exposición', k: 'NSR-10 C.10.10.6' };
   const filas = Object.entries({ ...resto, ...armado }).map(([k, v]) => {
-    const [nombre, unidad] = campos[k];
+    const [nombre, unidad] = campos[k === 'separacion' && d.refuerzoTransversal === 'espiral' ? 'paso' : k];
     const original = k === 'refuerzoTransversal' ? inicial[tipo][k] : ejemplo[k];
     const origen = v === original ? fuentes[k] || 'FRAVA Columna · ejemplo' : 'Usuario';
     const valor = typeof v === 'number' ? Number(v.toPrecision(10)) : typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
     return [nombre, valor, unidad, origen];
   });
-  return '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']);
+  const croquis = d.seccion === 'circular' && armado
+    ? '<figure style="max-width:150px;margin:auto">' + croquisCircular(d) + '</figure>' : '';
+  return '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']) + croquis;
 }
 
-const metodoSeccion = [
+const metodoRectangular = [
   'Sección rectangular con armado perimetral simétrico. Flexión principal en h. Ag = b·h, Ast = (2·barrasX + 2·barrasY − 4)·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1, p. 160).',
   "C.10.2, pp. 149–150. Sin tracción del hormigón. β1 = máx(0.65, 0.85 − 0.05·máx(0, f'c − 28)/7), a = mín(β1·c, h), Cc = 0.85·f'c·a·b. Es = 200000 MPa (C.8.5.2, p. 124). fsi = Es·0.003·(c − di)/c limitado a ±fy.",
   'Pn = (Cc + Σfsi·Asi)/1000 en kN. Mn = [Cc·(h − a)/2 + Σfsi·Asi·(h/2 − di)]/10⁶ en kN·m. En tracción pura Pn = −fy·Ast/1000 y Mn = 0.',
@@ -29,12 +32,23 @@ const metodoSeccion = [
   "C.10.3.6, pp. 152–153. Po = [0.85·f'c·(Ag − Ast) + fy·Ast]/1000 en kN. φPn,máx = factorPnMax·φc·Po.",
 ];
 
+function metodoSeccion(d) {
+  if (d.seccion !== 'circular') return metodoRectangular;
+  return [
+    'Sección circular con barras equidistantes. C.10.9.2, p. 160. Mínimo 4 barras con estribos y 6 con espiral. Ag = π·D²/4, Ast = barras·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1).',
+    "C.10.2, pp. 149–150. Sin tracción del hormigón. β1 = máx(0.65, 0.85 − 0.05·máx(0, f'c − 28)/7). El bloque de compresiones es un segmento circular de altura a = mín(β1·c, D).",
+    "R = D/2, θ = arccos(1 − a/R), A = R²·(θ − sen θ·cos θ). Cc = 0.85·f'c·A y su brazo z = 2·R³·sen³ θ/(3·A).",
+    'Es = 200000 MPa (C.8.5.2, p. 124). fsi = Es·0.003·(c − di)/c limitado a ±fy. Pn = (Cc + Σfsi·Asi)/1000 en kN. Mn = [Cc·z + Σfsi·Asi·(R − di)]/10⁶ en kN·m.',
+    ...metodoRectangular.slice(3),
+  ];
+}
+
 function filasSeccion(r) {
   return [['Cuantía de acero', num(100 * r.cuantia, 2), '%'], ['Carga axial nominal Po', num(r.Po, 0), 'kN'],
     ['Carga axial de diseño máxima φPn,máx', num(r.phiPnMax, 0), 'kN']];
 }
 
-function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '') {
+function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verificaciones) {
   const meta = { ...datos, proyecto: datos?.proyecto || 'Columnas', version: expo.version };
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const codigo = codigoDocumento(tipo, d);
@@ -42,16 +56,16 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '') {
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Columna v');
   const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Columna v').replace('<h2>8.', '<h2>6.');
   const cumple = r.cumple ?? r.cumpleCuantia;
-  const controles = tipo === 'esbeltez'
+  const controles = verificaciones ?? (tipo === 'esbeltez'
     ? [['Amplificación · C.10.10.2.1', 'δ ≤ 1.4', estado(cumple)]]
-    : [['Cuantía · C.10.9.1', '0.01 ≤ ρ ≤ ' + d.cuantiaMax, estado(r.cumpleCuantia)]];
+    : [['Cuantía · C.10.9.1', '0.01 ≤ ρ ≤ ' + d.cuantiaMax, estado(r.cumpleCuantia)]]);
   if (tipo === 'verificar') controles.push(['Resistencia axial', 'Pu/φPn ≤ 1', estado(r.relacion <= 1)]);
   return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg{display:block;width:100%;max-width:540px;margin:auto}</style></head><body>${encabezado}
     <h2>1. Datos de entrada</h2>${datosEntrada(tipo, d)}
     <h2>2. Método y ecuaciones</h2><p>${norma}.</p>${metodo.filter(Boolean).map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
     <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
-    <h2>4. Verificaciones</h2>${tablaVial(controles, ['Comprobación', 'Límite', 'Estado'])}
+    <h2>4. Verificaciones</h2>${tablaVial(controles, ['Comprobación', verificaciones ? 'Valor y límite' : 'Límite', 'Estado'])}
     <p class="${cumple ? 'ok' : 'no'}">Veredicto global · ${estado(cumple)}</p>
     <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
     ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Columna v' + expo.version + '</footer>')}</body></html>`;
