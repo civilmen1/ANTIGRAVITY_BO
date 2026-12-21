@@ -99,6 +99,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 088 | FRAVA web: Agua y Canal como sitio estático en apps.frava.com.bo (react-native-web, archivos/descargas/impresión por plataforma, portada, construir.sh) | codex | app.json, *.web.js, web/ | ACEPTADA · implementada por Claude |
 | 089 | FRAVA Vial (app 8): motor hidráulico de alcantarilla cajón (HDS-5: control de entrada y salida, remanso, sobrevertido, velocidad de salida) y cuneta en V (HEC-22 4.ª ed.), multiplicador climático | codex | apps/frava-vial/src/calc, tools/casos_vial.js | ACEPTADA · integrada (1 ronda) |
 | 090 | FRAVA Vial: app Expo (pantallas cajón y cuneta, registro), memorias con curva de desempeño, versión web /vial/; estado hidráulico con Qcajon en sobrevertido | codex | apps/frava-vial, web/construir.sh, web/inicio | ACEPTADA · integrada (5 rondas; validador corregido por Claude) |
+| 091 | FRAVA Vial: estructura de la alcantarilla cajón (AASHTO LRFD 7.ª ed.): cargas DC/EV/EH/LS/LL+IM, marco, envolvente, armadura, cortante, fisuración y suelo; pantalla y memoria | codex | apps/frava-vial | EN CURSO |
 
 ## Ciclo automático
 
