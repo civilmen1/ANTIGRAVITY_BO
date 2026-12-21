@@ -117,6 +117,9 @@ jobs:
           RONDAS: ${{ steps.ciclo.outputs.rondas || '0' }}
         run: |
           if git diff --quiet "origin/$BASE" HEAD; then echo "Sin commits nuevos"; exit 0; fi
+          # La base pudo avanzar durante el ciclo. Se trae su punta para que el push envíe solo los commits del
+          # ciclo: si reenviara commits de la base que tocan .github/workflows, GitHub rechazaría el push.
+          git fetch -q origin "$BASE" || true
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$RAMA"
           cuerpo="Ciclo automático Codex ↔ Claude para \`$TAREA\`.
 

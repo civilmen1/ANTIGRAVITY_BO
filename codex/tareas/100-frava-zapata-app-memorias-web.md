@@ -1,6 +1,6 @@
 # 100 · FRAVA Zapata: app Expo con pantallas, memorias de cálculo y versión web
 Agente: codex
-Archivos: apps/frava-zapata/package.json, apps/frava-zapata/package-lock.json (nuevo), apps/frava-zapata/app.json (nuevo), apps/frava-zapata/App.js (nuevo), apps/frava-zapata/index.js (nuevo), apps/frava-zapata/metro.config.js (nuevo), apps/frava-zapata/assets/ (nuevo), apps/frava-zapata/src/config.js (nuevo), apps/frava-zapata/src/ui/ (nuevo), apps/frava-zapata/src/draw/ (nuevo), apps/frava-zapata/src/calc/ (solo para exponer avisos y notas), apps/frava-zapata/tools/memorias_zapata.js (nuevo), apps/frava-zapata/test/ (nuevos y existentes), web/construir.sh, web/inicio/
+Archivos: apps/frava-zapata/package.json, apps/frava-zapata/package-lock.json (nuevo), apps/frava-zapata/app.json (nuevo), apps/frava-zapata/App.js (nuevo), apps/frava-zapata/index.js (nuevo), apps/frava-zapata/metro.config.js (nuevo), apps/frava-zapata/assets/ (nuevo), apps/frava-zapata/src/config.js (nuevo), apps/frava-zapata/src/ui/ (nuevo), apps/frava-zapata/src/draw/ (nuevo), apps/frava-zapata/src/calc/ (solo para exponer avisos y notas), apps/frava-zapata/tools/memorias_zapata.js (nuevo), apps/frava-zapata/test/ (nuevos y existentes), web/inicio/
 Depende de: 099 y 097 (integradas).
 Pruebas: `codex/tareas/100.pruebas.sh`
 
@@ -157,7 +157,7 @@ Escribe en `tools/salida/memorias_zapata/` un `<id>.html` y un `<id>.json` por c
 
 ## 5. Versión web
 
-- `web/construir.sh` exporta también `zapata`.
+- `web/construir.sh` ya exporta `zapata` en cuanto existe su `app.json`: no lo modifiques.
 - `web/inicio/index.html` agrega la tarjeta «FRAVA Zapata»: «Zapatas aisladas de hormigón armado», con el enlace
   `zapata/` y el ícono `zapata.png`.
 - `web/validar_web.js` es de Claude y exige `/zapata/` en cuanto existe `apps/frava-zapata/app.json`.

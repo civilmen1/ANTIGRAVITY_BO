@@ -1,6 +1,6 @@
 # 106 · FRAVA Viga: app Expo con pantallas, memorias de cálculo y versión web
 Agente: codex
-Archivos: apps/frava-viga/package.json, apps/frava-viga/package-lock.json (nuevo), apps/frava-viga/app.json (nuevo), apps/frava-viga/App.js (nuevo), apps/frava-viga/index.js (nuevo), apps/frava-viga/metro.config.js (nuevo), apps/frava-viga/assets/ (nuevo), apps/frava-viga/src/config.js (nuevo), apps/frava-viga/src/ui/ (nuevo), apps/frava-viga/src/draw/ (nuevo), apps/frava-viga/src/calc/ (solo para exponer avisos y notas), apps/frava-viga/tools/memorias_viga.js (nuevo), apps/frava-viga/test/ (nuevos y existentes), web/construir.sh, web/inicio/
+Archivos: apps/frava-viga/package.json, apps/frava-viga/package-lock.json (nuevo), apps/frava-viga/app.json (nuevo), apps/frava-viga/App.js (nuevo), apps/frava-viga/index.js (nuevo), apps/frava-viga/metro.config.js (nuevo), apps/frava-viga/assets/ (nuevo), apps/frava-viga/src/config.js (nuevo), apps/frava-viga/src/ui/ (nuevo), apps/frava-viga/src/draw/ (nuevo), apps/frava-viga/src/calc/ (solo para exponer avisos y notas), apps/frava-viga/tools/memorias_viga.js (nuevo), apps/frava-viga/test/ (nuevos y existentes), web/inicio/
 Depende de: 105 y 097 (integradas).
 Pruebas: `codex/tareas/106.pruebas.sh`
 
@@ -169,7 +169,7 @@ Escribe en `tools/salida/memorias_viga/` un `<id>.html` y un `<id>.json` por cas
 
 ## 5. Versión web
 
-- `web/construir.sh` exporta también `viga`.
+- `web/construir.sh` ya exporta `viga` en cuanto existe su `app.json`: no lo modifiques.
 - `web/inicio/index.html` agrega la tarjeta «FRAVA Viga»: «Vigas: flexión, cortante y flecha», con el enlace `viga/` y
   el ícono `viga.png`.
 - `web/validar_web.js` es de Claude y exige `/viga/` en cuanto existe `apps/frava-viga/app.json`.

@@ -1,6 +1,6 @@
 # 103 · FRAVA Columna: app Expo con el diagrama de interacción dibujado, memorias de cálculo y versión web
 Agente: codex
-Archivos: apps/frava-columna/package.json, apps/frava-columna/package-lock.json (nuevo), apps/frava-columna/app.json (nuevo), apps/frava-columna/App.js (nuevo), apps/frava-columna/index.js (nuevo), apps/frava-columna/metro.config.js (nuevo), apps/frava-columna/assets/ (nuevo), apps/frava-columna/src/config.js (nuevo), apps/frava-columna/src/ui/ (nuevo), apps/frava-columna/src/draw/ (nuevo), apps/frava-columna/src/calc/ (solo para exponer avisos y notas), apps/frava-columna/tools/memorias_columna.js (nuevo), apps/frava-columna/test/ (nuevos y existentes), web/construir.sh, web/inicio/
+Archivos: apps/frava-columna/package.json, apps/frava-columna/package-lock.json (nuevo), apps/frava-columna/app.json (nuevo), apps/frava-columna/App.js (nuevo), apps/frava-columna/index.js (nuevo), apps/frava-columna/metro.config.js (nuevo), apps/frava-columna/assets/ (nuevo), apps/frava-columna/src/config.js (nuevo), apps/frava-columna/src/ui/ (nuevo), apps/frava-columna/src/draw/ (nuevo), apps/frava-columna/src/calc/ (solo para exponer avisos y notas), apps/frava-columna/tools/memorias_columna.js (nuevo), apps/frava-columna/test/ (nuevos y existentes), web/inicio/
 Depende de: 102 y 097 (integradas).
 Pruebas: `codex/tareas/103.pruebas.sh`
 
@@ -180,7 +180,7 @@ Escribe en `tools/salida/memorias_columna/` un `<id>.html` y un `<id>.json` por 
 
 ## 5. Versión web
 
-- `web/construir.sh` exporta también `columna`.
+- `web/construir.sh` ya exporta `columna` en cuanto existe su `app.json`: no lo modifiques.
 - `web/inicio/index.html` agrega la tarjeta «FRAVA Columna»: «Columnas con diagrama de interacción», con el enlace
   `columna/` y el ícono `columna.png`.
 - `web/validar_web.js` es de Claude y exige `/columna/` en cuanto existe `apps/frava-columna/app.json`.
