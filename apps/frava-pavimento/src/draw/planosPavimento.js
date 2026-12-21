@@ -63,6 +63,18 @@ function detalleCapas(capas, espesor, resultado) {
   return v;
 }
 
+function figuraPavimento(grupos) {
+  return P => grupos.map(v => {
+    const vial = v.trazos.filter(t => t.capa !== FINO);
+    return vial.map(({ puntos, capa, relleno }) => {
+      const pts = puntos.map(p => P(...p).join(',')).join(' ');
+      const grosor = capa === PAVE ? .70 : capa === 'C-TOPO-EXST' ? .18 : .35;
+      return relleno ? `<polygon points="${pts}" fill="${relleno}"/>`
+        : `<polyline points="${pts}" fill="none" stroke="#0E1B26" stroke-width="${grosor}"/>`;
+    }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
+  }).join('');
+}
+
 function datosPlanoPavimento(caso, meta = {}) {
   const { via, entrada: d, resultado: r } = caso;
   const error = errorVia(via);
@@ -88,15 +100,7 @@ function datosPlanoPavimento(caso, meta = {}) {
   const subtitulo = 'Sección típica y detalle de capas';
   return {
     titulo: flexible ? 'PAVIMENTO FLEXIBLE' : 'PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, filas,
-    figura: P => grupos.map(v => {
-      const vial = v.trazos.filter(t => t.capa !== FINO);
-      return vial.map(({ puntos, capa, relleno }) => {
-        const pts = puntos.map(p => P(...p).join(',')).join(' ');
-        const grosor = capa === PAVE ? .70 : capa === 'C-TOPO-EXST' ? .18 : .35;
-        return relleno ? `<polygon points="${pts}" fill="${relleno}"/>`
-          : `<polyline points="${pts}" fill="none" stroke="#0E1B26" stroke-width="${grosor}"/>`;
-      }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
-    }).join(''),
+    figura: figuraPavimento(grupos),
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
     cajetin: { proyecto: meta.proyecto || 'Pavimentos', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: flexible ? 'PF-01' : 'PR-01', ...datosRevision({ ...meta, version }) },
@@ -115,10 +119,14 @@ function planoPavimentoHtml(...args) {
 }
 
 function planoPavimentoDxf(...args) {
+  return dxfPavimento(datosPlanoPavimento(...args));
+}
+
+function dxfPavimento(datos) {
   // Como en Vial, convertir el vértice repetido en cierre nativo de LWPOLYLINE.
-  return personalizar(dxfLaminaComun(datosPlanoPavimento(...args)).dxf).replace(
+  return personalizar(dxfLaminaComun(datos).dxf).replace(
     /(  8\nC-ROAD-(?:PAVE|BASE|SUBB)\n100\nAcDbPolyline\n) 90\n(5|7)\n 70\n0\n(( 10\n[^\n]+\n 20\n[^\n]+\n)(?: 10\n[^\n]+\n 20\n[^\n]+\n){3,5})\4/g,
     (_, capa, n, vertices) => capa + ' 90\n' + (n - 1) + '\n 70\n1\n' + vertices);
 }
 
-module.exports = { datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
+module.exports = { personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };

@@ -14,6 +14,16 @@ OBRAS.push(...[
   ['amarre', 'Barras de amarre', 'Acero, separación y longitud en la junta longitudinal'],
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Losa de hormigón', entregables: ['Memoria'] })));
 
+// La pantalla de juntas reúne la memoria y la lámina en dos vistas independientes.
+const laminaJuntas = {
+  id: 'laminaJuntas', titulo: 'Lámina de juntas', grupo: 'Losa de hormigón',
+  descripcion: 'Planta, detalles de las juntas y acero por kilómetro de calzada',
+  entregables: ['Plano', 'DXF', 'Planilla'],
+};
+const juntas = OBRAS.find(obra => obra.id === 'juntas');
+juntas.descripcion += '. Incluye acceso a la lámina de juntas y su planilla.';
+juntas.vistas = [laminaJuntas];
+
 const TRAZOS = {
   transito: 'M2 17 V6 H14 V17 M14 10 H19 L22 14 V17 H2 M5 19 H8 M16 19 H19',
   flexible: 'M2 7 L12 3 L22 7 L12 11 Z M2 12 L12 16 L22 12 M2 17 L12 21 L22 17',
@@ -24,4 +34,4 @@ const TRAZOS = {
   amarre: 'M2 12 H22 M6 4 V20 M12 4 V20 M18 4 V20',
 };
 
-module.exports = { OBRAS, TRAZOS, ...crearMenu(OBRAS) };
+module.exports = { OBRAS, laminaJuntas, TRAZOS, ...crearMenu(OBRAS) };

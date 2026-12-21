@@ -1,9 +1,26 @@
 import React from 'react';
+import { View } from 'react-native';
+import { laminaJuntas } from '../menu';
+import LaminaJuntas from './LaminaJuntas';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { filasJuntas, memoriaJuntasHtml } from '../../draw/memoriaJuntas';
 import CalculoPavimento, { Campos, SelectorEditable, useLosa } from './CalculoPavimento';
 
 export default function Juntas(props) {
+  const [vista, elegir] = React.useState('juntas');
+  return <View style={{ flex: 1 }}>
+    <Opciones opciones={[['juntas', 'Memoria'], [laminaJuntas.id, laminaJuntas.titulo]]}
+      valor={vista} onChange={elegir} acento={props.acento} />
+    <View style={{ flex: 1, display: vista === 'juntas' ? 'flex' : 'none' }}>
+      <MemoriaJuntas {...props} />
+    </View>
+    <View style={{ flex: 1, display: vista === laminaJuntas.id ? 'flex' : 'none' }}>
+      <LaminaJuntas {...props} />
+    </View>
+  </View>;
+}
+
+function MemoriaJuntas(props) {
   const datos = useLosa('juntas', props);
   const { d, cambiar } = datos;
   return <CalculoPavimento {...props} {...datos} filas={filasJuntas} memoria={memoriaJuntasHtml}>
