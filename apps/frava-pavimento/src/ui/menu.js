@@ -7,10 +7,21 @@ const OBRAS = [
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Pavimentos', entregables: id === 'transito'
   ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Civil 3D'] }));
 
+OBRAS.push(...[
+  ['losa', 'Esfuerzos en la losa', 'Carga en esquina, interior y borde (Westergaard), alabeo térmico y fatiga'],
+  ['juntas', 'Juntas transversales', 'Longitud máxima de losa, abertura de la junta y tracción por fricción'],
+  ['pasadores', 'Pasadores', 'Diámetro y longitud por espesor, reparto de la carga y esfuerzo portante'],
+  ['amarre', 'Barras de amarre', 'Acero, separación y longitud en la junta longitudinal'],
+].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Losa de hormigón', entregables: ['Memoria'] })));
+
 const TRAZOS = {
   transito: 'M2 17 V6 H14 V17 M14 10 H19 L22 14 V17 H2 M5 19 H8 M16 19 H19',
   flexible: 'M2 7 L12 3 L22 7 L12 11 Z M2 12 L12 16 L22 12 M2 17 L12 21 L22 17',
   rigido: 'M2 6 H11 V15 H2 Z M13 6 H22 V15 H13 Z M2 19 H22 M7 11 H17',
+  losa: 'M2 14 H22 V19 H2 Z M12 2 V11 M8 7 L12 11 L16 7',
+  juntas: 'M2 4 H10 V20 H2 Z M14 4 H22 V20 H14 Z',
+  pasadores: 'M12 2 V22 M5 5 H19 M5 12 H19 M5 19 H19',
+  amarre: 'M2 12 H22 M6 4 V20 M12 4 V20 M18 4 V20',
 };
 
 module.exports = { OBRAS, TRAZOS, ...crearMenu(OBRAS) };

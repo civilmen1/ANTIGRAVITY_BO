@@ -5,9 +5,23 @@ const { calcularFlexible } = require('../calc/flexible');
 const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
-const motores = { flexible: calcularFlexible, rigido: calcularRigido, transito: calcularTransito };
+const motores = {
+  flexible: calcularFlexible, rigido: calcularRigido, transito: calcularTransito,
+  losa: require('../calc/losa').calcularLosa, juntas: require('../calc/juntas').calcularJuntas,
+  pasadores: require('../calc/pasadores').calcularPasadores, amarre: require('../calc/amarre').calcularAmarre,
+};
 const eje = (cargaT, tipo = 'sencillo') => ({ tipo, cargaT });
+const alabeo = { L: 4.5, W: 3.6, alphaT: 10.8, dTsuperior: -10, dTinferior: -4 };
+const fatiga = { Sc: 4 };
+const apoyo = { h: 0.25, E: 28, nu: 0.15, k: 27 };
+const friccion = { gammaC: 22.5, f: 1.5 };
 const inicial = {
+  losa: { ...apoyo, P: 44.5, a: 0.15 },
+  juntas: { h: 0.20, E: 27, nu: 0.15, k: 100, L: 2.1, base: 'granular', alphaT: 9.5,
+    dT: 30, epsilon: 0.0003, ...friccion },
+  pasadores: { ...apoyo, P: 40, fc: 28, posicion: 'borde', separacion: 0.30, ancho: 3.6,
+    Kc: 409, abertura: 2.5, Ed: 200000 },
+  amarre: { h: 0.25, W: 3.6, diametro: 12.7, fy: 414, factorFr: 0.75, ...friccion },
   flexible: {
     W18: 2139916, R: 80, So: 0.49, pi: 4.2, pt: 2.5, Mr: 18641 / PSI_MPA,
     carpeta: { a: 0.42 }, base: { E: 37050 / PSI_MPA, a: 0.12, m: 1.1 },
@@ -53,7 +67,7 @@ function entradaMotor(datos) {
   const entrada = {};
   for (const [k, valor] of Object.entries(datos)) {
     if (typeof valor === 'object') entrada[k] = entradaMotor(valor);
-    else if (['nombre', 'tipo', 'pavimento'].includes(k)) entrada[k] = valor;
+    else if (['nombre', 'tipo', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
     else {
       const n = valoresNumericos(datos, [k])[k];
       if (n == null && ['a', 'roca'].includes(k)) continue;
@@ -75,4 +89,40 @@ function calcular(tipo, datos) {
   return { entrada, ...salida };
 }
 
-module.exports = { inicial, campos, calcular };
+const camposLosa = {
+  h: ['Espesor de losa h', 'm'], E: ['Módulo del concreto E', 'GPa'], nu: ['Poisson ν'],
+  k: ['Reacción k', 'MN/m³'], P: ['Carga P', 'kN'], a: ['Radio de contacto a', 'm'],
+  L: ['Longitud L', 'm'], W: ['Ancho W', 'm'],
+  alphaT: ['Expansión térmica αt', 'µm/m/°C'], dTsuperior: ['Variación superior', '°C'],
+  dTinferior: ['Variación inferior', '°C'], Sc: campos.Sc, base: ['Base'],
+  dT: ['Construcción menos mínima media mensual ΔT', '°C'], epsilon: ['Retracción ε'],
+  gammaC: ['Peso unitario γc', 'kN/m³'], f: ['Fricción f'], posicion: ['Posición de la carga'],
+  separacion: ['Separación entre centros', 'm'], ancho: ['Ancho de losa', 'm'],
+  Kc: ['Soporte del pasador Kc', 'GPa/m'], abertura: ['Abertura z', 'mm'],
+  Ed: ['Módulo del acero Ed', 'MPa'], fc: campos.fc, diametro: ['Diámetro', 'mm'],
+  fy: ['Fluencia fy', 'MPa'], factorFr: ['Factor de trabajo fr/fy'],
+};
+
+const ejemplo = 'Ejemplo · MAR p. 45';
+const apoyoMAR = { h: ejemplo, E: ejemplo, nu: ejemplo, k: ejemplo };
+const friccionMAR = { gammaC: 'MAR p. 29', f: 'MAR p. 29' };
+const termico = 'Ejemplo · MAR pp. 23–27';
+const junta = 'Ejemplo · MAR p. 40';
+const barra = 'Ejemplo · MAR p. 35';
+const fuentes = {
+  losa: { ...apoyoMAR, a: ejemplo, P: ejemplo, L: termico, W: termico, alphaT: termico,
+    dTsuperior: termico, dTinferior: termico, Sc: 'FRAVA · ejemplo' },
+  juntas: { h: termico, E: termico, nu: termico, k: termico, L: 'FRAVA · ejemplo',
+    base: junta, dT: junta, alphaT: junta, epsilon: junta, ...friccionMAR },
+  pasadores: { ...apoyoMAR, P: 'FRAVA · ejemplo', fc: 'FRAVA · ejemplo', posicion: 'MAR p. 65',
+    separacion: 'PCA 1975 · MAR p. 66', ancho: termico, Kc: 'Valor superior del intervalo · MAR p. 62',
+    abertura: 'Ejemplo · MAR p. 63', Ed: 'Ejemplo · MAR p. 63' },
+  amarre: { h: barra, W: barra, diametro: barra, fy: barra, factorFr: 'FHWA · MAR p. 35', ...friccionMAR },
+};
+
+function origenLosa(tipo, k, valor) {
+  const defecto = inicial[tipo][k] ?? (tipo === 'losa' ? alabeo[k] ?? fatiga[k] : undefined);
+  return valor === defecto ? fuentes[tipo][k] : 'Usuario';
+}
+
+module.exports = { inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };

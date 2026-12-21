@@ -1,10 +1,11 @@
-const { esc, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { num, esc, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
-const { campos, inicial } = require('../ui/datos');
+const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function origen(tipo, clave, valor, ejemplo) {
+  if (fuentes[tipo]) return origenLosa(tipo, clave, valor);
   if (valor !== ejemplo) return 'Usuario';
   if (tipo === 'rigido') return 'DAP-04 p. 42–43';
   if (tipo === 'flexible') {
@@ -15,16 +16,16 @@ function origen(tipo, clave, valor, ejemplo) {
   return ['DS', 'DL'].includes(clave) ? 'TESA-9 p. 9-7' : 'TESA-9 p. 9-6';
 }
 
-function datosEntrada(tipo, entrada) {
+function datosEntrada(tipo, entrada, origenes) {
   const filas = [];
   const ejemplo = inicial[tipo];
   for (const [clave, valor] of Object.entries(entrada)) {
     if (clave === 'vehiculos') continue;
     const capa = typeof valor === 'object';
     for (const [k, v] of Object.entries(capa ? valor : { [clave]: valor })) {
-      const [nombre, unidad] = campos[k];
+      const [nombre, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
       filas.push([(capa ? clave + ' · ' : '') + nombre, v, unidad,
-        origen(tipo, k, v, capa ? ejemplo[clave]?.[k] : ejemplo[k])]);
+        origenes?.[k] ?? origen(tipo, k, v, capa ? ejemplo[clave]?.[k] : ejemplo[k])]);
     }
   }
   const flota = (entrada.vehiculos || []).flatMap(v => {
@@ -40,20 +41,23 @@ function datosEntrada(tipo, entrada) {
   return (flota.length ? tablaVial(flota, columnas) : '') + '<h3>Datos generales</h3>' + tablaVial(filas, columnas);
 }
 
-function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo) {
+function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, detalle = '') {
+  const losa = !!fuentes[tipo];
   const meta = { ...datos, proyecto: datos?.proyecto || 'Pavimentos', version: expo.version };
   const titulo = OBRAS.find(o => o.id === tipo).titulo;
   const codigo = codigoDocumento(tipo, entrada).replace(/^FC-/, 'FP-');
-  const encabezado = cabecera({ titulo, subtitulo: 'Pavimentos · AASHTO 93', codigo, meta })
+  const encabezado = cabecera({ titulo, subtitulo: losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93', codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Pavimento v');
   const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Pavimento v');
   const veredicto = r.cumple == null ? '' : r.cumple ? 'Cumple. ' : 'No cumple. ';
   const mensajes = [...r.avisos, ...r.notas];
-  const cuerpo = `<h2>1. Datos de entrada</h2>${datosEntrada(tipo, entrada)}
-    <h2>2. Método y ecuaciones</h2><p>AASHTO 1993 · Guía de diseño de estructuras de pavimento.
-    Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}</p>
+  const metodo = losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
+    : `AASHTO 1993 · Guía de diseño de estructuras de pavimento.
+    Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`;
+  const cuerpo = `<h2>1. Datos de entrada</h2>${datosEntrada(tipo, entrada, meta.origenes)}
+    <h2>2. Método y ecuaciones</h2><p>${metodo}</p>
     ${ecuaciones.filter(Boolean).map(e => '<p class="eq">' + esc(e) + '</p>').join('')}
-    <h2>3. Resultados</h2>${tablaVial(filas)}
+    <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
     <h2>4. Verificaciones</h2><p class="${r.cumple == null ? '' : r.cumple ? 'ok' : 'no'}">${veredicto}${esc(motivo)}</p>
     <h2>5. Observaciones</h2>${mensajes.length
       ? '<ul>' + mensajes.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'
@@ -64,4 +68,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo) 
     ${pie(codigo, meta).replace('</footer>', ' · FRAVA Pavimento v' + expo.version + '</footer>')}</body></html>`;
 }
 
-module.exports = { documentoPavimento };
+const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
+const ecuacionRadio = 'MAR pp. 13–15 y 21. l = [E·h³ / (12·(1−ν²)·k)]^(1/4), con E en kPa y k en kN/m³.';
+
+module.exports = { documentoPavimento, radio, ecuacionRadio };

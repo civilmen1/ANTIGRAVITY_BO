@@ -17,10 +17,15 @@ import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui
 import Rigido from './src/ui/pantallas/Rigido';
 import Transito from './src/ui/pantallas/Transito';
 import Flexible from './src/ui/pantallas/Flexible';
+import Losa from './src/ui/pantallas/Losa';
+import Juntas from './src/ui/pantallas/Juntas';
+import Pasadores from './src/ui/pantallas/Pasadores';
+import Amarre from './src/ui/pantallas/Amarre';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { transito: Transito, rigido: Rigido, flexible: Flexible };
+const PANTALLAS = { transito: Transito, rigido: Rigido, flexible: Flexible,
+  losa: Losa, juntas: Juntas, pasadores: Pasadores, amarre: Amarre };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
@@ -54,6 +59,7 @@ function Pantalla() {
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [ultimas, setUltimas] = useState([]);
   const [visitadas, setVisitadas] = useState([]);
+  const [rigido, setRigido] = useState(null);
   const [transito, setTransito] = useState({});
   const [pedido, setPedido] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -166,7 +172,7 @@ function Pantalla() {
           const Herramienta = PANTALLAS[id];
           return (
             <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
-              <Herramienta acento={acento} meta={meta(perfil)} ocupado={ocupado}
+              <Herramienta rigido={rigido} comunicarRigido={setRigido} acento={acento} meta={meta(perfil)} ocupado={ocupado}
                 transito={transito[id]} usarW18={(tipo, W18) => {
                   setTransito(prev => ({ ...prev, [tipo]: { W18 } }));
                   abrirObra(tipo);
