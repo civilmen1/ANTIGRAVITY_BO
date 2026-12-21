@@ -2,8 +2,12 @@ const fs = require('node:fs');
 const { calcularFlexion } = require('../src/calc/flexion');
 const { calcularCortante } = require('../src/calc/cortante');
 const { calcularFlecha } = require('../src/calc/flecha');
+const { calcularFlexionT } = require('../src/calc/flexionT');
+const { calcularFlechaT } = require('../src/calc/flechaT');
+const { calcularAlternativas } = require('../src/calc/alternativas');
 
 const calculos = new Map([
+  ['flexionT', calcularFlexionT], ['flechaT', calcularFlechaT], ['alternativas', calcularAlternativas],
   ['flexion', calcularFlexion], ['cortante', calcularCortante], ['flecha', calcularFlecha],
 ]);
 function ejecutarCaso(caso) {

@@ -1,7 +1,14 @@
 const { resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 
 const norma = 'ACI 318-08, según el texto de NSR-10 Título C';
+const alcanceAla = 'En secciones con ala sólo se considera momento positivo (ala comprimida). No se cuenta acero de compresión.';
 const alcance = {
+  flexionT: [alcanceAla],
+  flechaT: [alcanceAla, 'Carga uniforme e inercia efectiva de Branson (C.9-8).'],
+  alternativas: [alcanceAla,
+    'La norma declarada no admite hormigón estructural con menos de 17 MPa (C.1.1.1).',
+    'El peso propio incluye sólo el alma. Incluya la losa en la carga muerta.',
+    'Se comprueba el cortante máximo en el apoyo sin dimensionar los estribos.'],
   flexion: [
     'Viga rectangular con acero de tracción en una capa; no se cuenta acero de compresión.',
     'La longitud de desarrollo es la del caso simplificado para barras inferiores, con estribos al menos mínimos.',
@@ -15,14 +22,21 @@ function resolverViga(tipo, datos, verificar) {
   const { avisos, notas, resultado: r } = salida;
   notas.push('Norma: ' + norma + '.', ...alcance[tipo]);
   if (!r) return salida;
-  if (tipo === 'flexion') {
+  if (tipo === 'alternativas') return salida;
+  if (tipo === 'flexion' || tipo === 'flexionT') {
+    if (tipo === 'flexionT' && !r.barras) {
+      avisos.push('No se encontró un armado suficiente en dos capas.');
+      return salida;
+    }
+    if (r.cumpleCabida === false) avisos.push('Las barras no caben en el ancho del alma.');
     if (r.AsReq === null || r.cumpleDuctilidad === false || r.cumpleResistencia === false)
       avisos.push('La sección no alcanza a flexión. Aumente la sección de la viga.');
     if (r.cumpleResistencia === false) avisos.push('El momento resistente φMn es menor que Mu.');
     if (r.cumpleDuctilidad === false) avisos.push('La deformación εt no alcanza 0.004.');
     if (r.cumpleMinimo === false) avisos.push('El acero provisto no alcanza el mínimo aplicable.');
     if (r.cumpleFisuracion === false) avisos.push('La separación supera el máximo por fisuración.');
-    if (r.As !== null && r.As < r.AsMin) avisos.push('Se aplicó la dispensa de 4/3 del acero requerido (C.10.5.3).');
+    const dispensa = tipo === 'flexion' ? r.As !== null && r.As < r.AsMin : r.cumpleMinimo && r.AsProvisto < r.AsMin;
+    if (dispensa) avisos.push('Se aplicó la dispensa de 4/3 del acero requerido (C.10.5.3).');
   } else if (tipo === 'cortante') {
     if (!r.cumple) avisos.push('Vs supera el máximo permitido por C.11.4.7.9.');
   } else {
