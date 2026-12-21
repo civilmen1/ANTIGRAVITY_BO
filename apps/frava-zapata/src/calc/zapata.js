@@ -110,13 +110,30 @@ function verificar({ B, L, h, cx, cy, PD, PL = 0, MxD = 0, MxL = 0, MyD = 0, MyL
     gammaS: 2 / (Math.max(B, L) / Math.min(B, L) + 1), // C.15.4.4 (15-1)
     cumpleAltura: dy >= 150 }; // C.15.7
   r.cumple = r.cumplePresion && r.contactoTotal && cumpleTanteo(r) && aplastamiento.cumple;
-  if (!desarrollo.cumple) r.avisos = ['La longitud de desarrollo disponible es insuficiente. Hace falta gancho.'];
   return r;
 }
 
 function resolverZapata(datos, calcular) {
   const salida = resolverCaso(datos, calcular);
-  if (salida.resultado?.avisos) salida.avisos = salida.resultado.avisos;
+  const { resultado: r, notas, avisos } = salida;
+  notas.push(
+    'Norma: ACI 318-08, según el texto de NSR-10 Título C.',
+    'qadm es dato del estudio geotécnico; la app no calcula la capacidad portante.',
+    'El contacto total en servicio es criterio de proyecto, no de norma.',
+    'La presión de diseño máxima se aplica uniforme en toda la zapata; queda del lado seguro.');
+  if (r) {
+    if (!r.desarrollo.cumple) avisos.push('La longitud de desarrollo disponible es insuficiente. Hace falta gancho.');
+    if (!r.cumplePresion) avisos.push('La presión máxima supera la admisible del suelo.');
+    if (!r.contactoTotal) avisos.push('Se pierde el contacto total en servicio. La presión es triangular.');
+    for (const eje of ['X', 'Y']) {
+      if (!r['cortante' + eje].cumple) avisos.push('El cortante en ' + eje + ' supera la resistencia.');
+      if (!r['flexion' + eje].cumple) avisos.push('La sección no alcanza a flexión en ' + eje + '.');
+    }
+    if (!r.punzonamiento.cumple) avisos.push('Se supera la resistencia al punzonamiento.');
+    if (!r.aplastamiento.cumple) avisos.push('Se supera la resistencia al aplastamiento.');
+    if (!r.cumpleAltura) avisos.push('No se alcanza la altura mínima de 150 mm sobre el refuerzo.');
+    Object.assign(r, { avisos, notas });
+  }
   return salida;
 }
 
