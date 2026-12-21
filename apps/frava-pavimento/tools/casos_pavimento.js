@@ -3,10 +3,16 @@ const { factorEquivalencia } = require('../src/calc/aashto93');
 const { calcularTransito } = require('../src/calc/transito');
 const { calcularFlexible } = require('../src/calc/flexible');
 const { calcularRigido } = require('../src/calc/rigido');
+const { calcularLosa } = require('../src/calc/losa');
+const { calcularJuntas } = require('../src/calc/juntas');
+const { calcularPasadores } = require('../src/calc/pasadores');
+const { calcularAmarre } = require('../src/calc/amarre');
 
 const calculos = new Map([
   ['lef', factorEquivalencia], ['transito', calcularTransito],
   ['flexible', calcularFlexible], ['rigido', calcularRigido],
+  ['losa', calcularLosa], ['juntas', calcularJuntas],
+  ['pasadores', calcularPasadores], ['amarre', calcularAmarre],
 ]);
 
 function ejecutarCaso(caso) {
