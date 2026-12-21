@@ -112,7 +112,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 103 | FRAVA Columna: app Expo con el diagrama de interacción dibujado, memorias y versión web | codex | apps/frava-columna, web | EN CURSO |
 | 105 | FRAVA Viga (app 4): motor de flexión, cortante con estribos y flecha (Branson) de una viga rectangular | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 106 | FRAVA Viga: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-viga, web | EN CURSO |
-| 108 | FRAVA Losa (app 5): motor de la losa en dos direcciones por coeficientes (Método 3) y del método directo | codex | apps/frava-losa | EN CURSO |
+| 108 | FRAVA Losa (app 5): motor de la losa en dos direcciones por coeficientes (Método 3) y del método directo | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
