@@ -26,6 +26,10 @@ VH_CENTINELA = 987654.25          # view_height a reemplazar
 VCX_CENTINELA, VCY_CENTINELA = 876543.125, 765432.0625
 
 CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
+    "S-CONC": (7, 70),
+    "S-CONC-RBAR": (1, 35),
+    "C-STRM-INVT": (5, 35),
+    "C-ROAD-DTCH": (7, 70),
     "C-CANL-JNTA": (7, 13),
     "C-CANL-REVS": (7, 35),
     "C-CANL-SECT": (7, 70),
@@ -42,7 +46,8 @@ CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
 
 N_FILAS = 14
 # Paleta de src/ui/tema.js en true color. Los rellenos de material usan ACI por entidad.
-COLORES = {"C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
+COLORES = {"S-CONC-RBAR": "#B52323", "C-STRM-INVT": "#0B6AA8",
+           "C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
 
 
 def txt(psp, s, x, y, h, capa="C-ANNO-TEXT", align=TextEntityAlignment.LEFT):
