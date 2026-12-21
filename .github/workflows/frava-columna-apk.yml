@@ -1,0 +1,55 @@
+name: FRAVA Columna - APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/frava-columna/**'
+      - 'apps/frava-canal/src/**'
+      - '.github/workflows/frava-columna-apk.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frava-columna
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/frava-columna/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
+      - name: Dependencias
+        run: npm ci
+
+      - name: Pruebas del motor de cálculo
+        run: npm test
+
+      - name: Generar proyecto nativo
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Compilar APK (release, firmado con clave de depuración)
+        # El portal de plugins de Gradle falla a veces al resolver un plugin: se reintenta hasta tres veces.
+        run: |
+          cd android
+          for intento in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Intento $intento fallido; se reintenta en 30 s."
+            sleep 30
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frava-columna-apk
+          path: apps/frava-columna/android/app/build/outputs/apk/release/app-release.apk
