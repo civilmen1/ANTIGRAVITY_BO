@@ -43,6 +43,11 @@
     },
     "experiments": {
       "baseUrl": "/vial"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "650dd895-9163-41b1-b466-69c4a663e97e"
+      }
     }
   }
 }
