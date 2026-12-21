@@ -135,7 +135,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 124 | FRAVA Columna versión 2: lámina y planilla de aceros de la columna circular | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 125 | FRAVA Viga versión 2: lámina y planilla de aceros de la viga T, L y de dos capas | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 126 | FRAVA Losa versión 2: lámina y planilla de aceros de la losa en una dirección y de la losa nervada | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
-| 127 | FRAVA Zapata versión 2: lámina y planilla de aceros de la zapata combinada y del cabezal de pilotes | codex | apps/frava-zapata | EN CURSO |
+| 127 | FRAVA Zapata versión 2: lámina y planilla de aceros de la zapata combinada y del cabezal de pilotes | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
