@@ -151,6 +151,10 @@ def main():
                 falla(f'{cid}: falta la sección «{t}»')
         if re.search(r'preliminar', doc, re.I):
             falla(f'{cid}: la memoria no debe decir «preliminar»')
+        largo = re.search(r'\d\.\d{7,}', re.sub(r'<svg.*?</svg>', '', doc, flags=re.S))
+        if largo:
+            falla(f'{cid}: hay un número sin redondear en la memoria («{largo.group(0)}…»); la tabla de datos de '
+                  'entrada muestra a lo sumo 4 decimales')
         if 'FRAVA Muro v' not in doc:
             falla(f'{cid}: falta el cuadro de firmas «Cálculo: FRAVA Muro v…»')
         if 'FM-' not in doc:

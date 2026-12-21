@@ -83,5 +83,6 @@ Todo sale del **resultado calculado** de la pantalla, en UTM, m, L/s y mm (tarea
 | Plant 3D | P&ID esquemático en DXF, listas `Lines`, `Equipment` y `Valves` para el Data Manager (solo actualiza objetos existentes) y PCF | tareas 084 y 085 |
 | Excel | plantilla descargable, copiar y pegar, importar xlsx o csv; si una red necesita más datos, se piden en la planilla | apps de agua y canal |
 | Verificación cruzada | planilla de verificación con SewerCAD (tarea 083) | — |
+| Planilla de aceros (hormigón armado) | `<id>-aceros.csv` en UTF-8, con la fila `Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg` y una fila `Total` | Barras rectas y estribos por su cara exterior, con acero de 7850 kg/m³. No incluye anclajes, empalmes ni ganchos: los agrega el calculista (tareas 101, 104, 107 y 110) |
 
 Cada exportación tiene un validador independiente escrito por Claude (`tools/validar_*.py`), que Codex no modifica.
