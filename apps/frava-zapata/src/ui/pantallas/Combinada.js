@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../../frava-canal/src/data/compartir';
+import { acerosZapataCsv, tieneArmado } from '../../draw/acerosZapata';
+import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
@@ -15,7 +19,14 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const texto = Object.fromEntries(Object.entries(completar(datos, tipo)).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  const { ok, entrada, resultado: r, errores, avisos, notas } = calcular(tipo, datos);
+  const salida = calcular(tipo, datos);
+  const { ok, entrada, resultado: r, errores, avisos, notas } = salida;
+  const titulo = OBRAS.find(o => o.id === tipo).titulo;
+  const compartirAceros = () => {
+    const nombre = tipo + '-aceros.csv';
+    const uri = escribirTexto(nombre, acerosZapataCsv(salida));
+    return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+  };
   const informe = ok && resumen(entrada, r);
   return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
     <Text>ACI 318-08, según el texto de NSR-10 Título C</Text>
@@ -39,8 +50,17 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
     </>}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />
-    <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
+    <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
+    {ok && tieneArmado(r) && <>
+      <BotonesPlano {...props} accion={tipo} titulo={titulo}
+        generarHtml={meta => planoZapataHtml(salida, meta)} generarDxf={meta => planoZapataDxf(salida, meta)}
+        nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
+      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+        onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
+      <Text>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Text>
+      {tipo === 'combinada' && <Text>La planilla excluye el acero transversal fuera de las franjas.</Text>}
+    </>}
   </ScrollView>;
 }
 
