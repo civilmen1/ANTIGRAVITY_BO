@@ -88,3 +88,15 @@ test('rechaza datos inválidos y omite parámetros de vertedero sin corona', () 
   assert.ok(calcular({ longitudCorona: -1, kt: -1, Cr: 0 }).ok);
   assert.equal(calcularCajonHidraulica(null).ok, false);
 });
+
+test('con sobrevertido todo el estado corresponde a Qcajon, incluso con varias celdas', () => {
+  const datos = { nCeldas: 2, S: 0.03 };
+  const r = calcular({ ...datos, Q: 40, fClima: 1.25, longitudCorona: 60, cotaCorona: 102.5 }).resultado;
+  assert.equal(r.Qd, 50);
+  assert.ok(r.sobrevertido.hay);
+  const solo = calcular({ ...datos, Q: r.sobrevertido.Qcajon }).resultado;
+  for (const campo of ['qCelda', 'x', 'regimen', 'dc', 'Hc', 'HWi', 'H', 'ho', 'HWo', 'metodoSalida',
+    'control', 'HW', 'cotaHW', 'yn', 'ySalida', 'vSalida', 'FrSalida']) {
+    assert.equal(r[campo], solo[campo], campo);
+  }
+});
