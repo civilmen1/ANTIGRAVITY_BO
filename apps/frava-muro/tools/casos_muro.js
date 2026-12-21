@@ -1,11 +1,13 @@
 const fs = require('node:fs');
 const { calcularEmpuje } = require('../src/calc/empujes');
 const { calcularVoladizo } = require('../src/calc/voladizo');
+const { calcularArmado } = require('../src/calc/armado');
 const { calcularGravedad } = require('../src/calc/gravedad');
 const { calcularGavion } = require('../src/calc/gavion');
 const { calcularCirculo, calcularTalud } = require('../src/calc/talud');
 
 const calculos = new Map([
+  ['armado', calcularArmado],
   ['empuje', calcularEmpuje], ['voladizo', calcularVoladizo],
   ['gravedad', calcularGravedad], ['gavion', calcularGavion],
   ['circulo', calcularCirculo], ['talud', calcularTalud],
