@@ -39,6 +39,8 @@ CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
     "C-CANL-HTCH": (8, 13),
     "C-CANL-AGUA": (5, 18),
     "C-TOPO-EXST": (32, 18),
+    "C-WALL-GABN": (7, 70),
+    "C-TOPO-SLIP": (1, 35),
     "C-ANNO-DIMS": (1, 18),
     "C-ANNO-GRAF": (7, 35),
     "C-ANNO-MURO": (7, 35),

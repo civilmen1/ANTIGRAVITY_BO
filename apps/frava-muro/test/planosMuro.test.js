@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { inicial, calcular } = require('../src/ui/datos');
+const { planoMuroDxf, planoMuroHtml } = require('../src/draw/planosMuro');
+const { calcularCirculo } = require('../src/calc/talud');
+const { memoriaGavionHtml } = require('../src/draw/memoriaGavion');
+
+test('El contorno del voladizo sigue la pantalla hasta la puntera y conserva el área de hormigón', () => {
+  const d = inicial.voladizo;
+  const salida = calcular('voladizo', d);
+  const dxf = planoMuroDxf('voladizo', salida);
+  const contornos = [...dxf.matchAll(/  8\nS-CONC\n100\nAcDbPolyline\n 90\n8\n 70\n1\n((?: 10\n[^\n]+\n 20\n[^\n]+\n){8})/g)];
+  assert.equal(contornos.length, 1);
+  const puntos = [...contornos[0][1].matchAll(/ 10\n(.+)\n 20\n(.+)\n/g)]
+    .map(([, x, y]) => [x, y].map(v => +Number(v).toFixed(9)));
+  assert.deepEqual(puntos, [[0, 0], [3.8, 0], [3.8, .5], [1.25, .5], [1.25, 5], [1, 5], [.8, .5], [0, .5]]);
+  const area = puntos.reduce((s, [x, y], i) => {
+    const [u, v] = puntos[(i + 1) % puntos.length];
+    return s + (x * v - y * u) / 2;
+  }, 0);
+  assert.ok(Math.abs(area - salida.resultado.Wmuro / d.gammaHormigon) < 1e-9);
+});
+
+test('La lámina A3 y el DXF reflejan la misma verificación y el sismo cuando corresponde', () => {
+  for (const [tipo, d] of Object.entries(inicial)) {
+    const salida = calcular(tipo, d), r = salida.resultado;
+    for (const generar of [planoMuroHtml, planoMuroDxf]) {
+      const plano = generar(tipo, salida);
+      for (const texto of ['FRAVA Muro v', 'Indicadas', 'VISTA ISOMÉTRICA', 'ISO 128', 'SECCIÓN']) {
+        assert.ok(plano.includes(texto), texto);
+      }
+      assert.equal(plano.includes('No cumple'), !r.cumple);
+      if (r.sismo) {
+        for (const valor of [r.sismo.FSv.toFixed(2), r.sismo.FSd.toFixed(2), r.sismo.sigmaMax.toFixed(1)]) {
+          assert.ok(plano.includes(valor));
+        }
+      }
+      for (const j of r.juntas ?? []) assert.ok(plano.includes('Junta bajo hilada ' + j.hilada));
+    }
+  }
+});
+
+test('El círculo indicado conserva centro y radio en un ARC nativo', () => {
+  const entrada = { ...inicial.talud, xc: 0, yc: 16, R: 17 };
+  const salida = calcularCirculo(entrada);
+  const dxf = planoMuroDxf('circulo', { entrada, ...salida });
+  assert.match(dxf, /ARC\n[^]*C-TOPO-SLIP\n100\nAcDbCircle\n 10\n0\n 20\n16\n 30\n0\n 40\n17\n100\nAcDbArc/);
+  assert.ok(dxf.includes('FS = ' + salida.resultado.FS.toFixed(3)));
+});
+
+test('La memoria redondea la fricción sin modificar la entrada', () => {
+  const { entrada, resultado } = calcular('gavion', inicial.gavion);
+  const html = memoriaGavionHtml(entrada, resultado);
+  assert.ok(html.includes('0.5095'));
+  assert.ok(!html.includes(String(inicial.gavion.mu)));
+  assert.equal(entrada.mu, inicial.gavion.mu);
+});
+
+test('Un cálculo inválido no permite generar planos', () => {
+  const salida = calcular('voladizo', { ...inicial.voladizo, B: 0 });
+  for (const generar of [planoMuroHtml, planoMuroDxf]) assert.throws(() => generar('voladizo', salida), /Corrige/);
+});
