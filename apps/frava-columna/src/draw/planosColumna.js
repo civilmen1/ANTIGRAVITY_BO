@@ -3,7 +3,8 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
-const { completar } = require('../ui/datos');
+const { completar, inicial } = require('../ui/datos');
+const { dimensionesColumna } = require('../calc/seccion');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
 const { despiece, errorObra } = require('./acerosColumna');
@@ -14,43 +15,72 @@ const GRAF = 'C-ANNO-GRAF', FINO = 'C-ANNO-DIMS';
 const nominal = '#536679', diseno = '#076958', rojo = '#B42318';
 
 function seccion(caso) {
-  const { b, h } = caso.datos;
-  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad } = despiece(caso);
+  const { b, h, circular } = dimensionesColumna(caso.datos);
+  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral } = despiece(caso);
   const escala = elegirEscala(Math.max(b / 70, h / 60));
   const v = grupo([-78, 38], escala / 1000, 'SECCIÓN', 106);
   v.ancho = 100;
   v.texto(0, 43, 'Escala 1:' + escala);
   const x = b / (2 * escala), y = h / (2 * escala), rec = recubrimiento / escala;
-  for (const [a, z, capa] of [[x, y, CONC], [x - rec, y - rec, ACERO]]) {
-    v.linea([[-a, -z], [a, -z], [a, z], [-a, z]], capa);
-  }
   const radio = diametro / (2 * escala);
   const d = rec + estribo / escala + radio;
-  for (let i = 0; i < barrasY; i++) {
-    const py = (y - d) * (1 - 2 * i / (barrasY - 1));
-    const n = i === 0 || i === barrasY - 1 ? barrasX : 2;
-    for (let j = 0; j < n; j++) {
-      const px = (x - d) * (2 * j / (n - 1) - 1);
-      // El escritor común transforma el diámetro a coordenadas de modelo.
-      v.linea([[px - radio, py], [px + radio, py]], ACERO);
+  // SVG y DXF comparten los extremos del diámetro de cada círculo.
+  const barra = (px, py) => v.linea([[px - radio, py], [px + radio, py]], ACERO);
+  if (circular) {
+    v.linea([[-x, 0], [x, 0]], CONC);
+    v.linea([[-x + rec, 0], [x - rec, 0]], ACERO);
+    for (let i = 0; i < cantidad; i++) {
+      const angulo = 2 * Math.PI * i / cantidad;
+      barra((x - d) * Math.sin(angulo), (x - d) * Math.cos(angulo));
     }
+    dimension(v, [-x, -y - 5], [x, -y - 5], 'D = ' + (b / 1000).toFixed(2), false, -4);
+    if (espiral) v.texto(0, 37, 'Anclaje de la espiral: 1,5 vueltas adicionales en cada extremo (C.7.10.4.4)', 2);
+    v.texto(0, y + 4, 'Recubrimiento ' + recubrimiento + ' mm');
+  } else {
+    for (const [a, z, capa] of [[x, y, CONC], [x - rec, y - rec, ACERO]]) {
+      v.linea([[-a, -z], [a, -z], [a, z], [-a, z]], capa);
+    }
+    for (let i = 0; i < barrasY; i++) {
+      const py = (y - d) * (1 - 2 * i / (barrasY - 1));
+      const n = i === 0 || i === barrasY - 1 ? barrasX : 2;
+      for (let j = 0; j < n; j++) {
+        const px = (x - d) * (2 * j / (n - 1) - 1);
+        barra(px, py);
+      }
+    }
+    dimension(v, [-x, -y - 5], [x, -y - 5], (b / 1000).toFixed(2), false, -4);
+    dimension(v, [-y, x + 5], [y, x + 5], (h / 1000).toFixed(2), true, 4);
+    dimension(v, [-x, y + 4], [-x + rec, y + 4], '');
+    v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
   }
-  dimension(v, [-x, -y - 5], [x, -y - 5], (b / 1000).toFixed(2), false, -4);
-  dimension(v, [-y, x + 5], [y, x + 5], (h / 1000).toFixed(2), true, 4);
-  dimension(v, [-x, y + 4], [-x + rec, y + 4], '');
-  v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
   v.texto(0, -45, cantidad + ' Ø' + diametro);
-  v.texto(0, -51, 'Estribos Ø' + estribo + ' c/' + caso.separacionEstribos + ' mm');
+  const transversal = espiral ? `Espiral Ø${estribo} paso `
+    : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
+  v.texto(0, -51, transversal + caso.separacionEstribos + ' mm');
   return v;
 }
 
-function isometrica({ datos: { b, h }, altura }) {
+function isometrica({ datos, altura }) {
+  const { b, h, circular } = dimensionesColumna(datos);
   const v = grupo([-78, -55], .01, 'VISTA ISOMÉTRICA', 72);
   v.ancho = 100;
   v.texto(0, 26, 'Sin escala');
   v.texto(27, -6, 'H = ' + altura.toFixed(2) + ' m');
-  const caras = extruir([[0, 0], [h / 1000, 0], [h / 1000, altura], [0, altura]], 0, b / 1000,
-    { relleno: '#CED4D9' });
+  const material = { relleno: '#CED4D9' };
+  let caras;
+  if (circular) {
+    const radio = b / 2000;
+    const base = Array.from({ length: 24 }, (_, i) => {
+      const a = 2 * Math.PI * i / 24;
+      return [radio * Math.cos(a), radio * Math.sin(a)];
+    });
+    // extruir avanza en X. Orientar el eje de la columna en Z.
+    caras = extruir(base, 0, altura, material).map(cara => ({
+      ...cara, puntos3d: cara.puntos3d.map(([z, x, y]) => [x, y, z]),
+    }));
+  } else {
+    caras = extruir([[0, 0], [h / 1000, 0], [h / 1000, altura], [0, altura]], 0, b / 1000, material);
+  }
   const { poligonos } = escenaDatos(caras, { ancho: 66, alto: 58, margen: 2 });
   for (const { puntos, relleno } of poligonos) {
     const vertices = puntos.map(([x, y]) => [x - 43, 23 - y]);
@@ -127,12 +157,12 @@ function figura(v, P) {
   const finos = v.trazos.filter(t => t.capa === FINO);
   const dibujo = v.trazos.filter(t => t.capa !== FINO).map(({ puntos, capa, relleno, contorno }) => {
     const pts = puntos.map(p => P(...p));
-    if (capa === ACERO && pts.length === 2) {
-      const [[x, y], [fin]] = pts;
-      return `<circle cx="${(x + fin) / 2}" cy="${y}" r="${(fin - x) / 2}" fill="none" stroke="red" stroke-width=".35"/>`;
-    }
     const ancho = capa === CONC ? .70 : capa === ISO ? .13 : .35;
     const color = contorno ?? (capa === ACERO ? 'red' : '#0E1B26');
+    if ((capa === CONC || capa === ACERO) && pts.length === 2) {
+      const [[x, y], [fin]] = pts;
+      return `<circle cx="${(x + fin) / 2}" cy="${y}" r="${(fin - x) / 2}" fill="none" stroke="${color}" stroke-width="${ancho}"/>`;
+    }
     const tag = relleno || capa === CONC || capa === ACERO ? 'polygon' : 'polyline';
     return `<${tag} points="${pts.join(' ')}" fill="${relleno ?? 'none'}" stroke="${color}" stroke-width="${ancho}"/>`;
   }).join('');
@@ -152,7 +182,7 @@ function datosPlanoColumna(caso, meta = {}) {
     ["f'c", (d.fc ?? 21) + ' MPa'], ['fy', (d.fy ?? 420) + ' MPa'],
     ['Cuantía', (100 * r.cuantia).toFixed(2) + ' %'], ['Po', r.Po.toFixed(0) + ' kN'],
     ['φPn,máx', r.phiPnMax.toFixed(0) + ' kN', true],
-    ['factorPnMax', String(completar({ refuerzoTransversal: 'estribos', ...d }).factorPnMax)],
+    ['factorPnMax', String(completar({ ...inicial.diagrama, ...d }).factorPnMax)],
     ['Altura', altura.toFixed(2) + ' m'], ['Norma', 'ACI 318-08, según NSR-10 Título C'],
   ];
   if (carga) {
@@ -164,10 +194,12 @@ function datosPlanoColumna(caso, meta = {}) {
   const grupos = [seccion(caso), interaccion(r, carga), isometrica(caso)];
   const subtitulo = 'Armado y diagrama de interacción';
   return {
-    titulo: 'COLUMNA RECTANGULAR', subtitulo, grupos, escala: 'S/E', filas,
+    titulo: d.seccion === 'circular' ? 'COLUMNA CIRCULAR' : 'COLUMNA RECTANGULAR', subtitulo, grupos, escala: 'S/E', filas,
     figura: P => grupos.map(v => figura(v, P)).join(''),
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
-      'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).'],
+      d.seccion === 'circular' && d.refuerzoTransversal === 'espiral'
+        ? 'El paso de la espiral es dato del calculista (NSR-10 C.7.10 y C.21).'
+        : 'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).'],
     cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: subtitulo,
       elaborado: meta.usuario, fecha: meta.fecha, lamina: 'CO-01', ...datosRevision({ ...meta, version }) },
   };
