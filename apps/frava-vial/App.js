@@ -14,12 +14,13 @@ import { nuevaRevision, normalizarEstado } from '../frava-canal/src/ui/revisione
 import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
+import Estructura from './src/ui/pantallas/Estructura';
 import Cajon from './src/ui/pantallas/Cajon';
 import Cuneta from './src/ui/pantallas/Cuneta';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { cajon: Cajon, cuneta: Cuneta };
+const PANTALLAS = { cajon: Cajon, estructura: Estructura, cuneta: Cuneta };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
