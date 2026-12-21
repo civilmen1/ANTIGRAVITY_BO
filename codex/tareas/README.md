@@ -121,7 +121,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 110 | FRAVA Losa: lámina del panel con su armado y planilla de aceros | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 111 | FRAVA Viga versión 2: sección T y L, dos capas y tabla de alternativas hasta 15 m | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 112 | FRAVA Viga versión 2: pantallas y memorias de sección T y L, dos capas y alternativas hasta 15 m | codex | apps/frava-viga | EN CURSO |
-| 113 | FRAVA Losa versión 2: maciza en una dirección, voladizo y nervada vaciada en sitio (motor) | codex | apps/frava-losa | EN CURSO |
+| 113 | FRAVA Losa versión 2: maciza en una dirección, voladizo y nervada vaciada en sitio (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
