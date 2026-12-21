@@ -28,6 +28,17 @@ jobs:
           distribution: zulu
           java-version: '17'
 
+      # Caché de Gradle: el plugin que a veces no se puede descargar del portal queda guardado entre compilaciones.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-frava-columna-${{ hashFiles('apps/frava-columna/package-lock.json') }}
+          restore-keys: |
+            gradle-frava-columna-
+            gradle-
+
       # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
       - name: Dependencias
         run: npm ci
