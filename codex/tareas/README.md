@@ -107,7 +107,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 096 | FRAVA Muro (app 6): motor de empujes, muro en voladizo, gravedad, gavión y taludes (Bishop) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 097 | FRAVA Muro: app Expo (voladizo, gravedad, gavión y talud), memorias FM-, web en /muro/ | codex | apps/frava-muro, web | EN CURSO |
 | 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 102 | FRAVA Columna (app 3): motor del diagrama de interacción, verificación uniaxial y biaxial (Bresler) y esbeltez | codex | apps/frava-columna | EN CURSO |
+| 102 | FRAVA Columna (app 3): motor del diagrama de interacción, verificación uniaxial y biaxial (Bresler) y esbeltez | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 105 | FRAVA Viga (app 4): motor de flexión, cortante con estribos y flecha (Branson) de una viga rectangular | codex | apps/frava-viga | EN CURSO |
 
 ## Ciclo automático
