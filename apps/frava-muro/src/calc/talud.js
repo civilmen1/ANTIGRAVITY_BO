@@ -94,7 +94,7 @@ function calcularCirculo(datos) {
     const r = evaluarCirculo(t, d.xc, d.yc, d.R);
     exigir(r, 'El círculo no es válido o Bishop no converge.');
     return r;
-  });
+  }, 'talud');
 }
 
 function calcularTalud(datos) {
@@ -133,7 +133,7 @@ function calcularTalud(datos) {
       }
     }
     return mejor;
-  });
+  }, 'talud');
 }
 
 module.exports = { calcularCirculo, calcularTalud };

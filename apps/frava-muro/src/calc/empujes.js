@@ -5,14 +5,38 @@ function exigir(condicion, mensaje) {
   if (!condicion) throw new RangeError(mensaje);
 }
 
-function resolverCaso(datos, calcular) {
+function resolverCaso(datos, calcular, tipo) {
+  const avisos = [], notas = [];
+  if (tipo === 'muro') notas.push(
+    'qadm es dato del estudio geotécnico; la app no calcula la capacidad portante.',
+    'No se cuenta el empuje pasivo ni el suelo sobre la puntera.');
+  if (tipo === 'talud') notas.push('Talud homogéneo y superficie circular; no hay ejemplo publicado para contrastar.');
+  if (tipo) notas.push('Los factores de seguridad mínimos son criterio de proyecto, no de norma.');
   try {
     exigir(datos && typeof datos === 'object' && !Array.isArray(datos), 'Faltan los datos del cálculo.');
     const resultado = calcular(datos);
-    return { ok: true, errores: [], avisos: [], notas: [], resultado };
+    if (tipo === 'talud') {
+      if (datos.c === 0) avisos.push('Talud sin cohesión (c = 0). Revise también la estabilidad superficial.');
+      if (!resultado.cumple) avisos.push('El factor de seguridad de Bishop no alcanza el mínimo.');
+    }
+    if (tipo === 'muro') {
+      const B = datos.hiladas?.[0]?.ancho ?? datos.B;
+      for (const [nombre, caso] of [['Estático', resultado.estatico], ['Sismo', resultado.sismo]]) {
+        if (!caso) continue;
+        if (!caso.cumpleVuelco) avisos.push(nombre + ' · No cumple el factor de seguridad al vuelco.');
+        if (!caso.cumpleDeslizamiento) avisos.push(nombre + ' · No cumple el factor de seguridad al deslizamiento.');
+        if (!caso.cumplePresion) avisos.push(nombre + ' · La presión máxima supera la admisible.');
+        if (!caso.cumpleExcentricidad) avisos.push(nombre + ' · Se supera la excentricidad admisible.');
+        if (Math.abs(caso.e) > B / 6) avisos.push(nombre + ' · Resultante fuera del tercio central.');
+      }
+      for (const j of resultado.juntas || []) {
+        if (!j.cumple) avisos.push('La junta bajo la hilada ' + j.hilada + ' supera el esfuerzo admisible.');
+      }
+    }
+    return { ok: true, errores: [], avisos, notas, resultado };
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return { ok: false, errores: [error.message], avisos: [], notas: [], resultado: null };
+    return { ok: false, errores: [error.message], avisos, notas, resultado: null };
   }
 }
 

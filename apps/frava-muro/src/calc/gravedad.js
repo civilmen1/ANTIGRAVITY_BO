@@ -56,7 +56,7 @@ function calcularGravedad(datos) {
     const Xg = partes.reduce((s, [area, x]) => s + area * x, 0) / A;
     const Yg = partes.reduce((s, [area, , y]) => s + area * y, 0) / A;
     return estabilidad(d, equilibrioBloque(d, { B, h: H, xTop, W: gammaMuro * A, Xg, Yg }, 0), B);
-  });
+  }, 'muro');
 }
 
 module.exports = { calcularGravedad, equilibrioBloque };

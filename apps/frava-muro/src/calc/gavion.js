@@ -51,7 +51,7 @@ function calcularGavion(datos) {
         cumple: sigmaMax <= sigmaAdm && tauMax <= tauAdm });
     }
     return { ...exterior, gammaGavion, juntas: juntas.reverse(), cumple: exterior.cumple && juntas.every(j => j.cumple) };
-  });
+  }, 'muro');
 }
 
 module.exports = { calcularGavion };
