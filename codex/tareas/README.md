@@ -116,7 +116,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 106 | FRAVA Viga: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-viga, web | ACEPTADA · integrada (1 ronda) |
 | 107 | FRAVA Viga: lámina de la viga con su armado y planilla de aceros | codex | apps/frava-viga | EN CURSO |
 | 108 | FRAVA Losa (app 5): motor de la losa en dos direcciones por coeficientes (Método 3) y del método directo | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
-| 109 | FRAVA Losa: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-losa, web | EN CURSO |
+| 109 | FRAVA Losa: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-losa, web | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
