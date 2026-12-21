@@ -126,7 +126,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 115 | FRAVA Zapata versión 2: zapata combinada y cabezal de pilotes (motor) | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 116 | FRAVA Zapata versión 2: pantallas y memorias de zapata combinada y cabezal; acero mínimo según fy | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 117 | FRAVA Columna versión 2: sección circular y refuerzo transversal (motor) | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
-| 118 | FRAVA Columna versión 2: pantallas y memorias de la sección circular y del refuerzo transversal | codex | apps/frava-columna, web | EN CURSO |
+| 118 | FRAVA Columna versión 2: pantallas y memorias de la sección circular y del refuerzo transversal | codex | apps/frava-columna, web | ACEPTADA · integrada (1 ronda) |
 | 119 | FRAVA Muro versión 2: armado del muro en voladizo (motor) | codex | apps/frava-muro | EN CURSO |
 
 ## Ciclo automático
