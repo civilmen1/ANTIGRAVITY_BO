@@ -100,10 +100,10 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 089 | FRAVA Vial (app 8): motor hidráulico de alcantarilla cajón (HDS-5: control de entrada y salida, remanso, sobrevertido, velocidad de salida) y cuneta en V (HEC-22 4.ª ed.), multiplicador climático | codex | apps/frava-vial/src/calc, tools/casos_vial.js | ACEPTADA · integrada (1 ronda) |
 | 090 | FRAVA Vial: app Expo (pantallas cajón y cuneta, registro), memorias con curva de desempeño, versión web /vial/; estado hidráulico con Qcajon en sobrevertido | codex | apps/frava-vial, web/construir.sh, web/inicio | ACEPTADA · integrada (5 rondas; validador corregido por Claude) |
 | 091 | FRAVA Vial: estructura de la alcantarilla cajón (AASHTO LRFD 7.ª ed.): cargas DC/EV/EH/LS/LL+IM, marco, envolvente, armadura, cortante, fisuración y suelo; pantalla y memoria | codex | apps/frava-vial | ACEPTADA · integrada (1 ronda) |
+| 092 | FRAVA Vial: láminas A3 DXF del cajón (corte con armado, perfil, isométrica) y de la cuneta; LandXML 1.2 y DXF 3D georreferenciado para Civil 3D | codex | apps/frava-vial | EN CURSO |
 
 ## Ciclo automático
 
 Subir `codex/tareas/NNN-nombre.md` + `codex/tareas/NNN.pruebas.sh` a `cl_lfg/exciting-allen-0yl9w5` dispara
 `.github/workflows/ciclo-codex-claude.yml`: Codex implementa → pruebas → Claude revisa → repite hasta
 ACEPTADA (máx. 5 rondas). También se lanza a mano: Actions → ciclo-codex-claude → Run workflow.
-| 092 | FRAVA Vial: láminas A3 DXF del cajón (corte con armado, perfil, isométrica) y de la cuneta; LandXML 1.2 y DXF 3D georreferenciado para Civil 3D | codex | apps/frava-vial | EN CURSO |
