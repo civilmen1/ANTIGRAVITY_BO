@@ -1,0 +1,54 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
+import { PSI_MPA } from '../../calc/aashto93';
+import { filasRigido, memoriaRigidoHtml } from '../../draw/memoriaRigido';
+import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
+
+// DAP-04 p. 29 expresa E en ksi. Mostrar los intervalos en MPa como el formulario.
+const guiaLS = [['Material', 'E ≈ MPa', 'LS'], ...[
+  ['Base con cemento', 1000, 2000, '0–1'], ['Grava cemento', 500, 1000, '0–1'],
+  ['Base con asfalto', 350, 1000, '0–1'], ['Mezcla estabilizada con asfalto', 40, 300, '0–1'],
+  ['Cal', 20, 70, '1–3'], ['Granular sin tratar', 15, 45, '1–3'], ['Suelo fino o natural', 3, 40, '2–3'],
+].map(([material, min, max, ls]) => [material, [min, max].map(x => Math.round(x * 1000 / PSI_MPA)).join('–'), ls])];
+
+export default function Rigido(props) {
+  const { d, cambiar, calculo } = usePavimento('rigido', props.transito);
+  const datos = { d, cambiar, acento: props.acento };
+  const { Mr, LS, roca, subbase, k, ...comunes } = d;
+  return <CalculoPavimento {...props} tipo="rigido" calculo={calculo} filas={filasRigido} memoria={memoriaRigidoHtml}>
+    <Text>Ejemplo inicial · DAP-04 p. 42–43</Text>
+    <Diseno {...datos} />
+    <Titulo>Concreto</Titulo>
+    <Campos {...datos} lista={['Sc']} />
+    <Alternativa {...datos} claves={['Ec', 'fc']} />
+    <Titulo>Transferencia J · DAP-04 p. 37</Titulo>
+    <Text>Berma asfáltica sin anclar o de concreto anclada. Sí y no indican si hay dispositivos de transferencia.</Text>
+    <Cuadro filas={[
+      ['Pavimento', 'Asfalto sí', 'Asfalto no', 'Anclada sí', 'Anclada no'],
+      ['Con juntas', '3.2', '3.8–4.4', '2.5–3.1', '3.6–4.2'],
+      ['Refuerzo continuo', '2.9–3.2', 'N/A', '2.3–2.9', 'N/A'],
+    ]} />
+    <Campos {...datos} lista={['J']} />
+    <Drenaje />
+    <Campos {...datos} lista={['Cd']} />
+    <Titulo>Apoyo de la losa</Titulo>
+    <Opciones opciones={[[false, 'Calcular k'], [true, 'Ingresar k']]} valor={k != null}
+      acento={props.acento} onChange={directo => {
+        if (directo !== (k != null)) cambiar(directo ? { ...comunes, k: '' } : { ...comunes, Mr: '', LS: 0 });
+      }} />
+    {k != null ? <Campos {...datos} lista={['k']} /> : <>
+      <Campos {...datos} lista={['Mr']} />
+      <Text>Deje la profundidad vacía si no hay roca conocida.</Text>
+      <Campos {...datos} lista={['roca']} />
+      <Opciones opciones={[[true, 'Con subbase'], [false, 'Sin subbase']]} valor={!!subbase}
+        acento={props.acento} onChange={con => cambiar(con ? { ...d, subbase: subbase || { espesor: '', E: '' } }
+          : { ...comunes, Mr, LS, roca })} />
+      {subbase && <Campos d={subbase} cambiar={v => cambiar({ ...d, subbase: v })} lista={['espesor', 'E']} />}
+      <Titulo>Pérdida de soporte · DAP-04 p. 29</Titulo>
+      <Cuadro filas={guiaLS} />
+      <Opciones opciones={[0, 1, 2, 3].map(n => [n, 'LS ' + n])} valor={LS}
+        onChange={v => cambiar({ ...d, LS: v })} acento={props.acento} />
+    </>}
+  </CalculoPavimento>;
+}
