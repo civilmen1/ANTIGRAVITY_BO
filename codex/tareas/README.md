@@ -130,6 +130,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 119 | FRAVA Muro versión 2: armado del muro en voladizo (motor) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 120 | FRAVA Muro versión 2: pantalla y memoria del armado del muro en voladizo | codex | apps/frava-muro, web | ACEPTADA · integrada (1 ronda) |
 | 121 | FRAVA Pavimento versión 2: análisis de la losa rígida, juntas, pasadores y barras de amarre (motor) | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
+| 122 | FRAVA Pavimento versión 2: pantallas y memorias de la losa rígida, juntas, pasadores y barras de amarre | codex | apps/frava-pavimento, web | EN CURSO |
 
 ## Ciclo automático
 
