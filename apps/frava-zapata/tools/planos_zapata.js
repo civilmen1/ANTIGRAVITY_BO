@@ -5,6 +5,12 @@ const { dimensionarZapata } = require('../src/calc/dimensionar');
 const { acerosZapataCsv } = require('../src/draw/acerosZapata');
 const { planoZapataDxf } = require('../src/draw/planosZapata');
 
+const motores = new Map([
+  ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['combinada', require('../src/calc/combinada').calcularCombinada],
+  ['cabezal', require('../src/calc/cabezal').calcularCabezal],
+]);
+
 const [, , archivo, carpeta] = process.argv;
 try {
   const casos = JSON.parse(readFileSync(archivo, 'utf8'));
@@ -12,8 +18,8 @@ try {
   mkdirSync(carpeta, { recursive: true });
   for (const { id, tipo, proyecto, datos } of casos) {
     if (!id || /[/\\]/.test(id)) throw new Error('Identificador de caso inválido.');
-    if (!['zapata', 'dimensionar'].includes(tipo)) throw new Error(id + ' · Tipo de caso desconocido.');
-    const motor = tipo === 'zapata' ? calcularZapata : dimensionarZapata;
+    const motor = motores.get(tipo);
+    if (!motor) throw new Error(id + ' · Tipo de caso desconocido.');
     const caso = { entrada: datos, ...motor(datos) };
     if (!caso.ok) throw new Error(id + ' · ' + caso.errores.join(' '));
     writeFileSync(join(carpeta, id + '-zapata.dxf'), planoZapataDxf(caso, { proyecto }));
