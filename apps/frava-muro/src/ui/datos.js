@@ -20,7 +20,19 @@ const inicial = {
   talud: { H: 8, beta: 33.69, gamma: 19, c: 10, phi: 28, ru: 0, kh: 0, dovelas: 30 },
 };
 
+const geometria = ['H', 'B', 'puntera', 'espesorCorona', 'espesorBase', 'espesorZapata', 'gammaHormigon'];
+const suelo = ['gamma', 'phi', 'i', 'q', 'mu', 'qadm'];
+inicial.armado = {
+  ...Object.fromEntries([...geometria, ...suelo].map(k => [k, inicial.voladizo[k]])),
+  fc: 25, fy: 420, recubrimientoPantalla: 50, recubrimientoZapata: 75,
+  diametroPantalla: 16, diametroZapata: 16, diametroHorizontal: 12, diametroTemperatura: 12,
+};
+
 const campos = {
+  fc: ['Resistencia del hormigón f′c', 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
+  recubrimientoPantalla: ['Recubrimiento de pantalla', 'mm'], recubrimientoZapata: ['Recubrimiento de zapata', 'mm'],
+  diametroPantalla: ['Ø vertical de pantalla', 'mm'], diametroZapata: ['Ø de puntera y talón', 'mm'],
+  diametroHorizontal: ['Ø horizontal de pantalla', 'mm'], diametroTemperatura: ['Ø de temperatura', 'mm'],
   H: ['Altura H', 'm'], B: ['Ancho de base B', 'm'], puntera: ['Puntera', 'm'],
   espesorCorona: ['Espesor de corona', 'm'], espesorBase: ['Espesor al pie de pantalla', 'm'],
   espesorZapata: ['Espesor de zapata', 'm'], gammaHormigon: ['Peso unitario del hormigón', 'kN/m³'],
@@ -48,13 +60,15 @@ function conSismo(d) {
 
 // Los valores dependientes siguen al dato de referencia hasta que se editan.
 function completar(tipo, d) {
+  if (tipo === 'armado') return d;
   if (tipo === 'talud') return { profundidadMax: d.H, fsMinimo: conSismo(d) ? 1.1 : 1.5, ...d };
   const datos = { ...(tipo === 'gavion' && { delta: d.phi }), qadmSismo: d.qadm, ...d };
   if (!conSismo(d)) for (const k of sismicos) delete datos[k];
   return datos;
 }
 
-function calcular(tipo, d) {
+// Otras apps importan datos desde documentoMuro. Solo los consumidores de armado cargan su motor.
+function calcular(tipo, d, motor = motores[tipo]) {
   const { hiladas, inerciaRelleno, ...numeros } = completar(tipo, d);
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
   if (inerciaRelleno != null) entrada.inerciaRelleno = inerciaRelleno;
@@ -63,9 +77,9 @@ function calcular(tipo, d) {
   for (const fila of [entrada, ...(entrada.hiladas || [])]) {
     for (const k of Object.keys(fila)) if (fila[k] == null) fila[k] = NaN;
   }
-  const salida = motores[tipo](entrada);
+  const salida = motor(entrada);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };
 }
 
-module.exports = { inicial, campos, completar, calcular, conSismo, criterios };
+module.exports = { geometria, suelo, inicial, campos, completar, calcular, conSismo, criterios };

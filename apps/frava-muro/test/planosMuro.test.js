@@ -22,7 +22,11 @@ test('El contorno del voladizo sigue la pantalla hasta la puntera y conserva el 
 });
 
 test('La lámina A3 y el DXF reflejan la misma verificación y el sismo cuando corresponde', () => {
-  for (const [tipo, d] of Object.entries(inicial)) {
+  const { OBRAS } = require('../src/ui/menu');
+  const obras = OBRAS.filter(o => o.entregables.includes('Plano'));
+  assert.deepEqual(obras.map(o => o.id), ['voladizo', 'gravedad', 'gavion', 'talud']);
+  for (const { id: tipo } of obras) {
+    const d = inicial[tipo];
     const salida = calcular(tipo, d), r = salida.resultado;
     for (const generar of [planoMuroHtml, planoMuroDxf]) {
       const plano = generar(tipo, salida);

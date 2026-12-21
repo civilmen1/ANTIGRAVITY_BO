@@ -6,7 +6,7 @@ const raiz = __dirname;
 const canal = path.resolve(raiz, '../frava-canal/src');
 const config = getDefaultConfig(raiz);
 
-config.watchFolders = [canal, path.resolve(raiz, '../frava-agua/src'), path.resolve(raiz, '../frava-vial'), path.resolve(raiz, '../frava-pavimento/src')];
+config.watchFolders = [canal, path.resolve(raiz, '../frava-agua/src'), path.resolve(raiz, '../frava-vial'), path.resolve(raiz, '../frava-pavimento/src'), path.resolve(raiz, '../frava-zapata/src'), path.resolve(raiz, '../frava-viga/src')];
 config.resolver.nodeModulesPaths = [path.resolve(raiz, 'node_modules')];
 
 const esPaquete = (nombre) => !nombre.startsWith('.') && !path.isAbsolute(nombre);
