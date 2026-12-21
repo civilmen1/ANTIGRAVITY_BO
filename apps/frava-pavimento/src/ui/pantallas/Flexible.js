@@ -1,9 +1,46 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { capas, filasFlexible, memoriaFlexibleHtml } from '../../draw/memoriaFlexible';
 import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
+
+import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../../frava-canal/src/data/compartir';
+import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
+import { planoPavimentoDxf, planoPavimentoHtml } from '../../draw/planosPavimento';
+import { civil3dPavimento, errorVia } from '../../draw/civil3dPavimento';
+
+const camposVia = [
+  ['carriles', 'Número de carriles'], ['anchoCarril', 'Ancho de carril', 'm'],
+  ['bombeo', 'Bombeo', '%'], ['berma', 'Ancho de berma', 'm'],
+];
+
+export function PlanoPavimento({ tipo, calculo, ...props }) {
+  const [datos, cambiar] = React.useState({ carriles: '2', anchoCarril: '3.50', bombeo: '2', berma: '1.00' });
+  const via = valoresNumericos(datos, camposVia.map(([k]) => k));
+  const error = errorVia(via);
+  const caso = { tipo, via, entrada: calculo.entrada, resultado: calculo.resultado };
+  const csv = () => {
+    const nombre = tipo + '-civil3d.csv';
+    const uri = escribirTexto(nombre, civil3dPavimento(caso));
+    return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Parámetros para Civil 3D' });
+  };
+  return <>
+    <Titulo>Datos de la vía</Titulo>
+    {camposVia.map(([k, etiqueta, unidad]) => <Campo key={k} etiqueta={etiqueta} unidad={unidad}
+      valor={datos[k]} onChange={v => cambiar({ ...datos, [k]: v })} />)}
+    {error && <Text>{error}</Text>}
+    <BotonesPlano {...props} accion={tipo} titulo="Sección típica" deshabilitado={!calculo.ok || !!error}
+      generarHtml={meta => planoPavimentoHtml(caso, meta)} generarDxf={meta => planoPavimentoDxf(caso, meta)}
+      nombreDxf={() => nombreDxf('Pavimento', tipo, new Date())} />
+    <Boton texto="Parámetros para Civil 3D (CSV)" acento={props.acento}
+      deshabilitado={props.ocupado || !calculo.ok || !!error}
+      onPress={() => props.pedirDescarga(csv, 'civil3d-' + tipo)} />
+    <Text>En Civil 3D: propiedades del subensamblaje LaneSuperelevationAOR del ensamblaje del corredor</Text>
+  </>;
+}
 
 function detalle(r) {
   return <Cuadro ancho={86} filas={[
@@ -33,5 +70,6 @@ export default function Flexible(props) {
         <Campos {...capa} lista={['a', 'm']} />
       </View>;
     })}
+    <PlanoPavimento {...props} tipo="flexible" calculo={calculo} />
   </CalculoPavimento>;
 }

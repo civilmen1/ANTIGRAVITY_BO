@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
 import { PSI_MPA } from '../../calc/aashto93';
 import { filasRigido, memoriaRigidoHtml } from '../../draw/memoriaRigido';
+import { PlanoPavimento } from './Flexible';
 import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
 
 // DAP-04 p. 29 expresa E en ksi. Mostrar los intervalos en MPa como el formulario.
@@ -50,5 +51,6 @@ export default function Rigido(props) {
       <Opciones opciones={[0, 1, 2, 3].map(n => [n, 'LS ' + n])} valor={LS}
         onChange={v => cambiar({ ...d, LS: v })} acento={props.acento} />
     </>}
+    <PlanoPavimento {...props} tipo="rigido" calculo={calculo} />
   </CalculoPavimento>;
 }

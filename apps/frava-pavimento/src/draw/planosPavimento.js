@@ -1,0 +1,124 @@
+const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
+const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
+const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
+const { espesoresPavimento, errorVia } = require('./civil3dPavimento');
+const { version } = require('../../app.json').expo;
+
+const PAVE = 'C-ROAD-PAVE', BASE = 'C-ROAD-BASE', SUBB = 'C-ROAD-SUBB', FINO = 'C-ANNO-DIMS';
+
+function seccion(via, capas, espesor) {
+  const ancho = via.carriles * via.anchoCarril;
+  const total = ancho + 2 * via.berma;
+  const pendiente = via.bombeo / 100;
+  const alto = espesor + total * pendiente / 2;
+  const escala = elegirEscala(Math.max(50, total * 1000 / 236, alto * 1000 / 28));
+  const k = 1000 / escala;
+  const v = grupo([0, 58], 1 / k, 'SECCIÓN TÍPICA', 68);
+  v.ancho = 258;
+  v.texto(0, 24, 'Escala 1:' + escala);
+  const x = ancho * k / 2, extremo = total * k / 2;
+  const cima = alto * k / 2 - 10;
+  const nivel = (a, z) => cima - a * pendiente - z * k;
+  const perfil = z => [[-x, nivel(x, z)], [0, nivel(0, z)], [x, nivel(x, z)]];
+  dimension(v, [-x, 14], [x, 14], ancho.toFixed(2), false, 3);
+  for (const lado of [-1, 1]) {
+    v.linea([[lado * x, nivel(x, 0) + 1], [lado * x, 15]], FINO);
+    v.texto(lado * x / 2, cima + 4, via.bombeo.toFixed(1) + ' %');
+    if (via.berma) {
+      v.linea([[lado * x, nivel(x, 0)], [lado * extremo, nivel(extremo, 0)]], 'C-TOPO-EXST');
+      v.texto(lado * (x + extremo) / 2, -30, 'Berma ' + via.berma.toFixed(2) + ' m');
+    }
+  }
+  v.linea([[0, 10], [0, nivel(0, espesor) - 4]], FINO, [4, 1, 1, 1]);
+  v.trazos.at(-1).linetype = 'CENTER';
+  let z = 0;
+  for (const { cm, capa } of capas) {
+    const superior = perfil(z);
+    z += cm / 100;
+    v.linea([...superior, ...perfil(z).reverse(), superior[0]], capa);
+  }
+  return v;
+}
+
+function detalleCapas(capas, espesor, resultado) {
+  const v = grupo([0, -35], .01, 'DETALLE DE CAPAS', 110);
+  v.ancho = 258;
+  v.texto(0, 45, 'Escala 1:10');
+  // A 1:10, un centímetro de espesor ocupa un milímetro en el papel.
+  let y = espesor * 50 - 5, anterior = Infinity;
+  for (const { capa, cm, nombre, color } of capas) {
+    const inferior = y - cm;
+    const rect = [[-104, inferior], [14, inferior], [14, y], [-104, y]];
+    v.linea(rect, capa, undefined, color);
+    v.linea([...rect, rect[0]], capa);
+    const centro = y - cm / 2;
+    const etiqueta = Math.min(centro, anterior - 8);
+    v.linea([[14, centro], [21, etiqueta], [27, etiqueta]], FINO);
+    v.texto(67, etiqueta - 1, nombre + ' · e = ' + cm.toFixed(1) + ' cm', 2.6);
+    anterior = etiqueta;
+    y = inferior;
+  }
+  v.texto(67, 34, resultado, 3.2);
+  return v;
+}
+
+function datosPlanoPavimento(caso, meta = {}) {
+  const { via, entrada: d, resultado: r } = caso;
+  const error = errorVia(via);
+  if (error) throw new Error(error);
+  const flexible = caso.tipo === 'flexible';
+  const espesores = espesoresPavimento(caso);
+  const capas = [
+    { capa: PAVE, nombre: flexible ? 'Carpeta asfáltica' : 'Losa de concreto', color: flexible ? '#87939D' : '#CED4D9' },
+    { capa: BASE, nombre: 'Base granular', color: '#CDB38E' },
+    { capa: SUBB, nombre: 'Subbase granular', color: '#E6DACA' },
+  ].map((c, i) => ({ ...c, cm: espesores[i] })).filter(c => c.cm > 0);
+  const espesor = espesores.reduce((a, b) => a + b, 0) / 100;
+  const valor = flexible ? 'SN = ' + r.SNtotal.toFixed(2) : 'k = ' + r.k.toFixed(1) + ' MPa/m';
+  const grupos = [seccion(via, capas, espesor), detalleCapas(capas, espesor, valor)];
+  const filas = [
+    ['Tránsito W18', String(d.W18), true], ['Confiabilidad R', d.R + ' %'], ['Desviación So', String(d.So)],
+    ['ΔPSI', ((d.pi ?? (flexible ? 4.2 : 4.5)) - d.pt).toFixed(2)],
+    ...(flexible ? [['Mr de subrasante', r.Mr.toFixed(2) + ' MPa'],
+      ...r.capas.map(({ a, m }, i) => [`a${i + 1} / m${i + 1}`, a.toFixed(3) + ' / ' + m.toFixed(2)])]
+      : [['Reacción k', r.k.toFixed(1) + ' MPa/m'], ['Transferencia J', String(d.J)], ['Drenaje Cd', String(d.Cd ?? 1)]]),
+    ['Carriles', String(via.carriles)], ['Ancho por carril', via.anchoCarril.toFixed(2) + ' m'],
+  ];
+  const subtitulo = 'Sección típica y detalle de capas';
+  return {
+    titulo: flexible ? 'PAVIMENTO FLEXIBLE' : 'PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, filas,
+    figura: P => grupos.map(v => {
+      const vial = v.trazos.filter(t => t.capa !== FINO);
+      return vial.map(({ puntos, capa, relleno }) => {
+        const pts = puntos.map(p => P(...p).join(',')).join(' ');
+        const grosor = capa === PAVE ? .70 : capa === 'C-TOPO-EXST' ? .18 : .35;
+        return relleno ? `<polygon points="${pts}" fill="${relleno}"/>`
+          : `<polyline points="${pts}" fill="none" stroke="#0E1B26" stroke-width="${grosor}"/>`;
+      }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
+    }).join(''),
+    notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
+    cajetin: { proyecto: meta.proyecto || 'Pavimentos', contenido: subtitulo, elaborado: meta.usuario,
+      fecha: meta.fecha, lamina: flexible ? 'PF-01' : 'PR-01', ...datosRevision({ ...meta, version }) },
+  };
+}
+
+// La plantilla de Canal solo ofrece una escala única, H/V o S/E.
+function personalizar(texto) {
+  return texto.replace('FRAVA Canal v', 'FRAVA Pavimento v')
+    .replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE DATOS DE DISEÑO')
+    .replace('>S/E<', '>Indicadas<').replace('\nS/E\n', '\nIndicadas\n');
+}
+
+function planoPavimentoHtml(...args) {
+  return personalizar(laminaA3Html(datosPlanoPavimento(...args)).html);
+}
+
+function planoPavimentoDxf(...args) {
+  // Como en Vial, convertir el vértice repetido en cierre nativo de LWPOLYLINE.
+  return personalizar(dxfLaminaComun(datosPlanoPavimento(...args)).dxf).replace(
+    /(  8\nC-ROAD-(?:PAVE|BASE|SUBB)\n100\nAcDbPolyline\n) 90\n(5|7)\n 70\n0\n(( 10\n[^\n]+\n 20\n[^\n]+\n)(?: 10\n[^\n]+\n 20\n[^\n]+\n){3,5})\4/g,
+    (_, capa, n, vertices) => capa + ' 90\n' + (n - 1) + '\n 70\n1\n' + vertices);
+}
+
+module.exports = { datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
