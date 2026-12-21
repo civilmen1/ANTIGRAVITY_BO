@@ -102,7 +102,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 091 | FRAVA Vial: estructura de la alcantarilla cajón (AASHTO LRFD 7.ª ed.): cargas DC/EV/EH/LS/LL+IM, marco, envolvente, armadura, cortante, fisuración y suelo; pantalla y memoria | codex | apps/frava-vial | ACEPTADA · integrada (1 ronda) |
 | 092 | FRAVA Vial: láminas A3 DXF del cajón (corte con armado, perfil, isométrica) y de la cuneta; LandXML 1.2 y DXF 3D georreferenciado para Civil 3D | codex | apps/frava-vial | EN CURSO |
 | 093 | FRAVA Pavimento (app 7): motor AASHTO 1993 flexible y rígido: LEF, tránsito W18, SN por capas, k compuesto y espesor de losa | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
-| 094 | FRAVA Pavimento: app Expo (tránsito, flexible y rígido), memorias FP-, web en /pavimento/ | codex | apps/frava-pavimento, web | EN CURSO |
+| 094 | FRAVA Pavimento: app Expo (tránsito, flexible y rígido), memorias FP-, web en /pavimento/ | codex | apps/frava-pavimento, web | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
