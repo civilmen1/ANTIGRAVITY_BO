@@ -7,7 +7,7 @@ const OBRAS = [
   ['flexionT', 'Flexión en T, L y dos capas', 'Viga con losa, sección T aislada o rectangular con acero en dos capas'],
   ['flechaT', 'Flecha en T y en voladizo', 'Flecha de una sección T o L, y de un voladizo rectangular'],
   ['alternativas', 'Alternativas hasta 15 m', 'Tabla de soluciones por hormigón y sección para una luz y sus cargas'],
-  ['plano', 'Plano de la viga', 'Lámina de armado y planilla de aceros con la sección de Flexión y Cortante', ['Plano', 'DXF', 'Aceros']],
+  ['plano', 'Plano de la viga', 'Lámina de armado y planilla de aceros para secciones rectangulares, T y L con una o dos capas', ['Plano', 'DXF', 'Aceros']],
 ].map(([id, titulo, descripcion, entregables = ['Memoria']]) => ({ id, titulo, descripcion, grupo: 'Vigas', entregables }));
 
 const TRAZOS = {
