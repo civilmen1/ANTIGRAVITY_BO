@@ -29,7 +29,7 @@ COMBOS = v1.COMBOS
 
 def armado(Mu, b, dd, h, fc, fy, rec, db):
     """Acero para Mu (kN·m) en un ancho b (m), con el mínimo de C.7.12.2 (C.15.10.4 y C.10.5.4) y s ≤ mín(3h, 450)."""
-    amin = 0.0018 * b * 1000 * h * 1000
+    amin = v1.cuantia_minima(fy) * b * 1000 * h * 1000
     req = v1.acero_flexion(Mu, b * 1000, dd, fc, fy) if Mu > 0 else 0.0
     if req is None:
         return dict(Mu=Mu, AsReq=None, AsMin=amin, As=None, barras=None, separacion=None, cumple=False)
@@ -156,7 +156,7 @@ def combinada(d):
         t = armado(trans[i], bt, dT, h, fc, fy, rec, db)
         t['ancho'] = bt
         r['transversal%d' % (i + 1)] = t
-    r['transversalMinimo'] = 0.0018 * 1000 * h * 1000                  # mm² por metro, fuera de las franjas
+    r['transversalMinimo'] = v1.cuantia_minima(fy) * 1000 * h * 1000                  # mm² por metro, fuera de las franjas
     r['cumpleAltura'] = dT >= 150
     r['cumple'] = all((r['cumplePresion'], r['cortante']['cumple'], punz[0]['cumple'], punz[1]['cumple'],
                        r['longitudinalInferior']['cumple'], r['longitudinalSuperior']['cumple'],
@@ -299,6 +299,9 @@ def casos():
     add('comb-mal-traslape', 'combinada', COMB, s=0.4)
     add('comb-mal-largo', 'combinada', COMB, L=4.5)
     add('comb-mal-angosta', 'combinada', COMB, B=0.9)
+    add('comb-fy280', 'combinada', COMB, fy=280)
+    add('comb-fy500', 'combinada', COMB, fy=500)
+    add('cab-fy280', 'cabezal', CAB, fy=280)
     add('comb-mal-fc', 'combinada', COMB, fc=14)
     add('cab-4', 'cabezal', CAB)
     add('cab-4-momento', 'cabezal', CAB, MxD=120, MxL=80, MyD=60, MyL=30)

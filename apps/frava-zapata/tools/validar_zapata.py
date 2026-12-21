@@ -77,6 +77,11 @@ def acero_flexion(Mu, b_mm, d_mm, fc, fy):
     return (d_mm - math.sqrt(disc)) / (2 * k)
 
 
+def cuantia_minima(fy):
+    """C.7.12.2.1: 0.0020 con barras de grado 280 o 350; 0.0018 con grado 420; 0.0018·420/fy por encima; nunca < 0.0014."""
+    return 0.0020 if fy < 420 else max(0.0014, 0.0018 * 420 / fy)
+
+
 def desarrollo(db, fc, fy):
     return max(300.0, fy / ((2.1 if db <= 20 else 1.7) * math.sqrt(fc)) * db)
 
@@ -131,7 +136,7 @@ def zapata(d):
     for eje, a, dd, ancho in (('X', ax, dx, L), ('Y', ay, dy, B)):
         Mu = qu * ancho * a ** 2 / 2
         req = acero_flexion(Mu, ancho * 1000, dd, fc, fy)
-        amin = 0.0018 * ancho * 1000 * h * 1000
+        amin = cuantia_minima(fy) * ancho * 1000 * h * 1000
         util = ancho * 1000 - 2 * rec - db
         if req is None:
             r['flexion' + eje] = {'Mu': Mu, 'AsReq': None, 'AsMin': amin, 'As': None, 'barras': None,
@@ -204,6 +209,8 @@ def casos():
           {'id': 'zap-biaxial', 'tipo': 'zapata', 'datos': dict(base, B=2.6, L=2.6, MxD=30, MyD=20, MyL=15)},
           {'id': 'zap-triangular', 'tipo': 'zapata', 'datos': dict(base, B=2.2, PD=150, PL=50, MxD=110, MxL=40)},
           {'id': 'zap-rectangular', 'tipo': 'zapata', 'datos': dict(base, B=1.6, L=3.0, cx=0.3, cy=0.6, diametro=20)},
+          {'id': 'zap-fy280', 'tipo': 'zapata', 'datos': dict(base, fy=280, PD=150, PL=80)},
+          {'id': 'zap-fy500', 'tipo': 'zapata', 'datos': dict(base, fy=500, PD=150, PL=80)},
           {'id': 'zap-mal-despegue', 'tipo': 'zapata', 'datos': dict(base, PD=100, PL=0, MxD=60, MyD=60)},
           {'id': 'zap-mal-columna', 'tipo': 'zapata', 'datos': dict(base, cx=2.5)},
           {'id': 'zap-mal-fuera', 'tipo': 'zapata', 'datos': dict(base, PD=50, PL=0, MxD=200)},
