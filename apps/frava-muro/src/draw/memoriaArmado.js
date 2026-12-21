@@ -1,0 +1,61 @@
+const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
+const { documentoMuro, estado, verificaciones } = require('./documentoMuro');
+const { armaduras, croquisArmado } = require('./croquisArmado');
+
+const metodo = [
+  'ACI 318-08 según NSR-10, Título C. Franja de un metro de muro en voladizo (C.14.1.2). La combinación sísmica no se evalúa en el armado.',
+  'C.9-2 (p. 133). U = 1,2D + 1,6(L + H). Se mayoran por 1,2 los pesos del hormigón y del relleno, y por 1,6 el empuje del terreno y la sobrecarga.',
+  'Rankine (MI-DER p. 5 y 7–8). Para h = H − espesor de zapata, Vu = 1,6 Ka cos(i) (γh²/2 + qh) y Mu = 1,6 Ka cos(i) (γh³/6 + qh²/2) al pie de la pantalla.',
+  'Se adopta la hipótesis de zapata rígida con presión lineal. Con contacto total, qu = (Nu/B)(1 ± 6eu/B). Con contacto parcial se usa un triángulo de compresión de longitud 3(B/2 − |eu|).',
+  'Se integran las cargas netas sin y con el peso de la sobrecarga en el talón. Se muestran Nu, eu y presiones del primer caso y la envolvente de esfuerzos de ambos. Mu se toma en las caras, Vu en la cara del talón y a distancia d de la cara de la puntera.',
+  'C.11.2.1.1. φVc = 0,75·0,17·√f′c·b·d en N, con b = 1000 mm. En flexión, Mu = 0,90 As fy (d − a/2), a = As fy/(0,85 f′c b), en N·mm.',
+  'Pantalla (C.10.5.1 y C.10.5.3). As mín = máx(0,25√f′c, 1,4) b d/fy. Se permite limitar el mínimo a 4/3 del acero requerido. Refuerzo horizontal sobre el espesor medio (C.14.3.3 a C.14.3.5), en dos capas si el pie supera 250 mm.',
+  'Zapata y temperatura (C.10.5.4 y C.7.12.2.1, p. 116). As mín = ρ b h, con h igual al espesor de zapata. Separación entre ejes en múltiplos de 10 mm, hasta 450 mm y tres espesores, o cinco para temperatura. Separación libre según C.7.6.1.',
+];
+
+function filasElemento(e) {
+  return [
+    ['cortante Vu', num(e.Vu, 1), 'kN/m'], ['resistencia φVc', num(e.phiVc, 1), 'kN/m'],
+    ['momento Mu', num(e.Mu, 1), 'kN·m/m'], ['altura útil d', num(e.d, 0), 'mm'],
+    ['acero requerido', num(e.AsRequerido, 0), 'mm²/m'], ['acero mínimo', num(e.AsMinimo, 0), 'mm²/m'],
+    ['acero adoptado', num(e.As, 0), 'mm²/m'], ['separación', num(e.separacion, 0), 'mm'],
+    ['acero provisto', num(e.AsProvisto, 0), 'mm²/m'],
+  ];
+}
+
+function memoriaArmadoHtml(d, r, meta) {
+  const filas = [['Coeficiente de empuje activo Ka', num(r.Ka)]];
+  const controles = [];
+  for (const { nombre, e, db, rotulo } of armaduras(d, r)) {
+    if (e === r.horizontal) {
+      filas.push(['Refuerzo horizontal: cuantía mínima', num(e.cuantia, 4)],
+        ['Refuerzo horizontal: acero total', num(e.As, 0), 'mm²/m'],
+        ['Refuerzo horizontal: capas', e.capas],
+        ['Refuerzo horizontal: separación por capa', num(e.separacion, 0), 'mm']);
+    } else if (e === r.temperatura) {
+      filas.push(['Refuerzo de temperatura: acero', num(e.As, 0), 'mm²/m'],
+        ['Refuerzo de temperatura: separación', num(e.separacion, 0), 'mm']);
+    } else {
+      if (e === r.puntera) {
+        const m = r.mayorado;
+        filas.push(['Carga vertical mayorada Nu', num(m.Nu, 1), 'kN/m'],
+          ['Excentricidad mayorada eu', num(m.eu), 'm'],
+          ['Presión mayorada en la puntera', num(m.quPuntera, 1), 'kPa'],
+          ['Presión mayorada en el talón', num(m.quTalon, 1), 'kPa']);
+      }
+      for (const [dato, valor, unidad] of filasElemento(e)) filas.push([nombre + ': ' + dato, valor, unidad]);
+      controles.push([nombre + ' · Flexión', 'Mu ≤ φMn, εt ≥ 0,005', estado(e.cumpleFlexion)],
+        [nombre + ' · Cortante', 'Vu ≤ φVc', estado(e.cumpleCortante)]);
+    }
+    filas.push([nombre + (e.cara ? ' · cara ' + e.cara : ''), rotulo, 'mm']);
+    controles.push([nombre + ' · Separación libre', '≥ ' + Math.max(db, 25) + ' mm', estado(e.cumpleSeparacion)]);
+  }
+  // La base utiliza la tabla de Bishop para todo resultado sin bloque estático.
+  const columnas = ['Comprobación', 'Límite', 'Estado'];
+  return documentoMuro('armado', d, r, meta, metodo, filas)
+    .replace(tablaVial(verificaciones(d, r), columnas), tablaVial(controles, columnas))
+    .replace('<h2>3. Resultados</h2>', `<h2>3. Resultados</h2><figure>${croquisArmado(d, r)}</figure>`);
+}
+
+module.exports = { memoriaArmadoHtml, filasElemento };

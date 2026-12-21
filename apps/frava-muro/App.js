@@ -15,13 +15,14 @@ import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
 import Voladizo from './src/ui/pantallas/Voladizo';
+import Armado from './src/ui/pantallas/Armado';
 import Gravedad from './src/ui/pantallas/Gravedad';
 import Gavion from './src/ui/pantallas/Gavion';
 import Talud from './src/ui/pantallas/Talud';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { voladizo: Voladizo, gravedad: Gravedad, gavion: Gavion, talud: Talud };
+const PANTALLAS = { voladizo: Voladizo, armado: Armado, gravedad: Gravedad, gavion: Gavion, talud: Talud };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),

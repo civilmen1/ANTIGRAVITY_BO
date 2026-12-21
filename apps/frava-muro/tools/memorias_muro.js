@@ -1,13 +1,24 @@
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { calcular, inicial } = require('../src/ui/datos');
+const { calcular: calcularDatos, inicial } = require('../src/ui/datos');
 const { memoriaVoladizoHtml } = require('../src/draw/memoriaVoladizo');
 const { memoriaGravedadHtml } = require('../src/draw/memoriaGravedad');
 const { memoriaGavionHtml } = require('../src/draw/memoriaGavion');
 const { memoriaTaludHtml } = require('../src/draw/memoriaTalud');
 
-const memorias = { voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
+const { memoriaArmadoHtml } = require('../src/draw/memoriaArmado');
+const { calcularArmado } = require('../src/calc/armado');
+const calcular = (tipo, datos) => calcularDatos(tipo, datos, tipo === 'armado' ? calcularArmado : undefined);
+
+const alto = { ...inicial.armado, H: 7.5, B: 5.2, puntera: 1.2 };
+const memorias = { armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
 const casos = {
+  'armado-base': inicial.armado,
+  'armado-inclinado': { ...inicial.armado, i: 15, B: 4.2 },
+  'armado-una-capa': { ...inicial.armado, espesorBase: 0.25, H: 3, B: 2.2, puntera: 0.5, espesorZapata: 0.35 },
+  'armado-pantalla-delgada': { ...alto, espesorBase: 0.3, espesorZapata: 0.7 },
+  'armado-zapata-delgada': { ...alto, espesorBase: 0.7, espesorZapata: 0.3 },
+  'armado-fy280': { ...inicial.armado, fy: 280 },
   'voladizo-sismo': inicial.voladizo,
   'gravedad-ciclopeo': inicial.gravedad,
   'gavion-man4': inicial.gavion,
@@ -28,4 +39,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { casos, memorias };
+module.exports = { casos, memorias, calcular };
