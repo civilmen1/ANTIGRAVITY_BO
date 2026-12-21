@@ -108,7 +108,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 097 | FRAVA Muro: app Expo (voladizo, gravedad, gavión y talud), memorias FM-, web en /muro/ | codex | apps/frava-muro, web | ACEPTADA · integrada (1 ronda) |
 | 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 100 | FRAVA Zapata: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-zapata, web | ACEPTADA · integrada (1 ronda) |
-| 101 | FRAVA Zapata: lámina de la zapata con su armado y planilla de aceros | codex | apps/frava-zapata | EN CURSO |
+| 101 | FRAVA Zapata: lámina de la zapata con su armado y planilla de aceros | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 102 | FRAVA Columna (app 3): motor del diagrama de interacción, verificación uniaxial y biaxial (Bresler) y esbeltez | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 103 | FRAVA Columna: app Expo con el diagrama de interacción dibujado, memorias y versión web | codex | apps/frava-columna, web | ACEPTADA · integrada (1 ronda) |
 | 104 | FRAVA Columna: lámina de la columna con su diagrama y planilla de aceros | codex | apps/frava-columna, plantilla de láminas | EN CURSO |
