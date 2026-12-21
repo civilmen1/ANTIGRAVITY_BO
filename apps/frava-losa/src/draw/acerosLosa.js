@@ -18,6 +18,8 @@ function errorPlano(calculo, extension) {
   }
 }
 
+const piezas = (reparto, s) => Math.floor(reparto * 1000 / s + 1e-9) + 1;
+
 function armadoLosa(calculo, extension) {
   const error = errorPlano(calculo, extension);
   if (error) throw new Error(error);
@@ -30,7 +32,7 @@ function armadoLosa(calculo, extension) {
     const { s, M } = r.armado[clave];
     const vertical = clave.startsWith('a');
     const reparto = vertical ? lb : la;
-    const cantidad = bordes.length * (Math.floor(reparto * 1000 / s + 1e-9) + 1);
+    const cantidad = bordes.length * piezas(reparto, s);
     barras.push({ posicion, vertical, bordes, longitud, cantidad, s, M });
   }
   agregar('Inferior corta', 'aPos', [null], la);
@@ -40,6 +42,51 @@ function armadoLosa(calculo, extension) {
     agregar('Superior ' + nombre + ' discontinua', eje + 'NegDiscontinuo', lados.filter(b => !continuos.includes(b)), extension);
   }
   return { d, r, diametro, extension, continuos, barras };
+}
+
+function errorTramo(calculo, ancho, extension) {
+  if (!calculo.ok) return calculo.errores.join(' ');
+  const { entrada: d, resultado: r } = calculo;
+  if (!Number.isFinite(ancho) || ancho <= 0) return 'Indique un ancho positivo.';
+  if (!Number.isFinite(extension) || extension < 0 || (d.tramo !== 'simple' && !extension)) {
+    return 'Indique una extensión positiva para las barras superiores. En tramo simple puede ser cero.';
+  }
+  if (['interior', 'extremo'].includes(d.tramo) && extension > d.ln) return 'La extensión supera la luz.';
+  if (r.nervio && !Math.round(ancho * 1000 / d.s)) return 'El ancho no alcanza para un nervio.';
+  if (r.franjas && (!r.temperatura.s || Object.values(r.franjas).some(f => f && !f.s))) {
+    return 'No hay una separación viable para todas las barras.';
+  }
+}
+
+function armadoTramo(calculo, ancho, extension) {
+  const error = errorTramo(calculo, ancho, extension);
+  if (error) throw new Error(error);
+  const { entrada: d, resultado: r } = calculo;
+  const { ln, tramo, diametro = 10 } = d;
+  const barras = [];
+  const modelo = { d, r, ancho, extension, diametro, barras };
+  if (r.nervio) {
+    const nervios = Math.round(ancho * 1000 / d.s);
+    const n = r.nervio.positivo?.barras;
+    if (n) barras.push({ posicion: 'Nervio inferior', cantidad: nervios * n, longitud: ln });
+    return { ...modelo, nervios };
+  }
+
+  const { positivo, negativoInterior, negativoExterior } = r.franjas;
+  function longitudinal(posicion, { s }, longitud, trazos, superior) {
+    barras.push({ posicion, s, longitud, trazos, superior, cantidad: trazos.length * piezas(ancho, s) });
+  }
+  if (positivo) longitudinal('Inferior', positivo, ln, [[0, ln]], false);
+  if (negativoInterior) {
+    const vuelo = tramo === 'voladizo';
+    const trazos = vuelo ? [[0, ln]] : [[ln - extension, ln]];
+    if (tramo === 'interior') trazos.push([0, extension]);
+    longitudinal('Superior interior', negativoInterior, vuelo ? ln + extension : extension, trazos, true);
+  }
+  if (negativoExterior) longitudinal('Superior exterior', negativoExterior, extension, [[0, extension]], true);
+  const { s } = r.temperatura;
+  barras.push({ posicion: 'Temperatura', s, longitud: ancho, cantidad: piezas(ln, s) });
+  return modelo;
 }
 
 function acerosLosaCsv({ barras, diametro }) {
@@ -54,4 +101,4 @@ function acerosLosaCsv({ barras, diametro }) {
   return [...filas, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }
 
-module.exports = { errorPlano, armadoLosa, acerosLosaCsv };
+module.exports = { errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };

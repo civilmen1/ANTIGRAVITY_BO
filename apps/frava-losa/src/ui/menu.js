@@ -3,8 +3,8 @@ const { crearMenu } = require('../../../frava-canal/src/ui/menu');
 const OBRAS = [
   ['panel', 'Panel sobre vigas o muros', 'Momentos por coeficientes (Método 3), armado, cortante y cargas a las vigas'],
   ['directo', 'Losa sin vigas', 'Momento estático y su reparto por el método directo'],
-  ['unaDireccion', 'Losa maciza en una dirección', 'Tramo simple, continuo o en voladizo: armado por metro, cortante y espesor'],
-  ['nervada', 'Losa nervada', 'Nervios vaciados en sitio: geometría, acero por nervio, cortante y loseta'],
+  ['unaDireccion', 'Losa maciza en una dirección', 'Tramo simple, continuo o en voladizo: armado por metro, cortante y espesor', ['Memoria', 'Plano', 'DXF', 'Aceros']],
+  ['nervada', 'Losa nervada', 'Nervios vaciados en sitio: geometría, acero por nervio, cortante y loseta', ['Memoria', 'Plano', 'DXF', 'Aceros']],
   ['plano', 'Plano del panel', 'Lámina de armado y planilla de aceros del panel sobre vigas o muros',
     ['Plano', 'DXF', 'Aceros']],
 ].map(([id, titulo, descripcion, entregables = ['Memoria']]) => ({ id, titulo, descripcion, grupo: 'Losas', entregables }));
