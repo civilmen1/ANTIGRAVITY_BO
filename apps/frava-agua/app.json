@@ -36,6 +36,18 @@
       "eas": {
         "projectId": "2fcf77a3-1a97-4ddf-8f15-4721d10ac4c7"
       }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "FRAVA Agua",
+      "shortName": "Agua",
+      "favicon": "./assets/icon.png",
+      "backgroundColor": "#F6F8F7",
+      "themeColor": "#0E1B26"
+    },
+    "experiments": {
+      "baseUrl": "/agua"
     }
   }
 }

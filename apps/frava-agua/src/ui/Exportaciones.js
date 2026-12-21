@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
-import * as Sharing from 'expo-sharing';
+import { compartir } from '../../../frava-canal/src/data/compartir';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
 import { C, F } from '../../../frava-canal/src/ui/tema';
@@ -64,7 +64,7 @@ export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDe
                 : formato === 'pid' || formato === 'listas-pid' ? sufijo
                   : sufijo ? `${tipo}-${sufijo}` : `${tipo}.inp`;
               const uri = (mimeType === XLSX ? escribirBytes : escribirTexto)(nombre, contenido);
-              return Sharing.shareAsync(uri, { mimeType, dialogTitle: texto });
+              return compartir(uri, { mimeType, nombre, titulo: texto });
             }, `exportar-${formato}-${tipo}`)} />
           {ayuda && <Text style={{ color: C.gris, fontFamily: F.texto, fontSize: 12 }}>{ayuda}</Text>}
         </View>

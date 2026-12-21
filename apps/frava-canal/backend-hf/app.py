@@ -13,11 +13,14 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 
 DATASET = os.environ.get("DATASET_REPO", "civilmen/frava-leads")
 TOKEN = os.environ.get("HF_TOKEN")
-APPS = {"frava-canal"}
+APPS = {"frava-canal", "frava-agua"}
+# Origen de la versión web (apps.frava.com.bo); las apps nativas no envían Origin.
+ORIGENES_WEB = [o for o in os.environ.get("ORIGENES_WEB", "https://apps.frava.com.bo").split(",") if o]
 CONTACTO = os.environ.get("CONTACTO_PRIVACIDAD", "el mismo número o correo desde el que FRAVA te contacte")
 
 carpeta = Path("datos")
@@ -31,6 +34,8 @@ if TOKEN:
                                 path_in_repo="registros", every=5, token=TOKEN, private=True)
 
 app = FastAPI(title="FRAVA leads", docs_url=None, redoc_url=None)
+app.add_middleware(CORSMiddleware, allow_origins=ORIGENES_WEB, allow_methods=["POST"],
+                   allow_headers=["Content-Type", "X-Frava-App"], max_age=86400)
 _ventanas: dict[str, deque] = defaultdict(deque)
 LIMITE, VENTANA = 30, 3600  # 30 registros por IP por hora
 

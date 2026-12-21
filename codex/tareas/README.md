@@ -96,7 +96,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 085 | FRAVA Agua: Plant 3D — codos/tees PCF con geometría real (sin piezas de longitud cero) y P&ID sin superposiciones, con símbolos de válvula y cuadro de datos | codex | plant3d | ACEPTADA · integrada (1 ronda) |
 | 086 | FRAVA Agua: memorias alineadas con los Cuadros 1 (NB 688 sanitario, Reg. 2010 pluvial), «Datos de entrada» en todas, verificación por nudo/tramo en red; área tributaria opcional en sanitario | codex | sanitario, tablaPuntos, memorias, pantallas | ACEPTADA · integrada (1 ronda) |
 | 087 | FRAVA Agua: decimales del Cuadro 1 sanitario (área 3, qu 4 en L/s·ha / 6 en L/s·m) | codex | memoriaSanitario | ACEPTADA · integrada (1 ronda) |
-| 088 | FRAVA web: Agua y Canal como sitio estático en apps.frava.com.bo (react-native-web, archivos/descargas/impresión por plataforma, portada, construir.sh) | codex | app.json, *.web.js, web/ | EN CURSO |
+| 088 | FRAVA web: Agua y Canal como sitio estático en apps.frava.com.bo (react-native-web, archivos/descargas/impresión por plataforma, portada, construir.sh) | codex | app.json, *.web.js, web/ | ACEPTADA · implementada por Claude |
 
 ## Ciclo automático
 

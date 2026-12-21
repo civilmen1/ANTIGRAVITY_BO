@@ -1,19 +1,12 @@
 import React from 'react';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { Boton, Titulo } from './piezas';
 import { escribirTexto } from '../data/almacen';
+import { compartir } from '../data/compartir';
+import { abrirDocumento } from './imprimir';
 
 export { nombreDxf } from './nombres';
 
-export async function abrirDocumento(html, { vistaPrevia, titulo, apaisado }) {
-  const opciones = { html, width: apaisado ? 1191 : 595, height: 842 };
-  if (vistaPrevia) {
-    return Print.printAsync(apaisado ? { ...opciones, orientation: Print.Orientation.landscape } : opciones);
-  }
-  const { uri } = await Print.printToFileAsync(opciones);
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: titulo });
-}
+export { abrirDocumento };
 
 export function BotonesMemoria({ acento, meta, pedirDescarga, verMemoria, accion, titulo, generar, ocupado, deshabilitado }) {
   const abrir = (datos, vistaPrevia) => abrirDocumento(generar(datos), { titulo, vistaPrevia });
@@ -30,7 +23,7 @@ export function BotonesMemoria({ acento, meta, pedirDescarga, verMemoria, accion
 
 export async function compartirDxf(nombreArchivo, textoDxf) {
   const uri = escribirTexto(nombreArchivo, textoDxf);
-  await Sharing.shareAsync(uri, { mimeType: 'application/dxf', dialogTitle: 'Sección en DXF' });
+  await compartir(uri, { mimeType: 'application/dxf', nombre: nombreArchivo, titulo: 'Sección en DXF' });
 }
 
 export function BotonesPlano({

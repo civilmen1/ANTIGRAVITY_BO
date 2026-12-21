@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { strFromU8 } from 'fflate';
-import * as Sharing from 'expo-sharing';
+import { compartir } from '../../../frava-canal/src/data/compartir';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { Boton, Campo } from '../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../frava-canal/src/ui/pantallas/Resalto';
@@ -89,17 +89,17 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
       setLeyendo(false);
     }
   };
-  const descargarXlsx = () => pedirDescarga(() => Sharing.shareAsync(
+  const descargarXlsx = () => pedirDescarga(() => compartir(
     escribirBytes(`plantilla-${tipo}.xlsx`, plantillaXlsx(tipo)),
-    { mimeType: MIME_XLSX, dialogTitle: 'Plantilla Excel' },
+    { mimeType: MIME_XLSX, nombre: `plantilla-${tipo}.xlsx`, titulo: 'Plantilla Excel' },
   ), `plantilla-xlsx-${tipo}`);
-  const descargarCsv = () => pedirDescarga(() => Sharing.shareAsync(
+  const descargarCsv = () => pedirDescarga(() => compartir(
     escribirTexto(`plantilla-${tipo}.csv`, plantillaCsv(tipo)),
-    { mimeType: MIME_CSV, dialogTitle: 'Plantilla CSV' },
+    { mimeType: MIME_CSV, nombre: `plantilla-${tipo}.csv`, titulo: 'Plantilla CSV' },
   ), `plantilla-csv-${tipo}`);
-  const exportar = () => pedirDescarga(() => Sharing.shareAsync(
+  const exportar = () => pedirDescarga(() => compartir(
     escribirTexto(`puntos-${tipo}.csv`, tablaCsv(filas, extras)),
-    { mimeType: MIME_CSV, dialogTitle: 'Tabla de puntos (CSV)' },
+    { mimeType: MIME_CSV, nombre: `puntos-${tipo}.csv`, titulo: 'Tabla de puntos (CSV)' },
   ), `csv-puntos-${tipo}`);
   return (
     <View>
