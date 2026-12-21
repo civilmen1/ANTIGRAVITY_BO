@@ -2,7 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../../frava-canal/src/data/compartir';
+import { acerosZapataCsv } from '../../draw/acerosZapata';
+import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
@@ -17,6 +21,11 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
   const vivo = useMemo(() => tanteo ? null : calcular(tipo, datos), [tipo, datos, tanteo]);
   const salida = tanteo ? busqueda : vivo;
   const r = salida?.resultado;
+  const compartirAceros = () => {
+    const nombre = tipo + '-aceros.csv';
+    const uri = escribirTexto(nombre, acerosZapataCsv(salida));
+    return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+  };
   const texto = Object.fromEntries(Object.entries(completar(datos)).map(([k, v]) => [k, String(v)]));
   const set = k => v => {
     if (tanteo) guardar(null);
@@ -55,5 +64,13 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
     </>}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!salida?.ok} generar={meta => memoriaZapataHtml(salida.entrada, r, meta)} />
+    {salida?.ok && r.flexionX.cumple && r.flexionY.cumple && <>
+      <BotonesPlano {...props} accion={tipo} titulo="Armado de la zapata"
+        generarHtml={meta => planoZapataHtml(salida, meta)} generarDxf={meta => planoZapataDxf(salida, meta)}
+        nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
+      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+        onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
+      <Text>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Text>
+    </>}
   </ScrollView>;
 }
