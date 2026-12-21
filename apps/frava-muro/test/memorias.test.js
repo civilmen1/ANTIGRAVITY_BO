@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inicial, calcular } = require('../src/ui/datos');
-const { casos, memorias } = require('../tools/memorias_muro');
+const { inicial } = require('../src/ui/datos');
+const { casos, memorias, calcular } = require('../tools/memorias_muro');
 
 test('El sismo admite coma decimal y omite datos ocultos al desactivarlo', () => {
   const d = { ...inicial.voladizo, kh: '0,10' };

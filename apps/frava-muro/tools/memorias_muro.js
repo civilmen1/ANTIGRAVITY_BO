@@ -1,12 +1,15 @@
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { calcular, inicial } = require('../src/ui/datos');
+const { calcular: calcularDatos, inicial } = require('../src/ui/datos');
 const { memoriaVoladizoHtml } = require('../src/draw/memoriaVoladizo');
 const { memoriaGravedadHtml } = require('../src/draw/memoriaGravedad');
 const { memoriaGavionHtml } = require('../src/draw/memoriaGavion');
 const { memoriaTaludHtml } = require('../src/draw/memoriaTalud');
 
 const { memoriaArmadoHtml } = require('../src/draw/memoriaArmado');
+const { calcularArmado } = require('../src/calc/armado');
+const calcular = (tipo, datos) => calcularDatos(tipo, datos, tipo === 'armado' ? calcularArmado : undefined);
+
 const alto = { ...inicial.armado, H: 7.5, B: 5.2, puntera: 1.2 };
 const memorias = { armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
 const casos = {
@@ -36,4 +39,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { casos, memorias };
+module.exports = { casos, memorias, calcular };

@@ -1,12 +1,11 @@
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { RAD } = require('../calc/empujes');
 const { calcularVoladizo } = require('../calc/voladizo');
-const { calcularArmado } = require('../calc/armado');
 const { calcularGravedad } = require('../calc/gravedad');
 const { calcularGavion } = require('../calc/gavion');
 const { calcularTalud } = require('../calc/talud');
 
-const motores = { voladizo: calcularVoladizo, armado: calcularArmado, gravedad: calcularGravedad, gavion: calcularGavion, talud: calcularTalud };
+const motores = { voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion, talud: calcularTalud };
 const G = 9.80665;
 const criterios = { fsVuelco: 2, fsDeslizamiento: 1.5, excentricidad: 1 / 6,
   fsVuelcoSismo: 1.5, fsDeslizamientoSismo: 1.1, excentricidadSismo: 1 / 4 };
@@ -68,7 +67,8 @@ function completar(tipo, d) {
   return datos;
 }
 
-function calcular(tipo, d) {
+// Otras apps importan datos desde documentoMuro. Solo los consumidores de armado cargan su motor.
+function calcular(tipo, d, motor = motores[tipo]) {
   const { hiladas, inerciaRelleno, ...numeros } = completar(tipo, d);
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
   if (inerciaRelleno != null) entrada.inerciaRelleno = inerciaRelleno;
@@ -77,7 +77,7 @@ function calcular(tipo, d) {
   for (const fila of [entrada, ...(entrada.hiladas || [])]) {
     for (const k of Object.keys(fila)) if (fila[k] == null) fila[k] = NaN;
   }
-  const salida = motores[tipo](entrada);
+  const salida = motor(entrada);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };
 }

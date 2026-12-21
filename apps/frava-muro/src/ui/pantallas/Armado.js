@@ -9,11 +9,12 @@ import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
 import { armaduras, croquisArmado } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento } from '../../draw/memoriaArmado';
+import { calcularArmado } from '../../calc/armado';
 import { calcular, inicial, campos, geometria, suelo } from '../datos';
 import { OBRAS } from '../menu';
 
 const ejemplo = Object.fromEntries(Object.entries(inicial.armado).map(([k, v]) => [k, String(v)]));
-const resolver = d => calcular('armado', d);
+const resolver = d => calcular('armado', d, calcularArmado);
 
 export default function Armado(props) {
   const { d, set, r: salida } = useHerramienta(ejemplo, resolver);
