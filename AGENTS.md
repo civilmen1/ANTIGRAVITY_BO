@@ -12,6 +12,8 @@ Roles, archivos exclusivos y reglas para no duplicar código: `codex/ROLES.md` (
 
 - Las tareas están en `codex/tareas/NNN-*.md`. Ejecuta solo la tarea que te indiquen, completa.
 - Lee todos los archivos que la tarea pide leer antes de escribir código.
+- Memorias, láminas, vistas 3D y exportaciones siguen `codex/ESTANDAR-ENTREGABLES.md` (formato 3D, presentación y
+  conexión con SewerCAD, WaterCAD, Civil 3D y Plant 3D).
 - Trabaja en la rama `codex/NNN-nombre-corto` y abre un pull request en borrador hacia
   `cl_lfg/exciting-allen-0yl9w5`. No hagas push a otras ramas.
 - Antes de entregar, corre los comandos de la sección "Pruebas de aceptación" y pega su salida en la
