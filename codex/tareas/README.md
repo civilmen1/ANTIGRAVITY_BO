@@ -104,6 +104,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 093 | FRAVA Pavimento (app 7): motor AASHTO 1993 flexible y rígido: LEF, tránsito W18, SN por capas, k compuesto y espesor de losa | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 094 | FRAVA Pavimento: app Expo (tránsito, flexible y rígido), memorias FP-, web en /pavimento/ | codex | apps/frava-pavimento, web | ACEPTADA · integrada (1 ronda) |
 | 096 | FRAVA Muro (app 6): motor de empujes, muro en voladizo, gravedad, gavión y taludes (Bishop) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
+| 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
 
