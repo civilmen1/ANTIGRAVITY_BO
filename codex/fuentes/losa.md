@@ -312,3 +312,28 @@ Método directo: qu = 14 kN/m², ℓ2 = 5.0 m, ℓn = 4.6 m → Mo = 14·5·4.6�
 5. Regla escrita de interpolación de los coeficientes para m intermedio.
 6. Método del pórtico equivalente (NSR §C.13.7) y transferencia de momento losa-columna (γf, γv; §C.13.5.3 y C.11.11.7): existen en NSR-10 pero no se transcribieron.
 7. Los archivos «losas.pdf», «LOSAS NERVADAS.pdf» y el folleto del curso SAFE no contienen ecuaciones ni tablas utilizables.
+
+---
+
+## 8. Decisiones de Claude para FRAVA Losa (tarea 108)
+
+No es fuente: es cómo se combinan las ecuaciones de esta ficha en la app. Todo queda a la vista en la memoria.
+
+1. **Norma declarada:** «ACI 318-08, según el texto de NSR-10 Título C». La app no dice que cumple NB 1225001 ni ACI 318-19.
+2. **Panel por coeficientes (§2):** losa maciza apoyada en sus cuatro bordes sobre muros o vigas rígidas (C.13.9.1). `la` es
+   la luz libre corta y `lb` la larga. Con `la/lb < 0,5` la app lo rechaza y avisa que trabaja en una dirección.
+3. **Interpolación:** lineal en `m` entre las filas de las tablas. La norma no escribe la regla (§7.5); la memoria lo dice.
+4. **Cargas:** `qDu = factorMuerta·(peso propio + carga muerta)` y `qLu = factorViva·carga viva`, con 1,2 y 1,6 por defecto
+   (C.9-2). El peso propio es `pesoHormigon·h`; `pesoHormigon` es un dato editable, 24 kN/m³ por defecto.
+5. **Borde discontinuo:** el momento negativo es un tercio del positivo de esa dirección (C.13.9.4). Bordes continuos por
+   caso según §2.2: en la dirección corta cuentan los bordes largos y viceversa.
+6. **Armado por metro de ancho:** acero de la luz corta en la capa exterior, `dA = h − recubrimiento − diametro/2`, y el de
+   la luz larga encima, `dB = dA − diametro`. Acero mínimo de C.7.12.2.1 según `fy`. Separación máxima `min(2h, 450 mm)`
+   (C.13.3.2 y C.7.12.2.2), redondeada hacia abajo a múltiplos de 10 mm. Se comprueba `φMn ≥ M` y `εt ≥ 0,004`.
+7. **Cortante:** la carga se reparte con la tabla C.13.9-4; `Vua = qa·qu·la/2` y `Vub = qb·qu·lb/2`, contra
+   `φVc = 0,75·0,17·√f'c·1000·d` (C.11-3). Las mismas reacciones son la carga sobre las vigas de apoyo, por cada panel que
+   llega a la viga; la de la viga corta no baja de `qu·la/3` (C.13.9.10.1).
+8. **Espesor mínimo:** (C.9-13), porque el método exige apoyos rígidos (`αfm > 2`).
+9. **Método directo (§3):** solo losa sin vigas interiores (`αf1 = 0`). Da `Mo`, el reparto longitudinal del vano interior
+   o extremo y el reparto transversal: franja de columna 75 % del negativo interior, 60 % del positivo y, del negativo
+   exterior, 100 % con `βt = 0` hasta 75 % con `βt ≥ 2,5`, interpolando linealmente. No arma ni revisa el punzonamiento.
