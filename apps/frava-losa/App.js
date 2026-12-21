@@ -17,10 +17,12 @@ import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui
 import Panel from './src/ui/pantallas/Panel';
 import Plano from './src/ui/pantallas/Plano';
 import Directo from './src/ui/pantallas/Directo';
+import UnaDireccion from './src/ui/pantallas/UnaDireccion';
+import Nervada from './src/ui/pantallas/Nervada';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { panel: Panel, directo: Directo, plano: Plano };
+const PANTALLAS = { panel: Panel, directo: Directo, unaDireccion: UnaDireccion, nervada: Nervada, plano: Plano };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
@@ -34,7 +36,7 @@ function ElegirDepto({ onElegir }) {
   return (
     <ScrollView contentContainerStyle={s.contenido}>
       <Text style={s.marca}>FRAVA · 05/10</Text>
-      <Text accessibilityRole="header" style={s.portada}>Losas en dos direcciones: momentos, armado y cortante, en el celular.</Text>
+      <Text accessibilityRole="header" style={s.portada}>Losas en una y dos direcciones · momentos, armado y cortante, en el celular.</Text>
       <Text style={s.texto}>¿De qué departamento sos?</Text>
       {DEPARTAMENTOS.map(([dep, region]) => (
         <Pressable key={dep} accessibilityRole="button" onPress={() => onElegir(dep)} style={s.departamento}>
