@@ -1,8 +1,26 @@
+function tieneArmado(r) {
+  return r?.longitudinalInferior
+    ? [r.longitudinalInferior, r.longitudinalSuperior, r.transversal1, r.transversal2].every(f => f.cumple)
+    : Boolean(r?.flexionX?.cumple && r.flexionY.cumple);
+}
+
 // El tanteo devuelve las dimensiones adoptadas en el resultado.
 function armadoZapata({ entrada: d, resultado: r }) {
-  if (!r?.flexionX.cumple || !r.flexionY.cumple) throw new Error('La sección no cumple a flexión.');
+  if (!tieneArmado(r)) throw new Error('La sección no cumple a flexión.');
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const rec = d.recubrimiento ?? 75, db = d.diametro ?? 16;
+  if (r.longitudinalInferior) {
+    const barras = [
+      ['Longitudinal inferior', r.longitudinalInferior],
+      ['Longitudinal superior', r.longitudinalSuperior],
+      ['Transversal columna 1', r.transversal1],
+      ['Transversal columna 2', r.transversal2],
+    ].map(([eje, f]) => ({
+      eje, cantidad: f.barras, separacion: f.separacion, ancho: f.ancho,
+      longitud: (f.ancho == null ? L : B) - 2 * rec / 1000,
+    }));
+    return { B, L, h, rec, db, barras };
+  }
   const barras = [r.flexionX, r.flexionY].map((f, i) => ({
     eje: i ? 'Y' : 'X', cantidad: f.barras, separacion: f.separacion,
     longitud: (i ? L : B) - 2 * rec / 1000,
@@ -24,4 +42,4 @@ function acerosZapataCsv(caso) {
   return filas.join('\n') + '\n';
 }
 
-module.exports = { armadoZapata, acerosZapataCsv };
+module.exports = { tieneArmado, armadoZapata, acerosZapataCsv };

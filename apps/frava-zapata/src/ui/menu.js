@@ -3,9 +3,9 @@ const { crearMenu } = require('../../../frava-canal/src/ui/menu');
 const OBRAS = [
   ['verificar', 'Verificar una zapata', 'Presiones, cortante, punzonamiento, flexión y aplastamiento de una zapata dada'],
   ['dimensionar', 'Dimensionar una zapata', 'La menor zapata que cumple, por tanteo de 5 en 5 cm'],
-  ['combinada', 'Zapata combinada', 'Dos columnas sobre una zapata rectangular: presiones, cortante, punzonamiento y armado', ['Memoria']],
-  ['cabezal', 'Cabezal de pilotes', 'Reacciones de 2 a 9 pilotes en retícula, cortante, punzonamiento y armado del cabezal', ['Memoria']],
-].map(([id, titulo, descripcion, entregables]) => ({ id, titulo, descripcion, grupo: 'Cimentaciones', entregables: entregables ?? ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
+  ['combinada', 'Zapata combinada', 'Dos columnas sobre una zapata rectangular: presiones, cortante, punzonamiento y armado'],
+  ['cabezal', 'Cabezal de pilotes', 'Reacciones de 2 a 9 pilotes en retícula, cortante, punzonamiento y armado del cabezal'],
+].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Cimentaciones', entregables: ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
 
 const TRAZOS = {
   combinada: 'M2 15 H22 V21 H2 Z M3 15 V3 H8 V15 M16 15 V3 H21 V15',
