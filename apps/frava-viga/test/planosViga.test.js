@@ -50,3 +50,24 @@ test('Rechaza luz inválida, errores de ambos motores, secciones distintas y fle
   assert.throws(() => ejemplo(6, {}, { h: 600 }), /misma sección/);
   assert.throws(() => ejemplo(6, { Mu: 900 }), /sin armado|no tiene armado/);
 });
+
+test('La T usa el centroide en cortante y conserva el perímetro real y las columnas de barras', () => {
+  const { inicialV2, calcularSeccion } = require('../src/ui/datos');
+  const { cortanteAlma } = require('../src/draw/acerosViga');
+  const f = calcularSeccion('flexionT', { ...inicialV2.flexionT, n1: 4, n2: 2, separacionCapas: 35 });
+  const c = calcular('cortante', cortanteAlma(f, { Vu: 380, fyt: 350, ramas: 4 }));
+  const a = armadoViga(8, f, c);
+  assert.equal(a.c.d, f.resultado.d);
+  assert.equal(c.entrada.h, 580);
+  assert.match(acerosVigaCsv(a), /Inferior,25,6,8.00,.*\nEstribo,10,\d+,1.48,/);
+  const [v] = datosPlanoViga(a).grupos;
+  const barras = v.trazos.filter(t => t.puntos.length === 1).map(t => t.puntos[0]);
+  assert.deepEqual(barras.slice(4).map(p => p[0]), [barras[0][0], barras[3][0]]);
+  assert.ok(Math.abs((barras[4][1] - barras[0][1]) * v.factor - .06) < 1e-9);
+  for (const texto of [planoVigaHtml(a), planoVigaDxf(a)]) {
+    assert.match(texto, /Ancho de ala efectivo según C.8.12/);
+    assert.match(texto, /4 \+ 2 en dos capas/);
+    assert.doesNotMatch(texto, /undefined|NaN/);
+  }
+  assert.doesNotMatch(planoVigaHtml(ejemplo()), /Ancho de ala efectivo/);
+});

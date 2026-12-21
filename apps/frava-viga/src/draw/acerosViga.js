@@ -1,5 +1,14 @@
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { areaBarra, seccionViga } = require('../calc/seccion');
+const { seccionT } = require('../calc/seccionT');
+
+// Sólo el motor de cortante usa la altura equivalente. El dibujo conserva h.
+function cortanteAlma({ entrada, resultado, ok, errores }, { Vu, fyt, ramas }) {
+  if (!ok) throw new Error(errores.join(' '));
+  if (!resultado.barras) throw new Error('La sección no tiene armado de flexión. Aumente la sección.');
+  const { b, h, d1, fc, fy, estribo, cc, diametro } = seccionT(entrada);
+  return { b, h: h - (d1 - resultado.d), fc, fy, estribo, recubrimiento: cc - estribo, diametro, Vu, fyt, ramas };
+}
 
 function armadoViga(luz, flexion, cortante) {
   if (!positivo(luz)) throw new Error('La luz de la viga debe ser positiva.');
@@ -8,17 +17,21 @@ function armadoViga(luz, flexion, cortante) {
   }
   const f = flexion.resultado, c = cortante.resultado;
   if (f.barras == null) throw new Error('La sección no tiene armado de flexión. Aumente la sección.');
-  const d = seccionViga(flexion.entrada), otra = seccionViga(cortante.entrada);
-  if (Object.keys(d).some(k => d[k] !== otra[k])) {
+  const porCapas = Array.isArray(f.barras);
+  const d = porCapas ? seccionT(flexion.entrada) : seccionViga(flexion.entrada);
+  const esperada = porCapas ? seccionViga(cortanteAlma(flexion, cortante.entrada)) : d;
+  const otra = seccionViga(cortante.entrada);
+  if (Object.keys(esperada).some(k => esperada[k] !== otra[k])) {
     throw new Error('Flexión y cortante deben tener la misma sección y materiales.');
   }
   const rec = d.cc - d.estribo;
   const cantidad = c.s ? Math.floor(luz * 1000 / c.s + 1e-9) + 1 : 0;
-  return { luz, d, rec, cantidad, f, c, Mu: flexion.entrada.Mu, Vu: cortante.entrada.Vu };
+  const [n1, n2] = porCapas ? f.barras : [f.barras, 0];
+  return { luz, d, rec, cantidad, n1, n2, f, c, Mu: flexion.entrada.Mu, Vu: cortante.entrada.Vu };
 }
 
-function acerosVigaCsv({ luz, d, rec, cantidad, f }) {
-  const filas = [['Inferior', d.diametro, f.barras, luz]];
+function acerosVigaCsv({ luz, d, rec, cantidad, n1, n2 }) {
+  const filas = [['Inferior', d.diametro, n1 + n2, luz]];
   if (cantidad) filas.push(['Estribo', d.estribo, cantidad, 2 * (d.b + d.h - 4 * rec) / 1000]);
   const csv = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
   let total = 0;
@@ -30,4 +43,4 @@ function acerosVigaCsv({ luz, d, rec, cantidad, f }) {
   return [...csv, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }
 
-module.exports = { armadoViga, acerosVigaCsv };
+module.exports = { cortanteAlma, armadoViga, acerosVigaCsv };
