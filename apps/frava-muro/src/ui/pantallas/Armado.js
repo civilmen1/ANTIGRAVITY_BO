@@ -3,10 +3,11 @@ import { ScrollView, Text } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
+import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { armaduras, croquisArmado } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento } from '../../draw/memoriaArmado';
 import { calcularArmado } from '../../calc/armado';
@@ -19,6 +20,7 @@ const resolver = d => calcular('armado', d, calcularArmado);
 export default function Armado(props) {
   const { d, set, r: salida } = useHerramienta(ejemplo, resolver);
   const { entrada, resultado: r } = salida;
+  const titulo = OBRAS.find(o => o.id === 'armado').titulo;
   const inputs = lista => <DatosNumericos campos={lista} etiquetas={campos} d={d} set={set} />;
   return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
     {props.cabecera}
@@ -52,7 +54,10 @@ export default function Armado(props) {
     </>}
     <Mensajes mensajes={salida.avisos} />
     <Mensajes mensajes={salida.notas} />
-    <BotonesMemoria {...props} accion="memoria-armado" titulo={OBRAS.find(o => o.id === 'armado').titulo}
+    <BotonesMemoria {...props} accion="memoria-armado" titulo={titulo}
       deshabilitado={!salida.ok} generar={meta => memoriaArmadoHtml(entrada, r, meta)} />
+    {salida.ok && <BotonesPlano {...props} accion="armado" titulo={titulo}
+      generarHtml={meta => planoMuroHtml('armado', salida, meta)} generarDxf={meta => planoMuroDxf('armado', salida, meta)}
+      nombreDxf={() => nombreDxf('Muro', 'armado', new Date())} />}
   </ScrollView>;
 }

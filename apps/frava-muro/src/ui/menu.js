@@ -6,7 +6,7 @@ const OBRAS = [
   ['gravedad', 'Muro de gravedad', 'Estabilidad de un muro de hormigón ciclópeo o mampostería'],
   ['gavion', 'Muro de gaviones', 'Estabilidad exterior y de cada junta entre hiladas'],
   ['talud', 'Estabilidad de taludes', 'Círculo crítico por Bishop simplificado, estático y con sismo'],
-].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Contención y taludes', entregables: id === 'armado' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF'] }));
+].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Contención y taludes', entregables: ['Memoria', 'Plano', 'DXF'] }));
 
 const TRAZOS = {
   voladizo: 'M2 21 V18 H7 L9 3 H11 V18 H22 V21 Z M11 6 H22 M11 10 H17 M11 14 H17',
