@@ -1,12 +1,13 @@
 const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { calcularVoladizo } = require('../src/calc/voladizo');
+const { calcularArmado } = require('../src/calc/armado');
 const { calcularGravedad } = require('../src/calc/gravedad');
 const { calcularGavion } = require('../src/calc/gavion');
 const { calcularCirculo, calcularTalud } = require('../src/calc/talud');
 const { planoMuroDxf } = require('../src/draw/planosMuro');
 
-const motores = { voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion,
+const motores = { armado: calcularArmado, voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion,
   circulo: calcularCirculo, talud: calcularTalud };
 const [, , archivo, carpeta] = process.argv;
 try {
@@ -18,7 +19,7 @@ try {
     const salida = motores[tipo](datos);
     if (!salida.ok) throw new Error(id + ' · ' + salida.errores.join(' '));
     const talud = tipo === 'talud' || tipo === 'circulo';
-    const ruta = join(carpeta, id + (talud ? '-talud' : '-muro'));
+    const ruta = join(carpeta, id + (talud ? '-talud' : tipo === 'armado' ? '-armado' : '-muro'));
     const dxf = planoMuroDxf(tipo, { ...salida, entrada: datos }, { proyecto });
     writeFileSync(ruta + '.dxf', dxf);
     if (talud) {
