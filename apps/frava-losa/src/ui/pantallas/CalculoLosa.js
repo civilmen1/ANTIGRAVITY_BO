@@ -9,7 +9,7 @@ import { norma } from '../../calc/notas';
 import { calcular, inicial, campos } from '../datos';
 import { OBRAS } from '../menu';
 
-export default function CalculoLosa({ tipo, memoria, resumen, children, ...props }) {
+export default function CalculoLosa({ tipo, memoria, resumen, children, PlanoTramo, ...props }) {
   const { d, set, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
@@ -35,5 +35,6 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, ...props
     <Mensajes mensajes={r.notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!r.ok} generar={meta => memoria(r.entrada, r.resultado, meta)} />
+    {PlanoTramo && <PlanoTramo {...props} tipo={tipo} calculo={r} />}
   </ScrollView>;
 }
