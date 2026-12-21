@@ -3,10 +3,12 @@ const { resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 const norma = 'ACI 318-08, según el texto de NSR-10 Título C';
 const alcanceAla = 'En secciones con ala sólo se considera momento positivo (ala comprimida). No se cuenta acero de compresión.';
 const alcance = {
-  flexionT: [alcanceAla],
+  flexionT: [alcanceAla, 'El ancho efectivo del ala es el de C.8.12; la resistencia se obtiene de las hipótesis de C.10.2.'],
   flechaT: [alcanceAla, 'Carga uniforme e inercia efectiva de Branson (C.9-8).'],
   alternativas: [alcanceAla,
-    'La norma declarada no admite hormigón estructural con menos de 17 MPa (C.1.1.1).',
+    'Cada fila es la menor altura, en pasos del paso indicado, con la que cumplen flexión, cortante máximo y flecha; no es un diseño completo: faltan estribos, anclajes y detalles.',
+    "f'c se toma igual al número de la designación del hormigón; el calculista confirma esa equivalencia.",
+    "Los hormigones con f'c menor que 17 MPa no son admisibles como hormigón estructural (C.1.1.1).",
     'El peso propio incluye sólo el alma. Incluya la losa en la carga muerta.',
     'Se comprueba el cortante máximo en el apoyo sin dimensionar los estribos.'],
   flexion: [

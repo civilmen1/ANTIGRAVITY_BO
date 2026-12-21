@@ -17,11 +17,15 @@ import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui
 import Flexion from './src/ui/pantallas/Flexion';
 import Cortante from './src/ui/pantallas/Cortante';
 import Flecha from './src/ui/pantallas/Flecha';
+import FlexionT from './src/ui/pantallas/FlexionT';
+import FlechaT from './src/ui/pantallas/FlechaT';
+import Alternativas from './src/ui/pantallas/Alternativas';
 import Plano from './src/ui/pantallas/Plano';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { flexion: Flexion, cortante: Cortante, flecha: Flecha, plano: Plano };
+const PANTALLAS = { flexion: Flexion, cortante: Cortante, flecha: Flecha,
+  flexionT: FlexionT, flechaT: FlechaT, alternativas: Alternativas, plano: Plano };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
