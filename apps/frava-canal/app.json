@@ -36,6 +36,18 @@
       "eas": {
         "projectId": "ebeefb21-2436-4e79-ac5f-3b852fccc66f"
       }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "FRAVA Canal",
+      "shortName": "Canal",
+      "favicon": "./assets/icon.png",
+      "backgroundColor": "#F6F8F7",
+      "themeColor": "#0E1B26"
+    },
+    "experiments": {
+      "baseUrl": "/canal"
     }
   }
 }

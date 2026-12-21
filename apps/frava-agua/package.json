@@ -12,6 +12,7 @@
     "@expo-google-fonts/archivo": "^0.4.2",
     "@expo-google-fonts/archivo-black": "^0.4.1",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo/metro-runtime": "~57.0.19",
     "expo": "~57.0.4",
     "expo-clipboard": "~57.0.2",
     "expo-document-picker": "~57.0.3",
@@ -22,8 +23,10 @@
     "expo-status-bar": "~57.0.1",
     "fflate": "^0.8.4",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-native": "0.86.0",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-svg": "^15.15.4"
+    "react-native-svg": "^15.15.4",
+    "react-native-web": "~0.21.0"
   }
 }
