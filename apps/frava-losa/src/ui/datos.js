@@ -1,0 +1,38 @@
+const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
+const { calcularPanel } = require('../calc/panel');
+const { calcularDirecto } = require('../calc/directo');
+
+const inicial = {
+  panel: { la: 4, lb: 5, caso: 2, h: 150, fc: 25, fy: 420, recubrimiento: 20, diametro: 10,
+    cargaMuerta: 1.5, cargaViva: 3, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 },
+  directo: { qu: 12, l1: 6, l2: 5, ln: 5.5, vano: 'extremo', bordeExterior: 'sinVigaDeBorde', betaT: 0 },
+};
+
+const campos = {
+  la: ['Luz libre corta la', 'm'], lb: ['Luz libre larga lb', 'm'], caso: ['Caso de bordes'],
+  h: ['Espesor h', 'mm'], fc: ["Resistencia del hormigón f’c", 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
+  recubrimiento: ['Recubrimiento', 'mm'], diametro: ['Diámetro de barra', 'mm'],
+  cargaMuerta: ['Carga muerta adicional', 'kN/m²'], cargaViva: ['Carga viva', 'kN/m²'],
+  pesoHormigon: ['Peso del hormigón · dato editable', 'kN/m³'], factorMuerta: ['Factor de carga muerta'],
+  factorViva: ['Factor de carga viva'], qu: ['Carga mayorada qu', 'kN/m²'],
+  l1: ['Luz entre ejes l1', 'm'], l2: ['Luz transversal l2', 'm'], ln: ['Luz libre ln', 'm'],
+  vano: ['Tipo de vano'], bordeExterior: ['Borde exterior'], betaT: ['Rigidez torsional βt'],
+};
+
+const opciones = {
+  vano: { interior: 'Interior', extremo: 'Extremo' },
+  bordeExterior: { noRestringido: 'No restringido', sinVigaDeBorde: 'Sin viga de borde',
+    conVigaDeBorde: 'Con viga de borde', restringido: 'Totalmente restringido' },
+};
+
+function calcular(tipo, datos) {
+  const claves = Object.keys(datos).filter(k => !opciones[k]);
+  const entrada = { ...datos, ...valoresNumericos(datos, claves) };
+  // Un campo borrado debe dar error aunque tenga un valor por defecto en el motor.
+  for (const k of claves) if (entrada[k] == null) entrada[k] = NaN;
+  const salida = tipo === 'panel' ? calcularPanel(entrada) : calcularDirecto(entrada);
+  if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
+  return { entrada, ...salida };
+}
+
+module.exports = { inicial, campos, opciones, calcular };
