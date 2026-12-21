@@ -90,3 +90,25 @@ voladizo) y Pavimento. Pendiente con fuente: láminas de las tipologías nuevas 
 4. Manual de diseño en madera y grupos de especies.
 5. Un texto de cimentaciones con pilotes y, si se quiere seguir a GEO5, su manual teórico en PDF.
 6. Guía PCA o el manual de pavimentos que exija el contratante.
+
+## Estado al cierre de las tareas 123 a 128 (láminas de la versión 2)
+
+Todas las tipologías de la versión 2 que tienen fuente ya entregan lámina A3, DXF y planilla, además de la memoria:
+
+| Tarea | App | Lámina |
+|---|---|---|
+| 123 | Muro | Armado del muro en voladizo |
+| 124 | Columna | Columna circular con espiral o estribos |
+| 125 | Viga | Viga T, L y con dos capas de acero |
+| 126 | Losa | Losa en una dirección y losa nervada |
+| 127 | Zapata | Zapata combinada y cabezal de pilotes |
+| 128 | Pavimento | Juntas, pasadores y barras de amarre |
+
+Pendiente menor: en la lámina de Columna, el cuadro de datos muestra la etiqueta interna «factorPnMax»; debe decir
+«Factor de carga axial máxima (C.10.3.6)». Se corrige en la próxima tarea de Columna.
+
+Los flujos de APK tienen caché de Gradle (`~/.gradle`), porque el portal de plugins falló tres veces el mismo día.
+
+Lo que sigue bloqueado depende de fuentes que no están en Drive (ver la lista de arriba): mezclas ACI 211 y norma
+boliviana, viguetas pretensadas, columnas de acero y madera con perfiles de Bolivia, capacidad geotécnica de
+pilotes y módulos tipo GEO5, acero de losas reforzadas, curvas CBR, método PCA completo y losa sobre suelo.
