@@ -14,7 +14,7 @@ export default function Cuneta(props) {
   const elegir = revestimiento => setD(prev => ({ ...prev, revestimiento,
     n: revestimiento ? String(REVESTIMIENTOS[revestimiento].n) : prev.n }));
   return (
-    <CalculoVial {...props} accion="memoria-cuneta" titulo={TITULO_CUNETA} calculo={r}
+    <CalculoVial {...props} accion="memoria-cuneta" titulo={TITULO_CUNETA} calculo={r} tipo="cuneta"
       filas={r.ok && filasCuneta(r.resultado)} memoria={memoriaCunetaHtml}>
       <Opciones opciones={[['directo', 'Caudal directo'], ['racional', 'Método racional']]}
         valor={d.metodo} onChange={set('metodo')} acento={props.acento} />
