@@ -1,5 +1,5 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoZapata, estado } = require('./documentoZapata');
+const { documentoZapata, estado, minimo, filasCorte } = require('./documentoZapata');
 
 const resistencia = a => Math.min(a.phiPnbColumna, a.phiPnbZapata);
 const cortantes = [['Cortante en X', 'cortanteX'], ['Cortante en Y', 'cortanteY'], ['Punzonamiento', 'punzonamiento']];
@@ -11,7 +11,7 @@ function filasZapata(r) {
     ['Presión máxima de servicio', num(r.qmax, 1), 'kPa'], ['Presión mínima de servicio', num(r.qmin, 1), 'kPa'],
     ['Presión de diseño qu', num(r.qu, 1), 'kPa'], ['Combinación para qu', r.combinacion]);
   for (const [nombre, k] of cortantes) {
-    filas.push([nombre + ': Vu', num(r[k].Vu, 1), 'kN'], [nombre + ': φVc', num(r[k].phiVc, 1), 'kN']);
+    filas.push(...filasCorte(nombre, r[k]));
   }
   for (const eje of ['X', 'Y']) {
     const f = r['flexion' + eje];
@@ -52,7 +52,7 @@ function memoriaZapataHtml(d, r, meta) {
     'Punzonamiento · NSR-10 C.11.11.2.1 (C.11-31 a C.11-33), pp. 215–217. A d/2 de la cara, bo = 2(cx + cy + 2d). Vu = qu·[A − (cx + d)(cy + d)] si el perímetro cabe dentro de la base, y cero en otro caso.',
     'Columna interior, β = lado mayor/lado menor de columna. φVc = 0.75·√f′c·bo·d·min[0.17(1 + 2/β), 0.083(40d/bo + 2), 0.33].',
     'Flexión en la cara · NSR-10 C.15.4, pp. 300–301 y C.10.2.7. Mu = qu·b·v²/2. Se supone control por tracción, φ = 0.90. Se resuelve Mu = φ·As·fy·(di − a/2), con a = As·fy/(0.85·f′c·b).',
-    'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 155 y 116. El motor adopta la cuantía de grado 420 para todo fy. As = max(As requerido, 0.0018·b·h), separación ≤ min(3h, 450 mm). En planta rectangular, la fracción central del acero corto es γs = 2/(lado largo/lado corto + 1) = ' + num(r.gammaS) + '.',
+    minimo + ' En planta rectangular, la fracción central del acero corto es γs = 2/(lado largo/lado corto + 1) = ' + num(r.gammaS) + '.',
     'Aplastamiento · NSR-10 C.10.14.1 y C.15.8, pp. 174 y 302. A1 = cx·cy. φPnb = 0.65·0.85·f′c·A1 por elemento. En la zapata se multiplica por min(2, √(A2/A1)), con A2 máxima concéntrica y semejante a la columna. Rige el menor valor. Pasadores ≥ 0.005·A1.',
     'NSR-10 C.15.7, p. 302 y C.15.6, tabla C.12.2.2, pp. 230–236. dy ≥ 150 mm. Caso favorable, ψ = 1. ℓd = max(300 mm, fy·db/(K·√f′c)), K = 2.1 para db ≤ 20 mm y 1.7 para diámetros mayores. Si vuelo − rec < ℓd se requiere gancho, sin afectar el veredicto.',
   ];

@@ -16,10 +16,12 @@ import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
 import Verificar from './src/ui/pantallas/Verificar';
 import Dimensionar from './src/ui/pantallas/Dimensionar';
+import Combinada from './src/ui/pantallas/Combinada';
+import Cabezal from './src/ui/pantallas/Cabezal';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { verificar: Verificar, dimensionar: Dimensionar };
+const PANTALLAS = { verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, cabezal: Cabezal };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
@@ -33,7 +35,7 @@ function ElegirDepto({ onElegir }) {
   return (
     <ScrollView contentContainerStyle={s.contenido}>
       <Text style={s.marca}>FRAVA · 01/10</Text>
-      <Text accessibilityRole="header" style={s.portada}>Zapatas aisladas de hormigón armado, calculadas en el celular.</Text>
+      <Text accessibilityRole="header" style={s.portada}>Zapatas aisladas, combinadas y cabezales de pilotes.</Text>
       <Text style={s.texto}>¿De qué departamento sos?</Text>
       {DEPARTAMENTOS.map(([dep, region]) => (
         <Pressable key={dep} accessibilityRole="button" onPress={() => onElegir(dep)} style={s.departamento}>

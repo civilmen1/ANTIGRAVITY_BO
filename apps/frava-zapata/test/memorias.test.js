@@ -9,10 +9,10 @@ test('El formulario admite coma decimal, conserva la resistencia explícita y re
   assert.equal(calcular('verificar', datos).entrada.fcColumna, 23.5);
   assert.equal(calcular('verificar', { ...datos, fcColumna: '21' }).entrada.fcColumna, 21);
   for (const tipo of Object.keys(inicial)) {
-    const salida = calcular(tipo, { ...inicial[tipo], MxD: '' });
+    const salida = calcular(tipo, { ...inicial[tipo], [tipo === 'combinada' ? 'PD1' : 'MxD']: '' });
     assert.equal(salida.ok, false);
     assert.ok(salida.errores.length);
-    assert.equal(salida.notas.length, 4);
+    assert.equal(salida.notas.length, { verificar: 4, dimensionar: 4, combinada: 5, cabezal: 6 }[tipo]);
   }
 });
 
@@ -43,9 +43,53 @@ test('La memoria identifica el despegue, conserva la revisión y escapa los dato
   const html = memoriaZapataHtml(entrada, resultado, {
     proyecto: 'A & B', revision: 1, revisiones: [{ rev: 0, motivo: 'Inicio' }, { rev: 1, motivo: 'Cambio de carga' }],
   });
-  for (const texto of ['A &amp; B', 'FZ-verificar-', 'Cálculo: FRAVA Zapata v1.0.0', 'Rev. 1', 'Inicio', 'Cambio de carga']) {
+  for (const texto of ['A &amp; B', 'FZ-verificar-', 'Cálculo: FRAVA Zapata v1.1.0', 'Rev. 1', 'Inicio', 'Cambio de carga']) {
     assert.ok(html.includes(texto), texto);
   }
   const observaciones = html.split('5. Observaciones')[1];
   for (const mensaje of [...resultado.avisos, ...resultado.notas]) assert.ok(observaciones.includes(mensaje));
+});
+
+test('Franjas opcionales y cuantía por metro con anchos editados', () => {
+  for (const [fy, rho] of [[280, 0.002], [419, 0.002], [420, 0.0018], [500, 0.001512], [550, 0.0014]]) {
+    const { entrada, resultado } = calcular('combinada', {
+      ...inicial.combinada, h: '0,8', fy, franja1: '1,35', franja2: '',
+    });
+    assert.equal(entrada.Df, 0.8);
+    assert.equal(resultado.transversal1.ancho, 1.35);
+    assert.ok(!('franja2' in entrada));
+    assert.ok(Math.abs(resultado.transversalMinimo - rho * 800000) < 1e-8);
+  }
+  assert.equal(calcular('combinada', { ...inicial.combinada, franja1: 'abc' }).ok, false);
+});
+
+test('La planta a escala omite la separación inactiva y dibuja un círculo por pilote', () => {
+  const { memoriaCabezalHtml } = require('../src/draw/memoriaCabezal');
+  for (const [nx, ny] of [[1, 2], [2, 1], [3, 3]]) {
+    const { entrada, resultado } = calcular('cabezal', { ...inicial.cabezal, nx, ny,
+      sx: nx === 1 ? '' : 1.2, sy: ny === 1 ? '' : 1.2, fc: '27,5' });
+    assert.equal('sx' in entrada, nx > 1);
+    assert.equal('sy' in entrada, ny > 1);
+    assert.equal(entrada.fcPilote, 27.5);
+    const html = memoriaCabezalHtml(entrada, resultado);
+    assert.equal(html.match(/<circle /g).length, nx * ny);
+    assert.doesNotMatch(html, /NaN|undefined/);
+  }
+  assert.equal(calcular('cabezal', { ...inicial.cabezal, nx: 1, ny: 1 }).ok, false);
+});
+
+test('Las memorias nuevas conservan el momento y marcan el armado inexistente', () => {
+  const { memoriaCabezalHtml } = require('../src/draw/memoriaCabezal');
+  const { memoriaCombinadaHtml } = require('../src/draw/memoriaCombinada');
+  for (const [tipo, h, memoria, etiqueta] of [
+    ['combinada', 0.12, memoriaCombinadaHtml, 'Longitudinal superior'],
+    ['cabezal', 0.21, memoriaCabezalHtml, 'Flexión en X'],
+  ]) {
+    const { entrada, resultado } = calcular(tipo, { ...inicial[tipo], h });
+    const html = memoria(entrada, resultado);
+    for (const fila of ['acero', 'barras', 'separación']) {
+      assert.ok(html.includes(etiqueta + ': ' + fila + '</td><td>—</td>'));
+    }
+    assert.match(html, new RegExp(etiqueta + ': momento de diseño</td><td>[0-9]'));
+  }
 });
