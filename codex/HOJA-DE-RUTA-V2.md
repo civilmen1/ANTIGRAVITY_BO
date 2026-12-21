@@ -62,10 +62,17 @@ geotecnia citables, no desde un programa comercial.
   pilotes. Un motor «como GEO5» son más de veinte módulos; se construye módulo a módulo, cada uno con su texto.
 
 ### 7. Pavimento (rígido y flexible «con todo»)
-- **Hecho:** AASHTO 93 flexible y rígido, tránsito (ESAL), lámina para Civil 3D.
-- **Con fuente (se puede hacer):** revisar DAP-04 y «Métodos de análisis rígidos» para juntas, pasadores y barras de
-  amarre, y análisis de sensibilidad; diseño por CBR.
-- **Sin fuente:** método PCA, pavimento articulado (adoquín), refuerzos (recapados), método mecanicista.
+- **Hecho:** AASHTO 93 flexible y rígido, tránsito (ESAL), lámina para Civil 3D. Versión 2 (tareas 121 y 122):
+  esfuerzos en la losa (Westergaard, Bradbury, fatiga PCA), juntas transversales, pasadores y barras de amarre.
+- **Con fuente (se puede hacer):** catálogo Road Note 31 con bases granulares (cartas 1 y 3 de DAP-07); lámina de
+  juntas. Ficha: `codex/fuentes/v2-pavimento.md`.
+- **Sin fuente:** acero de losas reforzadas con juntas, curvas CBR (sólo un gráfico sin ecuación), separación de
+  juntas longitudinales, regla de cuándo exigir pasadores, método PCA de espesores completo, adoquín, recapados.
+
+## Estado al cierre de las tareas 111 a 122
+
+Con app 1.1.0: Viga, Losa, Zapata, Columna (sección circular y refuerzo transversal), Muro (armado del muro en
+voladizo) y Pavimento. Pendiente con fuente: láminas de las tipologías nuevas y Road Note 31.
 
 ## Orden de trabajo
 
