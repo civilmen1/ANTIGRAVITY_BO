@@ -55,8 +55,23 @@ function diagramaSvg(r, carga) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 454">${svg}</svg>`;
 }
 
-function graficoVerificacion(d) {
-  return diagramaSvg(calcularDiagrama(d).resultado, { Mu: d.Mux, Pu: d.Pu });
+function croquisCircular({ D, armado }) {
+  const { barras, recubrimiento, estribo, diametro } = armado;
+  const radio = D / 2 - recubrimiento - estribo - diametro / 2;
+  const acero = Array.from({ length: barras }, (_, i) => {
+    const angulo = 2 * Math.PI * i / barras;
+    return `<circle cx="${radio * Math.sin(angulo)}" cy="${-radio * Math.cos(angulo)}" r="${diametro / 2}" fill="#0E1B26"/>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-55 -55 110 110">
+    <g transform="scale(${100 / D})">
+      <circle r="${D / 2}" fill="#EDF3F4" stroke="#536679" stroke-width="${D / 160}"/>
+      <circle r="${D / 2 - recubrimiento - estribo / 2}" fill="none" stroke="#076958" stroke-width="${estribo}"/>
+      ${acero.join('')}
+    </g></svg>`;
 }
 
-module.exports = { diagramaSvg, graficoVerificacion };
+function graficoVerificacion(d, r) {
+  return diagramaSvg(calcularDiagrama(d).resultado, { Mu: r?.Mu ?? d.Mux, Pu: d.Pu });
+}
+
+module.exports = { diagramaSvg, graficoVerificacion, croquisCircular };

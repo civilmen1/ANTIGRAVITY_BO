@@ -54,3 +54,46 @@ for (const [id, [tipo, datos]] of Object.entries(casos)) {
     if (id === 'columna-uniaxial') assert.ok(html.includes(graficoVerificacion(entrada)));
   });
 }
+
+test('La sección activa excluye datos ocultos y conserva los valores al volver', () => {
+  const d = { ...inicial.verificar, b: '380', barrasX: '4', seccion: 'circular', D: '510', barras: '5', Muy: '35' };
+  const circular = calcular('verificar', d);
+  assert.equal(circular.ok, true);
+  assert.equal(circular.entrada.D, 510);
+  assert.equal(circular.entrada.armado.barras, 5);
+  assert.ok(!('b' in circular.entrada || 'barrasX' in circular.entrada.armado));
+  const invalida = calcular('verificar', { ...d, refuerzoTransversal: 'espiral' });
+  assert.equal(invalida.ok, false);
+  assert.match(invalida.errores.join(' '), /6 con espiral/);
+  const { entrada } = calcular('verificar', { ...d, seccion: 'rectangular' });
+  assert.equal(entrada.b, 380);
+  assert.equal(entrada.armado.barrasX, 4);
+  assert.equal(entrada.Muy, 35);
+  assert.ok(!('D' in entrada || 'barras' in entrada.armado));
+});
+
+test('El punto del diagrama circular usa Mu compuesto también en la memoria', () => {
+  const [tipo, datos] = casos['circular-dos-momentos'];
+  const { entrada, resultado } = calcular(tipo, datos);
+  const svg = graficoVerificacion(entrada, resultado);
+  assert.match(svg, /\(Mu, Pu\) = \(200.0, 1500.0\)/);
+  const html = memorias.verificar(entrada, resultado);
+  assert.ok(html.includes(svg));
+  assert.doesNotMatch(html, /Bresler|Barras por cara/);
+});
+
+test('Los estribos ignoran los campos exclusivos de espiral y la espiral los valida', () => {
+  const d = { ...inicial.transversal, seccion: 'circular', fyt: '' };
+  const { entrada, ok } = calcular('transversal', d);
+  assert.equal(ok, true);
+  assert.ok(!('fyt' in entrada || 'factorPnMax' in entrada || 'b' in entrada));
+  assert.equal(calcular('transversal', { ...d, refuerzoTransversal: 'espiral' }).ok, false);
+});
+
+test('El croquis circular representa todas las barras, incluso con número impar', () => {
+  const { croquisCircular } = require('../src/draw/diagramaSvg');
+  const { entrada, resultado } = calcular('diagrama', { ...inicial.diagrama, seccion: 'circular', barras: 7 });
+  const svg = croquisCircular(entrada);
+  assert.equal(svg.match(/<circle cx=/g).length, 7);
+  assert.ok(memorias.diagrama(entrada, resultado).includes(svg));
+});
