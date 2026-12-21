@@ -1,0 +1,32 @@
+const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { calcularVoladizo } = require('../src/calc/voladizo');
+const { calcularGravedad } = require('../src/calc/gravedad');
+const { calcularGavion } = require('../src/calc/gavion');
+const { calcularCirculo, calcularTalud } = require('../src/calc/talud');
+const { planoMuroDxf } = require('../src/draw/planosMuro');
+
+const motores = { voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion,
+  circulo: calcularCirculo, talud: calcularTalud };
+const [, , archivo, carpeta] = process.argv;
+try {
+  const casos = JSON.parse(readFileSync(archivo, 'utf8'));
+  if (!Array.isArray(casos)) throw new Error('Se esperaba una lista de casos.');
+  mkdirSync(carpeta, { recursive: true });
+  for (const { id, tipo, datos, proyecto } of casos) {
+    if (!Object.hasOwn(motores, tipo) || !id || /[/\\]/.test(id)) throw new Error('Tipo o identificador inválido.');
+    const salida = motores[tipo](datos);
+    if (!salida.ok) throw new Error(id + ' · ' + salida.errores.join(' '));
+    const talud = tipo === 'talud' || tipo === 'circulo';
+    const ruta = join(carpeta, id + (talud ? '-talud' : '-muro'));
+    const dxf = planoMuroDxf(tipo, { ...salida, entrada: datos }, { proyecto });
+    writeFileSync(ruta + '.dxf', dxf);
+    if (talud) {
+      const { xc, yc, R } = tipo === 'circulo' ? datos : salida.resultado;
+      writeFileSync(ruta + '.json', JSON.stringify({ FS: salida.resultado.FS, xc, yc, R }) + '\n');
+    }
+  }
+} catch (error) {
+  console.error('No se pudo generar el plano.', error.message);
+  process.exitCode = 1;
+}

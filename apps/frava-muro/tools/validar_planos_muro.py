@@ -122,9 +122,10 @@ def revisar_voladizo(caso, ruta):
     doc, d = r[0], caso['datos']
     ref = vm.voladizo(d)
     H, B, p, tc, tb, hz = d['H'], d['B'], d['puntera'], d['espesorCorona'], d['espesorBase'], d['espesorZapata']
-    vert = [(0, 0), (B, 0), (B, hz), (p + tb, hz), (p + tb, H), (p + tb - tc, H), (0, hz)]
+    vert = [(0, 0), (B, 0), (B, hz), (p + tb, hz), (p + tb, H), (p + tb - tc, H)]
     if p > 0:
         vert.append((p, hz))
+    vert.append((0, hz))
     origen = contorno(doc, nombre, 'S-CONC', vert, 'el muro en voladizo')
     relleno(doc, nombre, origen, p + tb, H, d.get('i', 0), B)
     comunes(doc, nombre, lam.textos(doc), ref, [f'{H:.2f}', f'{B:.2f}', f'{hz:.2f}'])

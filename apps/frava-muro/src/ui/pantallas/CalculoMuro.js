@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { filasMuro, verificaciones, estado } from '../../draw/documentoMuro';
+import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { filasTalud } from '../../draw/memoriaTalud';
 import { calcular, inicial, campos, completar, conSismo } from '../datos';
 import { OBRAS } from '../menu';
@@ -85,5 +86,8 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
     </>}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!salida?.ok} generar={meta => memoria(salida.entrada, salida.resultado, meta)} />
+    {salida?.ok && <BotonesPlano {...props} accion={tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
+      generarHtml={meta => planoMuroHtml(tipo, salida, meta)} generarDxf={meta => planoMuroDxf(tipo, salida, meta)}
+      nombreDxf={() => nombreDxf('Muro', tipo, new Date())} />}
   </ScrollView>;
 }
