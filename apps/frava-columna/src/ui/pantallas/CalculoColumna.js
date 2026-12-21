@@ -1,14 +1,46 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
 import { estado } from '../../draw/documentoColumna';
 import { inicial, campos, completar, calcular } from '../datos';
 import { OBRAS } from '../menu';
+
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../../frava-canal/src/data/compartir';
+import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
+import { acerosCsv, errorObra } from '../../draw/acerosColumna';
+import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
+
+function PlanoColumna({ tipo, entrada, ok, ...props }) {
+  const [obra, cambiar] = useState({ altura: '3.00', separacionEstribos: '150' });
+  const caso = { tipo, datos: entrada, ...valoresNumericos(obra, Object.keys(obra)) };
+  const error = errorObra(caso);
+  const csv = () => {
+    const nombre = tipo + '-aceros.csv';
+    return compartir(escribirTexto(nombre, acerosCsv(caso)), { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+  };
+  return <>
+    <Titulo>Datos de la obra</Titulo>
+    <Campo etiqueta="Altura de la columna" unidad="m" valor={obra.altura}
+      onChange={altura => cambiar({ ...obra, altura })} />
+    <Campo etiqueta="Separación de estribos · dato del calculista" unidad="mm" valor={obra.separacionEstribos}
+      onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />
+    {error && <Text>{error}</Text>}
+    {ok && <>
+      <BotonesPlano {...props} accion={tipo} titulo="Armado de columna" deshabilitado={!!error}
+        generarHtml={meta => planoColumnaHtml(caso, meta)} generarDxf={meta => planoColumnaDxf(caso, meta)}
+        nombreDxf={() => nombreDxf('Columna', tipo, new Date())} />
+      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado || !!error}
+        onPress={() => props.pedirDescarga(csv, 'aceros-' + tipo)} />
+      <Text>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Text>
+    </>}
+  </>;
+}
 
 export default function CalculoColumna({ tipo, memoria, filas, grafico, children, ...props }) {
   const [d, cambiar] = useState(inicial[tipo]);
@@ -52,5 +84,6 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
+    {tipo !== 'esbeltez' && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
   </ScrollView>;
 }
