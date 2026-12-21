@@ -1,3 +1,4 @@
+const { conObservaciones } = require('./observaciones');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
@@ -43,7 +44,7 @@ function verificarColumna(datos) {
     const relacion = Pu / resultado.phiPn;
     return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia };
   });
-  return { ...caso, avisos };
+  return conObservaciones({ ...caso, avisos });
 }
 
 module.exports = { verificarColumna };
