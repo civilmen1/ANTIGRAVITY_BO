@@ -1,8 +1,9 @@
+const { conObservaciones } = require('./observaciones');
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 
 function calcularEsbeltez(datos) {
-  return resolverCaso(datos, ({ b, h, lu, k = 1, Pu, M2, M1 = 0, fc = 21,
+  const caso = resolverCaso(datos, ({ b, h, lu, k = 1, Pu, M2, M1 = 0, fc = 21,
     betaDns = 0.6, cargaTransversal = false }) => {
     exigir([b, h, lu, k, Pu].every(positivo), 'Las dimensiones, k y Pu deben ser positivos.');
     exigir(enRango(fc, 17, 70), 'La resistencia del hormigón debe estar entre 17 y 70 MPa.');
@@ -28,6 +29,7 @@ function calcularEsbeltez(datos) {
     const delta = Math.max(1, Cm / (1 - Pu / (0.75 * Pc)));
     return { ...base, Cm, EI: EI / 1e9, Pc, delta, Mc: delta * Math.max(M2, M2min), cumple: delta <= 1.4 };
   });
+  return conObservaciones(caso, true);
 }
 
 module.exports = { calcularEsbeltez };
