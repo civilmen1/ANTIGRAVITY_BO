@@ -6,6 +6,7 @@ import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/sr
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
+import { croquisCircular } from '../../draw/diagramaSvg';
 import { estado } from '../../draw/documentoColumna';
 import { inicial, campos, completar, calcular } from '../datos';
 import { OBRAS } from '../menu';
@@ -48,21 +49,39 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
   const texto = Object.fromEntries(Object.entries(completar(d)).map(([k, v]) => [k, String(v)]));
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
+  const circular = d.seccion === 'circular';
+  const armado = tipo === 'diagrama' || tipo === 'verificar';
+  const cambiarSeccion = seccion => cambiar(prev => ({
+    ...prev, seccion,
+    ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
+  }));
   const cumple = r?.cumple ?? r?.cumpleCuantia;
   return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
     <Text>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
-    {inputs('b', 'h', 'fc')}
+    <Titulo>Sección</Titulo>
+    <Opciones opciones={[['rectangular', 'Rectangular'], ['circular', 'Circular']]} valor={d.seccion}
+      onChange={cambiarSeccion} acento={props.acento} />
+    {circular ? inputs('D') : inputs('b', 'h')}
+    {tipo !== 'transversal' && inputs('fc')}
+    {armado && inputs('fy')}
     {tipo !== 'esbeltez' && <>
-      {inputs('fy')}
       <Titulo>Refuerzo transversal</Titulo>
-      <Opciones opciones={[['estribos', 'Estribos'], ['espiral', 'Espiral']]} valor={d.refuerzoTransversal}
-        onChange={set('refuerzoTransversal')} acento={props.acento} />
+      <Opciones opciones={armado || circular ? [['estribos', 'Estribos'], ['espiral', 'Espiral']] : [['estribos', 'Estribos']]}
+        valor={d.refuerzoTransversal} onChange={set('refuerzoTransversal')} acento={props.acento} />
+    </>}
+    {armado && <>
       <Titulo>Armado perimetral</Titulo>
-      <Text>Incluya las esquinas en cada cara. La flexión principal corresponde a h.</Text>
-      {inputs('barrasX', 'barrasY', 'diametro', 'recubrimiento', 'estribo')}
+      {circular ? inputs('barras') : <>
+        <Text>Incluya las esquinas en cada cara. La flexión principal corresponde a h.</Text>
+        {inputs('barrasX', 'barrasY')}
+      </>}
+      {inputs('diametro', 'recubrimiento', 'estribo')}
+      {ok && circular && <View style={{ alignSelf: 'center' }}>
+        <SvgXml xml={croquisCircular(entrada)} width={160} height={160} />
+      </View>}
       <Titulo>Parámetros de norma</Titulo>
       {inputs('factorPnMax', 'cuantiaMax')}
     </>}
@@ -78,12 +97,12 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
           <SvgXml xml={grafico(entrada, r)} width="100%" height="100%" />
         </View>
       </>}
-      {props.detalle?.(r)}
+      {props.detalle?.(r, entrada)}
     </>}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
-    {tipo !== 'esbeltez' && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
+    {armado && !circular && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
   </ScrollView>;
 }

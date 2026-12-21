@@ -21,7 +21,7 @@ function memoriaDiagramaHtml(d, r, meta) {
   }
   const curva = r.curva.map((p, i) => ['Punto ' + (i + 1), num(p.c, 2), num(p.Pn, 0), num(p.Mn, 1),
     num(p.phi), num(p.phiPn, 0), num(p.phiMn, 1)]);
-  return documentoColumna('diagrama', d, r, meta, metodoSeccion, filas,
+  return documentoColumna('diagrama', d, r, meta, metodoSeccion(d), filas,
     '<figure>' + diagramaSvg(r) + '</figure><h3>Curva sin recorte por φPn,máx</h3>' +
     tablaVial(curva, ['Punto', 'c (mm)', 'Pn (kN)', 'Mn (kN·m)', 'φ', 'φPn (kN)', 'φMn (kN·m)']));
 }

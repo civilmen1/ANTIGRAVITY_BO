@@ -40,13 +40,13 @@ test('Verificación biaxial con proyección sobre X y curva de diseño limitada'
   assert.match(planoColumnaDxf(ver), /Pu = 900 kN/);
 });
 
-test('Se rechazan datos de obra y cargas inválidos. Esbeltez conserva solo la memoria', () => {
+test('Se rechazan datos de obra y cargas inválidos. Esbeltez y refuerzo transversal conservan solo la memoria', () => {
   for (const invalido of [{ altura: 0 }, { separacionEstribos: NaN }]) {
     assert.throws(() => acerosCsv({ ...caso, ...invalido }), /positivas/);
     assert.throws(() => planoColumnaHtml({ ...caso, ...invalido }), /positivas/);
   }
   assert.throws(() => planoColumnaDxf({ ...caso, tipo: 'verificar' }), /Pu/);
   for (const { id, entregables } of OBRAS) {
-    assert.deepEqual(entregables, id === 'esbeltez' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros']);
+    assert.deepEqual(entregables, id === 'esbeltez' || id === 'transversal' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros']);
   }
 });

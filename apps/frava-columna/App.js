@@ -17,10 +17,11 @@ import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui
 import Diagrama from './src/ui/pantallas/Diagrama';
 import Verificar from './src/ui/pantallas/Verificar';
 import Esbeltez from './src/ui/pantallas/Esbeltez';
+import Transversal from './src/ui/pantallas/Transversal';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { diagrama: Diagrama, verificar: Verificar, esbeltez: Esbeltez };
+const PANTALLAS = { diagrama: Diagrama, verificar: Verificar, esbeltez: Esbeltez, transversal: Transversal };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
