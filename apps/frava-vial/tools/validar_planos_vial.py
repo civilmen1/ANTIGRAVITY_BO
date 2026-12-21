@@ -290,7 +290,7 @@ def revisar_seccion_cajon(caso, ruta, ref):
         for cara in ('interior', 'exterior'):
             dis = v[cara]
             if dis.get('cumple'):
-                etiqueta = f"Ø{dis['barra']['diam']} c/{est.fmt_sep(dis['barra']['sep'])}"
+                etiqueta = f"Ø{dis['barra']} c/{est.fmt_sep(dis['sep'])}"
                 if not hay_texto(tx, etiqueta):
                     falla(f'{nombre}: falta el rótulo «{etiqueta}» ({g}, cara {cara})')
             elif not hay_texto(tx, 'No cumple'):
