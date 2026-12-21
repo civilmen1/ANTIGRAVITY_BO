@@ -12,7 +12,7 @@ const SITIO = path.join(__dirname, 'sitio');
 const fallas = [];
 const falla = (m) => { fallas.push(m); console.log('FALLA', m); };
 // Una app nueva entra al sitio en cuanto su carpeta tiene app.json (p. ej. /pavimento/ desde la tarea 094).
-const APPS = ['agua', 'canal', 'vial', 'pavimento']
+const APPS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'mezclas', 'columna', 'viga', 'losa']
   .filter((a) => fs.existsSync(path.join(__dirname, '..', 'apps', `frava-${a}`, 'app.json')));
 const nombre = (a) => `FRAVA ${a[0].toUpperCase()}${a.slice(1)}`;
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',

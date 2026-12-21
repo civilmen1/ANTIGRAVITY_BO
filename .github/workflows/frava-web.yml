@@ -8,10 +8,7 @@ on:
     branches:
       - cl_lfg/exciting-allen-0yl9w5
     paths:
-      - 'apps/frava-agua/**'
-      - 'apps/frava-canal/**'
-      - 'apps/frava-vial/**'
-      - 'apps/frava-pavimento/**'
+      - 'apps/frava-*/**'
       - 'web/**'
       - '.github/workflows/frava-web.yml'
 
@@ -35,9 +32,9 @@ jobs:
       - name: Dependencias de las apps
         run: |
           (cd apps/frava-canal && npm ci)
-          (cd apps/frava-agua && npm ci)
-          if [ -f apps/frava-vial/package-lock.json ]; then (cd apps/frava-vial && npm ci); fi
-          if [ -f apps/frava-pavimento/package-lock.json ]; then (cd apps/frava-pavimento && npm ci); fi
+          for d in apps/frava-*/; do
+            if [ -f "$d/app.json" ] && [ -f "$d/package-lock.json" ] && [ "$d" != "apps/frava-canal/" ]; then (cd "$d" && npm ci); fi
+          done
 
       - name: Construir el sitio
         run: bash web/construir.sh

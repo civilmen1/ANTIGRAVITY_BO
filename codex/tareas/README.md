@@ -103,7 +103,9 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 092 | FRAVA Vial: láminas A3 DXF del cajón (corte con armado, perfil, isométrica) y de la cuneta; LandXML 1.2 y DXF 3D georreferenciado para Civil 3D | codex | apps/frava-vial | ACEPTADA · integrada (5 rondas; la traba fue del validador) |
 | 093 | FRAVA Pavimento (app 7): motor AASHTO 1993 flexible y rígido: LEF, tránsito W18, SN por capas, k compuesto y espesor de losa | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 094 | FRAVA Pavimento: app Expo (tránsito, flexible y rígido), memorias FP-, web en /pavimento/ | codex | apps/frava-pavimento, web | ACEPTADA · integrada (1 ronda) |
+| 095 | FRAVA Pavimento: lámina A3 de sección típica y detalle de capas; CSV de parámetros para el corredor de Civil 3D | codex | apps/frava-pavimento, apps/frava-canal (plantilla) | EN CURSO |
 | 096 | FRAVA Muro (app 6): motor de empujes, muro en voladizo, gravedad, gavión y taludes (Bishop) | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
+| 097 | FRAVA Muro: app Expo (voladizo, gravedad, gavión y talud), memorias FM-, web en /muro/ | codex | apps/frava-muro, web | EN CURSO |
 | 099 | FRAVA Zapata (app 1): motor de zapata aislada (presiones, cortante, punzonamiento, flexión, dimensionado) | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
