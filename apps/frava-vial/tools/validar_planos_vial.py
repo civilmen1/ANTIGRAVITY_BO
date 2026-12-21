@@ -84,8 +84,12 @@ def contenido(e):
     return e.dxf.text if e.dxftype() == 'TEXT' else e.plain_text()
 
 
-def revisar_lamina(ruta, nombre):
-    """Comprobaciones de presentación. Devuelve (doc, escala, ventanas) o None."""
+def revisar_lamina(ruta, nombre, version='FRAVA Vial v', capas=None, indicadas=False):
+    """Comprobaciones de presentación. Devuelve (doc, escala, ventanas) o None.
+
+    Otras apps la reutilizan con su `version` y sus `capas`. Con `indicadas`, el cajetín dice «Indicadas» y cada
+    ventana lleva dentro un rótulo «Escala 1:N» con su escala normalizada (o «Sin escala»)."""
+    capas = CAPAS_PEDIDAS if capas is None else capas
     try:
         doc = ezdxf.readfile(ruta)
     except Exception as exc:  # noqa: BLE001
@@ -116,8 +120,8 @@ def revisar_lamina(ruta, nombre):
             falla(f'{nombre}: el cajetín no tiene {clave}')
     if len(atr.get('LAMINA', '')) > 8:
         falla(f'{nombre}: el código de lámina «{atr.get("LAMINA")}» pasa de 8 caracteres')
-    if not atr.get('VERSION', '').startswith('FRAVA Vial v'):
-        falla(f'{nombre}: VERSION debe empezar con «FRAVA Vial v» (es «{atr.get("VERSION")}»)')
+    if not atr.get('VERSION', '').startswith(version):
+        falla(f'{nombre}: VERSION debe empezar con «{version}» (es «{atr.get("VERSION")}»)')
     todo = ' '.join([*(contenido(t) for t in textos_modelo(doc)),
                      *(contenido(t) for t in layout if t.dxftype() in ('TEXT', 'MTEXT')), *atr.values()])
     if 'preliminar' in todo.lower():
@@ -128,7 +132,11 @@ def revisar_lamina(ruta, nombre):
     escala = None
     if texto_escala.startswith('1:') and texto_escala[2:].isdigit():
         escala = int(texto_escala[2:])
-    if escala not in ESCALAS:
+    if indicadas:
+        if texto_escala != 'Indicadas':
+            falla(f'{nombre}: con varias escalas el cajetín debe decir «Indicadas» (dice «{texto_escala}»)')
+            return None
+    elif escala not in ESCALAS:
         falla(f'{nombre}: la escala del cajetín «{texto_escala}» no es una escala normalizada')
         return None
 
@@ -140,7 +148,7 @@ def revisar_lamina(ruta, nombre):
         peso = doc.layers.get(capa).dxf.lineweight
         if peso not in GROSORES_ISO:
             falla(f'{nombre}: la capa {capa} tiene grosor {peso}; se piden 0.13/0.18/0.35/0.70 mm')
-    for capa, peso in CAPAS_PEDIDAS.items():
+    for capa, peso in capas.items():
         if capa not in doc.layers:
             falla(f'{nombre}: falta la capa {capa}')
         elif doc.layers.get(capa).dxf.lineweight != peso:
@@ -185,7 +193,12 @@ def revisar_lamina(ruta, nombre):
                     cajas_papel.append((e.dxf.text, BoundingBox(
                         (px + (x - cx) * factor, py + (y - cy) * factor) for x, y, _ in (caja.extmin, caja.extmax))))
         sin_escala = any('sin escala' in contenido(t).lower() for t in dentro if t.dxftype() in ('TEXT', 'MTEXT'))
-        if abs(esc_vp - escala) > 1e-6 * escala and not sin_escala:
+        if indicadas:
+            normal = next((e for e in ESCALAS if abs(esc_vp - e) < 1e-6 * e), None)
+            rotulo = normal and any(f'Escala 1:{normal}' in contenido(t) for t in dentro if t.dxftype() in ('TEXT', 'MTEXT'))
+            if not sin_escala and not rotulo:
+                falla(f'{nombre}: una ventana a 1:{esc_vp:.4g} no es normalizada o no lleva su rótulo «Escala 1:N»')
+        elif abs(esc_vp - escala) > 1e-6 * escala and not sin_escala:
             falla(f'{nombre}: una ventana está a 1:{esc_vp:.4g} y el cajetín dice 1:{escala} (sin «Sin escala»)')
         info.append({'vp': vp, 'escala': esc_vp, 'entidades': dentro, 'sinEscala': sin_escala})
     faltan = [e for e in entidades if e not in asignadas and bbox.extents([e]).has_data]
