@@ -114,7 +114,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 104 | FRAVA Columna: lámina de la columna con su diagrama y planilla de aceros | codex | apps/frava-columna, plantilla de láminas | EN CURSO |
 | 105 | FRAVA Viga (app 4): motor de flexión, cortante con estribos y flecha (Branson) de una viga rectangular | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 106 | FRAVA Viga: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-viga, web | ACEPTADA · integrada (1 ronda) |
-| 107 | FRAVA Viga: lámina de la viga con su armado y planilla de aceros | codex | apps/frava-viga | EN CURSO |
+| 107 | FRAVA Viga: lámina de la viga con su armado y planilla de aceros | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 108 | FRAVA Losa (app 5): motor de la losa en dos direcciones por coeficientes (Método 3) y del método directo | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 109 | FRAVA Losa: app Expo con pantallas, memorias de cálculo y versión web | codex | apps/frava-losa, web | ACEPTADA · integrada (1 ronda) |
 | 110 | FRAVA Losa: lámina del panel con su armado y planilla de aceros | codex | apps/frava-losa | EN CURSO |
