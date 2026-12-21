@@ -5,7 +5,7 @@ raiz="$(cd "$(dirname "$0")/.." && pwd)"
 sitio="$raiz/web/sitio"
 rm -rf "$sitio"
 mkdir -p "$sitio"
-for app in agua canal vial; do
+for app in agua canal vial pavimento; do
   echo "== exportando FRAVA ${app^}"
   (cd "$raiz/apps/frava-$app" && npx expo export --platform web --output-dir "$sitio/$app")
   test -f "$sitio/$app/index.html"
