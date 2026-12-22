@@ -149,7 +149,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 139 | FRAVA Zapata: lámina, DXF y materiales del pilote y del grupo | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 140 | Portada web: FRAVA Mezclas y las funciones de la versión 2 | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
-| 141 | Ícono propio en cada app y rótulos de la memoria de pisos | codex | apps/*/assets, apps/frava-pavimento | EN CURSO |
+| 141 | Ícono propio en cada app y rótulos de la memoria de pisos | codex | apps/*/assets, apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
