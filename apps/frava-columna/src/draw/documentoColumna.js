@@ -5,7 +5,7 @@ const { expo } = require('../../app.json');
 const { croquisCircular } = require('./diagramaSvg');
 const { norma, factorAxial } = require('../calc/observaciones');
 const { inicial, completar, campos } = require('../ui/datos');
-const { OBRAS } = require('../ui/menu');
+const { MENU } = require('../ui/menu');
 
 function datosEntrada(tipo, d) {
   const { armado, ...resto } = d;
@@ -48,9 +48,9 @@ function filasSeccion(r) {
     ['Carga axial de diseño máxima φPn,máx', num(r.phiPnMax, 0), 'kN']];
 }
 
-function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verificaciones) {
+function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verificaciones, referencia = norma, entradaHtml) {
   const meta = { ...datos, proyecto: datos?.proyecto || 'Columnas', version: expo.version };
-  const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
+  const { titulo, grupo } = MENU.find(o => o.id === tipo);
   const codigo = codigoDocumento(tipo, d);
   const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Columna v');
@@ -62,8 +62,8 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
   if (tipo === 'verificar') controles.push(['Resistencia axial', 'Pu/φPn ≤ 1', estado(r.relacion <= 1)]);
   return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg{display:block;width:100%;max-width:540px;margin:auto}</style></head><body>${encabezado}
-    <h2>1. Datos de entrada</h2>${datosEntrada(tipo, d)}
-    <h2>2. Método y ecuaciones</h2><p>${norma}.</p>${metodo.filter(Boolean).map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
+    <h2>1. Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
+    <h2>2. Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodo.filter(Boolean).map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
     <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
     <h2>4. Verificaciones</h2>${tablaVial(controles, ['Comprobación', verificaciones ? 'Valor y límite' : 'Límite', 'Estado'])}
     <p class="${cumple ? 'ok' : 'no'}">Veredicto global · ${estado(cumple)}</p>
