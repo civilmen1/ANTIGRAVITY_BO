@@ -1,80 +1,18 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import * as DocumentPicker from 'expo-document-picker';
-import * as Clipboard from 'expo-clipboard';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
-import { compartir } from '../../../../frava-canal/src/data/compartir';
-import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
-import { leerBytes } from '../../../../frava-agua/src/data/archivos';
-import { escribirXlsx, leerXlsx } from '../../../../frava-agua/src/calc/xlsx';
-import { filasTexto, numero } from '../../../../frava-agua/src/calc/tablaPuntos';
+import { numero } from '../../../../frava-agua/src/calc/tablaPuntos';
+import Planilla from './Planilla';
 import { calcular, inicial, camposPca } from '../datos';
 import { reaccionPca, validarEjes } from '../../calc/pca';
 import { filasEjes, csvEjes, importarEjes, cargaKN, KN_T } from '../../draw/ejesPca';
 import { colores, nombres, porcentaje, curvaPca, seccionPca, tablaEjes, filasPca, memoriaPcaHtml } from '../../draw/memoriaPca';
 import CalculoPavimento, { Cuadro } from './CalculoPavimento';
 
-const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const opcionesEje = [['simple', 'Simple'], ['tandem', 'Tándem'], ['tridem', 'Trídem']];
 const transitoInicial = { ...inicial.pca.transito, direccion: 0.5, carril: 1 };
-
-function Planilla({ unidad, ejes, importar, pedirDescarga, ocupado }) {
-  const [texto, escribir] = useState('');
-  const [error, informar] = useState('');
-  const [pendiente, revisar] = useState(null);
-  async function cargar(origen) {
-    informar('');
-    revisar(null);
-    try {
-      let filas;
-      if (origen === 'archivo') {
-        const archivo = await DocumentPicker.getDocumentAsync({ type: [xlsx, 'text/*', 'application/vnd.ms-excel'], copyToCacheDirectory: true });
-        if (archivo.canceled) return;
-        const { file, uri, name } = archivo.assets[0];
-        const bytes = await leerBytes(file ?? uri);
-        if (/\.xlsx$/i.test(name)) {
-          const libro = leerXlsx(bytes, 'EJES');
-          if (libro.avisos.length) throw new Error(libro.avisos[0]);
-          filas = libro.filas;
-        } else filas = filasTexto(new TextDecoder().decode(bytes));
-      } else filas = filasTexto(origen === 'texto' ? texto : await Clipboard.getStringAsync());
-      revisar(importarEjes(filas, unidad));
-    } catch (err) {
-      informar(err.message || 'No se pudo leer la planilla. Pega las celdas en el campo de texto.');
-    }
-  }
-  function descargar(plantilla) {
-    const nombre = plantilla ? 'plantilla-ejes.xlsx' : 'pca-ejes.csv';
-    pedirDescarga(() => {
-      const datos = plantilla ? escribirXlsx([{ nombre: 'EJES', filas: filasEjes(inicial.pca.ejes),
-        anchos: [18, 18, 22], congelarFila1: true }]) : csvEjes(ejes);
-      return compartir(escribirTexto(nombre, datos), { nombre, mimeType: plantilla ? xlsx : 'text/csv', titulo: 'Espectro de ejes' });
-    }, plantilla ? 'plantilla-pca' : 'csv-pca');
-  }
-  return <>
-    <Titulo>Planilla de ejes</Titulo>
-    <Text>Tipo, carga y ejes por 1000 camiones. Sin encabezado se usa {unidad}. Con encabezado usa Carga_kN o Carga_t.</Text>
-    <Boton texto="Plantilla Excel" secundario deshabilitado={ocupado} onPress={() => descargar(true)} />
-    <Boton texto="Importar XLSX o CSV" secundario onPress={() => cargar('archivo')} />
-    <Boton texto="Pegar desde Excel" secundario onPress={() => cargar('portapapeles')} />
-    <Campo etiqueta="O pega las celdas aquí" multiline teclado="default" valor={texto}
-      onChange={v => { escribir(v); revisar(null); informar(''); }} />
-    {texto !== '' && <Boton texto="Leer texto" secundario onPress={() => cargar('texto')} />}
-    {!!error && <Text style={{ color: C.mal }}>{error}</Text>}
-    {pendiente && <>
-      <Cuadro filas={filasEjes(pendiente)} />
-      <Boton texto={'Reemplazar con ' + pendiente.length + ' filas'} onPress={() => {
-        importar(pendiente);
-        revisar(null);
-        escribir('');
-      }} />
-      <Boton texto="Cancelar" secundario onPress={() => revisar(null)} />
-    </>}
-    <Boton texto="Exportar CSV en kN" secundario deshabilitado={ocupado || !!validarEjes(ejes).length} onPress={() => descargar(false)} />
-  </>;
-}
 
 function Detalle({ e, r, seguirJuntas, acento }) {
   return <>
@@ -160,6 +98,9 @@ export default function Pca(props) {
     </View>)}
     <Boton texto="Agregar eje" acento={acento} deshabilitado={d.ejes.length >= 60}
       onPress={() => actualizar({ ejes: [...d.ejes, { tipo: 'simple', carga: '', por1000: '' }] })} />
-    <Planilla {...props} unidad={unidad} ejes={ejes} importar={filas => { usarUnidad('kN'); actualizar({ ejes: filas }); }} />
+    <Planilla {...props} hoja="EJES" titulo="Planilla de ejes" ejemplo={inicial.pca.ejes} filasDatos={filasEjes}
+      ayuda={`Tipo, carga y ejes por 1000 camiones. Sin encabezado se usa ${unidad}. Con encabezado usa Carga_kN o Carga_t.`}
+      leer={filas => importarEjes(filas, unidad)} csv={() => csvEjes(ejes)} archivoCsv="pca-ejes.csv"
+      habilitado={!validarEjes(ejes).length} importar={filas => { usarUnidad('kN'); actualizar({ ejes: filas }); }} />
   </CalculoPavimento>;
 }

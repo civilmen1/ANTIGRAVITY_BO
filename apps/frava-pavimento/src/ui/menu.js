@@ -27,7 +27,11 @@ const juntas = OBRAS.find(obra => obra.id === 'juntas');
 juntas.descripcion += '. Incluye acceso a la lámina de juntas y su planilla.';
 juntas.vistas = [laminaJuntas];
 
+OBRAS.push({ id: 'piso', titulo: 'Piso con macrofibra', grupo: 'Pisos industriales',
+  descripcion: 'Estanterías, montacargas y apilado sobre losa apoyada en el suelo', entregables: ['Memoria', 'CSV'] });
+
 const TRAZOS = {
+  piso: 'M2 15 H22 V20 H2 Z M5 3 V12 M2 9 L5 12 L8 9 M19 3 V12 M16 9 L19 12 L22 9 M12 15 V20',
   pca: 'M2 4 V20 H22 M5 5 L9 13 L14 16 L21 17 M5 9 L10 11 L15 14 L21 15',
   transito: 'M2 17 V6 H14 V17 M14 10 H19 L22 14 V17 H2 M5 19 H8 M16 19 H19',
   flexible: 'M2 7 L12 3 L22 7 L12 11 Z M2 12 L12 16 L22 12 M2 17 L12 21 L22 17',
