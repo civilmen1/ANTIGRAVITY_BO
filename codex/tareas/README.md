@@ -140,6 +140,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
+| 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | EN CURSO |
 
 ## Ciclo automático
 
