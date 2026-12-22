@@ -1,3 +1,4 @@
+const { rotulos } = require('../opcionesPiso');
 const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { documentoPavimento } = require('./documentoPavimento');
@@ -30,7 +31,7 @@ function filasPiso(r) {
 function tablasPiso(r) {
   return [
     [['Carga', 'Ubicación', 'Unidad', 'γ', 'Demanda', 'Capacidad', 'Relación', 'Rige'],
-      ...r.cargas.map((c, i) => [nombre(c, i), c.ubicacion, unidades[c.tipo], n(c.gamma), n(c.solicitacion),
+      ...r.cargas.map((c, i) => [nombre(c, i), rotulos[c.ubicacion], unidades[c.tipo], n(c.gamma), n(c.solicitacion),
         n(c.capacidad), n(c.relacion, 4), c.rige])],
     [['Carga', 'P', 'Cap. cara', 'Reacción', 'P neta', 'Cap. a 2d*', 'Relación'],
       ...r.cargas.flatMap((c, i) => {
@@ -41,7 +42,7 @@ function tablasPiso(r) {
 }
 
 function entradaPiso(e) {
-  const filas = [['Modo', e.modo === 'dimensionar' ? 'Buscar espesor' : 'Verificar', '', 'Ingresado']];
+  const filas = [['Modo', rotulos[e.modo ?? 'verificar'], '', 'Ingresado']];
   function agregar(datos, clave, defecto) {
     const [titulo, unidad] = camposPiso[clave];
     filas.push([titulo, datos[clave] ?? defecto, unidad, datos[clave] == null
@@ -49,7 +50,7 @@ function entradaPiso(e) {
   }
   if (e.modo !== 'dimensionar') agregar(e, 'h');
   for (const k of ['fck', 'k', 'fR1', 'fR4']) agregar(e, k);
-  filas.push(['Junta', e.junta?.tipo ?? 'Sin junta', '', 'Ingresado']);
+  filas.push(['Junta', rotulos[e.junta?.tipo ?? 'sin'], '', 'Ingresado']);
   if (e.junta?.pasador != null) {
     agregar(e.junta, 'pasador');
     agregar(e.junta, 'separacion', 300);
@@ -60,8 +61,8 @@ function entradaPiso(e) {
     agregar(e.retraccion, 'fy', 500);
     agregar(e.retraccion, 'f', 1.5);
   }
-  return tablaVial(e.cargas.map((c, i) => [nombre(c, i), c.tipo, c.valor + ' ' + unidades[c.tipo], c.clase ?? 'otra',
-    c.tipo === 'uniforme' ? 'interior' : c.ubicacion ?? 'interior', c.tipo === 'puntual' ? c.apoyos ?? 1 : '—',
+  return tablaVial(e.cargas.map((c, i) => [nombre(c, i), rotulos[c.tipo], c.valor + ' ' + unidades[c.tipo], rotulos[c.clase ?? 'otra'],
+    rotulos[c.tipo === 'uniforme' ? 'interior' : c.ubicacion ?? 'interior'], c.tipo === 'puntual' ? c.apoyos ?? 1 : '—',
     c.tipo === 'puntual' ? [c.lado ?? 100, c.placa ?? 0, c.x ?? '—', c.y ?? '—'].join(' / ') : '—']),
   ['Carga', 'Tipo', 'Valor unitario', 'Clase', 'Ubicación', 'Apoyos', 'Lado / placa / x / y (mm)'])
     + '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']);

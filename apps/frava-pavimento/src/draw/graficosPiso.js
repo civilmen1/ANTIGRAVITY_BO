@@ -1,3 +1,4 @@
+const { rotulos } = require('../opcionesPiso');
 const { svg } = require('./documentoPavimento');
 
 const altoPlanta = cargas => 76 * Math.ceil(cargas.length / 4);
@@ -15,7 +16,7 @@ function plantaPiso(cargas) {
     return `<g transform="translate(${i % 4 * 85 + 2} ${Math.floor(i / 4) * 76})">
       <rect x="7" y="8" width="66" height="36" fill="#e1eff4" stroke="#405565"/>
       ${ubicacion === 'junta' ? '<path d="M7 26H73" stroke="#af4014" stroke-width="2" stroke-dasharray="4 2"/>' : ''}
-      ${carga}<text x="40" y="62" text-anchor="middle">${i + 1} · ${ubicacion}</text></g>`;
+      ${carga}<text x="40" y="62" text-anchor="middle">${i + 1} · ${rotulos[ubicacion]}</text></g>`;
   }).join(''));
 }
 

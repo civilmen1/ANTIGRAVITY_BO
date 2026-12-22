@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E } from '../../../../frava-canal/src/ui/tema';
+import { tipos, posiciones, clases, modos, juntas } from '../../opcionesPiso';
 import { inicial } from '../datos';
 import { camposPiso, filasPiso, tablasPiso, memoriaPisoHtml } from '../../draw/memoriaPiso';
 import { filasCargas, csvCargas, importarCargas, unidades } from '../../draw/cargasPiso';
@@ -10,9 +11,6 @@ import { altoPlanta, plantaPiso, seccionPiso, curvaPiso } from '../../draw/grafi
 import CalculoPavimento, { Cuadro, usePavimento } from './CalculoPavimento';
 import Planilla from './Planilla';
 
-const tipos = [['puntual', 'Puntual'], ['lineal', 'Lineal'], ['uniforme', 'Uniforme']];
-const posiciones = [['interior', 'Interior'], ['borde', 'Borde'], ['junta', 'Junta'], ['esquina', 'Esquina']];
-const clases = [['estanteria', 'Estantería definida'], ['dinamica', 'Dinámica'], ['otra', 'Otra']];
 const defectos = { lado: 100, placa: 0, separacion: 300, e: 5, fy: 500, f: 1.5 };
 
 function campos(datos, claves, editar) {
@@ -81,12 +79,12 @@ export default function Piso(props) {
   const editarJunta = valores => actualizar({ junta: { ...junta, ...valores } });
   return <CalculoPavimento {...props} tipo="piso" calculo={calculo} filas={filasPiso} memoria={memoriaPisoHtml}
     detalle={r => <Detalle e={calculo.entrada} r={r} />}>
-    <Opciones acento={acento} opciones={[['verificar', 'Verificar'], ['dimensionar', 'Buscar espesor']]}
+    <Opciones acento={acento} opciones={modos}
       valor={modo} onChange={modo => actualizar({ modo, h: modo === 'dimensionar' ? null : d.h ?? calculo.resultado?.h ?? '' })} />
     {modo === 'verificar' && campos(d, ['h'], actualizar)}
     {campos(d, ['fck', 'k', 'fR1', 'fR4'], actualizar)}
     <Titulo>Junta y pasadores</Titulo>
-    <Opciones acento={acento} opciones={[['sin', 'Sin junta'], ['serrada', 'Serrada'], ['dilatacion', 'Dilatación']]}
+    <Opciones acento={acento} opciones={juntas}
       valor={junta?.tipo ?? 'sin'} onChange={tipo => actualizar({ junta: tipo === 'sin' ? null
         : { ...(junta ?? inicial.piso.junta), tipo, pasador: junta?.pasador ?? (tipo === 'dilatacion' ? 20 : null) } })} />
     {junta?.tipo === 'serrada' && <Opciones acento={acento} opciones={[[true, 'Con pasador'], [false, 'Sin pasador']]}
