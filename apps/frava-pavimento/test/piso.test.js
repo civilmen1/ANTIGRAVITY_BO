@@ -48,3 +48,17 @@ test('PCA · se limita solo el daño presentado en la tabla de espesores', () =>
   assert.match(tabla, /&gt; 1000/);
   assert.doesNotMatch(tabla, /\de[+-]\d/i);
 });
+
+test('Piso · la memoria usa los rótulos de pantalla y conserva los datos de exportación', () => {
+  for (const [id, junta] of [['piso-almacen', 'Serrada'], ['piso-dimensionado', 'Dilatación']]) {
+    const { entrada, resultado } = calcular('piso', casos[id]);
+    const datos = JSON.stringify(entrada);
+    const html = memorias.piso(entrada, resultado);
+    for (const texto of [junta, 'Puntual', 'Uniforme', 'Lineal', 'Estantería definida', 'Dinámica', 'Otra', 'Interior', 'Borde', 'Junta']) {
+      assert.ok(html.includes('>' + texto + '<'), texto);
+    }
+    assert.match(html, /3 · Borde<\/text>/);
+    assert.equal(JSON.stringify(entrada), datos);
+    assert.match(csvCargas(entrada.cargas), /estanteria/);
+  }
+});
