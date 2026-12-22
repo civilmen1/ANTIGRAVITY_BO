@@ -14,6 +14,7 @@ import { nuevaRevision, normalizarEstado } from '../frava-canal/src/ui/revisione
 import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
+import Piso from './src/ui/pantallas/Piso';
 import Pca from './src/ui/pantallas/Pca';
 import Rigido from './src/ui/pantallas/Rigido';
 import Transito from './src/ui/pantallas/Transito';
@@ -25,7 +26,7 @@ import Amarre from './src/ui/pantallas/Amarre';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { pca: Pca, transito: Transito, rigido: Rigido, flexible: Flexible,
+const PANTALLAS = { piso: Piso, pca: Pca, transito: Transito, rigido: Rigido, flexible: Flexible,
   losa: Losa, juntas: Juntas, pasadores: Pasadores, amarre: Amarre };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
@@ -40,7 +41,7 @@ function ElegirDepto({ onElegir }) {
   return (
     <ScrollView contentContainerStyle={s.contenido}>
       <Text style={s.marca}>FRAVA · 07/10</Text>
-      <Text accessibilityRole="header" style={s.portada}>Pavimentos flexibles y rígidos por AASHTO 93 y PCA 1984, calculados en el celular.</Text>
+      <Text accessibilityRole="header" style={s.portada}>Pavimentos flexibles y rígidos por AASHTO 93 y PCA 1984, y pisos industriales con macrofibra.</Text>
       <Text style={s.texto}>¿De qué departamento sos?</Text>
       {DEPARTAMENTOS.map(([dep, region]) => (
         <Pressable key={dep} accessibilityRole="button" onPress={() => onElegir(dep)} style={s.departamento}>

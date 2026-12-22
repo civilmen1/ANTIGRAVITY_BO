@@ -13,7 +13,9 @@ const { memoriaPcaHtml } = require('../src/draw/memoriaPca');
 const { csvEjes } = require('../src/draw/ejesPca');
 const { KIP } = require('../src/calc/pca');
 
+const { csvCargas } = require('../src/draw/cargasPiso');
 const memorias = {
+  piso: require('../src/draw/memoriaPiso').memoriaPisoHtml,
   pca: memoriaPcaHtml,
   amarre: memoriaAmarreHtml,
   pasadores: memoriaPasadoresHtml,
@@ -32,6 +34,14 @@ const autopista = {
     ...espectro('tandem', 52, [21320, 42890, 124900, 372900, 885800, 930700, 1656000])],
 };
 const casos = {
+  'piso-almacen': inicial.piso,
+  'piso-dimensionado': { ...inicial.piso, h: null, modo: 'dimensionar', k: 30,
+    junta: { tipo: 'dilatacion', pasador: 20, separacion: 300, e: 10 } },
+  'piso-cuatro-patas': { ...inicial.piso, h: 200, cargas: [
+    { nombre: 'Cuatro patas', tipo: 'puntual', apoyos: 4, x: 1000, y: 2500, lado: 100, valor: 60, clase: 'estanteria' },
+    { nombre: 'Esquina libre', tipo: 'puntual', lado: 150, valor: 25, clase: 'otra', ubicacion: 'esquina' },
+  ] },
+  'piso-no-cumple': { ...inicial.piso, h: 150, k: 20, fR1: 1, fR4: 0.8 },
   'pca-autopista': autopista,
   'pca-calle': inicial.pca,
   'pca-subbase': { ...inicial.pca, k: 27.13, subbase: { tipo: 'granular', espesor: 150 }, juntas: 'pasadores', berma: false },
@@ -59,6 +69,7 @@ if (require.main === module) {
     const tipo = id.split('-')[0];
     const { ok, errores, entrada, resultado } = calcular(tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'piso') writeFileSync(join(carpeta, id + '-cargas.csv'), csvCargas(entrada.cargas));
     if (tipo === 'pca') writeFileSync(join(carpeta, id + '-ejes.csv'), csvEjes(entrada.ejes));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
     writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
