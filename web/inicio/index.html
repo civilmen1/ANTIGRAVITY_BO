@@ -11,83 +11,120 @@
 </head>
 <body>
 <main>
-  <div class="marca">FRAVA</div>
-  <h1>FRAVA · Apps de ingeniería</h1>
-  <p class="bajada">Cálculo, memoria y planos en el navegador. Los datos se quedan en tu equipo: no hace falta crear una cuenta ni instalar nada.</p>
-  <section class="apps" aria-label="Aplicaciones">
-    <a class="app agua" href="agua/">
-      <img src="agua.png" alt="">
-      <div>
-        <h2>FRAVA Agua</h2>
-        <p>Agua potable por gravedad, alcantarillado sanitario y pluvial: población, captación, aducción, tanque, red y colectores según NB 689 y NB 688.</p>
-        <span class="ir">Abrir FRAVA Agua →</span>
-      </div>
-    </a>
-    <a class="app canal" href="canal/">
-      <img src="canal.png" alt="">
-      <div>
-        <h2>FRAVA Canal</h2>
-        <p>Canales de riego y sus obras: sección, remanso, resalto, desarenador, sifón, alcantarilla, tomas, rápidas y transiciones.</p>
-        <span class="ir">Abrir FRAVA Canal →</span>
-      </div>
-    </a>
-    <a class="app vial" href="vial/">
-      <img src="vial.png" alt="">
-      <div>
-        <h2>FRAVA Vial</h2>
-        <p>Alcantarillas cajón y cunetas</p>
-        <span class="ir">Abrir FRAVA Vial →</span>
-      </div>
-    </a>
-    <a class="app pavimento" href="pavimento/">
-      <img src="pavimento.png" alt="">
-      <div>
-        <h2>FRAVA Pavimento</h2>
-        <p>Pavimentos AASHTO 93, esfuerzos en la losa, juntas, pasadores y barras de amarre</p>
-        <span class="ir">Abrir FRAVA Pavimento →</span>
-      </div>
-    </a>
-    <a class="app muro" href="muro/">
-      <img src="muro.png" alt="">
-      <div>
-        <h2>FRAVA Muro</h2>
-        <p>Muros de contención con su armado, gaviones y taludes</p>
-        <span class="ir">Abrir FRAVA Muro →</span>
-      </div>
-    </a>
-    <a class="app zapata" href="zapata/">
-      <img src="zapata.png" alt="">
-      <div>
-        <h2>FRAVA Zapata</h2>
-        <p>Cimentaciones: zapata aislada, zapata combinada y cabezal de pilotes</p>
-        <span class="ir">Abrir FRAVA Zapata →</span>
-      </div>
-    </a>
-    <a class="app columna" href="columna/">
-      <img src="columna.png" alt="">
-      <div>
-        <h2>FRAVA Columna</h2>
-        <p>Columnas rectangulares y circulares: diagrama de interacción, esbeltez y refuerzo transversal</p>
-        <span class="ir">Abrir FRAVA Columna →</span>
-      </div>
-    </a>
-    <a class="app viga" href="viga/">
-      <img src="viga.png" alt="">
-      <div>
-        <h2>FRAVA Viga</h2>
-        <p>Vigas: flexión, cortante, flecha, sección T y alternativas hasta 15 m</p>
-        <span class="ir">Abrir FRAVA Viga →</span>
-      </div>
-    </a>
-    <a class="app losa" href="losa/">
-      <img src="losa.png" alt="">
-      <div>
-        <h2>FRAVA Losa</h2>
-        <p>Losas: dos direcciones, una dirección, voladizo y nervada</p>
-        <span class="ir">Abrir FRAVA Losa →</span>
-      </div>
-    </a>
+  <header class="cabecera">
+    <div class="marca">FRAVA<span class="marca-barra" aria-hidden="true"></span></div>
+    <h1>FRAVA · Apps de ingeniería</h1>
+    <p class="bajada">Cálculo, memoria y planos en el navegador. Los datos se quedan en tu equipo: no hace falta crear una cuenta ni instalar nada.</p>
+  </header>
+
+  <section class="grupo" aria-labelledby="g-agua">
+    <div class="grupo-cabecera">
+      <h2 id="g-agua">Agua y saneamiento</h2>
+      <span class="grupo-cuenta">2 apps</span>
+    </div>
+    <div class="apps">
+      <a class="app agua" href="agua/">
+        <img src="agua.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Agua</h3>
+          <p>Agua potable por gravedad, alcantarillado sanitario y pluvial: población, captación, aducción, tanque, red y colectores según NB 689 y NB 688.</p>
+          <span class="ir">Abrir FRAVA Agua →</span>
+        </div>
+      </a>
+      <a class="app canal" href="canal/">
+        <img src="canal.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Canal</h3>
+          <p>Canales de riego y sus obras: sección, remanso, resalto, desarenador, sifón, alcantarilla, tomas, rápidas y transiciones.</p>
+          <span class="ir">Abrir FRAVA Canal →</span>
+        </div>
+      </a>
+    </div>
   </section>
+
+  <section class="grupo" aria-labelledby="g-vias">
+    <div class="grupo-cabecera">
+      <h2 id="g-vias">Vías</h2>
+      <span class="grupo-cuenta">2 apps</span>
+    </div>
+    <div class="apps">
+      <a class="app vial" href="vial/">
+        <img src="vial.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Vial</h3>
+          <p>Alcantarillas cajón y cunetas</p>
+          <span class="ir">Abrir FRAVA Vial →</span>
+        </div>
+      </a>
+      <a class="app pavimento" href="pavimento/">
+        <img src="pavimento.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Pavimento</h3>
+          <p>Pavimentos AASHTO 93, esfuerzos en la losa, juntas, pasadores y barras de amarre</p>
+          <span class="ir">Abrir FRAVA Pavimento →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="grupo" aria-labelledby="g-suelos">
+    <div class="grupo-cabecera">
+      <h2 id="g-suelos">Suelos y cimentaciones</h2>
+      <span class="grupo-cuenta">2 apps</span>
+    </div>
+    <div class="apps">
+      <a class="app muro" href="muro/">
+        <img src="muro.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Muro</h3>
+          <p>Muros de contención con su armado, gaviones y taludes</p>
+          <span class="ir">Abrir FRAVA Muro →</span>
+        </div>
+      </a>
+      <a class="app zapata" href="zapata/">
+        <img src="zapata.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Zapata</h3>
+          <p>Cimentaciones: zapata aislada, zapata combinada y cabezal de pilotes</p>
+          <span class="ir">Abrir FRAVA Zapata →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="grupo grupo-tres" aria-labelledby="g-estructuras">
+    <div class="grupo-cabecera">
+      <h2 id="g-estructuras">Estructuras de hormigón</h2>
+      <span class="grupo-cuenta">3 apps</span>
+    </div>
+    <div class="apps">
+      <a class="app columna" href="columna/">
+        <img src="columna.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Columna</h3>
+          <p>Columnas rectangulares y circulares: diagrama de interacción, esbeltez y refuerzo transversal</p>
+          <span class="ir">Abrir FRAVA Columna →</span>
+        </div>
+      </a>
+      <a class="app viga" href="viga/">
+        <img src="viga.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Viga</h3>
+          <p>Vigas: flexión, cortante, flecha, sección T y alternativas hasta 15 m</p>
+          <span class="ir">Abrir FRAVA Viga →</span>
+        </div>
+      </a>
+      <a class="app losa" href="losa/">
+        <img src="losa.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Losa</h3>
+          <p>Losas: dos direcciones, una dirección, voladizo y nervada</p>
+          <span class="ir">Abrir FRAVA Losa →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
   <p class="nota">Los PDF se generan con el diálogo de impresión del navegador: elige «Guardar como PDF». Los DXF, Excel y archivos de intercambio se descargan directamente. También están disponibles como app Android.</p>
 </main>
 <footer>© FRAVA · <a href="https://www.frava.com.bo">www.frava.com.bo</a></footer>
