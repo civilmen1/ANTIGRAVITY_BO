@@ -7,6 +7,10 @@ const canal = path.resolve(raiz, '../frava-canal/src');
 const config = getDefaultConfig(raiz);
 
 config.watchFolders = [canal, path.resolve(raiz, '../frava-agua/src'), path.resolve(raiz, '../frava-vial'), path.resolve(raiz, '../frava-pavimento/src'), path.resolve(raiz, '../frava-muro')];
+// El lector XLSX compartido usa la instalación de fflate de FRAVA Agua.
+const fflate = path.resolve(raiz, '../frava-agua/node_modules/fflate');
+config.watchFolders.push(fflate);
+config.resolver.extraNodeModules = { fflate };
 config.resolver.nodeModulesPaths = [path.resolve(raiz, 'node_modules')];
 
 const esPaquete = (nombre) => !nombre.startsWith('.') && !path.isAbsolute(nombre);

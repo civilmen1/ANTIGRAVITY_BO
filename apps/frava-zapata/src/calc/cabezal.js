@@ -7,6 +7,11 @@ function fraccion(distancia, dp) {
   return Math.min(1, Math.max(0, 0.5 + distancia / dp));
 }
 
+// NSR-10 C.15.11.3 · f′c en MPa, área en mm², carga en kN.
+function limiteServicioPilote(fc, areaMm2) {
+  return 0.25 * fc * areaMm2 / 1000;
+}
+
 function verificarCabezal(datos) {
   const { nx, ny, sx = 0, sy = 0, borde, dp, h, cx, cy, empotramiento = 100,
     PD, PL = 0, Radm, gammaHormigon = 24, MxD = 0, MxL = 0, MyD = 0, MyL = 0 } = datos;
@@ -96,7 +101,7 @@ function verificarCabezal(datos) {
 
   // C.15.11.3, NSR-10. Área en mm² y límites en kN.
   const Ag = Math.PI * (dp * 1000) ** 2 / 4;
-  const limiteServicio = 0.25 * fcPilote * Ag / 1000, limiteMayorado = 0.35 * fcPilote * Ag / 1000;
+  const limiteServicio = limiteServicioPilote(fcPilote, Ag), limiteMayorado = 0.35 * fcPilote * Ag / 1000;
   r.pilote = { limiteServicio, limiteMayorado, cumple: Rmax <= limiteServicio && r.RuMax <= limiteMayorado };
   const resultado = comprobar(r, [
     [r.cumpleCapacidad, 'La reacción máxima supera la capacidad admisible del pilote.'],
@@ -119,7 +124,7 @@ function verificarCabezal(datos) {
 
 function calcularCabezal(datos) {
   return documentar(resolverCaso(datos, verificarCabezal), [
-    'La capacidad admisible del pilote es un dato del estudio geotécnico; esta app no la calcula.',
+    'La capacidad admisible del pilote es un dato del estudio geotécnico; puede obtenerse en Capacidad del pilote.',
     'Cabezal rígido con pilotes articulados en su cabeza y reacción concentrada en el eje (C.15.2.3).',
     'Método seccional (C.11.11 y C.15.5.4). Si ningún pilote dista de la columna más de dos veces la altura sobre el pilote, C.15.5.3 permite también el modelo puntal-tensor del Apéndice C-A, que aquí no se usa.',
     'Los límites de esfuerzo del pilote son los de C.15.11.3, artículo propio de NSR-10.',
@@ -127,4 +132,4 @@ function calcularCabezal(datos) {
   ]);
 }
 
-module.exports = { calcularCabezal };
+module.exports = { calcularCabezal, limiteServicioPilote };

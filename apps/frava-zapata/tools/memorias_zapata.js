@@ -1,3 +1,6 @@
+const { BASE, estratosCsv } = require('../src/ui/datosPilote');
+const { calcularPilote } = require('../src/calc/pilote');
+const { memoriaPiloteHtml } = require('../src/draw/memoriaPilote');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { calcular, inicial } = require('../src/ui/datos');
@@ -6,10 +9,18 @@ const { memoriaZapataHtml } = require('../src/draw/memoriaZapata');
 const { memoriaCombinadaHtml } = require('../src/draw/memoriaCombinada');
 const { memoriaCabezalHtml } = require('../src/draw/memoriaCabezal');
 
-const memorias = { zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
+const memorias = { pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
   combinada: memoriaCombinadaHtml, cabezal: memoriaCabezalHtml };
 
 const casos = {
+  'pilote-excavado': BASE,
+  'pilote-hincado': { ...BASE, instalacion: 'hincado', seccion: 'cuadrada', d: .35, L: 10, N: 350 },
+  'pilote-grupo': { ...BASE, N: 1700, grupo: { nx: 2, ny: 2, s: 1.8 } },
+  'pilote-grupo-arcilla': { ...BASE, N: 1400, grupo: { nx: 3, ny: 2, s: 1.8 }, estratos: [BASE.estratos[0],
+    { nombre: 'Arcilla firme', tipo: 'cohesivo', espesor: 14, gamma: 19, gammaSat: 20, cu: 90 }] },
+  'pilote-friccion-negativa': { ...BASE, N: 350, L: 14, estratos: [
+    { nombre: 'Relleno blando', tipo: 'cohesivo', espesor: 4, gamma: 16, gammaSat: 17, cu: 15, negativa: true }, ...BASE.estratos] },
+  'pilote-no-cumple': { ...BASE, N: 2500 },
   'combinada-lindero': inicial.combinada,
   'combinada-interior': { ...inicial.combinada, L: 7, a1: 1.2 },
   'combinada-delgada': { ...inicial.combinada, h: 0.4 },
@@ -28,8 +39,9 @@ if (require.main === module) {
   mkdirSync(carpeta, { recursive: true });
   for (const [id, datos] of Object.entries(casos)) {
     const tipo = id === 'zapata-dimensionada' ? 'dimensionar' : id.split('-')[0];
-    const { ok, errores, entrada, resultado } = calcular(tipo === 'zapata' ? 'verificar' : tipo, datos);
+    const { ok, errores, entrada, resultado } = tipo === 'pilote' ? { entrada: datos, ...calcularPilote(datos) } : calcular(tipo === 'zapata' ? 'verificar' : tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'pilote') writeFileSync(join(carpeta, id + '-estratos.csv'), estratosCsv(entrada.estratos));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
     writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
   }
