@@ -10,6 +10,7 @@ import { croquisAxial } from '../../draw/croquisAxial';
 import { esfuerzos, filasAxiales, controlesAxiales, memoriaAxialHtml } from '../../draw/memoriaAxial';
 import { calcular, inicial } from '../datos';
 import { ejemplos, formas, camposAxiales } from '../datosAxiales';
+import { PlanoColumna } from './CalculoColumna';
 import { MENU } from '../menu';
 
 const apoyos = [
@@ -113,6 +114,7 @@ function Axial({ tipo, ...props }) {
       <Mensajes mensajes={avisos} />
       <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={MENU.find(o => o.id === tipo).titulo}
         generar={meta => memoriaAxialHtml(entrada, r, meta)} />
+      <PlanoColumna {...props} tipo={tipo} entrada={entrada} resultado={r} ok={ok} />
     </>}
     <Mensajes mensajes={notas} />
   </ScrollView>;

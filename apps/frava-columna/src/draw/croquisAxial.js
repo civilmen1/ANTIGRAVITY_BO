@@ -2,11 +2,17 @@ const tinta = '#183449';
 const inicio = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">';
 const rotulo = (x, y, texto) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="12" fill="${tinta}">${texto}</text>`;
 
-function croquisAxial(d) {
-  const { forma, ala, espesor: t, espesorAla: tf, espesorAlma: tw } = d;
+function dimensionesAxiales(d) {
+  const { ala } = d;
   const afuera = d.orientacion === 'alas-afuera';
   const b = d.diametro ?? d.b ?? (afuera ? d.ancho + 2 * ala : d.ancho);
   const h = d.diametro ?? d.h ?? d.altura ?? d.alto;
+  return { b, h, afuera };
+}
+
+function croquisAxial(d) {
+  const { forma, ala, espesor: t, espesorAla: tf, espesorAlma: tw } = d;
+  const { b, h, afuera } = dimensionesAxiales(d);
   const k = Math.min(200 / b, 145 / h);
   const x = 145 - b * k / 2, y = 100 - h * k / 2;
   const rect = (u, v, w, z) => `<rect x="${u}" y="${v}" width="${w}" height="${z}"/>`;
@@ -56,4 +62,4 @@ function elevacionCelosia(d, c) {
     + rotulo(150, 204, `Barras ${d.anchoBarra} × ${d.espesorBarra} mm`) + '</svg>';
 }
 
-module.exports = { croquisAxial, elevacionCelosia };
+module.exports = { dimensionesAxiales, croquisAxial, elevacionCelosia };
