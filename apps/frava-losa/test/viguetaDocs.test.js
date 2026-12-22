@@ -56,3 +56,27 @@ test('El corte conserva las dimensiones de ficha y la planilla redondea módulos
     assert.equal(csv.some(f => f.startsWith('Hormigón de macizado')), modelo.r.macizado > 0);
   }
 });
+
+test('La CLI conserva materiales sin serie y sigue con la siguiente lámina', t => {
+  const { spawnSync } = require('node:child_process');
+  const { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'vigueta-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ruta = join(dir, 'entrada.json');
+  const datos = { ...inicial.vigueta, paso: 610, h: 250, ln: 6.5, cargaViva: 3 };
+  const doble = { id: 'doble', tipo: 'vigueta', ancho: 7, datos };
+  writeFileSync(ruta, JSON.stringify([doble, { ...doble, id: 'siguiente', datos: inicial.vigueta }]));
+  const salida = spawnSync(process.execPath, ['tools/planos_losa.js', ruta, dir], { encoding: 'utf8' });
+  assert.equal(salida.status, 0, salida.stderr);
+  assert.match(salida.stderr, /doble · .*ninguna serie/);
+  assert.equal(existsSync(join(dir, 'doble-losa.dxf')), false);
+  assert.equal(readFileSync(join(dir, 'doble-materiales.csv'), 'utf8'), [
+    'Posicion,Cantidad,Unidad,Longitud_m,Peso_kg',
+    'Vigueta None,24,ud,6.700,2733.60',
+    'Complementos,75,ud,,',
+    'Hormigón de carpeta y nervios,4.505,m3,,', '',
+  ].join('\n'));
+  assert.ok(existsSync(join(dir, 'siguiente-losa.dxf')));
+});

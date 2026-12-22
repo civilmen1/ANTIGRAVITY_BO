@@ -43,7 +43,8 @@ function materialesViguetaCsv({ d, r, ancho, nervios }) {
   const area = ancho * d.ln;
   const filas = [
     ['Posicion', 'Cantidad', 'Unidad', 'Longitud_m', 'Peso_kg'],
-    ['Vigueta ' + r.serie, n, 'ud', r.largoVigueta.toFixed(3), (n * r.largoVigueta * vigueta.pesoLineal).toFixed(2)],
+    // El contrato CSV representa la ausencia de serie con None.
+    ['Vigueta ' + (r.serie ?? 'None'), n, 'ud', r.largoVigueta.toFixed(3), (n * r.largoVigueta * vigueta.pesoLineal).toFixed(2)],
     ['Complementos', Math.ceil(r.cantidades.complementos * area - 1e-9), 'ud', '', ''],
     ['Hormigón de carpeta y nervios', (r.cantidades.hormigon * area).toFixed(3), 'm3', '', ''],
   ];
