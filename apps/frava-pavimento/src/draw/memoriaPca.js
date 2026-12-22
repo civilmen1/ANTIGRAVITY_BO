@@ -1,6 +1,6 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoPavimento } = require('./documentoPavimento');
+const { documentoPavimento, svg } = require('./documentoPavimento');
 const { camposPca } = require('../ui/datos');
 const { P0, KIP } = require('../calc/pca');
 
@@ -29,7 +29,6 @@ function tablaEjes(r) {
       admisible(f.Nfatiga), admisible(f.Nerosion), porcentaje(f.fatiga), porcentaje(f.erosion)])];
 }
 
-const svg = (alto, contenido) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
 function seccionPca(e, r) {
   const h = r.h * 0.24, s = (e.subbase?.espesor ?? 0) * 0.24;
   return svg(h + s + 45, `<rect x="10" y="6" width="320" height="${h}" fill="#c8dce6"/>
@@ -41,12 +40,12 @@ function seccionPca(e, r) {
 }
 
 function curvaPca(r) {
-  const x = h => 44 + (h - 100) * 1.1;
+  const x = h => 56 + (h - 100) * 1.05;
   const y = d => 167 - Math.min(200, d) * 0.62;
   return svg(220, `<text x="44" y="18" fill="${colores.fatiga}">━ Fatiga</text>
     <text x="150" y="18" fill="${colores.erosion}">━ Erosión</text>
-    ${[0, 100, 200].map(d => `<text x="40" y="${y(d) + 4}" text-anchor="end">${d === 200 ? '≥' : ''}${d}%</text>
-      <path d="M44 ${y(d)}H326" stroke="${d === 100 ? '#364957' : '#a9bbc5'}" stroke-dasharray="4 3"/>`).join('')}
+    ${[0, 100, 200].map(d => `<text x="51" y="${y(d) + 4}" text-anchor="end">${d === 200 ? '≥' : ''}${d}%</text>
+      <path d="M56 ${y(d)}H326" stroke="${d === 100 ? '#364957' : '#a9bbc5'}" stroke-dasharray="4 3"/>`).join('')}
     ${[110, 170, 230, 290, 350].map(h => `<text x="${x(h)}" y="186" text-anchor="middle">${h}</text>`).join('')}
     <text x="180" y="209" text-anchor="middle">Espesor (mm)</text>
     ${r.h == null ? '' : `<path d="M${x(r.h)} 32V167" stroke="#405565"/>`}
@@ -99,9 +98,11 @@ function detallePca(e, r) {
       N de erosión = ${admisible(f.Nerosion)}. Daño = ${porcentaje(f.erosion)} %.</li></ol>`;
 }
 
+const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1).replace('.', ',');
+
 function memoriaPcaHtml(e, r, meta) {
   const detalle = detallePca(e, r) + '<h3>Daño según el espesor</h3>' + curvaPca(r)
-    + tablaVial(r.curva.map(p => [p.h, decimal(p.fatiga), decimal(p.erosion)]), ['h (mm)', 'Fatiga %', 'Erosión %'], 'desempeno');
+    + tablaVial(r.curva.map(p => [p.h, danoTabla(p.fatiga), danoTabla(p.erosion)]), ['h (mm)', 'Fatiga %', 'Erosión %'], 'desempeno');
   return documentoPavimento('pca', e, r, meta, [
     e.subbase && 'MUST. Se interpola k combinado entre las filas de k de subrasante y columnas de espesor de subbase. Se toma 100 mm como 4 pulgadas.',
     '1 pulgada = 25,4 mm. 1 psi/pulgada = 0,2713 MN/m³. 1 psi = 0,00689476 MPa. 1 kip = 4,4482216 kN.',

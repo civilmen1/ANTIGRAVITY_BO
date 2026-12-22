@@ -63,7 +63,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
       ? '<ul>' + mensajes.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'
       : '<p>Sin observaciones.</p>'}${firmas.replace('<h2>8.', '<h2>6.')}`;
   return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid}</style></head>
+    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg.grafico{display:block;width:366px;max-width:100%;margin:auto;break-inside:avoid}</style></head>
     <body>${encabezado}${cuerpo}
     ${pie(codigo, meta).replace('</footer>', ' · FRAVA Pavimento v' + expo.version + '</footer>')}</body></html>`;
 }
@@ -71,4 +71,6 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
 const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
 const ecuacionRadio = 'MAR pp. 13–15 y 21. l = [E·h³ / (12·(1−ν²)·k)]^(1/4), con E en kPa y k en kN/m³.';
 
-module.exports = { documentoPavimento, radio, ecuacionRadio };
+const svg = (alto, contenido) => `<svg class="grafico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
+
+module.exports = { svg, documentoPavimento, radio, ecuacionRadio };

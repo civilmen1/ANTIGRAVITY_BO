@@ -9,6 +9,7 @@ const { calcularPasadores } = require('../src/calc/pasadores');
 const { calcularAmarre } = require('../src/calc/amarre');
 
 const calculos = new Map([
+  ['piso', require('../src/calc/piso').calcularPiso],
   ['pca', require('../src/calc/pca').calcularPca],
   ['lef', factorEquivalencia], ['transito', calcularTransito],
   ['flexible', calcularFlexible], ['rigido', calcularRigido],
