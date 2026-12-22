@@ -115,7 +115,7 @@ secciones de arriba**, que quedan como historia.
 
 | Tema | Ficha en `codex/fuentes/` | Tarea | Estado |
 |---|---|---|---|
-| Viguetas pretensadas de Bolivia: motor | (tareas 129 a 131) | 129–131 | Integradas |
+| Viguetas pretensadas de Bolivia: motor | (tarea 131) | 131 | Integrada |
 | Viguetas: memoria, lámina, DXF y materiales | (tarea 132) | 132 | En Codex |
 | Mezclas: ACI 211, APNB 1225001 y CBH-87 | `mezclas-tablas.md` | 133 | En Codex |
 | Columnas de acero armadas y de madera | `columnas-acero-madera.md` | 134 | En Codex |
