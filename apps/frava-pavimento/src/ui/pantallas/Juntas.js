@@ -8,6 +8,9 @@ import CalculoPavimento, { Campos, SelectorEditable, useLosa } from './CalculoPa
 
 export default function Juntas(props) {
   const [vista, elegir] = React.useState('juntas');
+  React.useEffect(() => {
+    if (props.rigido?.origen) elegir('juntas');
+  }, [props.rigido]);
   return <View style={{ flex: 1 }}>
     <Opciones opciones={[['juntas', 'Memoria'], [laminaJuntas.id, laminaJuntas.titulo]]}
       valor={vista} onChange={elegir} acento={props.acento} />
