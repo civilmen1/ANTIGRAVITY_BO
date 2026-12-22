@@ -1,3 +1,4 @@
+const { fabricante, fechasFichas } = require('./catalogoSobopret');
 const norma = 'ACI 318-08, según el texto de NSR-10 Título C';
 const franjas = {
   aNeg: 'negativo en la luz corta',
@@ -24,4 +25,11 @@ const notasNervada = [
   'Si la geometría no cumple, se debe diseñar como losa y vigas (C.8.13.4).',
 ];
 
-module.exports = { norma, franjas, notasTramo, notasNervada };
+const notasVigueta = [
+  `Fichas técnicas SOBOPRET de ${fabricante} de ${fechasFichas.join(' y ')}. Tramo simplemente apoyado.`,
+  'La ficha no aclara si el momento de tabla es resistente o admisible. Por eso se compara con el momento mayorado.',
+  'SOBOCE no publica el cortante por serie. Se estima sin contar el pretensado según NSR-10 C.11.2.1.1, con una altura útil del 80 % del espesor según C.11.3.1. El fabricante debe confirmar esta estimación.',
+  'No se verifican la flecha, la contraflecha, los momentos negativos ni el apuntalamiento. El fabricante debe confirmar estos aspectos.',
+];
+
+module.exports = { norma, franjas, notasTramo, notasNervada, notasVigueta };

@@ -3,16 +3,20 @@ const { calcularPanel } = require('../src/calc/panel');
 const { calcularDirecto } = require('../src/calc/directo');
 const { calcularUnaDireccion } = require('../src/calc/unaDireccion');
 const { calcularNervada } = require('../src/calc/nervada');
+const { calcularVigueta } = require('../src/calc/vigueta');
 
 const calculos = new Map([
   ['panel', calcularPanel], ['directo', calcularDirecto],
   ['unaDireccion', calcularUnaDireccion], ['nervada', calcularNervada],
+  ['vigueta', calcularVigueta],
 ]);
 function ejecutarCaso(caso) {
   const { id = null, tipo, datos } = caso ?? {};
   const calcular = calculos.get(tipo);
   if (!calcular) return { id, ok: false, errores: ['Tipo de caso desconocido.'], resultado: null };
-  const { ok, errores, resultado } = calcular(datos);
+  const salida = calcular(datos);
+  if (tipo === 'vigueta') return { id, ...salida };
+  const { ok, errores, resultado } = salida;
   return { id, ok, errores, resultado };
 }
 
