@@ -63,7 +63,7 @@ function documentoMezclas(casos, datos = {}) {
   const { entrada: d, resultado: r } = casos[0];
   const { id, titulo } = OBRAS.find(o => o.id === (multiple ? 'catalogo' : 'diseno'));
   const meta = { ...datos, proyecto: datos.proyecto || 'Mezclas', version: expo.version };
-  const codigo = codigoDocumento(id, casos.map(c => c.entrada)).replace(/^FC-/, 'FZ-');
+  const codigo = codigoDocumento(id, casos.map(c => c.entrada)).replace(/^FC-/, 'FMZ-');
   const inicio = cabecera({ titulo, subtitulo: 'Dosificación de hormigones', codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Mezclas v');
   const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Mezclas v').replace('<h2>8.', '<h2>6.');
