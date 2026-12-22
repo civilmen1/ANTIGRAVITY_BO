@@ -7,7 +7,9 @@ import { leerXlsx } from '../../../../frava-agua/src/calc/xlsx';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
+import { materialesPiloteCsv } from '../../draw/planoPilote';
+import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
+import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
@@ -112,6 +114,11 @@ export default function Pilote(props) {
     importarEstratos(csv); // Evita entregar una planilla que no se pueda volver a abrir.
     return compartir(escribirTexto(nombre, csv), { nombre, titulo: 'Estratos', mimeType: 'text/csv' });
   };
+  const caso = { entrada: d, resultado: r };
+  const materiales = () => {
+    const nombre = 'pilote-materiales.csv';
+    return compartir(escribirTexto(nombre, materialesPiloteCsv(caso)), { nombre, titulo: 'Planilla de materiales', mimeType: 'text/csv' });
+  };
   const usar = () => props.usarCabezal({ dp: d.d, Radm: r.QadmPorPilote,
     ...(d.material === 'hormigon' ? { fcPilote: d.fc ?? defecto.fc } : {}),
     ...(d.grupo && { nx: d.grupo.nx, ny: d.grupo.ny, sx: d.grupo.s, sy: d.grupo.s }) });
@@ -162,6 +169,11 @@ export default function Pilote(props) {
         <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />
         <Mensajes mensajes={salida.avisos} />
         <BotonesMemoria {...props} accion="memoria-pilote" titulo="Capacidad del pilote" generar={meta => memoriaPiloteHtml(d, r, meta)} />
+        <BotonesPlano {...props} accion="pilote" titulo="Capacidad del pilote"
+          generarHtml={meta => planoZapataHtml(caso, meta)} generarDxf={meta => planoZapataDxf(caso, meta)}
+          nombreDxf={() => nombreDxf('Zapata', 'pilote', new Date())} />
+        <Boton texto="Planilla de materiales (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+          onPress={() => props.pedirDescarga(materiales, 'materiales-pilote')} />
         {r.friccionNegativa > 0 && <Text>El cabezal recibe Radm sin descontar fricción negativa. Incluya esa acción en las cargas del cabezal.</Text>}
         {!g && <Text>Sin grupo se conserva la retícula del cabezal. Verifique la capacidad del grupo antes del diseño.</Text>}
         {(g?.nx > 3 || g?.ny > 3) && <Text>El cabezal admite hasta tres pilotes por lado.</Text>}

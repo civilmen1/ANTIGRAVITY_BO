@@ -79,4 +79,4 @@ function importarEstratos(contenido) {
   });
 }
 
-module.exports = { BASE, etiquetas, entradaPilote, estratosCsv, plantillaExcel, importarEstratos, filasEstratos };
+module.exports = { columnas, BASE, etiquetas, entradaPilote, estratosCsv, plantillaExcel, importarEstratos, filasEstratos };

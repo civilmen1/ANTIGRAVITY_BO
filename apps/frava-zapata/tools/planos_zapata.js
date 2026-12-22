@@ -4,11 +4,13 @@ const { calcularZapata } = require('../src/calc/zapata');
 const { dimensionarZapata } = require('../src/calc/dimensionar');
 const { acerosZapataCsv } = require('../src/draw/acerosZapata');
 const { planoZapataDxf } = require('../src/draw/planosZapata');
+const { materialesPiloteCsv } = require('../src/draw/planoPilote');
 
 const motores = new Map([
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
   ['combinada', require('../src/calc/combinada').calcularCombinada],
   ['cabezal', require('../src/calc/cabezal').calcularCabezal],
+  ['pilote', require('../src/calc/pilote').calcularPilote],
 ]);
 
 const [, , archivo, carpeta] = process.argv;
@@ -22,6 +24,11 @@ try {
     if (!motor) throw new Error(id + ' · Tipo de caso desconocido.');
     const caso = { entrada: datos, ...motor(datos) };
     if (!caso.ok) throw new Error(id + ' · ' + caso.errores.join(' '));
+    if (tipo === 'pilote') {
+      writeFileSync(join(carpeta, id + '-pilote.dxf'), planoZapataDxf(caso, { proyecto }));
+      writeFileSync(join(carpeta, id + '-materiales.csv'), materialesPiloteCsv(caso));
+      continue;
+    }
     writeFileSync(join(carpeta, id + '-zapata.dxf'), planoZapataDxf(caso, { proyecto }));
     writeFileSync(join(carpeta, id + '-aceros.csv'), acerosZapataCsv(caso));
   }
