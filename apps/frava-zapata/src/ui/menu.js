@@ -7,7 +7,7 @@ const OBRAS = [
   ['pilote', 'Capacidad del pilote', 'Fuste, punta, grupo y fricción negativa desde los estratos del suelo'],
   ['cabezal', 'Cabezal de pilotes', 'Reacciones de 2 a 9 pilotes en retícula, cortante, punzonamiento y armado del cabezal'],
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: ['pilote', 'cabezal'].includes(id) ? 'Pilotes' : 'Cimentaciones',
-  entregables: id === 'pilote' ? ['Memoria', 'CSV'] : ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
+  entregables: id === 'pilote' ? ['Memoria', 'Plano', 'DXF', 'Materiales', 'CSV'] : ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
 
 const TRAZOS = {
   pilote: 'M2 5 H22 M9 2 H15 V20 L12 23 L9 20 Z M2 11 H9 M15 11 H22 M2 17 H9 M15 17 H22',
