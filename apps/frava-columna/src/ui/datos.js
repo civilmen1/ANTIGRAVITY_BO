@@ -1,3 +1,4 @@
+const { inicialAxial, calcularAxial } = require('./datosAxiales');
 const { factorAxial, cuantiaMaxima } = require('../calc/observaciones');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularDiagrama } = require('../calc/diagrama');
@@ -8,6 +9,7 @@ const { calcularTransversal } = require('../calc/transversal');
 const seccion = { seccion: 'rectangular', D: 500, barras: 8, b: 400, h: 400, fc: 25, fy: 420, refuerzoTransversal: 'estribos',
   barrasX: 3, barrasY: 3, diametro: 20, recubrimiento: 40, estribo: 10, cuantiaMax: 0.04 };
 const inicial = {
+  ...inicialAxial,
   diagrama: seccion,
   verificar: { ...seccion, Pu: 900, Mux: 150, Muy: 0 },
   transversal: { seccion: 'rectangular', b: 400, h: 500, D: 500, refuerzoTransversal: 'estribos',
@@ -36,6 +38,7 @@ function completar(d) {
 
 const motores = { diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
 function calcular(tipo, datos) {
+  if (Object.hasOwn(inicialAxial, tipo)) return calcularAxial(tipo, datos);
   const { seccion, refuerzoTransversal, cargaTransversal, ...numeros } = completar(datos);
   const circular = seccion === 'circular';
   for (const k of circular ? ['b', 'h', 'barrasX', 'barrasY'] : ['D', 'barras']) delete numeros[k];

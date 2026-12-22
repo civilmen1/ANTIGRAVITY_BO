@@ -7,10 +7,21 @@ const { memoriaEsbeltezHtml } = require('../src/draw/memoriaEsbeltez');
 
 const { memoriaTransversalHtml } = require('../src/draw/memoriaTransversal');
 
-const memorias = { transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
+const { ejemplos } = require('../src/ui/datosAxiales');
+const { memoriaAxialHtml } = require('../src/draw/memoriaAxial');
+const memorias = { 'acero-armada': memoriaAxialHtml, madera: memoriaAxialHtml, transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
 const circular = { ...inicial.diagrama, seccion: 'circular', refuerzoTransversal: 'espiral' };
 const espiral = { ...inicial.transversal, seccion: 'circular', refuerzoTransversal: 'espiral', separacion: 50 };
 const casos = {
+  'armada-angulares': ['acero-armada', inicial['acero-armada']],
+  'armada-canales': ['acero-armada', ejemplos['dos-canales']],
+  'armada-cajon': ['acero-armada', ejemplos.cajon],
+  'armada-i': ['acero-armada', ejemplos['i-soldada']],
+  'armada-no-cumple': ['acero-armada', { ...inicial['acero-armada'], L: 12000, Pu: 2500 }],
+  'armada-esbelta': ['acero-armada', { ...ejemplos.cajon, espesor: 4 }],
+  'madera-rectangular': ['madera', inicial.madera],
+  'madera-circular': ['madera', { seccion: 'circular', diametro: 200, grupo: 'A', N: 120, Lx: 3500, Ly: 3500 }],
+  'madera-no-cumple': ['madera', { ...inicial.madera, Lx: 5500, Ly: 5500, grupo: 'C' }],
   'columna-diagrama': ['diagrama', inicial.diagrama],
   'columna-uniaxial': ['verificar', inicial.verificar],
   'columna-biaxial': ['verificar', { ...inicial.verificar, Pu: 1200, Mux: 80, Muy: 60 }],
