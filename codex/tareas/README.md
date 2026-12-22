@@ -140,7 +140,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
-| 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | EN CURSO |
+| 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 133 | FRAVA Mezclas: app nueva, ACI 211.1 comparado con la norma boliviana | codex | apps/frava-mezclas | EN CURSO |
 | 134 | FRAVA Columna: acero armado y madera, motor, pantallas y memorias | codex | apps/frava-columna | EN CURSO |
 | 135 | FRAVA Zapata: capacidad del pilote y del grupo desde los estratos | codex | apps/frava-zapata | EN CURSO |
