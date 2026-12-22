@@ -5,6 +5,7 @@ const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d'
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { circulosDxf } = require('../../../frava-muro/src/draw/planoArmado');
 const { planoUnaDireccion } = require('./planoUnaDireccion');
+const { planoVigueta } = require('./planoVigueta');
 const { planoNervada } = require('./planoNervada');
 const { cargasTramo, cortanteYEspesor } = require('./documentoLosa');
 const { version } = require('../../app.json').expo;
@@ -144,7 +145,7 @@ function plantaTramo({ d: { ln, s }, ancho, nervios, barras }) {
 
 function datosTramo(modelo) {
   const { d, r, nervios, extension } = modelo;
-  const dibujar = r.nervio ? planoNervada : planoUnaDireccion;
+  const dibujar = r.tipoVigueta ? planoVigueta : r.nervio ? planoNervada : planoUnaDireccion;
   const { titulo, subtitulo, perfil, profundidad, corte, rotulos, notas } =
     dibujar(modelo, { seccion: seccionTramo, circulo, rectangulo, barra });
   const detalle = grupo([87, -48], .01, 'ARMADO', 82);
@@ -152,9 +153,10 @@ function datosTramo(modelo) {
   detalle.texto(0, 31, 'Sin escala');
   detalle.texto(0, -37, r.cumple ? 'Cumple' : 'No cumple', 2.8);
   rotulos.forEach((t, i) => detalle.texto(0, 24 - i * 10, t));
-  detalle.texto(0, -30, 'Recubrimiento ' + (d.recubrimiento ?? 20) + ' mm');
+  if (!r.tipoVigueta) detalle.texto(0, -30, 'Recubrimiento ' + (d.recubrimiento ?? 20) + ' mm');
   const filas = cargasTramo(r);
-  cortanteYEspesor(r, filas, []);
+  if (r.tipoVigueta) filas.push(['Momento Mu', r.Mu.toFixed(2), 'kN·m/m'], ['Cortante Vu', r.Vu.toFixed(1), 'kN']);
+  else cortanteYEspesor(r, filas, []);
   return {
     titulo, subtitulo, notas,
     grupos: [plantaTramo(modelo), corte, isometrica(perfil, profundidad), detalle],
@@ -193,9 +195,9 @@ function datosPlanoLosa(modelo, meta = {}) {
         }
         const pts = puntos.map(p => P(...p).join(',')).join(' ');
         if (relleno) return `<polygon points="${pts}" fill="${relleno}"/>`;
-        const tipo = capa === CONC && [4, 16].includes(puntos.length) ? 'polygon' : 'polyline';
+        const tipo = capa === CONC && [4, 8, 16].includes(puntos.length) ? 'polygon' : 'polyline';
         const patron = trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : '';
-        return `<${tipo} points="${pts}" fill="none" stroke="${contorno ?? '#0E1B26'}" stroke-width="${anchos[capa]}"${patron}/>`;
+        return `<${tipo} points="${pts}" fill="none" stroke="${contorno ?? '#0E1B26'}" stroke-width="${capa === CONC && puntos.length === 8 ? .18 : anchos[capa]}"${patron}/>`;
       }).join('');
       return dibujo + render({ ...v, trazos: v.trazos.filter(t => t.capa === COTA) }, P);
     }).join(''),
@@ -220,9 +222,10 @@ function planoLosaHtml(...args) {
 function planoLosaDxf(...args) {
   const datos = datosPlanoLosa(...args);
   const { dxf } = dxfLaminaComun(datos);
-  // Contornos rectangulares y perfil de tres nervios.
+  // Cerrar rectángulos, perfiles de tres nervios y T invertidas. Trazo fino para las T.
   return personalizar(circulosDxf(dxf, datos.grupos[1]))
-    .replace(/(  8\nS-CONC\n100\nAcDbPolyline\n 90\n(?:4|16)\n 70\n)0\n/g, (_, cabecera) => cabecera + '1\n');
+    .replace(/(  8\nS-CONC\n100\nAcDbPolyline\n 90\n(?:4|8|16)\n 70\n)0\n/g, (_, cabecera) => cabecera + '1\n')
+    .replace(/(  8\nS-CONC\n)(100\nAcDbPolyline\n 90\n8\n)/g, '$1370\n18\n$2');
 }
 
 module.exports = { datosPlanoLosa, planoLosaHtml, planoLosaDxf };

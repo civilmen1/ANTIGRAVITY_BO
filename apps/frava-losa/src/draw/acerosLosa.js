@@ -44,10 +44,26 @@ function armadoLosa(calculo, extension) {
   return { d, r, diametro, extension, continuos, barras };
 }
 
-function errorTramo(calculo, ancho, extension) {
+function errorDatosTramo(calculo, ancho) {
   if (!calculo.ok) return calculo.errores.join(' ');
-  const { entrada: d, resultado: r } = calculo;
   if (!Number.isFinite(ancho) || ancho <= 0) return 'Indique un ancho positivo.';
+}
+
+function modeloMaterialesVigueta(calculo, ancho) {
+  const error = errorDatosTramo(calculo, ancho);
+  if (error) throw new Error(error);
+  const { entrada: d, resultado: r } = calculo;
+  return { d, r, ancho, nervios: Math.ceil(ancho * 1000 / d.paso - 1e-9) };
+}
+
+function errorTramo(calculo, ancho, extension) {
+  const error = errorDatosTramo(calculo, ancho);
+  if (error) return error;
+  const { entrada: d, resultado: r } = calculo;
+  if (r.tipoVigueta) {
+    if (!r.serie) return 'No se genera la lámina porque ninguna serie cumple y no se eligió una manualmente.';
+    return;
+  }
   if (!Number.isFinite(extension) || extension < 0 || (d.tramo !== 'simple' && !extension)) {
     return 'Indique una extensión positiva para las barras superiores. En tramo simple puede ser cero.';
   }
@@ -65,6 +81,10 @@ function armadoTramo(calculo, ancho, extension) {
   const { ln, tramo, diametro = 10 } = d;
   const barras = [];
   const modelo = { d, r, ancho, extension, diametro, barras };
+  if (r.tipoVigueta) {
+    const { nervios } = modeloMaterialesVigueta(calculo, ancho);
+    return { ...modelo, nervios, d: { ...d, s: d.paso, tramo: 'simple' } };
+  }
   if (r.nervio) {
     const nervios = Math.round(ancho * 1000 / d.s);
     const n = r.nervio.positivo?.barras;
@@ -101,4 +121,4 @@ function acerosLosaCsv({ barras, diametro }) {
   return [...filas, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }
 
-module.exports = { errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };
+module.exports = { modeloMaterialesVigueta, errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };
