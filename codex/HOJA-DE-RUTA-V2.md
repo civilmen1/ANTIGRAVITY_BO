@@ -120,9 +120,9 @@ secciones de arriba**, que quedan como historia.
 | Mezclas: ACI 211, APNB 1225001 y CBH-87 | `mezclas-tablas.md` | 133 | En Codex |
 | Columnas de acero armadas y de madera | `columnas-acero-madera.md` | 134 | Integrada |
 | Capacidad del pilote y del grupo | `pilotes-capacidad.md` | 135 | Integrada |
-| Rígido por PCA 1984 con espectro de ejes | `pca84.md` | 136 | En Codex |
+| Rígido por PCA 1984 con espectro de ejes | `pca84.md` | 136 | Integrada |
 | Láminas, DXF y materiales de columnas de acero y madera | `columnas-acero-madera.md` | 138 | En Codex |
-| Pisos industriales con macrofibra (TR34) | por publicar | 137 | Lista; espera a la 136 |
+| Pisos industriales con macrofibra (TR34) | `pisos-fibra-tr34.md` | 137 | En Codex |
 
 Después: láminas y DXF de las columnas de acero y madera y del pilote; web de Mezclas y de las funciones nuevas (Antigravity).
 
