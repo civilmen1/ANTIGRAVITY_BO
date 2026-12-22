@@ -48,6 +48,10 @@ function errorTramo(calculo, ancho, extension) {
   if (!calculo.ok) return calculo.errores.join(' ');
   const { entrada: d, resultado: r } = calculo;
   if (!Number.isFinite(ancho) || ancho <= 0) return 'Indique un ancho positivo.';
+  if (r.tipoVigueta) {
+    if (!r.serie) return 'No se genera la lámina porque ninguna serie cumple y no se eligió una manualmente.';
+    return;
+  }
   if (!Number.isFinite(extension) || extension < 0 || (d.tramo !== 'simple' && !extension)) {
     return 'Indique una extensión positiva para las barras superiores. En tramo simple puede ser cero.';
   }
@@ -65,6 +69,10 @@ function armadoTramo(calculo, ancho, extension) {
   const { ln, tramo, diametro = 10 } = d;
   const barras = [];
   const modelo = { d, r, ancho, extension, diametro, barras };
+  if (r.tipoVigueta) {
+    const nervios = Math.ceil(ancho * 1000 / d.paso - 1e-9);
+    return { ...modelo, nervios, d: { ...d, s: d.paso, tramo: 'simple' } };
+  }
   if (r.nervio) {
     const nervios = Math.round(ancho * 1000 / d.s);
     const n = r.nervio.positivo?.barras;

@@ -18,7 +18,8 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
   const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FL-');
   const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Losa v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Losa v').replace('<h2>8.', '<h2>6.');
+  const verificacion = resumen.alternativas ? 5 : 4;
+  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Losa v').replace('<h2>8.', '<h2>' + (verificacion + 2) + '.');
   const entrada = Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     const origen = v === inicial[tipo][k] ? fuentes[k] || 'FRAVA Losa · ejemplo' : 'Usuario';
@@ -34,10 +35,11 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
     <h2>2. Método y ecuaciones</h2><p>${norma}.</p>
     ${ecuaciones.map(t => '<p class="eq">' + esc(t) + '</p>').join('')}${tablas}
     <h2>3. Resultados</h2>${tablaVial(filas)}
-    <h2>4. Verificaciones</h2>${tablaVial(controles.map(([nombre, limite, ok]) => [nombre, limite, estado(ok)]),
+    ${resumen.alternativas ? '<h2>4. Alternativas</h2>' + resumen.alternativas : ''}
+    <h2>${verificacion}. Verificaciones</h2>${tablaVial(controles.map(([nombre, limite, ok]) => [nombre, limite, estado(ok)]),
       ['Comprobación', 'Límite', 'Estado'])}
     <p class="${cumple ? 'ok' : 'no'}">Veredicto global · ${estado(cumple)}</p>
-    <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
+    <h2>${verificacion + 1}. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
     ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Losa v' + expo.version + '</footer>')}</body></html>`;
 }
 
