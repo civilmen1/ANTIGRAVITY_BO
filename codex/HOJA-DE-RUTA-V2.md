@@ -121,10 +121,11 @@ secciones de arriba**, que quedan como historia.
 | Columnas de acero armadas y de madera | `columnas-acero-madera.md` | 134 | Integrada |
 | Capacidad del pilote y del grupo | `pilotes-capacidad.md` | 135 | Integrada |
 | Rígido por PCA 1984 con espectro de ejes | `pca84.md` | 136 | Integrada |
-| Láminas, DXF y materiales de columnas de acero y madera | `columnas-acero-madera.md` | 138 | En Codex |
+| Láminas, DXF y materiales de columnas de acero y madera | `columnas-acero-madera.md` | 138 | Integrada |
+| Lámina, DXF y materiales del pilote y del grupo | `pilotes-capacidad.md` | 139 | En Codex |
 | Pisos industriales con macrofibra (TR34) | `pisos-fibra-tr34.md` | 137 | En Codex |
 
-Después: láminas y DXF de las columnas de acero y madera y del pilote; web de Mezclas y de las funciones nuevas (Antigravity).
+Después: web de Mezclas y de las funciones nuevas (Antigravity).
 
 **Sin fuente todavía:** asentamiento y carga lateral de pilotes, pantallas y anclajes, vigas pretensadas de gran luz, losa reticular en dos direcciones,
 flexocompresión en madera, fórmula de CBR a k, losas cortas por elementos finitos, estabilización de subrasantes.
