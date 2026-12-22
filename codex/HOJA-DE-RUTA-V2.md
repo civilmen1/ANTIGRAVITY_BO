@@ -123,7 +123,7 @@ secciones de arriba**, que quedan como historia.
 | Rígido por PCA 1984 con espectro de ejes | `pca84.md` | 136 | Integrada |
 | Láminas, DXF y materiales de columnas de acero y madera | `columnas-acero-madera.md` | 138 | Integrada |
 | Lámina, DXF y materiales del pilote y del grupo | `pilotes-capacidad.md` | 139 | En Codex |
-| Pisos industriales con macrofibra (TR34) | `pisos-fibra-tr34.md` | 137 | En Codex |
+| Pisos industriales con macrofibra (TR34) | `pisos-fibra-tr34.md` | 137 | Integrada |
 
 Después: web de Mezclas y de las funciones nuevas (Antigravity).
 
