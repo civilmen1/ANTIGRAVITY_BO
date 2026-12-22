@@ -142,7 +142,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | ACEPTADA · integrada (2 rondas con código) |
 | 133 | FRAVA Mezclas: app nueva, ACI 211.1 comparado con la norma boliviana | codex | apps/frava-mezclas | EN CURSO |
-| 134 | FRAVA Columna: acero armado y madera, motor, pantallas y memorias | codex | apps/frava-columna | EN CURSO |
+| 134 | FRAVA Columna: acero armado y madera, motor, pantallas y memorias | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 135 | FRAVA Zapata: capacidad del pilote y del grupo desde los estratos | codex | apps/frava-zapata | EN CURSO |
 | 136 | FRAVA Pavimento: rígido por PCA 1984, fatiga y erosión con espectro de ejes | codex | apps/frava-pavimento | EN CURSO |
 
