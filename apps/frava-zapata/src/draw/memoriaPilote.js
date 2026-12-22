@@ -2,22 +2,28 @@ const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { documentoZapata, estado } = require('./documentoZapata');
 const { perfilPilote, curvaPilote } = require('./graficosPilote');
-const { etiquetas, filasEstratos } = require('../ui/datosPilote');
+const { etiquetas, columnas } = require('../ui/datosPilote');
 const { defecto } = require('../calc/pilote');
+
+const criterioPilote = r => r.QadmGlobal === r.QadmParcial ? 'Ambos' : r.QadmGlobal < r.QadmParcial ? 'Global' : 'Parcial';
+const nombres = { hormigon: 'Hormigón', madera: 'Madera', acero: 'Acero', excavado: 'Excavado', hincado: 'Hincado',
+  circular: 'Circular', cuadrada: 'Cuadrada', cohesivo: 'Cohesivo', granular: 'Granular' };
+const titulos = { nombre: 'Estrato', tipo: 'Tipo de suelo', gamma: 'Peso específico γ', gammaSat: 'Peso específico saturado γsat',
+  cu: 'Cohesión no drenada cu', cuResidual: 'Cohesión residual', phi: 'Ángulo de fricción φ', negativa: 'Fricción negativa' };
 
 const fmt = (x, dec = 1) => num(x, dec).replace('.', ',');
 function resumenPilote(d, r) {
   const g = r.grupo, b = g?.bloque;
   const capas = [['Estrato', 'Desde–hasta (m)', 'α o K y δ', 'Fricción (kPa)', 'Aporte (kN)'],
-    ...r.capas.map(e => [e.nombre || e.tipo, fmt(e.desde, 2) + '–' + fmt(e.hasta, 2),
+    ...r.capas.map(e => [e.nombre || nombres[e.tipo], fmt(e.desde, 2) + '–' + fmt(e.hasta, 2),
       e.alfa != null ? 'α ' + fmt(e.alfa, 3) : 'K ' + fmt(e.K, 3) + ' · δ ' + fmt(e.delta, 2) + '°',
       e.negativa ? 'Negativa' : fmt(e.friccion), fmt(e.aporte)])];
   const filas = [
     ['Fuste Qs', fmt(r.Qs), 'kN'], ['Punta Qb', fmt(r.Qb), 'kN'], ['Capacidad última Qu', fmt(r.Qu), 'kN'],
-    ['Estrato de punta', r.punta.nombre || r.punta.tipo], [r.punta.tipo === 'granular' ? 'Nq' : 'Nc', fmt(r.punta.factor, 2)],
+    ['Estrato de punta', r.punta.nombre || nombres[r.punta.tipo]], [r.punta.tipo === 'granular' ? 'Nq' : 'Nc', fmt(r.punta.factor, 2)],
     ['Esfuerzo de punta antes del factor', fmt(r.punta.esfuerzo), 'kPa'],
     ['Qadm global', fmt(r.QadmGlobal), 'kN'], ['Qadm parcial', fmt(r.QadmParcial), 'kN'],
-    ['Criterio que rige', r.QadmGlobal === r.QadmParcial ? 'Ambos' : r.QadmGlobal < r.QadmParcial ? 'Global' : 'Parcial'],
+    ['Criterio que rige', criterioPilote(r)],
     ['Qadm aislado', fmt(r.Qadm), 'kN'], ['Peso propio', fmt(r.pesoPilote), 'kN'],
     ['Fricción negativa', fmt(r.friccionNegativa), 'kN'],
   ];
@@ -40,15 +46,27 @@ function memoriaPiloteHtml(d, r, meta) {
   const c = { ...defecto, ...d };
   const datos = [['instalacion', 'Instalación'], ['material', 'Material'], ['seccion', 'Sección'],
     ['limitarPunta', 'Limitar punta']].map(([k, nombre]) =>
-    [nombre, k === 'limitarPunta' ? (c[k] ? 'Sí' : 'No') : c[k], '', d[k] == null ? 'Por defecto · FRAVA Zapata' : 'Ingresado']);
+    [nombre, k === 'limitarPunta' ? (c[k] ? 'Sí' : 'No') : nombres[c[k]], '', d[k] == null ? 'Por defecto · FRAVA Zapata' : 'Ingresado']);
   for (const k of ['d', 'L', 'cabeza', 'nf', 'N', ...(c.material === 'hormigon' ? ['fc'] : []), 'fsGlobal', 'kdc', ...(d.grupo ? ['nx', 'ny', 's'] : [])]) {
     const [nombre, unidad] = etiquetas[k];
     datos.push([nombre, c[k] ?? c.grupo?.[k] ?? (k === 'nf' ? 'Sin indicar' : 'Según φ'), unidad || '',
       (d[k] ?? d.grupo?.[k]) != null ? 'Ingresado' : k === 'fsGlobal' || k === 'kdc' ? 'Por defecto · Alva / GEO5' : 'Por defecto · FRAVA Zapata']);
   }
-  const [titulos, ...estratos] = filasEstratos(d.estratos);
-  const extra = '<h3>Estratos desde la superficie</h3>' + [[0,1,2,3,4,5,6,7], [0,8,9,10,11,12]].map(indices =>
-    tablaVial(estratos.map(f => indices.map(i => f[i])), indices.map(i => titulos[i]))).join('');
+  const visibles = columnas.slice(1).filter(k => d.estratos.some(e => e[k] != null && e[k] !== ''));
+  let extra = '<h3>Estratos desde la superficie</h3>';
+  for (let i = 0; i < visibles.length; i += 5) {
+    const claves = ['nombre', ...visibles.slice(i, i + 5)];
+    const cabecera = claves.map(k => {
+      const [etiqueta, unidad] = etiquetas[k] ?? [];
+      return (titulos[k] ?? etiqueta) + (unidad ? ' (' + unidad + ')' : '');
+    });
+    extra += tablaVial(d.estratos.map((e, j) => claves.map(k => {
+      if (k === 'nombre') return e.nombre || 'Estrato ' + (j + 1);
+      if (k === 'tipo') return nombres[e.tipo];
+      if (e[k] == null || e[k] === '') return 'por defecto';
+      return k === 'negativa' ? (e[k] ? 'Sí' : 'No') : e[k];
+    })), cabecera);
+  }
   const metodo = [
     'σ′v = Σγ·h sobre el agua más Σ(γsat − 9,81)·h bajo el agua. Si falta γsat se toma γ. Profundidad crítica zc = kdc·d. Por defecto kdc = 10, 15 o 20 para φ < 30°, 30° a 36° o φ > 36°.',
     'Qs = Σ f·perímetro·h. En arcilla f = α·cu (excavado, máximo 100 kPa). En arena f = K·σ′v media·tan δ, con esfuerzo constante bajo zc. Qb = Ab·(9·cu o Nq·σ′v).',
@@ -67,4 +85,4 @@ function memoriaPiloteHtml(d, r, meta) {
   return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'pilote', dibujos, { filas: datos, extra });
 }
 
-module.exports = { resumenPilote, memoriaPiloteHtml };
+module.exports = { criterioPilote, nombres, resumenPilote, memoriaPiloteHtml };

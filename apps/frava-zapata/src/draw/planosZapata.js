@@ -5,6 +5,7 @@ const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d'
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { armadoZapata } = require('./acerosZapata');
 const { planoCombinada } = require('./planoCombinada');
+const { planoPilote } = require('./planoPilote');
 const { planoCabezal } = require('./planoCabezal');
 const { estado } = require('./documentoZapata');
 const { version } = require('../../app.json').expo;
@@ -103,9 +104,13 @@ function isometricaZapata({ h }, { ancho: B, fondo: L, columnas, arranque, caras
       .map(cara => ({ ...cara, orden: 1 })),
     ...pilotes.map(cara => ({ ...cara, orden: -1 })),
   ];
-  const { poligonos } = escenaDatos(caras, { ancho: 112, alto: 70, margen: 2 });
+  return proyectar(v, caras, 112, 70, 29);
+}
+
+function proyectar(v, caras, ancho, alto, cima) {
+  const { poligonos } = escenaDatos(caras, { ancho, alto, margen: 2 });
   for (const { puntos, relleno } of poligonos) {
-    const vertices = puntos.map(([x, y]) => [x - 56, 29 - y]);
+    const vertices = puntos.map(([x, y]) => [x - ancho / 2, cima - y]);
     v.linea(vertices, ISO, undefined, relleno);
     v.linea([...vertices, vertices[0]], ISO);
   }
@@ -114,22 +119,24 @@ function isometricaZapata({ h }, { ancho: B, fondo: L, columnas, arranque, caras
 
 function figuraZapata(v, P) {
   const otros = v.trazos.filter(t => t.capa !== COTA);
-  return otros.map(({ puntos, capa, relleno, trazo, radio }) => {
+  return otros.map(({ puntos, capa, relleno, trazo, radio, grosor, contorno }) => {
     if (radio) {
       const [x, y] = P(...puntos[0]);
-      return `<circle cx="${x}" cy="${y}" r="${radio}" fill="none" stroke="#0E1B26" stroke-width=".35"/>`;
+      return `<circle cx="${x}" cy="${y}" r="${radio}" fill="none" stroke="#0E1B26" stroke-width="${grosor ?? .35}"/>`;
     }
     const pts = puntos.map(p => P(...p).join(',')).join(' ');
     if (relleno) return `<polygon points="${pts}" fill="${relleno}"/>`;
-    const tipo = capa === CONC ? 'polygon' : 'polyline';
-    const ancho = capa === CONC ? .70 : capa === ACERO ? .35 : capa === ISO ? .13 : .18;
+    const macizo = [CONC, 'S-STEL', 'S-WOOD'].includes(capa);
+    const tipo = macizo ? 'polygon' : 'polyline';
+    const ancho = macizo ? .70 : capa === ACERO ? .35 : capa === ISO ? .13 : .18;
     const estilo = trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : '';
-    return `<${tipo}${estilo} points="${pts}" fill="none" stroke="${capa === ACERO ? rojo : '#0E1B26'}" stroke-width="${ancho}"/>`;
+    return `<${tipo}${estilo} points="${pts}" fill="none" stroke="${capa === ACERO ? rojo : contorno ?? '#0E1B26'}" stroke-width="${ancho}"/>`;
   }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === COTA) }, P);
 }
 
 function datosPlanoZapata(caso, meta = {}) {
   const { entrada: d, resultado: r } = caso;
+  if (r.curva) return componer(planoPilote(d, r, { rect, proyectar }), meta);
   const armado = armadoZapata(caso);
   const { B, L, cx, cy, Df } = armado;
   const obra = r.longitudinalInferior ? planoCombinada(d, r, armado)
@@ -146,16 +153,21 @@ function datosPlanoZapata(caso, meta = {}) {
     };
   const grupos = [plantaZapata(armado, obra), corteZapata(armado, obra), isometricaZapata(armado, obra)];
   if (obra.planta) grupos[0].texto(0, 72, 'Veredicto global · ' + estado(r.cumple), 2.7);
-  const subtitulo = 'Planta y corte de armado';
-  return {
-    titulo: obra.titulo, subtitulo, grupos, escala: 'S/E',
-    figura: P => grupos.map(v => figuraZapata(v, P)).join(''),
+  return componer({ ...obra, grupos, subtitulo: 'Planta y corte de armado',
     filas: [
       ["Hormigón f'c", (d.fc ?? 21) + ' MPa'], ['Acero fy', (d.fy ?? 420) + ' MPa'],
       ...obra.filas,
       ['Recubrimiento', armado.rec + ' mm'],
       ['Norma', 'ACI 318-08, según NSR-10 Título C'],
     ],
+  }, meta);
+}
+
+function componer(obra, meta) {
+  const { titulo, subtitulo, grupos, filas } = obra;
+  return {
+    titulo, subtitulo, grupos, filas, escala: 'S/E',
+    figura: P => grupos.map(v => figuraZapata(v, P)).join(''),
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       ...obra.notas],
     cajetin: { proyecto: meta.proyecto || 'Cimentaciones', contenido: subtitulo, elaborado: meta.usuario,
@@ -174,14 +186,15 @@ function planoZapataHtml(...args) {
 }
 
 function planoZapataDxf(caso, meta) {
-  // El escritor común emite polilíneas abiertas. Un vértice S-CONC marca el centro de un pilote.
+  // El escritor común emite polilíneas abiertas. Un único vértice indica el centro del pilote.
+  const diametro = caso.entrada.dp ?? caso.entrada.d;
   return personalizar(dxfLaminaComun(datosPlanoZapata(caso, meta)).dxf)
-    .replace(/(  8\nS-CONC\n100\nAcDbPolyline\n 90\n4\n 70\n)0\n/g, (_, cabecera) => cabecera + '1\n')
     .replace(/^  0\nLWPOLYLINE\n[\s\S]*?(?=^  0\n)/gm, entidad => {
-      const marca = '  8\nS-CONC\n100\nAcDbPolyline\n 90\n1\n 70\n0\n';
-      if (!entidad.includes(marca)) return entidad;
-      return entidad.replace('LWPOLYLINE', 'CIRCLE').replace(marca, '  8\nS-CONC\n100\nAcDbCircle\n')
-        + ' 30\n0\n 40\n' + caso.entrada.dp / 2 + '\n';
+      if (!/  8\nS-(CONC|STEL|WOOD)\n/.test(entidad)) return entidad;
+      const marca = '100\nAcDbPolyline\n 90\n1\n 70\n0\n';
+      if (!entidad.includes(marca)) return entidad.replace(' 90\n4\n 70\n0\n', ' 90\n4\n 70\n1\n');
+      return entidad.replace('LWPOLYLINE', 'CIRCLE').replace(marca, '100\nAcDbCircle\n')
+        + ' 30\n0\n 40\n' + diametro / 2 + '\n';
     });
 }
 
