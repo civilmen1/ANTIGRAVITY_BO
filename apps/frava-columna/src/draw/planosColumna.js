@@ -182,7 +182,7 @@ function datosPlanoColumna(caso, meta = {}) {
     ["f'c", (d.fc ?? 21) + ' MPa'], ['fy', (d.fy ?? 420) + ' MPa'],
     ['Cuantía', (100 * r.cuantia).toFixed(2) + ' %'], ['Po', r.Po.toFixed(0) + ' kN'],
     ['φPn,máx', r.phiPnMax.toFixed(0) + ' kN', true],
-    ['factorPnMax', String(completar({ ...inicial.diagrama, ...d }).factorPnMax)],
+    ['Factor axial máx. (C.10.3.6)', String(completar({ ...inicial.diagrama, ...d }).factorPnMax)],
     ['Altura', altura.toFixed(2) + ' m'], ['Norma', 'ACI 318-08, según NSR-10 Título C'],
   ];
   if (carga) {

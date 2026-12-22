@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inicial, calcular } = require('../src/ui/datos');
+const { inicial, calcular, campos } = require('../src/ui/datos');
 const { diagramaSvg, graficoVerificacion } = require('../src/draw/diagramaSvg');
 const { casos, memorias } = require('../tools/memorias_columna');
 
@@ -10,7 +10,9 @@ test('El factor sigue al refuerzo hasta editarlo y admite coma decimal', () => {
   assert.equal(base.entrada.factorPnMax, 0.8);
   const { entrada, resultado } = calcular('diagrama', { ...espiral, factorPnMax: '0,79' });
   assert.equal(entrada.factorPnMax, 0.79);
-  assert.match(memorias.diagrama(entrada, resultado), /factorPnMax<\/td><td>0.79<\/td><td><\/td><td>Usuario/);
+  assert.equal(campos.factorPnMax[0], 'Factor de carga axial máxima (C.10.3.6)');
+  assert.equal(campos.cuantiaMax[0], 'Cuantía máxima (C.10.9.1)');
+  assert.match(memorias.diagrama(entrada, resultado), /Factor de carga axial máxima \(C\.10\.3\.6\)<\/td><td>0.79<\/td><td><\/td><td>Usuario/);
 });
 
 test('Los campos borrados impiden emitir una memoria, incluso si el motor tiene valor por defecto', () => {
@@ -49,7 +51,11 @@ for (const [id, [tipo, datos]] of Object.entries(casos)) {
     const html = memorias[tipo](entrada, resultado, { revisiones: [{ rev: 1, motivo: 'A & B' }] });
     assert.ok(html.includes('A &amp; B'));
     for (const texto of [...resultado.avisos, ...resultado.notas]) assert.ok(html.includes(texto));
-    assert.doesNotMatch(html, /undefined|NaN|Infinity|FRAVA Canal/);
+    assert.doesNotMatch(html, /undefined|NaN|Infinity|FRAVA Canal|factorPnMax|cuantiaMax|barrasX|barrasY/);
+    if (tipo === 'diagrama' || tipo === 'verificar') {
+      assert.ok(html.includes('φPn,máx = α·φc·Po. α = ' + campos.factorPnMax[0]));
+      assert.ok(html.includes('<td>' + campos.cuantiaMax[0] + '</td>'));
+    }
     if (tipo === 'diagrama') assert.equal((html.match(/<td>Punto \d+<\/td>/g) || []).length, 26);
     if (id === 'columna-uniaxial') assert.ok(html.includes(graficoVerificacion(entrada)));
   });

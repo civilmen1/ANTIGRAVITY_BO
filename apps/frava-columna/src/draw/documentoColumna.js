@@ -3,7 +3,7 @@ const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
 const { croquisCircular } = require('./diagramaSvg');
-const { norma } = require('../calc/observaciones');
+const { norma, factorAxial } = require('../calc/observaciones');
 const { inicial, completar, campos } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
@@ -25,11 +25,11 @@ function datosEntrada(tipo, d) {
 }
 
 const metodoRectangular = [
-  'Sección rectangular con armado perimetral simétrico. Flexión principal en h. Ag = b·h, Ast = (2·barrasX + 2·barrasY − 4)·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1, p. 160).',
+  'Sección rectangular con armado perimetral simétrico. Flexión principal en h. n₁ y n₂ son las cantidades de barras por cara en X e Y, respectivamente, incluidas las esquinas. Ag = b·h, Ast = (2·n₁ + 2·n₂ − 4)·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1, p. 160).',
   "C.10.2, pp. 149–150. Sin tracción del hormigón. β1 = máx(0.65, 0.85 − 0.05·máx(0, f'c − 28)/7), a = mín(β1·c, h), Cc = 0.85·f'c·a·b. Es = 200000 MPa (C.8.5.2, p. 124). fsi = Es·0.003·(c − di)/c limitado a ±fy.",
   'Pn = (Cc + Σfsi·Asi)/1000 en kN. Mn = [Cc·(h − a)/2 + Σfsi·Asi·(h/2 − di)]/10⁶ en kN·m. En tracción pura Pn = −fy·Ast/1000 y Mn = 0.',
   'C.9.3.2 y C.10.3, pp. 135–136 y 151–152. εt = 0.003·(dt − c)/c. Hasta el balance εty = fy/Es se usa φc = 0.65 con estribos o 0.75 con espiral. φ aumenta linealmente hasta 0.90 en εt = 0.005 y luego permanece constante.',
-  "C.10.3.6, pp. 152–153. Po = [0.85·f'c·(Ag − Ast) + fy·Ast]/1000 en kN. φPn,máx = factorPnMax·φc·Po.",
+  `C.10.3.6, pp. 152–153. Po = [0.85·f'c·(Ag − Ast) + fy·Ast]/1000 en kN. φPn,máx = α·φc·Po. α = ${factorAxial}.`,
 ];
 
 function metodoSeccion(d) {

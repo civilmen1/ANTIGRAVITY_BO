@@ -1,3 +1,4 @@
+const { factorAxial, cuantiaMaxima } = require('../calc/observaciones');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
@@ -21,7 +22,7 @@ const campos = {
   b: ['Ancho b', 'mm'], h: ['Altura h', 'mm'], fc: ["Hormigón f'c", 'MPa'], fy: ['Acero fy', 'MPa'],
   refuerzoTransversal: ['Refuerzo transversal'], barrasX: ['Barras por cara X'], barrasY: ['Barras por cara Y'],
   diametro: ['Diámetro longitudinal', 'mm'], recubrimiento: ['Recubrimiento', 'mm'], estribo: ['Diámetro transversal', 'mm'],
-  factorPnMax: ['Factor axial factorPnMax', '', editable], cuantiaMax: ['Cuantía máxima cuantiaMax', 'fracción', editable],
+  factorPnMax: [factorAxial, '', editable], cuantiaMax: [cuantiaMaxima, 'fracción', editable],
   Pu: ['Carga axial Pu', 'kN'], Mux: ['Momento Mux', 'kN·m'], Muy: ['Momento Muy', 'kN·m'],
   lu: ['Longitud libre lu', 'mm'], k: ['Factor de longitud efectiva k'], betaDns: ['Fracción sostenida βdns'],
   M1: ['Momento menor M1', 'kN·m', { teclado: 'numbers-and-punctuation', ayuda: 'Negativo en doble curvatura.' }],
