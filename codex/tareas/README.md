@@ -139,7 +139,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 128 | FRAVA Pavimento versión 2: lámina y planilla de las juntas del pavimento de hormigón | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
-| 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | EN CURSO |
+| 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
