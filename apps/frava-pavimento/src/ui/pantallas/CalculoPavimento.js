@@ -19,6 +19,9 @@ export function usePavimento(tipo, transito) {
 // Los campos editados prevalecen sobre los nuevos resultados de Pavimento rígido.
 export function useLosa(tipo, { rigido, acento }) {
   const [edicion, editar] = useState({});
+  useEffect(() => {
+    if (rigido?.origen) editar(({ h, k, ...resto }) => resto);
+  }, [rigido]);
   const heredados = rigido ? { h: rigido.D / 100, ...(tipo === 'amarre' ? {} : { k: rigido.k }) } : {};
   const d = { ...inicial[tipo], ...heredados, ...edicion };
   const cambiar = nuevo => {
@@ -34,7 +37,7 @@ export function useLosa(tipo, { rigido, acento }) {
     if (typeof v === 'string') origenes[k] = 'Usuario';
   }
   for (const k of Object.keys(heredados)) {
-    if (!(k in edicion)) origenes[k] = 'Pavimento rígido · AASHTO 93';
+    if (!(k in edicion)) origenes[k] = rigido.origen ?? 'Pavimento rígido · AASHTO 93';
   }
   const calculo = calcular(tipo, d);
   return { d, cambiar, tipo, acento, calculo, origenes };
