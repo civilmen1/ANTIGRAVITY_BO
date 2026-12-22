@@ -1,3 +1,5 @@
+const { calcularAcero } = require('../src/calc/compresionAcero');
+const { calcularMadera } = require('../src/calc/madera');
 const fs = require('node:fs');
 const { calcularDiagrama } = require('../src/calc/diagrama');
 const { verificarColumna } = require('../src/calc/verificar');
@@ -6,6 +8,7 @@ const { calcularEsbeltez } = require('../src/calc/esbeltez');
 const { calcularTransversal } = require('../src/calc/transversal');
 
 const calculos = new Map([
+  ['acero-armada', calcularAcero], ['madera', calcularMadera],
   ['transversal', calcularTransversal],
   ['diagrama', calcularDiagrama], ['verificar', verificarColumna], ['esbeltez', calcularEsbeltez],
 ]);
