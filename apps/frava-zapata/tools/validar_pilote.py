@@ -406,4 +406,5 @@ def main():
     sys.exit(bool(fallas))
 
 
-main()
+if __name__ == "__main__":
+    main()
