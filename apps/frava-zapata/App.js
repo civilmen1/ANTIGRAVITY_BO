@@ -18,10 +18,11 @@ import Verificar from './src/ui/pantallas/Verificar';
 import Dimensionar from './src/ui/pantallas/Dimensionar';
 import Combinada from './src/ui/pantallas/Combinada';
 import Cabezal from './src/ui/pantallas/Cabezal';
+import Pilote from './src/ui/pantallas/Pilote';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, cabezal: Cabezal };
+const PANTALLAS = { pilote: Pilote, verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, cabezal: Cabezal };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
@@ -55,6 +56,7 @@ function Pantalla() {
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [ultimas, setUltimas] = useState([]);
   const [visitadas, setVisitadas] = useState([]);
+  const [traspaso, setTraspaso] = useState(null);
   const [pedido, setPedido] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const ejecutando = useRef(false);
@@ -167,6 +169,8 @@ function Pantalla() {
           return (
             <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
               <Herramienta acento={acento} meta={meta(perfil)} ocupado={ocupado}
+                traspaso={id === 'cabezal' ? traspaso : null}
+                usarCabezal={valores => { setTraspaso(valores); abrirObra('cabezal'); }}
                 pedirDescarga={pedirDescarga} verMemoria={(abrirArchivo) => ejecutar({ abrir: abrirArchivo }, perfil, true)}
                 cabecera={<>
                   <Text style={s.texto}>Proyecto · {meta(perfil).proyecto}</Text>
