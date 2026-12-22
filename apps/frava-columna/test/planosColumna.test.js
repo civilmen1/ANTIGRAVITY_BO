@@ -74,6 +74,9 @@ test('Espiral continua con paso no divisible y anclaje en ambos extremos', () =>
   assert.match(html, /Espiral Ø10 paso 60 mm/);
   assert.match(html, /1,5 vueltas adicionales/);
   assert.match(html, /C\.7\.10\.4\.4/);
-  assert.ok(datosPlanoColumna(espiral).filas.some(([k, v]) => k === 'factorPnMax' && v === '0.8'));
+  const etiqueta = 'Factor axial máx. (C.10.3.6)';
+  assert.ok(html.includes(etiqueta));
+  assert.ok(planoColumnaDxf(espiral).includes(etiqueta));
+  assert.ok(datosPlanoColumna(espiral).filas.some(([k, v]) => k === etiqueta && v === '0.8'));
   assert.match(acerosCsv(espiral), /Longitudinal,20,8,3\.07,60\.6\nEspiral,10,1,69\.85,43\.1\nTotal,,,,103\.6/);
 });
