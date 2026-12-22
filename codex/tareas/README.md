@@ -137,7 +137,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 126 | FRAVA Losa versión 2: lámina y planilla de aceros de la losa en una dirección y de la losa nervada | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 127 | FRAVA Zapata versión 2: lámina y planilla de aceros de la zapata combinada y del cabezal de pilotes | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 128 | FRAVA Pavimento versión 2: lámina y planilla de las juntas del pavimento de hormigón | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
-| 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | EN CURSO |
+| 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
