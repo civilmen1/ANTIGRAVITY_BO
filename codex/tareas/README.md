@@ -144,7 +144,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 133 | FRAVA Mezclas: app nueva, ACI 211.1 comparado con la norma boliviana | codex | apps/frava-mezclas | EN CURSO |
 | 134 | FRAVA Columna: acero armado y madera, motor, pantallas y memorias | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 135 | FRAVA Zapata: capacidad del pilote y del grupo desde los estratos | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 136 | FRAVA Pavimento: rígido por PCA 1984, fatiga y erosión con espectro de ejes | codex | apps/frava-pavimento | EN CURSO |
+| 136 | FRAVA Pavimento: rígido por PCA 1984, fatiga y erosión con espectro de ejes | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | EN CURSO |
 
 ## Ciclo automático
