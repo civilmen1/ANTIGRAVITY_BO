@@ -5,11 +5,21 @@ Así nadie escribe el mismo código dos veces.
 
 ## Quién hace qué
 
+Claude es el maestro; Codex y Antigravity son sus dos padawans.
+
 | Agente | Dónde corre | Hace | No hace |
 |---|---|---|---|
-| **Claude** (orquestador y revisor) | Claude Code (nube) y el ciclo de GitHub Actions | Parte el trabajo en tareas independientes, escribe la especificación (`codex/tareas/NNN-*.md`), asigna agente y archivos, revisa cada entrega (`codex/revisiones/NNN.md`) e integra lo ACEPTADO | Escribir el código de una tarea asignada a otro agente |
-| **Codex** (implementador) | Ciclo automático en GitHub Actions | Lógica y código: cálculo, generadores de planos (DXF/PDF), pruebas, scripts | Tocar archivos de tareas ajenas, `.github/`, `.claude/`, `AGENTS.md`, `codex/revisiones/` |
-| **Antigravity** (implementador en tu PC) | App de escritorio, en un *worktree* propio | Lo que necesita tu máquina: probar la app en el emulador o el teléfono, ajustes de pantallas y UI que hay que ver, capturas para la ficha de Play Store | Tocar archivos de tareas que no tiene asignadas; integrar en la rama de trabajo sin revisión de Claude |
+| **Claude** (maestro: organiza y revisa) | Claude Code (nube) y el ciclo de GitHub Actions | Parte el trabajo, busca la fuente de cada criterio, escribe la especificación (`codex/tareas/NNN-*.md`), las pruebas y los validadores independientes, asigna agente y archivos, revisa cada entrega e integra lo ACEPTADO | Escribir el código de una tarea asignada a un padawan |
+| **Codex** (padawan del código) | Ciclo automático en GitHub Actions | Todo el código de las apps, en `apps/`: motores de cálculo, memorias, láminas DXF, planillas, exportaciones, pantallas y sus pruebas | Tocar `web/`, `.github/`, `.claude/`, `AGENTS.md`, `codex/revisiones/` ni los validadores de Claude |
+| **Antigravity** (padawan de la web) | App de escritorio en la PC del usuario, en un *worktree* propio | La web, en `web/`: portada de apps.frava.com.bo, estilos, íconos, textos, versión de teléfono, accesibilidad y revisión en el navegador. También las pruebas en emulador o teléfono y las capturas | Tocar `apps/` o los validadores (`web/validar_*.js`); integrar sin revisión de Claude |
+
+**Frontera web / código.** Cada app publicada en `/agua/`, `/canal/`, etc. es la misma app Expo exportada, así que
+su código es de Codex. Si Antigravity ve en el navegador algo que corregir dentro de una app, lo anota en su
+entrega (app, pantalla, captura) y Claude abre la tarea para Codex. Si una app o tipología nueva cambia la
+portada, Claude abre una tarea aparte para Antigravity: Codex ya no edita `web/inicio/`.
+
+**Cómo se lanza cada uno.** Codex arranca solo cuando Claude sube la tarea. Antigravity no: el usuario abre la app
+y le pega la orden que Claude le da. Al terminar, Antigravity sube su rama y el usuario avisa a Claude.
 
 ## Cómo se evita el doble código
 

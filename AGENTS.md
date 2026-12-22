@@ -4,7 +4,8 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 
 # Trabajo con Codex y Antigravity
 
-En este repositorio **Codex y Antigravity escriben el código y Claude lo especifica y revisa**.
+En este repositorio **Claude organiza, especifica y revisa; Codex escribe todo el código de las apps (`apps/`) y
+Antigravity hace la web (`web/`)**.
 Roles, archivos exclusivos y reglas para no duplicar código: `codex/ROLES.md` (léelo antes de empezar).
 
 - Haz solo tareas cuyo encabezado diga `Agente:` con tu nombre, y modifica solo los `Archivos:` listados.
@@ -14,7 +15,7 @@ Roles, archivos exclusivos y reglas para no duplicar código: `codex/ROLES.md` (
 - Lee todos los archivos que la tarea pide leer antes de escribir código.
 - Memorias, láminas, vistas 3D y exportaciones siguen `codex/ESTANDAR-ENTREGABLES.md` (formato 3D, presentación y
   conexión con SewerCAD, WaterCAD, Civil 3D y Plant 3D).
-- Trabaja en la rama `codex/NNN-nombre-corto` y abre un pull request en borrador hacia
+- Trabaja en la rama `codex/NNN-nombre-corto` (Codex) o `antigravity/NNN-nombre-corto` (Antigravity) y abre un pull request en borrador hacia
   `cl_lfg/exciting-allen-0yl9w5`. No hagas push a otras ramas.
 - Antes de entregar, corre los comandos de la sección "Pruebas de aceptación" y pega su salida en la
   descripción del PR. Si una prueba falla, dilo; no la desactives ni la ajustes para que pase.
