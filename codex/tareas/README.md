@@ -146,7 +146,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 135 | FRAVA Zapata: capacidad del pilote y del grupo desde los estratos | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 136 | FRAVA Pavimento: rígido por PCA 1984, fatiga y erosión con espectro de ejes | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 137 | FRAVA Pavimento: pisos industriales sobre suelo con macrofibra (TR34) | codex | apps/frava-pavimento | EN CURSO |
-| 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | EN CURSO |
+| 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
