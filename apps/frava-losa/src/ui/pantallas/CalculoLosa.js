@@ -9,8 +9,8 @@ import { norma } from '../../calc/notas';
 import { calcular, inicial, campos } from '../datos';
 import { OBRAS } from '../menu';
 
-export default function CalculoLosa({ tipo, memoria, resumen, children, PlanoTramo, ...props }) {
-  const { d, set, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
+export default function CalculoLosa({ tipo, memoria, resumen, children, Alternativas, PlanoTramo, ...props }) {
+  const { d, set, setD, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const datos = r.ok && resumen(r.entrada, r.resultado);
@@ -19,12 +19,13 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, PlanoTra
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
-    {children({ d, inputs, set })}
+    {children({ d, inputs, set, setD })}
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={r.errores} error />
     {r.ok && <>
       <Text style={{ fontFamily: F.textoB }}>Veredicto global · {estado(datos.controles.every(([, , ok]) => ok))}</Text>
       <Resultados valores={datos.filas} />
+      {Alternativas && <Alternativas filas={datos.alternativas} />}
       <Titulo>Verificaciones</Titulo>
       {datos.controles.map(([nombre, limite, ok]) => <View key={nombre} style={{ marginBottom: E.medio }}>
         <Text style={{ fontFamily: F.textoB, color: ok ? C.ok : C.mal }}>{nombre} · {estado(ok)}</Text>
