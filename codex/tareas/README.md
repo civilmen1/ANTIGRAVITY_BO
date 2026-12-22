@@ -141,6 +141,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | EN CURSO |
+| 133 | FRAVA Mezclas: app nueva, ACI 211.1 comparado con la norma boliviana | codex | apps/frava-mezclas | EN CURSO |
 
 ## Ciclo automático
 
