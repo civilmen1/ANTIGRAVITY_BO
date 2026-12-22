@@ -67,7 +67,7 @@ const servidor = http.createServer((req, res) => {
         catch { falla(`${ruta} (${sufijo}): no aparece «${t}»`); }
       }
       if (ruta === '/') {
-        for (const enlace of APPS.map((a) => `${a}/`)) {
+        for (const enlace of conTarjeta.map((a) => `${a}/`)) {
           const n = await pagina.locator(`a[href$="${enlace}"]`).count();
           if (!n) falla(`/: falta el enlace a ${enlace}`);
         }

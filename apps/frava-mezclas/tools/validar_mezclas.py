@@ -377,7 +377,7 @@ def memorias():
                 if not ok:
                     falla(f'{i}: «{et}» en {NOMBRE[k]} dice {celda!r}, esperado {v}')
         plano = texto(doc)
-        for c in CITAS + ('FRAVA Mezclas v', 'FZ-'):
+        for c in CITAS + ('FRAVA Mezclas v', 'FMZ-'):
             if c not in plano:
                 falla(f'{i}: falta «{c}»')
         for w in PROHIBIDO:
