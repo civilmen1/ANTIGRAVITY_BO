@@ -17,6 +17,9 @@ const campos = { ...camposLosa, carriles: ['Número de carriles'], anchoCarril: 
 
 export default function LaminaJuntas(props) {
   const [edicion, editar] = useState({});
+  React.useEffect(() => {
+    if (props.rigido?.origen) editar(({ h, k, ...resto }) => resto);
+  }, [props.rigido]);
   const { h, k, E: modulo, P, fc, separacion, ancho } = inicial.pasadores;
   const d = { carriles: 2, anchoCarril: ancho, L: alabeo.L, h: props.rigido ? props.rigido.D / 100 : h,
     k: props.rigido?.k ?? k, E: modulo, P, fc, separacion, diametro: inicial.amarre.diametro,

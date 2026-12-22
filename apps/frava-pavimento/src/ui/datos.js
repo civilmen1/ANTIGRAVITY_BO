@@ -6,6 +6,7 @@ const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
 const motores = {
+  pca: require('../calc/pca').calcularPca,
   flexible: calcularFlexible, rigido: calcularRigido, transito: calcularTransito,
   losa: require('../calc/losa').calcularLosa, juntas: require('../calc/juntas').calcularJuntas,
   pasadores: require('../calc/pasadores').calcularPasadores, amarre: require('../calc/amarre').calcularAmarre,
@@ -16,6 +17,14 @@ const fatiga = { Sc: 4 };
 const apoyo = { h: 0.25, E: 28, nu: 0.15, k: 27 };
 const friccion = { gammaC: 22.5, f: 1.5 };
 const inicial = {
+  pca: {
+    modo: 'dimensionar', k: 35, MR: 4.2, LSF: 1.1, juntas: 'trabazon', berma: true,
+    transito: { tpdc: 120, crecimiento: 3, anios: 20 },
+    ejes: [
+      { tipo: 'simple', carga: 60, por1000: 900 }, { tipo: 'simple', carga: 110, por1000: 800 },
+      { tipo: 'tandem', carga: 180, por1000: 250 }, { tipo: 'tridem', carga: 250, por1000: 60 },
+    ],
+  },
   losa: { ...apoyo, P: 44.5, a: 0.15 },
   juntas: { h: 0.20, E: 27, nu: 0.15, k: 100, L: 2.1, base: 'granular', alphaT: 9.5,
     dT: 30, epsilon: 0.0003, ...friccion },
@@ -45,6 +54,16 @@ const inicial = {
   },
 };
 
+const camposPca = {
+  modo: ['Modo'], h: ['Espesor de losa', 'mm'], k: ['Reacción k', 'MN/m³'],
+  MR: ['Módulo de rotura MR', 'MPa'], LSF: ['Factor de seguridad de carga LSF'],
+  juntas: ['Transferencia en juntas'], berma: ['Berma de hormigón'],
+  tipo: ['Subbase'], espesor: ['Espesor de subbase', 'mm'],
+  camiones: ['Camiones totales en el carril'], tpdc: ['TPDC inicial en ambos sentidos', 'camiones/día'],
+  crecimiento: ['Crecimiento anual', '%'], anios: ['Periodo', 'años'],
+  direccion: ['Factor de dirección'], carril: ['Factor de carril'],
+};
+
 const campos = {
   W18: ['Tránsito de diseño W18', 'ejes'], R: ['Confiabilidad R', '%'],
   So: ['Desviación estándar So'], pi: ['Serviciabilidad inicial pi'], pt: ['Serviciabilidad final pt'],
@@ -66,8 +85,9 @@ function entradaMotor(datos) {
   if (Array.isArray(datos)) return datos.map(entradaMotor);
   const entrada = {};
   for (const [k, valor] of Object.entries(datos)) {
-    if (typeof valor === 'object') entrada[k] = entradaMotor(valor);
-    else if (['nombre', 'tipo', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
+    if (valor === null) entrada[k] = null;
+    else if (typeof valor === 'object') entrada[k] = entradaMotor(valor);
+    else if (['modo', 'juntas', 'berma', 'nombre', 'tipo', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
     else {
       const n = valoresNumericos(datos, [k])[k];
       if (n == null && ['a', 'roca'].includes(k)) continue;
@@ -125,4 +145,4 @@ function origenLosa(tipo, k, valor) {
   return valor === defecto ? fuentes[tipo][k] : 'Usuario';
 }
 
-module.exports = { inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };
+module.exports = { camposPca, inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };
