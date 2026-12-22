@@ -28,6 +28,9 @@ VCX_CENTINELA, VCY_CENTINELA = 876543.125, 765432.0625
 CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
     "S-CONC": (7, 70),
     "S-CONC-RBAR": (1, 35),
+    "S-STEL": (7, 70),
+    "S-STEL-BRAC": (7, 35),
+    "S-WOOD": (7, 70),
     "C-STRM-INVT": (5, 35),
     "C-ROAD-DTCH": (7, 70),
     "C-ROAD-PAVE": (7, 70),

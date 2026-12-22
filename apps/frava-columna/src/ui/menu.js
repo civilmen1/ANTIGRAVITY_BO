@@ -9,9 +9,9 @@ const OBRAS = [
   entregables: id === 'esbeltez' || id === 'transversal' ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
 
 const MENU = [...OBRAS,
-  { id: 'acero-armada', titulo: 'Columna de acero armada', grupo: 'Acero', entregables: ['Memoria'],
+  { id: 'acero-armada', titulo: 'Columna de acero armada', grupo: 'Acero', entregables: ['Memoria', 'Lámina', 'DXF', 'CSV'],
     descripcion: 'Cuatro angulares, dos canales, cajón de planchas o I soldada, con su celosía' },
-  { id: 'madera', titulo: 'Columna de madera', grupo: 'Madera', entregables: ['Memoria'],
+  { id: 'madera', titulo: 'Columna de madera', grupo: 'Madera', entregables: ['Memoria', 'Lámina', 'DXF', 'CSV'],
     descripcion: 'Rectangular o circular, grupos A, B y C, con esfuerzos admisibles' },
 ];
 

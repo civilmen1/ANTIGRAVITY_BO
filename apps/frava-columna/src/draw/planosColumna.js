@@ -8,6 +8,8 @@ const { dimensionesColumna } = require('../calc/seccion');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
 const { despiece, errorObra } = require('./acerosColumna');
+const { esAxial } = require('./materialesAxial');
+const { planoAxial } = require('./planosAxial');
 const { version } = require('../../app.json').expo;
 
 const CONC = 'S-CONC', ACERO = 'S-CONC-RBAR', ISO = 'C-ANNO-ISOM';
@@ -60,15 +62,16 @@ function seccion(caso) {
   return v;
 }
 
-function isometrica({ datos, altura }) {
-  const { b, h, circular } = dimensionesColumna(datos);
+function isometrica({ datos, altura, tipo }, escena) {
+  const { b, h, circular } = tipo === 'madera' ? { b: datos.diametro, circular: !!datos.diametro }
+    : escena ? {} : dimensionesColumna(datos);
   const v = grupo([-78, -55], .01, 'VISTA ISOMÉTRICA', 72);
   v.ancho = 100;
   v.texto(0, 26, 'Sin escala');
   v.texto(27, -6, 'H = ' + altura.toFixed(2) + ' m');
-  const material = { relleno: '#CED4D9' };
-  let caras;
-  if (circular) {
+  const material = { relleno: tipo === 'madera' ? '#DAAC75' : '#CED4D9' };
+  let caras = escena;
+  if (!caras && circular) {
     const radio = b / 2000;
     const base = Array.from({ length: 24 }, (_, i) => {
       const a = 2 * Math.PI * i / 24;
@@ -78,7 +81,7 @@ function isometrica({ datos, altura }) {
     caras = extruir(base, 0, altura, material).map(cara => ({
       ...cara, puntos3d: cara.puntos3d.map(([z, x, y]) => [x, y, z]),
     }));
-  } else {
+  } else if (!caras) {
     caras = extruir([[0, 0], [h / 1000, 0], [h / 1000, altura], [0, altura]], 0, b / 1000, material);
   }
   const { poligonos } = escenaDatos(caras, { ancho: 66, alto: 58, margen: 2 });
@@ -157,19 +160,20 @@ function figura(v, P) {
   const finos = v.trazos.filter(t => t.capa === FINO);
   const dibujo = v.trazos.filter(t => t.capa !== FINO).map(({ puntos, capa, relleno, contorno }) => {
     const pts = puntos.map(p => P(...p));
-    const ancho = capa === CONC ? .70 : capa === ISO ? .13 : .35;
+    const estructural = capa === 'S-STEL' || capa === 'S-WOOD';
+    const ancho = capa === CONC || estructural ? .70 : capa === ISO ? .13 : .35;
     const color = contorno ?? (capa === ACERO ? 'red' : '#0E1B26');
-    if ((capa === CONC || capa === ACERO) && pts.length === 2) {
+    if ((capa === CONC || capa === ACERO || estructural) && pts.length === 2) {
       const [[x, y], [fin]] = pts;
       return `<circle cx="${(x + fin) / 2}" cy="${y}" r="${(fin - x) / 2}" fill="none" stroke="${color}" stroke-width="${ancho}"/>`;
     }
-    const tag = relleno || capa === CONC || capa === ACERO ? 'polygon' : 'polyline';
+    const tag = relleno || capa === CONC || capa === ACERO || estructural || (capa === 'S-STEL-BRAC' && pts.length === 4) ? 'polygon' : 'polyline';
     return `<${tag} points="${pts.join(' ')}" fill="${relleno ?? 'none'}" stroke="${color}" stroke-width="${ancho}"/>`;
   }).join('');
   return dibujo + render({ ...v, trazos: finos }, P);
 }
 
-function datosPlanoColumna(caso, meta = {}) {
+function planoHormigon(caso) {
   const { datos: d, tipo, altura } = caso;
   if (!['diagrama', 'verificar'].includes(tipo)) throw new Error('Indique diagrama o verificar.');
   const error = errorObra(caso);
@@ -194,13 +198,19 @@ function datosPlanoColumna(caso, meta = {}) {
   const grupos = [seccion(caso), interaccion(r, carga), isometrica(caso)];
   const subtitulo = 'Armado y diagrama de interacción';
   return {
-    titulo: d.seccion === 'circular' ? 'COLUMNA CIRCULAR' : 'COLUMNA RECTANGULAR', subtitulo, grupos, escala: 'S/E', filas,
-    figura: P => grupos.map(v => figura(v, P)).join(''),
+    titulo: d.seccion === 'circular' ? 'COLUMNA CIRCULAR' : 'COLUMNA RECTANGULAR', subtitulo, grupos, filas,
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       d.seccion === 'circular' && d.refuerzoTransversal === 'espiral'
         ? 'El paso de la espiral es dato del calculista (NSR-10 C.7.10 y C.21).'
         : 'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).'],
-    cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: subtitulo,
+  };
+}
+
+function datosPlanoColumna(caso, meta = {}) {
+  const plano = esAxial(caso.tipo) ? planoAxial(caso, isometrica) : planoHormigon(caso);
+  return {
+    ...plano, escala: 'S/E', figura: P => plano.grupos.map(v => figura(v, P)).join(''),
+    cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: plano.subtitulo,
       elaborado: meta.usuario, fecha: meta.fecha, lamina: 'CO-01', ...datosRevision({ ...meta, version }) },
   };
 }
@@ -220,8 +230,9 @@ function planoColumnaDxf(...args) {
   // y convertir cada diámetro de barra en un círculo nativo.
   const { dxf } = dxfLaminaComun(datosPlanoColumna(...args));
   return rotular(dxf).replace(/^  0\nLWPOLYLINE\n[\s\S]*?(?=^  0\n)/gm, registro => {
-    if (!/  8\nS-CONC(?:-RBAR)?\n/.test(registro)) return registro;
-    if (registro.includes(' 90\n4\n')) return registro.replace(' 70\n0\n', ' 70\n1\n');
+    if (!/  8\nS-(?:CONC(?:-RBAR)?|WOOD|STEL(?:-BRAC)?)\n/.test(registro)) return registro;
+    if (!registro.includes(' 90\n2\n')) return registro.replace(' 70\n0\n', ' 70\n1\n');
+    if (registro.includes('S-STEL-BRAC')) return registro;
     const [[, inicio, y], [, fin]] = registro.matchAll(/ 10\n([^\n]+)\n 20\n([^\n]+)\n/g);
     const cabecera = registro.split('100\nAcDbPolyline')[0].replace('LWPOLYLINE', 'CIRCLE');
     const centro = (Number(inicio) + Number(fin)) / 2;

@@ -9,8 +9,8 @@ const TEXTOS = {
   rompePresion: { titulo: 'Cámara rompe-presión', codigo: 'CRP-01' },
 };
 const GRUESO = 'C-CANL-SECT', FINO = 'C-ANNO-DIMS', AGUA = 'C-CANL-AGUA';
-const COLORES = { [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
-const GROSORES = { [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
+const COLORES = { 'S-STEL': '#0E1B26', 'S-STEL-BRAC': '#076958', 'S-WOOD': '#854722', [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
+const GROSORES = { 'S-STEL': .70, 'S-STEL-BRAC': .35, 'S-WOOD': .70, [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
 const ANCHO = 126, ALTO_PLANTA = 112, ALTO_CORTE = 74;
 const metros = (m) => `${fmt(m)} m`;
 const diametro = (D) => D == null ? 'por definir' : `Ø ${fmt(D * 1000)} mm`;
