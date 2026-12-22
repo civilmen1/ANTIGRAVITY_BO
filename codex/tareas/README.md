@@ -148,7 +148,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 137 | FRAVA Pavimento: pisos industriales sobre suelo con macrofibra (TR34) | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 139 | FRAVA Zapata: lámina, DXF y materiales del pilote y del grupo | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 140 | Portada web: FRAVA Mezclas y las funciones de la versión 2 | antigravity | web/inicio | EN CURSO |
+| 140 | Portada web: FRAVA Mezclas y las funciones de la versión 2 | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
