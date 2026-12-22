@@ -9,7 +9,7 @@ Lámina: `node tools/planos_losa.js entrada.json carpeta` acepta {id, proyecto, 
 `ancho` = dimensión de la losa perpendicular a las viguetas (m), y escribe <id>-losa.dxf y <id>-materiales.csv.
 Sección transversal de tres módulos, en S-CONC y con el origen abajo a la izquierda:
   · contorno de hormigón cerrado de ancho 3·paso y alto h: carpeta de 50 mm y un nervio de bw centrado por módulo;
-  · la T invertida de cada vigueta, cerrada, de 110 × 114 mm, apoyada en el fondo y dentro del nervio: una por módulo
+  · la T invertida de cada vigueta, cerrada, de 110 × 114 mm, apoyada en el fondo, centrada y con su alma dentro del nervio: una por módulo
     si la vigueta es simple y dos si es doble;
   · en S-CONC-RBAR, la malla de la carpeta como línea horizontal de 3·paso dentro de los 50 mm superiores.
 
@@ -124,6 +124,7 @@ def memorias():
 
 def casos():
     por_id = {c['id']: c['datos'] for c in vg.casos()}
+    por_id['vig-doble']['ln'] = 6.0        # con 6,5 m ninguna serie cumple y no hay lámina
     return [dict(id=i, proyecto='Edificio de prueba', tipo='vigueta', ancho=a, datos=dict(por_id[p]))
             for i, p, a in (('vigueta-simple', 'vig-base', 6.0), ('vigueta-doble', 'vig-doble', 7.0),
                             ('vigueta-ligera', 'vig-corta-ligera', 3.0), ('vigueta-insuficiente', 'vig-serie-corta', 5.2))]
@@ -150,7 +151,12 @@ def lamina(caso, ruta):
                and abs(c[1] - y0) < TOL and p2.area(p) < 0.110 * 0.114 * 0.95]
         for k in range(3):
             xc = x0 + (k + 0.5) * s
-            n = sum(1 for c in tes if c[0] >= xc - bw / 2 - TOL and c[2] <= xc + bw / 2 + TOL)
+            # La base de 110 mm entra bajo el complemento, que apoya en ella: es el alma de 54 mm la que cabe en bw.
+            grupo = [(c[0] + c[2]) / 2 for c in tes if abs((c[0] + c[2]) / 2 - xc) < s / 2]
+            dentro = all(abs(x - xc) + 0.027 <= bw / 2 + TOL for x in grupo)
+            n = len(grupo) if dentro and grupo and abs(sum(grupo) / len(grupo) - xc) < TOL else 0
+            if n == 2 and abs(grupo[0] - grupo[1]) < 0.110 - TOL:      # las dos bases no se superponen
+                n = 0
             if n != porModulo:
                 lam.falla(f'{nombre}: el nervio {k + 1} debe tener {porModulo} vigueta(s) en T invertida de 110 × 114 mm (hay {n})')
         if not any(abs(a[1] - a[3]) < 1e-6 and y0 + h - 0.05 < a[1] < y0 + h and abs(abs(a[2] - a[0]) - 3 * s) < 0.06
