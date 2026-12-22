@@ -5,11 +5,11 @@ const { calcular, inicial } = require('../src/ui/datos');
 const { ejemplos } = require('../src/ui/datosAxiales');
 const { memoriaAxialHtml } = require('../src/draw/memoriaAxial');
 
-test('El menú abre los tres grupos y ofrece solamente memorias para acero y madera', () => {
+test('El menú abre los tres grupos y ofrece memoria, lámina, DXF y CSV para acero y madera', () => {
   assert.deepEqual([...new Set(MENU.map(o => o.grupo))], ['Hormigón', 'Acero', 'Madera']);
   for (const id of ['acero-armada', 'madera']) {
     assert.equal(abrir('inicio', id), id);
-    assert.deepEqual(MENU.find(o => o.id === id).entregables, ['Memoria']);
+    assert.deepEqual(MENU.find(o => o.id === id).entregables, ['Memoria', 'Lámina', 'DXF', 'CSV']);
   }
 });
 
@@ -41,4 +41,24 @@ test('Madera usa densidad y longitud física independientes del pandeo y verific
   assert.match(html, /Apoyo · ONUDI/);
   assert.doesNotMatch(html, /NSR-10/);
   assert.equal(calcular('madera', inicial.madera).resultado.peso, null);
+});
+
+const { planoColumnaHtml, planoColumnaDxf } = require('../src/draw/planosColumna');
+const { materialesCsv } = require('../src/draw/materialesAxial');
+
+test('Sin resistencia B4.1 o sin tramo libre entre placas se explica el bloqueo', () => {
+  const caso = { tipo: 'acero-armada', altura: 6, datos: inicial['acero-armada'] };
+  for (const generar of [planoColumnaHtml, planoColumnaDxf, materialesCsv]) {
+    assert.throws(() => generar({ ...caso, datos: { ...caso.datos, espesor: 6 } }), /B4\.1/);
+    assert.throws(() => generar({ ...caso, altura: 0.5 }), /placas extremas/);
+    assert.throws(() => generar({ ...caso, altura: 0 }), /positiva/);
+  }
+});
+
+test('La altura física gobierna el volumen y el peso sin modificar las longitudes libres', () => {
+  const caso = { tipo: 'madera', altura: 4, datos: { ...inicial.madera, densidad: 800, areaApoyo: 20000 } };
+  assert.match(materialesCsv(caso), /Volumen de madera,0.090000,m3,,\nTotal,,,,72.00/);
+  const html = planoColumnaHtml(caso);
+  for (const texto of ['H = 4.00 m', 'Apoyo · ONUDI', 'No cumple']) assert.ok(html.includes(texto));
+  assert.doesNotMatch(html, /NaN|undefined/);
 });
