@@ -104,8 +104,7 @@ Todas las tipologías de la versión 2 que tienen fuente ya entregan lámina A3,
 | 127 | Zapata | Zapata combinada y cabezal de pilotes |
 | 128 | Pavimento | Juntas, pasadores y barras de amarre |
 
-Pendiente menor: en la lámina de Columna, el cuadro de datos muestra la etiqueta interna «factorPnMax»; debe decir
-«Factor de carga axial máxima (C.10.3.6)». Se corrige en la próxima tarea de Columna.
+La etiqueta interna «factorPnMax» de Columna se corrigió en la tarea 130.
 
 Los flujos de APK tienen caché de Gradle (`~/.gradle`), porque el portal de plugins falló tres veces el mismo día.
 
