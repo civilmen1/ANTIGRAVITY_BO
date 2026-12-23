@@ -1,4 +1,4 @@
-/* Interacción progresiva para la portada de apps.frava.com.bo (sin dependencias). */
+/* Interacción progresiva para la portada de apps.frava.tech (sin dependencias). */
 (() => {
   const raiz = document.documentElement;
   const btnTema = document.getElementById('tema');

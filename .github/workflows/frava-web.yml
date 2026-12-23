@@ -1,7 +1,7 @@
-name: FRAVA Web - apps.frava.com.bo
+name: FRAVA Web - apps.frava.tech
 
 # Construye el sitio estático (portada, /agua/ y /canal/), lo valida en Chromium
-# y lo publica en la rama gh-pages, que GitHub Pages sirve en apps.frava.com.bo.
+# y lo publica en la rama gh-pages, que GitHub Pages sirve en apps.frava.tech.
 on:
   workflow_dispatch:
   push:
@@ -57,5 +57,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Sitio apps.frava.com.bo desde ${SHA}"
+          git commit -q -m "Sitio apps.frava.tech desde ${SHA}"
           git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages

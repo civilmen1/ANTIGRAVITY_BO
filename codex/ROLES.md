@@ -11,7 +11,7 @@ Claude es el maestro; Codex y Antigravity son sus dos padawans.
 |---|---|---|---|
 | **Claude** (maestro: organiza y revisa) | Claude Code (nube) y el ciclo de GitHub Actions | Parte el trabajo, busca la fuente de cada criterio, escribe la especificación (`codex/tareas/NNN-*.md`), las pruebas y los validadores independientes, asigna agente y archivos, revisa cada entrega e integra lo ACEPTADO | Escribir el código de una tarea asignada a un padawan |
 | **Codex** (padawan del código) | Ciclo automático en GitHub Actions | Todo el código de las apps, en `apps/`: motores de cálculo, memorias, láminas DXF, planillas, exportaciones, pantallas y sus pruebas | Tocar `web/`, `.github/`, `.claude/`, `AGENTS.md`, `codex/revisiones/` ni los validadores de Claude |
-| **Antigravity** (padawan de la web) | App de escritorio en la PC del usuario, en un *worktree* propio | La web, en `web/`: portada de apps.frava.com.bo, estilos, íconos, textos, versión de teléfono, accesibilidad y revisión en el navegador. También las pruebas en emulador o teléfono y las capturas | Tocar `apps/` o los validadores (`web/validar_*.js`); integrar sin revisión de Claude |
+| **Antigravity** (padawan de la web) | App de escritorio en la PC del usuario, en un *worktree* propio | La web, en `web/`: portada de apps.frava.tech, estilos, íconos, textos, versión de teléfono, accesibilidad y revisión en el navegador. También las pruebas en emulador o teléfono y las capturas | Tocar `apps/` o los validadores (`web/validar_*.js`); integrar sin revisión de Claude |
 
 **Frontera web / código.** Cada app publicada en `/agua/`, `/canal/`, etc. es la misma app Expo exportada, así que
 su código es de Codex. Si Antigravity ve en el navegador algo que corregir dentro de una app, lo anota en su

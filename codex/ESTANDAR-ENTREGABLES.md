@@ -8,7 +8,7 @@ cambia.
 ## 1. Entrega por app
 
 - Cada app sale en **APK Android** (`.github/workflows/frava-<app>-apk.yml`), en **Expo Go**
-  (`frava-<app>-expo-go.yml`) y en **versión web** en `https://apps.frava.com.bo/<app>/` (tarea 088).
+  (`frava-<app>-expo-go.yml`) y en **versión web** en `https://apps.frava.tech/<app>/` (tarea 088).
 - La web se arma con `web/construir.sh`, tiene una tarjeta en la portada y la comprueba `web/validar_web.js`.
 - El código de cálculo común vive en `apps/frava-canal/src/` y se importa por ruta relativa. No se copia (`codex/ROLES.md`).
 - Unidades SI, punto decimal, coordenadas UTM reales (ESTE = X, NORTE = Y).

@@ -25,8 +25,8 @@ const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 for (const f of ['index.html', '404.html', 'CNAME', '.nojekyll', ...APPS.map((a) => `${a}/index.html`)]) {
   if (!fs.existsSync(path.join(SITIO, f))) falla(`web/sitio/${f}: no existe`);
 }
-if (fs.existsSync(path.join(SITIO, 'CNAME')) && fs.readFileSync(path.join(SITIO, 'CNAME'), 'utf8').trim() !== 'apps.frava.com.bo') {
-  falla('web/sitio/CNAME debe contener apps.frava.com.bo');
+if (fs.existsSync(path.join(SITIO, 'CNAME')) && fs.readFileSync(path.join(SITIO, 'CNAME'), 'utf8').trim() !== 'apps.frava.tech') {
+  falla('web/sitio/CNAME debe contener apps.frava.tech');
 }
 
 // Servidor con la semántica de GitHub Pages: /x/ → /x/index.html; inexistente → 404.html con estado 404.
