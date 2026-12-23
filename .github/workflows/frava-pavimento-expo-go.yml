@@ -42,6 +42,11 @@ jobs:
           cache: npm
           cache-dependency-path: apps/frava-pavimento/package-lock.json
 
+      # El lector de Excel compartido toma fflate de FRAVA Agua.
+      - name: Dependencias de FRAVA Agua
+        if: steps.token.outputs.listo == 'si'
+        working-directory: apps/frava-agua
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Dependencias
         if: steps.token.outputs.listo == 'si'
         run: npm ci

@@ -17,29 +17,36 @@ import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { acerosCsv, errorObra } from '../../draw/acerosColumna';
 import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 
-function PlanoColumna({ tipo, entrada, ok, ...props }) {
-  const [obra, cambiar] = useState({ altura: '3.00', separacionEstribos: '150' });
+import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
+
+export function PlanoColumna({ tipo, entrada, ok, resultado, ...props }) {
+  const axial = esAxial(tipo);
+  const inicialAltura = axial ? String((entrada.L ?? Math.max(entrada.Lx, entrada.Ly)) / 1000) : '3.00';
+  const [obra, cambiar] = useState(axial ? { altura: inicialAltura } : { altura: inicialAltura, separacionEstribos: '150' });
   const caso = { tipo, datos: entrada, ...valoresNumericos(obra, Object.keys(obra)) };
   const espiral = entrada?.seccion === 'circular' && entrada.refuerzoTransversal === 'espiral';
-  const error = errorObra(caso);
+  const error = axial ? errorAxial(caso.altura, resultado) : errorObra(caso);
+  const planilla = axial ? 'materiales' : 'aceros';
+  const titulo = 'Planilla de ' + planilla;
   const csv = () => {
-    const nombre = tipo + '-aceros.csv';
-    return compartir(escribirTexto(nombre, acerosCsv(caso)), { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+    const nombre = tipo + '-' + planilla + '.csv';
+    return compartir(escribirTexto(nombre, axial ? materialesCsv(caso) : acerosCsv(caso)), { nombre, mimeType: 'text/csv', titulo });
   };
   return <>
     <Titulo>Datos de la obra</Titulo>
     <Campo etiqueta="Altura de la columna" unidad="m" valor={obra.altura}
       onChange={altura => cambiar({ ...obra, altura })} />
-    <Campo etiqueta={(espiral ? campos.paso[0] : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
-      onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />
+    {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
+      onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />}
     {error && <Text>{error}</Text>}
     {ok && <>
-      <BotonesPlano {...props} accion={tipo} titulo="Armado de columna" deshabilitado={!!error}
+      <BotonesPlano {...props} accion={tipo} titulo={axial ? 'Columna · Compresión axial' : 'Armado de columna'} deshabilitado={!!error}
         generarHtml={meta => planoColumnaHtml(caso, meta)} generarDxf={meta => planoColumnaDxf(caso, meta)}
         nombreDxf={() => nombreDxf('Columna', tipo, new Date())} />
-      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado || !!error}
-        onPress={() => props.pedirDescarga(csv, 'aceros-' + tipo)} />
-      <Text>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Text>
+      <Boton texto={titulo + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !!error}
+        onPress={() => props.pedirDescarga(csv, planilla + '-' + tipo)} />
+      {!axial && <Text>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Text>}
+      {!!resultado?.caras?.length && <Text>El peso excluye las placas y los extremos para soldar.</Text>}
     </>}
   </>;
 }

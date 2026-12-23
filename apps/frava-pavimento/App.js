@@ -14,6 +14,8 @@ import { nuevaRevision, normalizarEstado } from '../frava-canal/src/ui/revisione
 import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
+import Piso from './src/ui/pantallas/Piso';
+import Pca from './src/ui/pantallas/Pca';
 import Rigido from './src/ui/pantallas/Rigido';
 import Transito from './src/ui/pantallas/Transito';
 import Flexible from './src/ui/pantallas/Flexible';
@@ -24,7 +26,7 @@ import Amarre from './src/ui/pantallas/Amarre';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { transito: Transito, rigido: Rigido, flexible: Flexible,
+const PANTALLAS = { piso: Piso, pca: Pca, transito: Transito, rigido: Rigido, flexible: Flexible,
   losa: Losa, juntas: Juntas, pasadores: Pasadores, amarre: Amarre };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
@@ -39,7 +41,7 @@ function ElegirDepto({ onElegir }) {
   return (
     <ScrollView contentContainerStyle={s.contenido}>
       <Text style={s.marca}>FRAVA · 07/10</Text>
-      <Text accessibilityRole="header" style={s.portada}>Pavimentos flexibles y rígidos AASHTO 93, calculados en el celular.</Text>
+      <Text accessibilityRole="header" style={s.portada}>Pavimentos flexibles y rígidos por AASHTO 93 y PCA 1984, y pisos industriales con macrofibra.</Text>
       <Text style={s.texto}>¿De qué departamento sos?</Text>
       {DEPARTAMENTOS.map(([dep, region]) => (
         <Pressable key={dep} accessibilityRole="button" onPress={() => onElegir(dep)} style={s.departamento}>
@@ -59,6 +61,7 @@ function Pantalla() {
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [ultimas, setUltimas] = useState([]);
   const [visitadas, setVisitadas] = useState([]);
+  const [apoyoPca, setApoyoPca] = useState(null);
   const [rigido, setRigido] = useState(null);
   const [transito, setTransito] = useState({});
   const [pedido, setPedido] = useState(null);
@@ -98,6 +101,10 @@ function Pantalla() {
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '),
     fecha: fechaDocumento(), version: APP_VERSION, ...revision, hoja: 1, hojas: 1,
   });
+
+  useEffect(() => {
+    setApoyoPca(null);
+  }, [rigido]);
 
   function seleccionarDepto(dep) {
     guardar('pavimento-depto.json', dep);
@@ -172,7 +179,12 @@ function Pantalla() {
           const Herramienta = PANTALLAS[id];
           return (
             <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
-              <Herramienta rigido={rigido} comunicarRigido={setRigido} acento={acento} meta={meta(perfil)} ocupado={ocupado}
+              <Herramienta rigido={id === 'juntas' && apoyoPca ? apoyoPca : rigido}
+                seguirJuntas={(h, k) => {
+                  setApoyoPca({ D: h / 10, k, origen: 'Rígido PCA 1984' });
+                  abrirObra('juntas');
+                }}
+                comunicarRigido={setRigido} acento={acento} meta={meta(perfil)} ocupado={ocupado}
                 transito={transito[id]} usarW18={(tipo, W18) => {
                   setTransito(prev => ({ ...prev, [tipo]: { W18 } }));
                   abrirObra(tipo);

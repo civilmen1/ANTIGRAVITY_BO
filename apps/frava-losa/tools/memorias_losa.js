@@ -6,10 +6,16 @@ const { memoriaDirectoHtml } = require('../src/draw/memoriaDirecto');
 const { memoriaUnaDireccionHtml } = require('../src/draw/memoriaUnaDireccion');
 const { memoriaNervadaHtml } = require('../src/draw/memoriaNervada');
 
-const memorias = { panel: memoriaPanelHtml, directo: memoriaDirectoHtml,
+const { memoriaViguetaHtml } = require('../src/draw/memoriaVigueta');
+
+const memorias = { vigueta: memoriaViguetaHtml, panel: memoriaPanelHtml, directo: memoriaDirectoHtml,
   unaDireccion: memoriaUnaDireccionHtml, nervada: memoriaNervadaHtml };
 
 const casos = {
+  'losa-vigueta': ['vigueta', inicial.vigueta],
+  'losa-vigueta-doble': ['vigueta', { ...inicial.vigueta, paso: 610, h: 250, ln: 6, cargaViva: 3 }],
+  'losa-vigueta-corta': ['vigueta', { ...inicial.vigueta, serie: 'VT10', ln: 5.5 }],
+  'losa-vigueta-sin-serie': ['vigueta', { ...inicial.vigueta, ln: 7.5, h: 150, cargaViva: 5 }],
   'losa-interior': ['panel', inicial.panel],
   'losa-esquina': ['panel', { ...inicial.panel, la: 3, lb: 6, caso: 4 }],
   'losa-delgada': ['panel', { ...inicial.panel, h: 100 }],

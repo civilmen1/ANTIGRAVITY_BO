@@ -13,7 +13,8 @@ import Revision from '../frava-canal/src/ui/Revision';
 import { nuevaRevision, normalizarEstado } from '../frava-canal/src/ui/revisiones';
 import { C, E, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
-import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
+import { MENU, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
+import { AceroArmada, Madera } from './src/ui/pantallas/Axial';
 import Diagrama from './src/ui/pantallas/Diagrama';
 import Verificar from './src/ui/pantallas/Verificar';
 import Esbeltez from './src/ui/pantallas/Esbeltez';
@@ -21,7 +22,7 @@ import Transversal from './src/ui/pantallas/Transversal';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { diagrama: Diagrama, verificar: Verificar, esbeltez: Esbeltez, transversal: Transversal };
+const PANTALLAS = { 'acero-armada': AceroArmada, madera: Madera, diagrama: Diagrama, verificar: Verificar, esbeltez: Esbeltez, transversal: Transversal };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),
@@ -35,7 +36,7 @@ function ElegirDepto({ onElegir }) {
   return (
     <ScrollView contentContainerStyle={s.contenido}>
       <Text style={s.marca}>FRAVA · 03/10</Text>
-      <Text accessibilityRole="header" style={s.portada}>Columnas de hormigón armado con su diagrama de interacción, en el celular.</Text>
+      <Text accessibilityRole="header" style={s.portada}>Columnas de hormigón, acero y madera en el celular.</Text>
       <Text style={s.texto}>¿De qué departamento sos?</Text>
       {DEPARTAMENTOS.map(([dep, region]) => (
         <Pressable key={dep} accessibilityRole="button" onPress={() => onElegir(dep)} style={s.departamento}>
@@ -86,7 +87,7 @@ function Pantalla() {
 
   const region = regionDe(depto);
   const acento = REGIONES[region].color;
-  const obra = OBRAS.find(({ id }) => id === herramienta);
+  const obra = MENU.find(({ id }) => id === herramienta);
   const meta = (p) => ({
     proyecto: p?.proyecto || 'Columnas', usuario: p?.nombre || '',
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '),
@@ -158,7 +159,7 @@ function Pantalla() {
             <Text accessibilityRole="header" style={s.obra}>{obra.titulo}</Text>
           </View>
         ) : (
-          <Inicio obras={OBRAS} marca="FRAVA Columna" trazos={TRAZOS} version={APP_VERSION}
+          <Inicio obras={MENU} marca="FRAVA Columna" trazos={TRAZOS} version={APP_VERSION}
             proyecto={meta(perfil).proyecto} depto={depto} acento={acento} ultimas={ultimas}
             onAbrir={abrirObra} onCambiarDepto={() => setDepto(null)} />
         )}

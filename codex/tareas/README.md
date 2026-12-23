@@ -140,6 +140,16 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 129 | Portada web: apps por especialidad e ícono propio para cada una | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 130 | FRAVA Columna: nombres de ingeniería en lugar de nombres internos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 131 | FRAVA Losa: vigueta pretensada SOBOPRET (motor) | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
+| 132 | FRAVA Losa: vigueta pretensada, pantalla, memoria, lámina y materiales | codex | apps/frava-losa | ACEPTADA · integrada (2 rondas con código) |
+| 133 | FRAVA Mezclas: app nueva, ACI 211.1 comparado con la norma boliviana | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda con código) |
+| 134 | FRAVA Columna: acero armado y madera, motor, pantallas y memorias | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
+| 135 | FRAVA Zapata: capacidad del pilote y del grupo desde los estratos | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
+| 136 | FRAVA Pavimento: rígido por PCA 1984, fatiga y erosión con espectro de ejes | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
+| 137 | FRAVA Pavimento: pisos industriales sobre suelo con macrofibra (TR34) | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
+| 138 | FRAVA Columna: lámina, DXF y materiales de las columnas de acero y madera | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
+| 139 | FRAVA Zapata: lámina, DXF y materiales del pilote y del grupo | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
+| 140 | Portada web: FRAVA Mezclas y las funciones de la versión 2 | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
+| 141 | Ícono propio en cada app y rótulos de la memoria de pisos | codex | apps/*/assets, apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 

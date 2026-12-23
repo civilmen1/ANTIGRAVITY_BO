@@ -108,6 +108,24 @@ La etiqueta interna «factorPnMax» de Columna se corrigió en la tarea 130.
 
 Los flujos de APK tienen caché de Gradle (`~/.gradle`), porque el portal de plugins falló tres veces el mismo día.
 
-Lo que sigue bloqueado depende de fuentes que no están en Drive (ver la lista de arriba): mezclas ACI 211 y norma
-boliviana, viguetas pretensadas, columnas de acero y madera con perfiles de Bolivia, capacidad geotécnica de
-pilotes y módulos tipo GEO5, acero de losas reforzadas, curvas CBR, método PCA completo y losa sobre suelo.
+## Estado al 22 de diciembre de 2026: fuentes nuevas y tareas 129 a 137
+
+El usuario entregó seis archivos de referencias. Con ellos y con documentos leídos por Claude se desbloqueó lo siguiente. **Esta tabla manda sobre las
+secciones de arriba**, que quedan como historia.
+
+| Tema | Ficha en `codex/fuentes/` | Tarea | Estado |
+|---|---|---|---|
+| Viguetas pretensadas de Bolivia: motor | (tarea 131) | 131 | Integrada |
+| Viguetas: memoria, lámina, DXF y materiales | (tarea 132) | 132 | Integrada |
+| Mezclas: ACI 211, APNB 1225001 y CBH-87 | `mezclas-tablas.md` | 133 | Integrada |
+| Columnas de acero armadas y de madera | `columnas-acero-madera.md` | 134 | Integrada |
+| Capacidad del pilote y del grupo | `pilotes-capacidad.md` | 135 | Integrada |
+| Rígido por PCA 1984 con espectro de ejes | `pca84.md` | 136 | Integrada |
+| Láminas, DXF y materiales de columnas de acero y madera | `columnas-acero-madera.md` | 138 | Integrada |
+| Lámina, DXF y materiales del pilote y del grupo | `pilotes-capacidad.md` | 139 | Integrada |
+| Pisos industriales con macrofibra (TR34) | `pisos-fibra-tr34.md` | 137 | Integrada |
+
+Después: web de Mezclas y de las funciones nuevas (Antigravity).
+
+**Sin fuente todavía:** asentamiento y carga lateral de pilotes, pantallas y anclajes, vigas pretensadas de gran luz, losa reticular en dos direcciones,
+flexocompresión en madera, fórmula de CBR a k, losas cortas por elementos finitos, estabilización de subrasantes.

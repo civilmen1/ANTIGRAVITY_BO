@@ -1,9 +1,14 @@
 const { cara } = require('../../../frava-canal/src/draw/vista3d');
 
+function reticulaPilotes(nx, ny, sx, sy) {
+  const ejes = Array.from({ length: nx }, (_, i) => (i - (nx - 1) / 2) * sx);
+  const pilotes = ejes.flatMap(x => Array.from({ length: ny }, (_, j) => [x, (j - (ny - 1) / 2) * sy]));
+  return { ejes, pilotes };
+}
+
 function planoCabezal(d, r, { B, L, h, cx, cy }) {
   const { nx, ny, sx = 0, sy = 0, dp, empotramiento = 100 } = d;
-  const ejes = Array.from({ length: nx }, (_, i) => i * sx + d.borde - B / 2);
-  const pilotes = ejes.flatMap(x => Array.from({ length: ny }, (_, j) => [x, j * sy + d.borde - L / 2]));
+  const { ejes, pilotes } = reticulaPilotes(nx, ny, sx, sy);
   const profundidad = 2 * dp;
   return {
     titulo: 'CABEZAL DE PILOTES', lamina: 'CP-01', ancho: B, fondo: L,
@@ -28,17 +33,20 @@ function planoCabezal(d, r, { B, L, h, cx, cy }) {
       }
       v.texto(0, 26, 'Empotramiento del pilote ' + empotramiento.toFixed(0) + ' mm');
     },
-    caras: pilotes.flatMap(([x, y]) => {
-      const anillo = Array.from({ length: 16 }, (_, i) => {
-        const a = i * Math.PI / 8;
-        return [x + dp / 2 * Math.cos(a), y + dp / 2 * Math.sin(a), 0];
-      });
-      return anillo.map((p, i) => {
-        const q = anillo[(i + 1) % anillo.length];
-        return cara([p, q, [q[0], q[1], -profundidad], [p[0], p[1], -profundidad]]);
-      });
-    }),
+    caras: pilotes.flatMap(([x, y]) => carasPilote(x, y, dp, profundidad)),
   };
 }
 
-module.exports = { planoCabezal };
+function carasPilote(x, y, d, largo, cabeza = 0, circular = true) {
+  const r = d / 2;
+  const anillo = circular ? Array.from({ length: 16 }, (_, i) => {
+    const a = i * Math.PI / 8;
+    return [x + r * Math.cos(a), y + r * Math.sin(a), -cabeza];
+  }) : [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => [x + u, y + v, -cabeza]);
+  return anillo.map((p, i) => {
+    const q = anillo[(i + 1) % anillo.length];
+    return cara([p, q, [q[0], q[1], -cabeza - largo], [p[0], p[1], -cabeza - largo]]);
+  });
+}
+
+module.exports = { planoCabezal, carasPilote, reticulaPilotes };

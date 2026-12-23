@@ -378,9 +378,6 @@ main{
 @media (min-width:640px){
   .apps{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (min-width:1100px){
-  .grupo-tres .apps{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
 
 /* ---------- TARJETAS PLANAS ---------- */
 .app{
@@ -401,7 +398,7 @@ main{
 .app.canal{--card-accent:var(--obra)}
 .app.vial,.app.pavimento{--card-accent:var(--vias)}
 .app.muro,.app.zapata{--card-accent:var(--suelos)}
-.app.columna,.app.viga,.app.losa{--card-accent:var(--estructuras)}
+.app.columna,.app.viga,.app.losa,.app.mezclas{--card-accent:var(--estructuras)}
 
 .app:hover{
   background:var(--superficie-hover);

@@ -1,7 +1,8 @@
 const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { calcular } = require('../src/ui/datos');
-const { armadoLosa, armadoTramo, acerosLosaCsv } = require('../src/draw/acerosLosa');
+const { armadoLosa, armadoTramo, modeloMaterialesVigueta, errorTramo, acerosLosaCsv } = require('../src/draw/acerosLosa');
+const { materialesViguetaCsv } = require('../src/draw/planoVigueta');
 const { planoLosaDxf } = require('../src/draw/planosLosa');
 
 try {
@@ -12,12 +13,21 @@ try {
   mkdirSync(carpeta, { recursive: true });
   for (const { id, proyecto, panel, tipo, datos, ancho, extensionSuperior } of casos) {
     if (!id || /[/\\]/.test(id)) throw new Error('Identificador de losa inválido.');
-    if (tipo && !['panel', 'unaDireccion', 'nervada'].includes(tipo)) throw new Error('Tipo de losa inválido.');
+    if (tipo && !['panel', 'unaDireccion', 'nervada', 'vigueta'].includes(tipo)) throw new Error('Tipo de losa inválido.');
+    const calculo = calcular(tipo || 'panel', (!tipo || tipo === 'panel' ? panel : datos) ?? {});
+    if (tipo === 'vigueta') {
+      const materiales = modeloMaterialesVigueta(calculo, ancho);
+      writeFileSync(join(carpeta, id + '-materiales.csv'), materialesViguetaCsv(materiales));
+      if (!materiales.r.serie) {
+        console.warn(id + ' · ' + errorTramo(calculo, ancho));
+        continue;
+      }
+    }
     const modelo = !tipo || tipo === 'panel'
-      ? armadoLosa(calcular('panel', panel ?? {}), extensionSuperior)
-      : armadoTramo(calcular(tipo, datos ?? {}), ancho, extensionSuperior);
+      ? armadoLosa(calculo, extensionSuperior)
+      : armadoTramo(calculo, ancho, extensionSuperior);
     writeFileSync(join(carpeta, id + '-losa.dxf'), planoLosaDxf(modelo, { proyecto }));
-    writeFileSync(join(carpeta, id + '-aceros.csv'), acerosLosaCsv(modelo));
+    if (tipo !== 'vigueta') writeFileSync(join(carpeta, id + '-aceros.csv'), acerosLosaCsv(modelo));
   }
 } catch (error) {
   console.error('No se pudo generar la lámina: ' + error.message);

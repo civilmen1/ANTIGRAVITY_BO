@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -16,6 +16,9 @@ import { OBRAS } from '../menu';
 
 export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...props }) {
   const [datos, cambiar] = useState(inicial[tipo]);
+  useEffect(() => {
+    if (props.traspaso) cambiar(prev => ({ ...prev, ...props.traspaso }));
+  }, [props.traspaso]);
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const texto = Object.fromEntries(Object.entries(completar(datos, tipo)).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;

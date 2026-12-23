@@ -18,11 +18,12 @@ import Panel from './src/ui/pantallas/Panel';
 import Plano from './src/ui/pantallas/Plano';
 import Directo from './src/ui/pantallas/Directo';
 import UnaDireccion from './src/ui/pantallas/UnaDireccion';
+import Vigueta from './src/ui/pantallas/Vigueta';
 import Nervada from './src/ui/pantallas/Nervada';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { panel: Panel, directo: Directo, unaDireccion: UnaDireccion, nervada: Nervada, plano: Plano };
+const PANTALLAS = { panel: Panel, directo: Directo, unaDireccion: UnaDireccion, nervada: Nervada, vigueta: Vigueta, plano: Plano };
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 const FUENTES = {
   ArchivoBlack_400Regular: require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf'),

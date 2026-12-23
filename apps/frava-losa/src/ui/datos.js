@@ -4,11 +4,16 @@ const { calcularDirecto } = require('../calc/directo');
 const { calcularUnaDireccion } = require('../calc/unaDireccion');
 const { calcularNervada } = require('../calc/nervada');
 
-const motores = { panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
+const { calcularVigueta } = require('../calc/vigueta');
+const { series } = require('../calc/catalogoSobopret');
+
+const motores = { vigueta: calcularVigueta, panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
 const tramoInicial = { tramo: 'simple', vanos: 3, apoyoExterior: 'viga', fc: 21, fy: 420, recubrimiento: 20,
   cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 };
 
 const inicial = {
+  vigueta: { paso: 500, h: 200, ln: 4.5, apoyo: 100, fc: 21, cargaMuerta: 1.5, cargaViva: 2,
+    factorMuerta: 1.2, factorViva: 1.6 },
   unaDireccion: { ...tramoInicial, ln: 3.6, h: 180, diametro: 10 },
   nervada: { ...tramoInicial, ln: 4, h: 250, hf: 50, bw: 100, s: 600, diametro: 12,
     aligeramiento: 'permanente', pesoAligeramiento: 0.6 },
@@ -18,6 +23,7 @@ const inicial = {
 };
 
 const campos = {
+  paso: ['Paso', 'mm'], apoyo: ['Entrega en cada apoyo', 'mm'], serie: ['Serie solicitada'],
   tramo: ['Tipo de tramo'], vanos: ['Número de vanos'], apoyoExterior: ['Apoyo exterior'],
   hf: ['Espesor de la loseta hf', 'mm'], bw: ['Ancho del nervio bw', 'mm'], s: ['Separación entre ejes s', 'mm'],
   aligeramiento: ['Aligeramiento'], pesoAligeramiento: ['Peso del aligeramiento', 'kN/m²'],
@@ -32,6 +38,7 @@ const campos = {
 };
 
 const opciones = {
+  serie: Object.fromEntries(series.map(s => [s, s])),
   tramo: { simple: 'Simple', extremo: 'Extremo', interior: 'Interior', voladizo: 'Voladizo' },
   apoyoExterior: { libre: 'Libre', viga: 'Viga', columna: 'Columna' },
   aligeramiento: { permanente: 'Permanente', removible: 'Removible' },
@@ -47,6 +54,7 @@ function calcular(tipo, datos) {
   for (const k of claves) if (entrada[k] == null) entrada[k] = NaN;
   if (entrada.tramo !== 'extremo') delete entrada.apoyoExterior;
   if (!['extremo', 'interior'].includes(entrada.tramo)) delete entrada.vanos;
+  if (tipo === 'vigueta' && !entrada.serie) delete entrada.serie;
   const salida = motores[tipo](entrada);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };

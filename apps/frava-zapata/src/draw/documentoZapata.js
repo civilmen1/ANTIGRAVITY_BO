@@ -6,15 +6,15 @@ const { campos, inicial, completar } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
-  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '') {
+  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
   const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FZ-');
   const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Zapata v');
   const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Zapata v').replace('<h2>8.', '<h2>6.');
-  const ejemplo = completar(inicial[tipo], tipo);
-  const entradas = Object.entries(d).map(([k, v]) => {
+  const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
+  const entradas = datosEntrada?.filas ?? Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     let origen = 'Usuario';
     if (['qadm', 'Df', 'gammaSuelo', 'Radm'].includes(k)) origen = 'Estudio geotécnico';
@@ -24,7 +24,7 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
   return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} .eq{break-inside:avoid}</style></head><body>
     ${encabezado}
-    <h2>1. Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
+    <h2>1. Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
     <h2>2. Método y ecuaciones</h2>${metodo.map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
     <h2>3. Resultados</h2>${croquis}${tablaVial(resultados)}
     <h2>4. Verificaciones</h2>${tablaVial(verificaciones, ['Comprobación', 'Límite', 'Estado'])}

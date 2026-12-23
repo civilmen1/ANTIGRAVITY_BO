@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FRAVA: Apps de ingeniería</title>
-<meta name="description" content="Apps de ingeniería civil de FRAVA: diseño de agua potable, alcantarillado sanitario y pluvial, y canales de riego, con memorias de cálculo y planos.">
+<meta name="description" content="Apps de ingeniería civil de FRAVA: agua y saneamiento, vías, suelos y cimentaciones, estructuras y mezclas de hormigón, con memorias de cálculo y planos.">
 <meta name="theme-color" content="#14130F">
 <link rel="icon" href="canal.png">
 <link rel="stylesheet" href="estilo.css">
@@ -37,7 +37,7 @@
     <div class="hero-contenido">
       <h1>FRAVA<br>Apps de ingeniería</h1>
       <p class="bajada">Cálculo, memoria y planos en el navegador. Los datos se quedan en tu equipo: no hace falta crear una cuenta ni instalar nada.</p>
-      <p class="hero-nota">9 aplicaciones en 4 especialidades. Ejecución local en navegador o Android.</p>
+      <p class="hero-nota">10 aplicaciones en 4 especialidades. Ejecución local en navegador o Android.</p>
     </div>
   </div>
 </header>
@@ -45,11 +45,11 @@
 <nav class="barra-indice" aria-label="Filtrar y buscar aplicaciones">
   <div class="indice-inner">
     <div class="filtros" role="group" aria-label="Filtrar por especialidad">
-      <button type="button" class="filtro activo" data-filtro="todas" aria-pressed="true">Todas <span class="filtro-n">9</span></button>
+      <button type="button" class="filtro activo" data-filtro="todas" aria-pressed="true">Todas <span class="filtro-n">10</span></button>
       <button type="button" class="filtro" data-filtro="agua" aria-pressed="false">Agua y saneamiento <span class="filtro-n">2</span></button>
       <button type="button" class="filtro" data-filtro="vias" aria-pressed="false">Vías <span class="filtro-n">2</span></button>
       <button type="button" class="filtro" data-filtro="suelos" aria-pressed="false">Suelos y cimentaciones <span class="filtro-n">2</span></button>
-      <button type="button" class="filtro" data-filtro="estructuras" aria-pressed="false">Estructuras de hormigón <span class="filtro-n">3</span></button>
+      <button type="button" class="filtro" data-filtro="estructuras" aria-pressed="false">Estructuras y materiales <span class="filtro-n">4</span></button>
     </div>
     <label class="buscador" for="buscador">
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -107,7 +107,7 @@
         <img src="pavimento.png" alt="" width="56" height="56">
         <div class="cuerpo">
           <h3>FRAVA Pavimento</h3>
-          <p>Pavimentos AASHTO 93, esfuerzos en la losa, juntas, pasadores y barras de amarre</p>
+          <p>Pavimentos AASHTO 93 y rígido por PCA 1984, juntas, pasadores y pisos industriales con macrofibra</p>
           <span class="ir">Abrir FRAVA Pavimento</span>
         </div>
       </a>
@@ -132,24 +132,24 @@
         <img src="zapata.png" alt="" width="56" height="56">
         <div class="cuerpo">
           <h3>FRAVA Zapata</h3>
-          <p>Cimentaciones: zapata aislada, zapata combinada y cabezal de pilotes</p>
+          <p>Zapata aislada y combinada, capacidad de pilotes según los estratos y cabezal de pilotes</p>
           <span class="ir">Abrir FRAVA Zapata</span>
         </div>
       </a>
     </div>
   </section>
 
-  <section class="grupo grupo-estructuras grupo-tres" data-grupo="estructuras" aria-labelledby="g-estructuras">
+  <section class="grupo grupo-estructuras" data-grupo="estructuras" aria-labelledby="g-estructuras">
     <div class="grupo-cabecera">
-      <h2 id="g-estructuras">Estructuras de hormigón</h2>
-      <span class="grupo-cuenta">3 apps</span>
+      <h2 id="g-estructuras">Estructuras y materiales</h2>
+      <span class="grupo-cuenta">4 apps</span>
     </div>
     <div class="apps">
       <a class="app columna" href="columna/">
         <img src="columna.png" alt="" width="56" height="56">
         <div class="cuerpo">
           <h3>FRAVA Columna</h3>
-          <p>Columnas rectangulares y circulares: diagrama de interacción, esbeltez y refuerzo transversal</p>
+          <p>Columnas de hormigón, de acero armadas con perfiles y de madera</p>
           <span class="ir">Abrir FRAVA Columna</span>
         </div>
       </a>
@@ -165,8 +165,16 @@
         <img src="losa.png" alt="" width="56" height="56">
         <div class="cuerpo">
           <h3>FRAVA Losa</h3>
-          <p>Losas: dos direcciones, una dirección, voladizo y nervada</p>
+          <p>Losas en una y dos direcciones, en voladizo, nervadas y con vigueta pretensada</p>
           <span class="ir">Abrir FRAVA Losa</span>
+        </div>
+      </a>
+      <a class="app mezclas" href="mezclas/">
+        <img src="mezclas.png" alt="" width="56" height="56">
+        <div class="cuerpo">
+          <h3>FRAVA Mezclas</h3>
+          <p>Dosificación de hormigones H-10 a H-35: ACI 211.1 comparado con la norma boliviana</p>
+          <span class="ir">Abrir FRAVA Mezclas</span>
         </div>
       </a>
     </div>
@@ -174,7 +182,7 @@
 
   <section class="sin-resultados" id="sin-resultados" hidden>
     <p>No hay aplicaciones que coincidan con tu búsqueda.</p>
-    <button type="button" class="btn-reset" id="btn-reset">Mostrar las 9 apps</button>
+    <button type="button" class="btn-reset" id="btn-reset">Mostrar las 10 apps</button>
   </section>
 
   <aside class="nota-panel" aria-label="Exportación y disponibilidad">

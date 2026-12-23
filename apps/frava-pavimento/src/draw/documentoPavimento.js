@@ -41,20 +41,20 @@ function datosEntrada(tipo, entrada, origenes) {
   return (flota.length ? tablaVial(flota, columnas) : '') + '<h3>Datos generales</h3>' + tablaVial(filas, columnas);
 }
 
-function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, detalle = '') {
+function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, detalle = '', opciones = {}) {
   const losa = !!fuentes[tipo];
   const meta = { ...datos, proyecto: datos?.proyecto || 'Pavimentos', version: expo.version };
   const titulo = OBRAS.find(o => o.id === tipo).titulo;
   const codigo = codigoDocumento(tipo, entrada).replace(/^FC-/, 'FP-');
-  const encabezado = cabecera({ titulo, subtitulo: losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93', codigo, meta })
+  const encabezado = cabecera({ titulo, subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'), codigo, meta })
     .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Pavimento v');
   const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Pavimento v');
   const veredicto = r.cumple == null ? '' : r.cumple ? 'Cumple. ' : 'No cumple. ';
   const mensajes = [...r.avisos, ...r.notas];
-  const metodo = losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
+  const metodo = opciones.metodo || (losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
     : `AASHTO 1993 · Guía de diseño de estructuras de pavimento.
-    Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`;
-  const cuerpo = `<h2>1. Datos de entrada</h2>${datosEntrada(tipo, entrada, meta.origenes)}
+    Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`);
+  const cuerpo = `<h2>1. Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
     <h2>2. Método y ecuaciones</h2><p>${metodo}</p>
     ${ecuaciones.filter(Boolean).map(e => '<p class="eq">' + esc(e) + '</p>').join('')}
     <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
@@ -63,7 +63,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
       ? '<ul>' + mensajes.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'
       : '<p>Sin observaciones.</p>'}${firmas.replace('<h2>8.', '<h2>6.')}`;
   return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid}</style></head>
+    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg.grafico{display:block;width:366px;max-width:100%;margin:auto;break-inside:avoid}</style></head>
     <body>${encabezado}${cuerpo}
     ${pie(codigo, meta).replace('</footer>', ' · FRAVA Pavimento v' + expo.version + '</footer>')}</body></html>`;
 }
@@ -71,4 +71,6 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
 const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
 const ecuacionRadio = 'MAR pp. 13–15 y 21. l = [E·h³ / (12·(1−ν²)·k)]^(1/4), con E en kPa y k en kN/m³.';
 
-module.exports = { documentoPavimento, radio, ecuacionRadio };
+const svg = (alto, contenido) => `<svg class="grafico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
+
+module.exports = { svg, documentoPavimento, radio, ecuacionRadio };

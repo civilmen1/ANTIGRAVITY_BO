@@ -1,0 +1,128 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Campo, Opciones, Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
+import { Mensajes, Resultados } from '../../../frava-canal/src/ui/pantallas/Resalto';
+import { BotonesMemoria } from '../../../frava-canal/src/ui/documento';
+import { escribirTexto } from '../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../frava-canal/src/data/compartir';
+import { C, E, F } from '../../../frava-canal/src/ui/tema';
+import { nombres, reglas } from '../calc/resistenciaMedia';
+import { asentamientoRecomendado } from '../calc/tablas';
+import { catalogo, comparacion, estado, planilla, verificaciones } from '../draw/filas';
+import { documentoMezclas } from '../draw/documentoMezclas';
+import { clases, grupos, opcionales, calcularObra, entradaFormulario } from './datos';
+
+function Grupo({ grupo: [titulo, campos], form, set, acento, multiple }) {
+  return <>
+    <Titulo>{titulo}</Titulo>
+    {campos.map(([k, etiqueta, unidad, opciones]) => {
+      if (multiple && ['fc', 'uso'].includes(k)) return null;
+      if (!opciones) return <View key={k}><Campo etiqueta={etiqueta} unidad={unidad} accessibilityLabel={etiqueta}
+        valor={form[k]} onChange={set(k)} /></View>;
+      const clase = k.startsWith('exposicion.') && form[k];
+      return <View key={k}>
+        <Text style={s.etiqueta}>{etiqueta}{unidad ? ' · ' + unidad : ''}</Text>
+        <Opciones opciones={opciones} valor={form[k]} onChange={set(k)} acento={acento} />
+        {clase && <Text style={s.ayuda}>{clase} · {clases[clase[0]][clase[1]]}</Text>}
+        {k === 'asentamiento' && <View style={s.guia}>
+          <Text style={s.etiqueta}>Asentamiento recomendado · mm</Text>
+          {Object.entries(asentamientoRecomendado).map(([obra, limites]) =>
+            <Text style={s.texto} key={obra}>{obra} · {limites.join('–')}</Text>)}
+        </View>}
+      </View>;
+    })}
+  </>;
+}
+
+function Comparativa({ caso }) {
+  const { entrada: d, resultado: r } = caso;
+  const linea = (valores, encabezado) => <View style={s.linea}>
+    {reglas.map((k, i) => <Text key={k} style={[s.celda, encabezado && s.fuerte,
+      k === d.regla && s.elegida]}>{valores[i]}</Text>)}
+  </View>;
+  return <>
+    <Text style={[s.etiqueta, { color: r.cumple ? C.ok : C.mal }]}>{nombres[d.regla]} · {estado(r.cumple)}</Text>
+    <Resultados valores={[['Agua de diseño', r.agua.toFixed(1), 'kg/m³'], ['Aire', r.aire.toFixed(1), '%'],
+      ['a/c máxima', r.acMaximo?.toFixed(2) ?? '—', ''], ['Grava compactada', r.volumenGrava.toFixed(3), 'm³/m³']]} />
+    {linea(Object.values(nombres), true)}
+    {comparacion(r).map(([t, u, ...valores]) => <View key={t}>
+      {t === 'Arena por bolsa' && <Titulo>Por bolsa de 50 kg</Titulo>}
+      {t === 'Cemento total' && <Titulo>Total de obra</Titulo>}
+      <Text style={s.rotulo}>{t}{u ? ' · ' + u : ''}</Text>
+      {linea(valores)}
+    </View>)}
+    <Titulo>Verificaciones</Titulo>
+    {verificaciones(caso).map(([t, limite, veredicto]) => <View key={t} style={s.control}>
+      <Text style={[s.texto, { flex: 1 }]}>{t} · {limite}</Text>
+      <Text style={[s.fuerte, { color: veredicto === 'Cumple' ? C.ok : C.mal }]}>{veredicto}</Text>
+    </View>)}
+    <Mensajes mensajes={r.avisos} />
+  </>;
+}
+
+function Tabla({ casos }) {
+  const k = casos[0].entrada.regla;
+  return <>
+    <Text style={s.etiqueta}>{nombres[k]} · kg/m³</Text>
+    <Text style={s.ayuda}>Agua por añadir y áridos húmedos. H-10 y H-15 son hormigones simples.</Text>
+    <View style={s.linea}>{['Grado', 'Cem.', 'Agua', 'Arena', 'Grava'].map(t =>
+      <Text key={t} style={[s.celda, s.fuerte]}>{t}</Text>)}</View>
+    {catalogo(casos).map(([grado, uso, c, w, a, g, veredicto], i) => {
+      const r = casos[i].resultado;
+      return <View key={grado} style={s.grado}>
+        <View style={s.linea}>{[grado, c, w, a, g].map((v, j) =>
+          <Text key={j} style={[s.celda, { fontSize: 12 }]}>{v}</Text>)}</View>
+        <Text style={{ color: r.cumple ? C.ok : C.mal }}>{uso} · {veredicto}</Text>
+        <Mensajes mensajes={r.avisos.filter(m => !reglas.some(otra => otra !== k && m.startsWith(nombres[otra])))} />
+      </View>;
+    })}
+  </>;
+}
+
+export default function Mezclas({ obra, form, set, children, ...props }) {
+  const [abierto, plegar] = useState(false);
+  const multiple = obra.id === 'catalogo';
+  const { casos, errores, ok } = calcularObra(obra.id, entradaFormulario(form));
+  const grupo = g => <Grupo key={g[0]} grupo={g} form={form} set={set} acento={props.acento} multiple={multiple} />;
+  function descargar() {
+    const nombre = multiple ? 'mezcla-catalogo.csv' : 'mezcla-h' + casos[0].entrada.fc + '-dosificacion.csv';
+    return compartir(escribirTexto(nombre, planilla(casos)), { nombre, mimeType: 'text/csv', titulo: obra.titulo });
+  }
+  return <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
+    {children}
+    <Titulo n="01">Datos de entrada</Titulo>
+    <Text style={s.texto}>El diseño y la tabla comparten materiales. Sustituya el ejemplo por los datos de laboratorio.</Text>
+    {grupos.map(grupo)}
+    <Boton secundario texto={(abierto ? '− Ocultar' : '+ Ver') + ' opcionales y laboratorio'} onPress={() => plegar(!abierto)} />
+    {abierto && <>
+      <Text style={s.texto}>Deje en blanco lo que no corresponda. Los ensayos sustituyen los valores de tabla.</Text>
+      {opcionales.map(grupo)}
+    </>}
+    <Titulo n="02">Resultados</Titulo>
+    <Mensajes mensajes={errores} error />
+    {ok && <>
+      {multiple ? <Tabla casos={casos} /> : <Comparativa caso={casos[0]} />}
+      <Titulo>Observaciones</Titulo>
+      {casos[0].notas.map(t => <Text style={s.ayuda} key={t}>{t}</Text>)}
+    </>}
+    <BotonesMemoria {...props} accion={'memoria-' + obra.id} titulo={obra.titulo} deshabilitado={!ok}
+      generar={meta => documentoMezclas(casos, meta)} />
+    <Boton texto="Descargar planilla (CSV)" acento={props.acento} deshabilitado={!ok || props.ocupado}
+      onPress={() => props.pedirDescarga(descargar, 'csv-' + obra.id)} />
+  </ScrollView>;
+}
+
+const s = StyleSheet.create({
+  contenido: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: E.grande, paddingBottom: 40 },
+  texto: { fontFamily: F.texto, color: C.tinta, lineHeight: 20 },
+  etiqueta: { fontFamily: F.textoB, color: C.tinta, marginBottom: 8 },
+  ayuda: { fontFamily: F.texto, color: C.gris, lineHeight: 19, marginBottom: 12 },
+  guia: { backgroundColor: C.papel2, padding: 12, marginBottom: 14 },
+  linea: { flexDirection: 'row', alignItems: 'stretch' },
+  celda: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: F.mono, color: C.tinta, fontSize: 13, paddingVertical: 8 },
+  fuerte: { fontFamily: F.textoB },
+  elegida: { backgroundColor: C.tinta, color: C.blanco, fontFamily: F.monoB },
+  rotulo: { textAlign: 'center', fontSize: 13, fontFamily: F.textoB, color: C.gris, backgroundColor: C.papel2, padding: 5 },
+  control: { flexDirection: 'row', gap: 8, paddingVertical: 6 },
+  grado: { paddingBottom: 6, borderBottomWidth: 1, borderColor: C.linea },
+});

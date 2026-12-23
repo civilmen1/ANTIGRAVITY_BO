@@ -84,12 +84,15 @@ function calcularLosa(datos) {
   if (Sc !== undefined) {
     notas.push('La fatiga usa el esfuerzo de borde de una sola carga; no es el método de espesores de la PCA.');
     const SR = borde.sigma / (Sc * 1000);
-    let repeticiones = null;
-    if (SR >= 0.55) repeticiones = 10 ** (11.737 - 12.077 * SR);
-    else if (SR > 0.45) repeticiones = (4.2577 / (SR - 0.4325)) ** 3.268;
+    const repeticiones = repeticionesFatiga(SR);
     resultado.fatiga = { SR, repeticiones, ilimitada: SR <= 0.45 };
   }
   return { ...salida, ok: true, resultado };
 }
 
-module.exports = { calcularLosa, salidaLosa, radioRigidez, redondearPar };
+function repeticionesFatiga(SR) {
+  if (SR >= 0.55) return 10 ** (11.737 - 12.077 * SR);
+  return SR > 0.45 ? (4.2577 / (SR - 0.4325)) ** 3.268 : null;
+}
+
+module.exports = { repeticionesFatiga, calcularLosa, salidaLosa, radioRigidez, redondearPar };

@@ -15,6 +15,10 @@ const falla = (m) => { fallas.push(m); console.log('FALLA', m); };
 const APPS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'mezclas', 'columna', 'viga', 'losa']
   .filter((a) => fs.existsSync(path.join(__dirname, '..', 'apps', `frava-${a}`, 'app.json')));
 const nombre = (a) => `FRAVA ${a[0].toUpperCase()}${a.slice(1)}`;
+// La tarjeta del portal la hace Antigravity después de la app: mientras falta, se avisa y no se bloquea la publicación.
+const portada = fs.readFileSync(path.join(__dirname, 'inicio', 'index.html'), 'utf8');
+const conTarjeta = APPS.filter((a) => portada.includes(`href="${a}/"`));
+for (const a of APPS) if (!conTarjeta.includes(a)) console.log(`AVISO: el portal no tiene tarjeta de ${nombre(a)}`);
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 
@@ -47,7 +51,7 @@ const servidor = http.createServer((req, res) => {
   const capturas = path.join(__dirname, 'capturas');
   fs.mkdirSync(capturas, { recursive: true });
   const paginas = [
-    ['/', APPS.map(nombre), 'portada'],
+    ['/', conTarjeta.map(nombre), 'portada'],
     ...APPS.map((a) => [`/${a}/`, ['FRAVA'], a]),
   ];
   for (const [ruta, textos, nombre] of paginas) {
@@ -63,7 +67,7 @@ const servidor = http.createServer((req, res) => {
         catch { falla(`${ruta} (${sufijo}): no aparece «${t}»`); }
       }
       if (ruta === '/') {
-        for (const enlace of APPS.map((a) => `${a}/`)) {
+        for (const enlace of conTarjeta.map((a) => `${a}/`)) {
           const n = await pagina.locator(`a[href$="${enlace}"]`).count();
           if (!n) falla(`/: falta el enlace a ${enlace}`);
         }
