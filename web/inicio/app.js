@@ -1,7 +1,7 @@
 /* Interacción progresiva para la portada de apps.frava.com.bo (sin dependencias). */
 (() => {
   const raiz = document.documentElement;
-  const btnTema = document.getElementById('btn-tema');
+  const btnTema = document.getElementById('tema');
   const etiquetaTema = btnTema && btnTema.querySelector('.tema-etiqueta');
   const buscador = document.getElementById('buscador');
   const botonesFiltro = [...document.querySelectorAll('.filtro')];
@@ -10,6 +10,7 @@
   const sinResultados = document.getElementById('sin-resultados');
   const btnReset = document.getElementById('btn-reset');
   const metaTema = document.querySelector('meta[name="theme-color"]');
+  const esquemaSistema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   const normalizar = (texto) =>
     texto
@@ -17,42 +18,44 @@
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
 
-  const modoOscuroActivo = () => {
-    const fijado = raiz.getAttribute('data-tema');
-    if (fijado === 'oscuro') return true;
-    if (fijado === 'claro') return false;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  };
-
-  const actualizarBotonTema = () => {
-    if (!btnTema) return;
-    const oscuro = modoOscuroActivo();
-    btnTema.setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
-    if (etiquetaTema) etiquetaTema.textContent = oscuro ? 'Claro' : 'Oscuro';
-    if (metaTema) metaTema.setAttribute('content', oscuro ? '#10110E' : '#14130F');
-  };
-
-  try {
-    const guardado = localStorage.getItem('frava-tema');
-    if (guardado === 'oscuro' || guardado === 'claro') {
-      raiz.setAttribute('data-tema', guardado);
+  const leerTemaGuardado = () => {
+    try {
+      const guardado = localStorage.getItem('frava-tema');
+      return guardado === 'dark' || guardado === 'light' ? guardado : null;
+    } catch {
+      return null;
     }
-  } catch {}
-  actualizarBotonTema();
+  };
+
+  const aplicarTema = (tema) => {
+    const oscuro = tema === 'dark';
+    raiz.dataset.theme = oscuro ? 'dark' : 'light';
+    if (btnTema) {
+      btnTema.setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    }
+    if (etiquetaTema) etiquetaTema.textContent = oscuro ? 'Claro' : 'Oscuro';
+    if (metaTema) metaTema.setAttribute('content', oscuro ? '#1B1D20' : '#14130F');
+  };
+
+  aplicarTema(leerTemaGuardado() || (esquemaSistema && esquemaSistema.matches ? 'dark' : 'light'));
+
+  if (esquemaSistema && typeof esquemaSistema.addEventListener === 'function') {
+    esquemaSistema.addEventListener('change', (ev) => {
+      if (!leerTemaGuardado()) aplicarTema(ev.matches ? 'dark' : 'light');
+    });
+  }
 
   if (btnTema) {
     btnTema.addEventListener('click', () => {
-      const siguiente = modoOscuroActivo() ? 'claro' : 'oscuro';
-      raiz.setAttribute('data-tema', siguiente);
+      const siguiente = raiz.dataset.theme === 'dark' ? 'light' : 'dark';
+      aplicarTema(siguiente);
       try { localStorage.setItem('frava-tema', siguiente); } catch {}
-      actualizarBotonTema();
     });
   }
 
   let filtroActivo = 'todas';
 
   const aplicarFiltros = () => {
-    document.body.classList.add('sin-animacion');
     const termino = buscador ? normalizar(buscador.value.trim()) : '';
     let visibles = 0;
 
