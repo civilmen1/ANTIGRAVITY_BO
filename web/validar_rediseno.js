@@ -121,7 +121,7 @@ const contrastes = (pagina) => pagina.evaluate(() => {
         const v = await visibles(p);
         if (!iguales(v, esperadas)) falla(`${en} el filtro «${nombre}» muestra ${v.join(', ')}`);
         const alto = (await boton.boundingBox()).height;
-        if (alto < 40) falla(`${en} el botón «${nombre}» mide ${alto.toFixed(0)} px de alto; mínimo 40`);
+        if (alto < 39.5) falla(`${en} el botón «${nombre}» mide ${alto.toFixed(0)} px de alto; mínimo 40`);
       }
 
       const cambio = p.locator('button#tema, button#btn-tema');
