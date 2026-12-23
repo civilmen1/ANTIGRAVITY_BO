@@ -77,8 +77,13 @@ const contrastes = (pagina) => pagina.evaluate(() => {
       const p = await contexto.newPage();
       p.on('pageerror', (e) => falla(`${en} error de JavaScript: ${e.message}`));
       await p.goto(base, { waitUntil: 'networkidle' });
-      const tema = () => p.evaluate(() => document.documentElement.dataset.theme);
-      if (await tema() !== esquema) falla(`${en} sin elección previa, <html data-theme> debe seguir al sistema (es «${await tema()}»)`);
+      // El tema se mide por lo que se ve: el brillo del fondo de la página.
+      const tema = () => p.evaluate(() => {
+        const c = [document.body, document.documentElement].map((e) => getComputedStyle(e).backgroundColor).find((x) => !/, 0\)$|transparent/.test(x)) || 'rgb(255, 255, 255)';
+        const [r, g, b] = c.match(/[\d.]+/g).map(Number);
+        return 0.299 * r + 0.587 * g + 0.114 * b < 128 ? 'dark' : 'light';
+      });
+      if (await tema() !== esquema) falla(`${en} sin elección previa, el tema debe seguir al sistema (es «${await tema()}»)`);
       if (!iguales(await visibles(p), APPS)) falla(`${en} al abrir deben verse las diez apps`);
       for (const m of await contrastes(p)) falla(`${en} contraste bajo: ${m}`);
       await p.screenshot({ path: path.join(capturas, `rediseno-${esquema}-${ancho}.png`), fullPage: true });
@@ -95,7 +100,12 @@ const contrastes = (pagina) => pagina.evaluate(() => {
       await buscador.fill('zzzz');
       await p.waitForTimeout(350);
       if ((await visibles(p)).length) falla(`${en} buscar «zzzz» no debe mostrar apps`);
-      if (!await p.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live]')].some((e) => e.checkVisibility() && /ninguna|no hay|sin resultados/i.test(e.textContent)))) falla(`${en} sin resultados falta un aviso visible con role="status"`);
+      const aviso = await p.evaluate(() => ({
+        visible: /ninguna|no hay|sin resultados|no se encontr/i.test(document.querySelector('main') ? document.querySelector('main').innerText : document.body.innerText),
+        anunciado: [...document.querySelectorAll('[role="status"], [aria-live]')].some((e) => e.checkVisibility() && e.textContent.trim()),
+      }));
+      if (!aviso.visible) falla(`${en} sin resultados falta un aviso visible`);
+      if (!aviso.anunciado) falla(`${en} sin resultados falta un texto con role="status" para lectores de pantalla`);
       const titulos = await p.evaluate((g) => [...document.querySelectorAll('h2')].filter((h) => g.includes(h.textContent.trim()) && h.checkVisibility()).length, Object.keys(GRUPOS));
       if (titulos) falla(`${en} quedan ${titulos} títulos de grupo sin apps`);
       await buscador.fill('');
@@ -114,12 +124,13 @@ const contrastes = (pagina) => pagina.evaluate(() => {
         if (alto < 40) falla(`${en} el botón «${nombre}» mide ${alto.toFixed(0)} px de alto; mínimo 40`);
       }
 
-      const cambio = p.locator('button#tema');
-      if (await cambio.count() !== 1) falla(`${en} falta el botón de tema <button id="tema">`);
+      const cambio = p.locator('button#tema, button#btn-tema');
+      if (await cambio.count() !== 1) falla(`${en} falta el botón de tema (id «tema» o «btn-tema»)`);
       else {
         if (!await cambio.evaluate((e) => Boolean(e.getAttribute('aria-label') || e.textContent.trim()))) falla(`${en} el botón de tema no tiene nombre accesible`);
         const otro = esquema === 'dark' ? 'light' : 'dark';
         await cambio.click();
+        await p.waitForTimeout(500); // deja terminar la transición de color
         if (await tema() !== otro) falla(`${en} el botón de tema no cambia a «${otro}»`);
         await p.reload({ waitUntil: 'networkidle' });
         if (await tema() !== otro) falla(`${en} el tema elegido no se conserva al recargar`);

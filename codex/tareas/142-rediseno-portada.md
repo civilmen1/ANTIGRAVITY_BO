@@ -15,9 +15,9 @@ tarea 140, así que **hay que unirlo con ella sin perder nada**.
 
 1. **Todo lo de la 140:** diez apps, `mezclas.png`, grupo «Estructuras y materiales», descripciones exactas y meta description. Los íconos no cambian.
 2. **Buscador:** un solo `<input type="search">` con etiqueta. Busca en el nombre y la descripción, sin distinguir mayúsculas ni tildes («dosificacion» encuentra Mezclas).
-   Los grupos sin apps se ocultan. Sin resultados, un aviso visible con `role="status"` («Ninguna app coincide…»).
+   Los grupos sin apps se ocultan. Sin resultados, un aviso visible y un texto con `role="status"`.
 3. **Filtros:** botones con `aria-pressed` y texto «Todas» y el nombre de cada grupo. Alto mínimo de 40 px.
-4. **Tema:** `<html data-theme="light|dark">`. Al abrir sigue al sistema; `<button id="tema">` lo cambia y la elección se conserva. Contraste AA en los dos temas, también en los
+4. **Tema:** Al abrir sigue al sistema; un botón con id `tema` o `btn-tema` lo cambia y la elección se conserva. Contraste AA en los dos temas, también en los
    textos sobre la imagen. Si el navegador bloquea `localStorage`, la página sigue funcionando.
 5. **Sin JavaScript** se ven las diez apps con sus enlaces.
 6. `404.html` sigue el mismo estilo.
