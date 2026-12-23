@@ -7,6 +7,9 @@ name: FRAVA Viga - Expo Go (EAS Update)
 on:
   workflow_dispatch:
   push:
+    # Solo se publica lo ya revisado e integrado.
+    branches:
+      - cl_lfg/exciting-allen-0yl9w5
     paths:
       - 'apps/frava-viga/**'
       - 'apps/frava-canal/src/**'

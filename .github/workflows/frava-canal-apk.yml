@@ -3,6 +3,9 @@ name: FRAVA Canal - APK Android
 on:
   workflow_dispatch:
   push:
+    # Solo se publica lo ya revisado e integrado.
+    branches:
+      - cl_lfg/exciting-allen-0yl9w5
     paths:
       - 'apps/frava-canal/**'
       - '.github/workflows/frava-canal-apk.yml'
