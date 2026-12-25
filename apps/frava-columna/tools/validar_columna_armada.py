@@ -349,8 +349,9 @@ def texto(html):
 
 
 def variantes(v, dec):
-    s = f'{v:,.{dec}f}'.replace(',', '¤').replace('.', ',')
-    return {s.replace('¤', c) for c in ('', ' ', '.')}
+    # Punto decimal: codex/ESTANDAR-ENTREGABLES.md, §1. Los miles, sin separador o con espacio.
+    s = f'{v:,.{dec}f}'
+    return {s.replace(',', c) for c in ('', ' ')}
 
 
 def documentos(fallas):

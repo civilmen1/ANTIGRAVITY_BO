@@ -124,6 +124,7 @@ def main():
         if not res.get('notas'):
             falla(f'{cid}: el resultado debe traer notas')
         for aviso in [*res.get('avisos', []), *res.get('notas', [])]:
+            aviso = re.sub(r'(?<=\d),(?=\d)', '.', aviso)  # el documento usa punto decimal
             if htmlmod.escape(aviso, quote=False) not in doc and aviso not in doc:
                 falla(f'{cid}: el aviso o nota «{aviso[:50]}» no aparece en Observaciones')
 

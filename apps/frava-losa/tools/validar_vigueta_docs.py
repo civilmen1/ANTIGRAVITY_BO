@@ -117,6 +117,7 @@ def memorias():
         if veredicto not in bloque or (ref['cumple'] and 'No cumple' in bloque):
             lam.falla(f'{cid}: Verificaciones debe decir «{veredicto}»')
         for aviso in [*res.get('avisos', []), *res.get('notas', [])]:
+            aviso = re.sub(r'(?<=\d),(?=\d)', '.', aviso)  # el documento usa punto decimal
             if htmlmod.escape(aviso, quote=False) not in doc and aviso not in doc:
                 lam.falla(f'{cid}: el aviso o nota «{aviso[:50]}» no aparece en Observaciones')
         print(f'{cid}: revisada')

@@ -82,9 +82,27 @@ const revisarMemoria = (comparativa) => {
     else for (const tr of buena.querySelectorAll('tbody tr')) {
       const c = [...tr.children].map(texto);
       if (!c[1] || c[1] === '—') r.push(`«${c[0]}» no muestra el valor calculado`);
+      if (/^A?s? ?provisto|requerido/i.test(c[1]) && !/As|mm²/.test(c[2])) r.push(`«${c[0]}» compara acero con «${c[2]}»: el límite va en la misma magnitud`);
+      if (/^≥ 0(\.0*)? /.test(c[2])) r.push(`«${c[0]}» tiene un límite vacío «${c[2]}»`);
+      const [x, y] = [c[1], c[2]].map((s) => s.match(/\d+\.\d+/)?.[0]);
+      if (/Flexión/.test(c[0]) && x && x === y) r.push(`«${c[0]}» repite ${x} en Calculado y en Límite: no compara nada`);
       if (!/^(Cumple|No cumple|Aviso|No verificado)$/.test(c[3] || '')) r.push(`«${c[0]}» tiene el estado «${c[3]}»`);
     }
   }
+  if (res && ver && !comparativa) {
+    const estados = [...document.querySelectorAll('.controles tbody tr')].map((tr) => texto(tr.children[3] || tr));
+    const dicho = texto(res);
+    if (estados.some((e) => /^(Aviso|No verificado)$/.test(e)) && /global · Cumple/.test(dicho)) r.push('el resumen dice «Cumple» y hay comprobaciones con «Aviso» o «No verificado»');
+    if (/rige (Diámetro|Cabida|Separación|Espesor mínimo|Ancho mínimo|Altura mínima|Acero mínimo|Tabla 3)/.test(dicho) && /global · Cumple/.test(dicho)) r.push(`el resumen dice que rige una medida mínima de detalle: «${dicho.slice(0, 70)}»`);
+    for (const d of res.querySelectorAll('.dato')) if (/\d\.\d{4,}/.test(texto(d))) r.push(`el dato «${texto(d)}» del resumen lleva demasiados decimales`);
+  }
+  const vistas = new Map();
+  for (const t of document.querySelectorAll('table:not(.meta):not(.firmas):not(.controles)')) for (const tr of t.querySelectorAll('tbody tr')) {
+    const [n, v] = [...tr.children].map(texto);
+    if (v && /\d/.test(v)) { const k = `${n}|${v}`; if (!vistas.has(k)) vistas.set(k, new Set()); vistas.get(k).add(t); }
+  }
+  const repetidas = [...vistas].filter(([, ts]) => ts.size > 1).length;
+  if (repetidas > 8) r.push(`${repetidas} filas de datos salen en dos tablas`);
   const copia = document.body.cloneNode(true); copia.querySelectorAll('style,script').forEach((e) => e.remove());
   const plano = [...copia.querySelectorAll('td,th,p,li,text,figcaption,h3,div')].filter((e) => !e.querySelector('td,p,li,text,div')).map((e) => e.textContent).join('\n');
   const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
@@ -145,7 +163,9 @@ const revisarMemoria = (comparativa) => {
         if (!antes) falla(id, 'documento nuevo: no está en la referencia');
         else if (memoria) {
           const quedan = [...actual.numeros]; const faltan = [];
-          for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
+          // La memoria de la estructura del cajón imprimía dos veces los mismos datos: ahí basta con que el número siga estando.
+          if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.includes(n)));
+          else for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
           if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
         } else if (antes.huella !== huella) falla(id, 'la lámina cambió');
         if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) falla(id, m);

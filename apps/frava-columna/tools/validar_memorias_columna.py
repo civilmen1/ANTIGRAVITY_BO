@@ -159,6 +159,7 @@ def main():
         if veredicto not in bloque or (veredicto == 'Cumple' and 'No cumple' in bloque):
             falla(f'{cid}: la sección Verificaciones debe decir «{veredicto}»')
         for aviso in [*res.get('avisos', []), *res.get('notas', [])]:
+            aviso = re.sub(r'(?<=\d),(?=\d)', '.', aviso)  # el documento usa punto decimal
             if htmlmod.escape(aviso, quote=False) not in doc and aviso not in doc:
                 falla(f'{cid}: el aviso o nota «{aviso[:50]}» no aparece en Observaciones')
 

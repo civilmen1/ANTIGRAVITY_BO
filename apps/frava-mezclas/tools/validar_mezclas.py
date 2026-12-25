@@ -387,6 +387,7 @@ def memorias():
         if ('No cumple' in blo) == r['cumple'] or 'umple' not in blo:
             falla(f'{i}: Verificaciones no refleja el veredicto (cumple = {r["cumple"]})')
         for a in [*dat['resultado'].get('avisos', []), *dat['resultado'].get('notas', [])]:
+            a = re.sub(r'(?<=\d),(?=\d)', '.', a)  # el documento usa punto decimal
             if a not in plano:
                 falla(f'{i}: el aviso o nota «{a[:50]}» no aparece')
         filas = list(csv.reader(open(rutas[2], encoding='utf-8-sig', newline='')))
