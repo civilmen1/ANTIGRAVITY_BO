@@ -152,6 +152,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 141 | Ícono propio en cada app y rótulos de la memoria de pisos | codex | apps/*/assets, apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 142 | Rediseño de la portada: buscador, filtros y modo claro y oscuro | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 143 | Pulido visual de la portada: barra superior, espaciado y un solo color de enlace | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
+| 144 | Rediseño de las diez apps con el estilo de la portada | codex | apps/frava-canal/src/ui, apps/*/App.js, apps/*/src/ui | EN CURSO |
 
 ## Ciclo automático
 
