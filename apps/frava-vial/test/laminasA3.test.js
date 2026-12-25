@@ -9,6 +9,7 @@ test('El cajón identifica el acero del corte y muestra el conducto completo en 
   for (const generar of [planoVialHtml, planoVialDxf]) {
     const corte = generar(caso, 'seccion');
     assert.doesNotMatch(corte, /vSalida/);
+    assert.doesNotMatch(corte, /cm = c\//);
     assert.match(corte, /Velocidad de salida/);
     for (const posicion of ['P1', 'P2', 'P3', 'P4']) {
       assert.ok(corte.includes(posicion + ' · '));
@@ -26,6 +27,8 @@ test('La cuneta acota el borde libre solo cuando queda altura disponible', () =>
     const caso = calcularPlanos({ tipo: 'cuneta', datos: { ...EJ53, h } });
     for (const generar of [planoVialHtml, planoVialDxf]) {
       const plano = generar(caso, 'seccion');
+      assert.ok(plano.includes('z1 = ' + EJ53.z1 + ' (H/V)'));
+      assert.ok(plano.includes('z2 = ' + EJ53.z2 + ' (H/V)'));
       assert.equal(plano.includes('Borde libre'), h > caso.agua.y);
       assert.ok(plano.includes('T = ' + caso.agua.T.toFixed(2) + ' m'));
       assert.ok(plano.includes('Flujo · S = ' + (EJ53.SL * 100).toFixed(2) + ' %'));

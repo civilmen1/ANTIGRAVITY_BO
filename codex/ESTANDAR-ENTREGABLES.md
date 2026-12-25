@@ -52,11 +52,11 @@ Reglas de las tareas 034 y 035 y de la skill `mejora-planos-dxf`:
 - **Grosores ISO 128.** Hay tres grosores, en proporción 1:2:4:
   - **0.70** para la obra cortada;
   - **0.35** para la obra vista y el cajetín;
-  - **0.18** para el agua, el terreno, las cotas, los ejes y el texto de 2.0 mm;
+  - **0.18** para el agua, el terreno, las cotas, los ejes y el texto de 2.5 mm;
   - **0.13** para achurados, juntas y viewports, que no se plotean.
   - Lleva la nota «Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm)».
 - **Tipos de línea y texto.** Se usan los tipos de línea reales `CENTER`, `DASHED` y `HIDDEN`, no trazos simulados.
-  El texto sigue ISO 3098 y mide **≥ 2.0 mm** en el papel (≥ 2.5 mm en un P&ID).
+  El texto sigue ISO 3098 y usa las alturas **2.5, 3.5, 5, 7 y 10 mm** en el papel.
 - **Capas.** Van con nombres NCS (`C-…`) y no hay nada en la capa 0.
 - **Cajetín.** Es el bloque `CAJETIN_FRAVA` con atributos `LAMINA`, `FECHA`, `HOJA`, `REV` y `VERSION`:
   - muestra «HOJA n DE m» y `<código> · REV. n`;

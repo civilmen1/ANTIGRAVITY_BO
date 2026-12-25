@@ -22,4 +22,19 @@ function encuadrar(xml, { zoom = 1, dx = 0, dy = 0 } = {}) {
     `${inicio}${comilla}${izquierda} ${arriba} ${anchoVisible} ${altoVisible}${comilla}`);
 }
 
-module.exports = { cajaSvg, encuadrar, limitar };
+function cruzaCaja(a, b, { izq, der, arriba, abajo }) {
+  let desde = 0, hasta = 1;
+  for (const [i, min, max] of [[0, izq, der], [1, arriba, abajo]]) {
+    const cambio = b[i] - a[i];
+    if (cambio === 0) {
+      if (a[i] < min || a[i] > max) return false;
+      continue;
+    }
+    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
+    desde = Math.max(desde, Math.min(t1, t2));
+    hasta = Math.min(hasta, Math.max(t1, t2));
+  }
+  return desde <= hasta;
+}
+
+module.exports = { cruzaCaja, cajaSvg, encuadrar, limitar };
