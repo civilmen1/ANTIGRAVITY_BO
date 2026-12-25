@@ -25,7 +25,7 @@ const CSS_BASE = `
   .ok,.aviso{color:#0B6AA8}
   .aviso{text-decoration:underline dotted}
   .no{color:#111;text-decoration:underline double}
-  table:not(.meta,.firmas,.controles) tr>:nth-child(2),.n,.controles td:not(:first-child),.controles th:not(:first-child){text-align:right}
+  table:not(.meta,.firmas,.controles,.desarrollo) tr>:nth-child(2),.n,.controles td:not(:first-child),.controles th:not(:first-child){text-align:right}
   .dano tr>:not(:first-child){text-align:right}
   .controles th,.controles td:nth-child(4),.controles td:nth-child(5){white-space:nowrap}
   .controles td:nth-child(2){min-width:75px}
@@ -33,6 +33,15 @@ const CSS_BASE = `
   .u,.pie{color:#4F5D68}
   .eq{padding:2px 0;overflow-wrap:anywhere}
   .formula{display:block;padding-left:12px;break-inside:avoid}
+  .desarrollo{font-size:8.5pt}
+  .desarrollo .grupo{break-after:avoid;background:#edf4f8;color:#0B6AA8}
+  .desarrollo .grupo + tr{break-before:avoid}
+  .desarrollo td:first-child{width:24%}
+  .desarrollo .cita{display:block;color:#4F5D68;font-size:8pt}
+  .desarrollo .formula{display:inline;padding:0;font-weight:bold}
+  .desarrollo td:nth-child(2){overflow-wrap:anywhere}
+  .desarrollo .valor{text-align:right;font-weight:bold}
+  .desarrollo :is(.valor,.unidad){white-space:nowrap}
   .firmas td{width:27%;height:20px;vertical-align:top}
   .pie{margin-top:12px;font-size:8.5pt;border-top:1px solid #ced6da;padding-top:6px}
   .resumen{border:1px solid #0B6AA8;padding:8px 10px;margin-bottom:8px}
@@ -209,6 +218,26 @@ function metodoHtml(textos) {
   }).join('');
 }
 
+function desarrolloHtml(pasos) {
+  if (!pasos?.length) return '';
+  const decimal = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 11 });
+  let grupo, filas = '';
+  for (const paso of pasos) {
+    const { concepto, cita, formula, sustitucion, valor, unidad } = paso;
+    if (grupo !== paso.grupo) {
+      grupo = paso.grupo;
+      filas += `<tr class="grupo"><th colspan="4">${esc(grupo)}</th></tr>`;
+    }
+    // Suprime residuos de coma flotante sin redondear los operandos a la precisión del resultado.
+    const cuenta = sustitucion.replace(/\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, n => decimal.format(Number(n)));
+    filas += `<tr data-paso>
+      <td><span class="concepto">${esc(concepto)}</span> <small class="cita">${esc(cita)}</small></td>
+      <td><span class="formula">${esc(formula)}</span><br>= <span class="sustitucion">${esc(cuenta)}</span></td>
+      <td class="valor">${esc(valor)}</td><td class="unidad">${esc(unidad)}</td></tr>`;
+  }
+  return `<h2>Desarrollo numérico</h2><table class="desarrollo"><tbody>${filas}</tbody></table>`;
+}
+
 function documentoHtml({ app = 'Canal', prefijo = 'FC', tipo, entrada, titulo, subtitulo, meta,
   codigo = codigoDocumento(tipo, entrada, prefijo), resumen, secciones, figuras = '', controles = [],
   avisos = [], notas = [], adicionales = '', detalle = '', comparativa, css = '', valido = true }) {
@@ -246,5 +275,5 @@ function cuadroControles(filas) {
 
 module.exports = {
   esc, num, fila, datosRevision, codigoDocumento, tablaTrazabilidad, seccionValidacion,
-  documentoHtml, control, metodoHtml, deDetalle, cuadroControles,
+  documentoHtml, desarrolloHtml, control, metodoHtml, deDetalle, cuadroControles,
 };

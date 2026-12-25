@@ -7,7 +7,7 @@ const { campos, inicial, completar } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
-  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null) {
+  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null, desarrollo = '') {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
   const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
@@ -18,7 +18,7 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     else if (v === ejemplo[k]) origen = k === 'recubrimiento' ? 'NSR-10 C.7.7.1, pp. 108–109' : 'FRAVA Zapata · ejemplo';
     return [nombre, Number(num(v, 6)), unidad, origen];
   });
-  const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + d.diametro, 'mm'];
+  const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + (d.diametro ?? 16), 'mm'];
   const resumen = tipo === 'pilote' ? [['Carga por pilote', num(r.cargaPorPilote, 1), 'kN'],
     ['Qadm por pilote', num(r.QadmPorPilote, 1), 'kN']] : [
     ['B × L', num(r.B ?? d.B) + ' × ' + num(r.L ?? d.L), 'm'], ['Altura h', num(r.h ?? d.h), 'm'],
@@ -30,7 +30,7 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     controles: verificaciones, resumen,
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
-    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}
+    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}${desarrollo}
     <h2>Resultados</h2>${croquis}${tablaVial(resultados)}` });
 }
 
