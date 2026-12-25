@@ -6,7 +6,7 @@ const grupos = (...pares) => pares.map((valor, i) =>
 const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
 const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
 
-function dibujoDxf(emitir, mm) {
+function dibujoDxf(emitir, mm, anchoTexto = 1) {
   const polilinea = (capa, puntos, cerrada = false, atributos = [], medida) => emitir('LWPOLYLINE', capa,
     ...atributos, 100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)),
     ...(medida === undefined ? [] : [1001, 'FRAVA', 1000, 'b', 1040, medida]));
@@ -19,7 +19,7 @@ function dibujoDxf(emitir, mm) {
       ...lazo(puntos, true), ...(hueco ? lazo(hueco, false) : []), 75, 0, 76, 1, 98, 0);
   };
   const texto = (capa, p, valor, h, alineacion = 1, giro = 0, negrita = false) => emitir('TEXT', capa,
-    100, 'AcDbText', ...xyz(p), 40, mm(h), 1, valor, 50, giro, 7, negrita ? 'LiberationSans-Bold' : 'FRAVA',
+    100, 'AcDbText', ...xyz(p), 40, mm(h), ...(anchoTexto === 1 ? [] : [41, anchoTexto]), 1, valor, 50, giro, 7, negrita ? 'LiberationSans-Bold' : 'FRAVA',
     72, alineacion, ...xyz(p, 11), 100, 'AcDbText');
 
   return { polilinea, hatch, texto };
@@ -55,14 +55,14 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
   const puntoPapel = ([x, y]) => [papelX(x), papelY(y)];
   const emitirPapel = (tipo, capa, ...datos) => registros.push(
     grupos(0, tipo, 5, hex(handle++), 330, psp, 100, 'AcDbEntity', 67, 1, 8, capa, ...datos));
-  const papel = dibujoDxf(emitirPapel, (mm) => mm);
+  const papel = dibujoDxf(emitirPapel, (mm) => mm, complemento ? .75 : 1);
   if (complemento) {
     for (const pts of complemento.lineas) papel.polilinea('C-ANNO-DIMS', pts.map(puntoPapel));
     for (const { p, valor, h, alineacion } of complemento.textos) {
       papel.texto('C-ANNO-TEXT', puntoPapel(p), valor, h, alineacion);
     }
   }
-  const cuadro = cuadroRevisiones(cajetin.revisiones, hoja[0] - margen - 180, hoja[1] - margen - 34);
+  const cuadro = cuadroRevisiones(cajetin.revisiones, hoja[0] - margen - 180, hoja[1] - margen - 34, complemento);
   for (const puntos of cuadro.lineas) papel.polilinea('C-ANNO-TTLB', puntos.map(puntoPapel));
   for (const { p, valor } of cuadro.textos) papel.texto('C-ANNO-TEXT', puntoPapel(p), limpiar(valor), complemento ? 2.5 : 2, 0);
   // Las anotaciones de la tabla acompañan al dibujo en el modelo, sin
@@ -89,7 +89,7 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
       posicion += anchoModelo * 1.2;
       const emitir = (tipo, capa, ...datos) => registros.push(
         grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', 8, capa, ...datos));
-      const { hatch, polilinea, texto } = dibujoDxf(emitir, (mm) => mm * factor);
+      const { hatch, polilinea, texto } = dibujoDxf(emitir, (mm) => mm * factor, complemento ? .75 : 1);
       for (const { puntos, capa, trazo, relleno, color, contorno, hueco, linetype, medida } of trazos) {
         if (relleno) {
           const material = capa === 'C-CANL-REVS' || capa === 'C-CANL-JNTA';
@@ -118,7 +118,7 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
         .replace(centinelas.vcy, 0);
     }).join('');
   });
-  const lineas = lineasNotas(notas);
+  const lineas = lineasNotas(notas, complemento ? 2.5 : ALTURA_NOTAS);
   base = base.replace(/^  0\nTEXT\n[\s\S]*?(?=^  0\n)/gm, (registro) => {
     if (registro.includes('__N0__')) {
       return lineas.map((valor, i) => {

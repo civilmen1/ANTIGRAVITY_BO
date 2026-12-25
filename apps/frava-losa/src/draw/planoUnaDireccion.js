@@ -21,7 +21,7 @@ function planoUnaDireccion({ d, ancho, barras, diametro, extension }, { seccion,
     const a = x(u), b = a + (u ? 5 : -5);
     v.linea([[a, -y], [b, -y], [b, -y - 6], [a, -y - 6], [a, -y]], 'S-CONC');
     const apoyo = vuelo ? 'Empotramiento' : tramo === 'simple' ? 'Simple' : u || tramo === 'interior' ? 'Interior' : 'Exterior';
-    v.texto(a, -y - 11, apoyo);
+    v.texto(a + (u ? 1 : -1) * (vuelo ? 13 : 8), -y - 11, apoyo);
   }
   for (const { trazos, superior, cantidad, s } of barras) {
     if (trazos) {

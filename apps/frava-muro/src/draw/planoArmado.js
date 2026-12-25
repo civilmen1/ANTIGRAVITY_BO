@@ -6,33 +6,23 @@ const ACERO = 'S-CONC-RBAR';
 
 function datosArmado(d, r) {
   const { fc = 21, fy = 420, recubrimientoPantalla = 50, recubrimientoZapata = 75 } = d;
-  const cuadro = grupo([198, -45], .01, 'ESPECIFICACIONES DEL ARMADO', 70);
-  cuadro.ancho = 104;
   const norma = 'ACI 318-08, según NSR-10 Título C';
   const nota = 'Anclajes y empalmes: no verificados por el programa;';
   const cierre = 'el proyectista los define según C.12.';
   const materiales = [`f'c = ${fc} MPa`, `fy = ${fy} MPa`];
-  const recubrimientos = [`Recubrimiento de pantalla ${recubrimientoPantalla} mm`,
-    `Recubrimiento de zapata ${recubrimientoZapata} mm`];
-  cuadro.tabla = true;
-  cuadro.texto(0, 16, materiales.join('     ·     '));
-  cuadro.texto(0, 9, recubrimientos[0]);
-  cuadro.texto(0, 2, recubrimientos[1]);
-  cuadro.texto(0, -6, norma);
-  cuadro.linea([[-47, -11], [47, -11]], 'C-ANNO-DIMS');
-  cuadro.texto(0, -19, nota, 2.1);
-  cuadro.texto(0, -25, cierre, 2.1);
   return {
-    armado: true, cuadro,
-    filas: [
-      ['Hormigón', materiales[0]], ['Acero', materiales[1]],
-      ['Recubrimiento de pantalla', recubrimientoPantalla + ' mm'],
-      ['Recubrimiento de zapata', recubrimientoZapata + ' mm'],
-      ['Norma', norma],
-      ...armaduras({ ...inicial.armado, ...d }, r).map(({ nombre, e, rotulo }) =>
-        [nombre, e.separacion > 0 ? rotulo + ' mm' : 'No cabe']),
-    ],
-    notas: ['Diámetros y separaciones en mm.', nota + ' ' + cierre],
+    armado: true,
+    anotar(corte, planta) {
+      corte.texto(0, 70, materiales.join('   ·   '));
+      corte.texto(0, 64, 'Recubrimiento de pantalla ' + recubrimientoPantalla + ' mm');
+      planta.texto(0, 55, 'Recubrimiento de zapata ' + recubrimientoZapata + ' mm');
+      planta.texto(0, -61, nota);
+      planta.texto(0, -67, cierre);
+      corte.texto(0, -79, norma);
+    },
+    filas: armaduras({ ...inicial.armado, ...d }, r).map(({ nombre, e, rotulo }) =>
+      [nombre, e.separacion > 0 ? rotulo + ' mm' : 'No cabe']),
+    notas: ['Diámetros y separaciones en mm.'],
   };
 }
 
@@ -119,10 +109,10 @@ function circulosDxf(dxf, corte) {
 
 function plantaArmada({ B, H, puntera, espesorBase, espesorZapata }, acero) {
   const largo = .75 * H;
-  const escala = require('../../../frava-canal/src/draw/laminaA3').elegirEscala(1000 * Math.max(B / 92, largo / 48));
-  const v = grupo([77, -54], escala / 1000, 'PLANTA DE ZAPATA', 70);
-  v.ancho = 104;
-  v.texto(0, 24, 'Escala 1:' + escala + ' · Tramo representativo');
+  const escala = require('../../../frava-canal/src/draw/laminaA3').elegirEscala(1000 * Math.max(B / 102, largo / 96));
+  const v = grupo([198, -24], escala / 1000, 'PLANTA DE ZAPATA', 144);
+  v.ancho = 116;
+  v.texto(0, 61, 'Escala 1:' + escala + ' · Tramo representativo');
   const punto = ([x, y]) => [(y - B / 2) / v.factor, (x - largo / 2) / v.factor - 6];
   v.linea([[0,0],[largo,0],[largo,B],[0,B],[0,0]].map(punto), 'C-ANNO-DIMS');
   for (const y of [puntera, puntera + espesorBase]) v.linea([[0,y],[largo,y]].map(punto), 'C-ANNO-DIMS');

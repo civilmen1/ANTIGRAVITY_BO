@@ -42,6 +42,8 @@ function plantaVertiente(v, r, k) {
   }
   v.linea([[-x, 3], [x, 3]], FINO, [2, 1]);
   v.linea([[3, -x], [3, x]], FINO, [2, 1]);
+  v.texto(-x - 2, 3, 'A', 2);
+  v.texto(3, x + 3, 'B', 2);
   v.texto(x + 4, 3, 'A', 2);
   v.texto(3, -x - 3, 'B', 2);
 }
@@ -155,7 +157,7 @@ function datosLaminaCaptacion(r, meta = {}) {
   dibujarIsometria(iso, geometriaVertiente(r));
   const d = r.entrada;
   return {
-    titulo: 'CAPTACIÓN DE VERTIENTE', subtitulo: r.tipo.toUpperCase(), escala, grupos: vistas,
+    titulo: 'CAPTACIÓN DE VERTIENTE', subtitulo: 'Captación de vertiente de ' + r.tipo, escala, grupos: vistas,
     figura: (P) => vistas.map((v) => render(v, P)).join(''),
     filas: [
       ['Q diseño', `${fmt(d.Qdis)} L/s`], ['Q mín. de fuente', `${fmt(d.QminFuente)} L/s`],

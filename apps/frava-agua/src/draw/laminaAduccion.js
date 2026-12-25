@@ -4,10 +4,10 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { CLASES_PRESION, MATERIALES } = require('../calc/tuberias');
 const { formatoBO, progresiva } = require('./perfilAduccion');
 
-const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
+const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, componerPerfil, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
-const GUITARRA = 205;
-const FILA = 4;
+const GUITARRA = BASE + 7.5;
+const FILA = 4.25;
 const PIE = GUITARRA + 8 * FILA;
 const TITULO = 'PERFIL LONGITUDINAL DE ADUCCIÓN';
 const COTAS = ['terreno', 'tubo', 'piezo', 'estatica'];
@@ -105,11 +105,11 @@ function dibujoHoja(r, hoja, total) {
     const y = z(comienzo.estatica);
     if (v > u) {
       if (y >= TECHO && y <= BASE) estatica([[u, y], [v, y]]);
-      else {
-        const borde = y < TECHO ? TECHO : BASE;
+      if (y < TECHO + 2 || y > BASE) {
+        const borde = y < TECHO + 2 ? TECHO : BASE;
         const medio = (u + v) / 2;
-        linea([[medio, borde], [medio, borde + (y < TECHO ? 1.5 : -1.5)]], AGUA, '#6D4B91');
-        texto(Math.min(medio, DERECHA - 22), borde + (y < TECHO ? 4 : -2),
+        linea([[medio, borde], [medio, borde + (borde === TECHO ? 1.5 : -1.5)]], AGUA, '#6D4B91');
+        texto(Math.min(medio, DERECHA - 22), borde + (borde === TECHO ? 5 : -2),
           `estática = ${formatoBO(comienzo.estatica)} m`, { alineacion: 1 });
       }
     }
@@ -122,7 +122,10 @@ function dibujoHoja(r, hoja, total) {
   }
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
-  const cajas = [];
+  const cajas = rotulos.filter(t => t.valor.startsWith('estática')).map(({p:[x,y]}) => ({
+    izq: x + ORIGEN_VISTAS[0] - 20, der: x + ORIGEN_VISTAS[0] + 20,
+    arriba: ORIGEN_VISTAS[1] - y - 3, abajo: ORIGEN_VISTAS[1] - y + 1,
+  }));
   const guias = singulares.map((p) => [[x(p.x), z(p.cota) - 1], [x(p.x), z(p.cota) - 4]]);
   const perfiles = trazos.filter(({ capa }) => [TERRENO, TUBO, AGUA].includes(capa))
     .map(({ puntos: vertices }) => vertices.map(([u, v]) => [u + ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v]));
@@ -173,7 +176,7 @@ function dibujoHoja(r, hoja, total) {
   nombres.forEach((nombre, i) => {
     const y = GUITARRA + i * FILA;
     linea([[ZONA.x + 1, y], [DERECHA + 4, y]]);
-    texto(ZONA.x + 3, y + 2.8, nombre);
+    texto(ZONA.x + 3, y + FILA / 2 + 1, nombre);
   });
   linea([[ZONA.x + 1, PIE], [DERECHA + 4, PIE]]);
   linea([[IZQUIERDA - 5, GUITARRA], [IZQUIERDA - 5, PIE]]);
@@ -204,9 +207,9 @@ function dibujoHoja(r, hoja, total) {
       formatoBO(p.pDin), formatoBO(p.pEst), `T${n}`, formatoBO(pendiente * 100)];
     valores.forEach((valor, i) => {
       const y = GUITARRA + i * FILA;
-      const base = y + 2.8;
+      const base = y + FILA / 2 + 1;
       const ancho = [...valor].reduce((suma, letra) => suma + (/[.,]/.test(letra) ? 0.7 : 1.45), 0);
-      const h = Math.min(2, 30 / ancho);
+      const h = 2.5;
       texto(u, base, valor, { alineacion: 1, h });
       const semiancho = ancho * h / 4;
       guitarra.push({ valor, prog, izquierda: u - semiancho, derecha: u + semiancho,
@@ -234,12 +237,11 @@ function datosHoja(r, meta, hoja, total) {
   const { grupo, filas, guitarra } = dibujoHoja(r, hoja, total);
   const exageracion = hoja.exageracion;
   const lamina = codigoHoja(hoja.numero);
-  return {
+  return componerPerfil({
     titulo: TITULO,
     subtitulo: `${progresiva(hoja.desde)} – ${progresiva(hoja.hasta)}`,
     escala: { escalaH: hoja.escalaH, escalaV: hoja.escalaV },
     grupos: [grupo], filas, guitarra,
-    figura: (P) => figuraSvg(grupo, P),
     notas: [
       `A3 por tramos · Exageración vertical ≈ ${formatoBO(exageracion, 1)}×.`,
       'Perfil ampliado sobre la guitarra. La carga estática fuera de la ventana se acota en el borde.',
@@ -250,7 +252,7 @@ function datosHoja(r, meta, hoja, total) {
     ],
     cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', elaborado: meta.usuario,
       fecha: meta.fecha, lamina, contenido: TITULO, ...datosRevision({ ...meta, hoja: hoja.numero, hojas: total }) },
-  };
+  }, hoja.puntos[0].D);
 }
 
 function laminaAduccionHtml(r, meta = {}) {

@@ -1,6 +1,5 @@
 const { cara, extruir, escena } = require('../../../frava-canal/src/draw/vista3d');
 const { particionar } = require('./laminaAduccion');
-const { formatoBO } = require('./perfilAduccion');
 
 function vista3dAduccion(r, { zoom = 1, ...opciones } = {}) {
   const [hoja] = particionar(r);
@@ -39,7 +38,7 @@ function vista3dAduccion(r, { zoom = 1, ...opciones } = {}) {
   const ancho = 520, alto = 280;
   const svg = escena(caras, {
     ancho, alto, ...opciones, lineas,
-    rotulos: [`Exageración vertical ≈ ${formatoBO(exageracion, 1)}× · sección de tubería exagerada`,
+    rotulos: [`Exageración vertical ≈ ${exageracion.toFixed(1)}× · sección de tubería exagerada`,
       `Captación y ${r.entrada.destino === 'red' ? 'red' : 'tanque'} · CRP ocre · VA azul · VP verde`],
   });
   const factor = Math.max(1, Math.min(6, zoom));

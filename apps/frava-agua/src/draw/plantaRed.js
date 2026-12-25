@@ -1,9 +1,9 @@
-const { elegirEscala, ESCALAS, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, ESCALAS, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
-const { formatoBO: fmt } = require('./perfilAduccion');
+const { datosRevision, esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const fmt = (valor, decimales = 2) => num(valor, decimales);
 
-const ANCHO = 256, ALTO = 142, CENTRO = [0, 18];
+const ANCHO = 266, ALTO = 196, CENTRO = [0, 0];
 const CODIGO = 'RD-01';
 const TITULO = 'Red de distribución';
 
@@ -51,13 +51,16 @@ function planta(r, escala, caja) {
     const ancla = Math.abs(ux) < 1e-9 ? 'middle' : ux > 0 ? 'start' : 'end';
     texto([x + 5 * ux, y + 5 * uy], n.reservorio ? `${n.id} · Reservorio` : `${n.id} · ${fmt(n.presion, 1)} m`, 2.3, ancla);
   }
-  const norte = [cx + 114, cy + 52];
-  linea([[norte[0], norte[1] - 9], norte, [norte[0] - 2, norte[1] - 3], norte, [norte[0] + 2, norte[1] - 3]]);
+  // En una malla con la alimentación por la izquierda queda espacio libre
+  // sobre el ramal. Reservarlo para la flecha si no atraviesa ninguna tubería.
+  const libre = trazos.every(t => t.puntos.every(([x]) => x > -46) || t.puntos.every(([, y]) => y < 22));
+  const norte = libre ? [cx - 76, cy + 55] : [cx + 114, cy + 78];
+  linea([[norte[0], norte[1] - (libre ? 23 : 9)], norte, [norte[0] - 2, norte[1] - 3], norte, [norte[0] + 2, norte[1] - 3]]);
   texto([norte[0], norte[1] + 3], 'N');
   const limite = 60 * factor;
   const potencia = 10 ** Math.floor(Math.log10(limite));
   const distancia = [5, 2, 1].map((m) => m * potencia).find((d) => d <= limite);
-  const x = cx - 110, y = cy - 58, fin = x + distancia / factor, medio = (x + fin) / 2;
+  const x = cx - distancia / (2 * factor), y = cy - Math.max(68, dy / (2 * factor) + 12), fin = x + distancia / factor, medio = (x + fin) / 2;
   const barra = (a, b) => [[a, y], [b, y], [b, y + 2], [a, y + 2], [a, y]];
   const color = '#243D4C';
   trazos.push({ puntos: barra(x, medio), capa: 'C-ANNO-TEXT', relleno: true, color });
@@ -81,25 +84,49 @@ function datosPlantaRed(r, meta = {}) {
   const xs = r.nudos.map((n) => n.x), ys = r.nudos.map((n) => n.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const dx = Math.max(...xs) - x0, dy = Math.max(...ys) - y0;
-  const minimo = Math.ceil(1000 * Math.max(dx / 196, dy / 100, 1));
+  const minimo = Math.ceil(1000 * Math.max(dx / (ANCHO - 70), dy / 142, 1));
   const escala = minimo <= ESCALAS.at(-1) ? elegirEscala(minimo) : Math.ceil(minimo / 1000) * 1000;
   const grupo = planta(r, escala, [x0, y0, dx, dy]);
   const filas = [
     [`Red ${r.tipo}`, `${r.nudos.length} nudos · ${r.tramos.length} tramos`, true],
+    ['Demanda total', fmt(r.Qdemanda, 3) + ' l/s'],
+    ['Presión mínima requerida', fmt(r.presionMin) + ' m.c.a.'],
     ['Nudos', 'Presión dinámica', true],
     ...r.nudos.map((n) => [n.id, n.reservorio ? 'Reservorio' : `${fmt(n.presion)} m`]),
-    ['Tramos', 'Diámetro interior', true],
-    ...r.tramos.map((t) => [t.id, `Ø ${fmt(t.D * 1000)} mm`]),
   ];
+  grupo.sinTitulo = 'PLANTA DE RED';
+  grupo.rotulos.push({ p: [0, 90], valor: 'Escala 1:' + escala, ancla: 'middle', alineacion: 1, capa: 'C-ANNO-TEXT' });
   const notas = ['Presiones dinámicas en m.c.a. y diámetros interiores en mm.',
     'Presión: verde cumple, ocre requiere revisar tolerancias y rojo incumple.',
     ...(escala > 2000 ? [`Escala 1:${escala} adoptada para incluir toda la red.`] : [])];
-  return {
+  const datos = componerLamina({
     titulo: TITULO.toUpperCase(), subtitulo: 'Planta hidráulica · NB 689', escala, grupos: [grupo],
-    figura: (P) => render(grupo, P), filas: filas.length > 14 ? [...filas.slice(0, 13), ['Cuadro completo', 'Ver memoria de cálculo']] : filas,
+    filas: filas.length > 14 ? [...filas.slice(0, 13), ['Cuadro completo', 'Ver memoria de cálculo']] : filas,
     notas, cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', contenido: TITULO,
       elaborado: meta.usuario, lamina: CODIGO, fecha: meta.fecha, ...datosRevision({ ...meta, hoja: 1, hojas: 1 }) },
-  };
+  }, render);
+  // La tabla se imprime en papel para mantener una única ventana UTM.
+  const { textos, lineas } = datos.complemento;
+  const inicio = 43 + datos.filas.length * 6.2;
+  const paso = Math.min(12, Math.max(6, (228 - inicio) / (r.tramos.length + 1)));
+  const capacidad = Math.floor((232 - inicio) / paso);
+  const cabecera = ['Tramo', 'Ø (mm)', 'L (m)', 'Q (l/s)', 'v (m/s)'];
+  const tramos = r.tramos.slice(0, capacidad - 1).map(t =>
+    [t.id, fmt(t.D * 1000), fmt(t.L), fmt(t.Q, 3), fmt(t.v)]);
+  if (tramos.length < r.tramos.length) tramos[tramos.length - 1] = ['Más tramos en la memoria de cálculo'];
+  [cabecera, ...tramos].forEach((fila, i) => {
+    const y = inicio + i * paso;
+    fila.forEach((valor, j) => textos.push({ p: [[292, 337, 359, 382, 404][j], y],
+      valor, alineacion: j ? 2 : 0, h: 2.5 }));
+    lineas.push([[290, y + 2], [406, y + 2]]);
+  });
+  if (inicio + tramos.length * paso < 199) {
+    textos.push({ p: [292, 211], valor: 'SENTIDO DEL FLUJO', alineacion: 0, h: 3.5 },
+      { p: [292, 219], valor: 'Las flechas indican el sentido calculado del caudal.', alineacion: 0, h: 2.5 },
+      { p: [292, 225], valor: 'Q negativo indica flujo opuesto al orden del tramo.', alineacion: 0, h: 2.5 });
+    lineas.push([[290, 213], [406, 213]]);
+  }
+  return datos;
 }
 
 function vistaPlantaRed(r) {
