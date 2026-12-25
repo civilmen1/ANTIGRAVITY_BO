@@ -22,7 +22,7 @@ function planoCombinada(d, r, { L, B, h, barras, db }) {
     notas: ['El cálculo da el área del acero transversal fuera de las franjas; el calculista elige las barras.'],
     planta(v, k, y, posiciones) {
       const cota = (a, b, nivel, texto) => {
-        for (const x of [a, b]) v.linea([[x, y + 1], [x, nivel + 1]], 'C-ANNO-DIMS');
+        for (const x of [a, b]) v.linea([[x, nivel > y + 10 ? y + 12 : y + 1], [x, nivel + 1]], 'C-ANNO-DIMS');
         dimension(v, [a, nivel], [b, nivel], texto);
       };
       cota(columnas[0].x * k, columnas[1].x * k, y + 15, 's = ' + d.s.toFixed(2));

@@ -1,4 +1,4 @@
-const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -102,9 +102,9 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
 }
 
 function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [], franjas, empotramiento = 0 }) {
-  const v = grupo([62, 7], .01, 'VISTA ISOMÉTRICA', 156);
+  const v = grupo([62, 17], .01, 'VISTA ISOMÉTRICA', 136);
   v.ancho = 116;
-  v.texto(0, 67, 'Sin escala');
+  v.texto(0, 56, 'Sin escala');
   const caras = [
     ...extruir(rect(L / 2, 0, h), -B / 2, B / 2, { relleno: gris }),
     // La profundidad media de una losa larga puede ocultar la columna del fondo.
@@ -178,7 +178,7 @@ function datosPlanoZapata(caso, meta = {}) {
 
 function componer(obra, meta) {
   const { titulo, subtitulo, grupos, filas } = obra;
-  return estructural({
+  return componerLamina({
     titulo, subtitulo, grupos, filas, escala: 'S/E',
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       ...obra.notas],

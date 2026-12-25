@@ -1,4 +1,4 @@
-const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -44,7 +44,7 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
       const etiqueta = signo * (b + margen);
       // Dejar libre la franja del rótulo superior cuando pasa la guía de la barra inferior.
       v.linea([punto(u, inicio), punto(u, inicio + signo * 4.5)], COTA);
-      if (!lado) v.linea([punto(u, inicio + 11), punto(u, etiqueta - 1.5)], COTA);
+      if (!lado) v.linea([punto(u, inicio + 11), punto(u, etiqueta - 4)], COTA);
       v.texto(...punto(0, etiqueta), `P${i + 1} · ` + posicion + ': Ø' + diametro + ' c/' + s + ' mm', 2.2, vertical ? 0 : 90);
     }
   }
@@ -62,13 +62,14 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
 }
 
 function seccion({ d: { la, h, recubrimiento = 20 }, extension, diametro }) {
-  const escala = elegirEscala(Math.max(la * 1000 / 80, h / 26));
+  const escala = elegirEscala(Math.max(la * 1000 / 165, h / 26));
   const x = la * 500 / escala, y = h / (2 * escala);
   const eje = y - (recubrimiento + diametro / 2) / escala;
   const largo = extension * 1000 / escala;
-  const v = grupo([87, -48], escala / 1000, 'SECCIÓN POR LA LUZ CORTA', 82);
-  v.ancho = 84;
-  v.texto(0, 30, 'Escala 1:' + escala);
+  const v = grupo([148, -62], escala / 1000, 'SECCIÓN POR LA LUZ CORTA', 72);
+  v.ancho = 206;
+  v.rotulos[0].p[0] -= 47;
+  v.texto(-47, 25, 'Escala 1:' + escala);
   v.linea(rectangulo(x, y), CONC);
   barra(v, [[-x, -eje], [x, -eje]], false);
   for (const lado of [-1, 1]) barra(v, [[lado * x, eje], [lado * (x - largo), eje]], true);
@@ -245,7 +246,7 @@ function figura(v, P) {
 function datosPlanoLosa(modelo, meta = {}) {
   const { d, r } = modelo;
   const { titulo, subtitulo, grupos, filas, notas } = r.armado ? datosPanel(modelo) : datosTramo(modelo);
-  return estructural({
+  return componerLamina({
     titulo, subtitulo, escala: 'S/E', grupos,
     filas: [["Hormigón f'c / acero fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'], ...filas,
       ['Verificación global', r.cumple ? 'Cumple' : 'No cumple'], ['Norma', 'ACI 318-08, según NSR-10 Título C']],

@@ -1,4 +1,4 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { formatoBO: fmt } = require('./perfilAduccion');
@@ -9,8 +9,8 @@ const TEXTOS = {
   rompePresion: { titulo: 'Cámara rompe-presión', codigo: 'CRP-01' },
 };
 const GRUESO = 'C-CANL-SECT', FINO = 'C-ANNO-DIMS', AGUA = 'C-CANL-AGUA';
-const COLORES = { 'S-STEL': '#0E1B26', 'S-STEL-BRAC': '#076958', 'S-WOOD': '#854722', [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
-const GROSORES = { 'S-STEL': .70, 'S-STEL-BRAC': .35, 'S-WOOD': .70, [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
+const COLORES = { 'C-ANNO-ISOM': '#345367', 'S-STEL': '#0E1B26', 'S-STEL-BRAC': '#076958', 'S-WOOD': '#854722', [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
+const GROSORES = { 'C-ANNO-ISOM': .13, 'S-STEL': .70, 'S-STEL-BRAC': .35, 'S-WOOD': .70, [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
 const ANCHO = 126, ALTO_PLANTA = 112, ALTO_CORTE = 74;
 const metros = (m) => `${fmt(m)} m`;
 const diametro = (D) => D == null ? 'por definir' : `Ø ${fmt(D * 1000)} mm`;
@@ -41,6 +41,28 @@ function dimension(v, a, b, valor, vertical = false, separacion = 2) {
   [a, b].forEach(([x, y]) => v.linea([[x - 1, y - 1], [x + 1, y + 1]].map(punto), FINO));
   const [x, y] = punto([(a[0] + b[0]) / 2, a[1]]);
   if (valor) v.texto(x + (vertical ? separacion : 0), y + (vertical ? 0 : separacion), valor, 2.3, vertical ? 90 : 0);
+}
+
+// Mismo fondo gris de la CRP, con líneas de sección visibles en SVG y DXF.
+function seccionRayada(vista, puntos, capa = 'C-CANL-SECT', color = '#CED4D9', paso = 3) {
+  vista.linea(puntos, capa, undefined, color);
+  const contorno = [...puntos, puntos[0]];
+  const diagonales = puntos.map(([x, y]) => y - x);
+  for (let d = Math.ceil(Math.min(...diagonales) / paso) * paso; d < Math.max(...diagonales); d += paso) {
+    const cortes = [];
+    for (const [i, b] of contorno.slice(1).entries()) {
+      const a = contorno[i];
+      const desde = diagonales[i], hasta = b[1] - b[0];
+      if (d < Math.min(desde, hasta) || d >= Math.max(desde, hasta)) continue;
+      cortes.push(a[0] + (b[0] - a[0]) * (d - desde) / (hasta - desde));
+    }
+    cortes.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cortes.length; i += 2) {
+      const [a, b] = cortes.slice(i, i + 2);
+      if (b > a) vista.linea([[a, a + d], [b, b + d]], FINO);
+    }
+  }
+  vista.linea(contorno, capa);
 }
 
 function planta(v, r, k) {
@@ -88,8 +110,8 @@ function corte(v, r, k, longitudinal) {
   const izquierda = -ancho - espesor - 6;
   for (const y of [fondo, techo]) v.linea([[ancho + espesor + 1, y], [derecha + 1, y]], FINO);
   for (const y of [fondo, agua]) v.linea([[izquierda - 1, y], [-ancho - espesor - 1, y]], FINO);
-  dimension(v, [fondo, derecha], [techo, derecha], metros(r.alturaTotal), true);
-  dimension(v, [fondo, izquierda], [agua, izquierda], `H ${metros(r.H)}`, true);
+  dimension(v, [fondo, derecha], [techo, derecha], metros(r.alturaTotal), true, 4);
+  dimension(v, [fondo, izquierda], [agua, izquierda], `H ${metros(r.H)}`, true, -3);
   const cotaRevancha = derecha - 4;
   dimension(v, [agua, cotaRevancha], [techo, cotaRevancha], '', true);
   v.linea([[cotaRevancha, techo], [cotaRevancha, techo + 4], [23, techo + 4]], FINO);
@@ -158,6 +180,7 @@ function datosPlanoAgua(r, meta = {}) {
     grupo([-66, -52], factor, 'CORTE A-A', ALTO_CORTE),
     grupo([62, -52], factor, 'CORTE B-B', ALTO_CORTE),
   ];
+  vistas[0].circular = Boolean(r.D);
   planta(vistas[0], r, k);
   for (const { puntos, relleno } of proyeccionAgua(r)) {
     const pts = puntos.map(([x, y]) => [x - 60, 39 - y]);
@@ -203,16 +226,66 @@ function vistaOrtogonalAgua(r, tipo) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${alto}">${render(v, (x, y) => [x + ANCHO / 2, alto / 2 - y])}</svg>`;
 }
 
+// Mantener el formato local de las pantallas y usar punto en las dos exportaciones.
+function componerAgua(datos, dibujar = render) {
+  const decimal = valor => typeof valor === 'string' ? valor.replace(/(\d),(?=\d)/g, '$1.') : valor;
+  const grupos = datos.grupos.map((v, i) => {
+    const rotulos = v.rotulos.map(t => ({ ...t, valor: decimal(t.valor) }));
+    if (rotulos[0].valor === '3D sin escala') {
+      rotulos[0].valor = 'VISTA ISOMÉTRICA';
+      rotulos.push({ ...rotulos[0], p: [v.centro[0], rotulos[0].p[1] - 6], valor: '3D sin escala' });
+    }
+    if (datos.grupos.length !== 4) return { ...v, rotulos };
+    // Planta y corte A-A arriba, corte B-B e isométrica abajo.
+    const centro = [[-67, 41], [159, -40], [64, 51], [-14, -56]][i];
+    const mover = ([x, y], k = 1) => [centro[0] + (x - v.centro[0]) * k, centro[1] + (y - v.centro[1]) * k];
+    const iso = i === 1;
+    const trazos = v.trazos.map(t => ({ ...t, puntos: t.puntos.map(p => mover(p, iso ? 1.32 : 1)) }));
+    for (const t of rotulos) t.p = mover(t.p);
+    if (iso) {
+      rotulos[0].p[1] = centro[1] + 66;
+      rotulos.at(-1).p[1] = centro[1] + 60;
+      if (rotulos.length > 2) {
+        const nota = rotulos[1];
+        if (nota.anclado) nota.p = mover(v.rotulos[1].p, 1.32);
+        else nota.p[1] = centro[1] - 59;
+      }
+    }
+    return { ...v, centro, rotulos, trazos, ancho: iso ? 180 : 130, alto: iso ? 144 : v.alto };
+  });
+  if (grupos.length === 4) {
+    const corte = grupos[3];
+    // Escala gráfica común a los dos cortes y a la planta.
+    const paso = 25 * corte.factor;
+    const circular = grupos[0].circular;
+    const [cx, cy] = corte.centro;
+    const nivel = cy + (circular ? -42 : 47);
+    corte.alto = 100;
+    corte.centro[1] += circular ? 3 : 5;
+    corte.ancho = 220;
+    for (let i = 0; i <= 8; i++) {
+      const x = cx - 100 + 25 * i;
+      const y = nivel;
+      corte.trazos.push({ capa: FINO, contorno: COLORES[FINO], puntos: [[x, y - 1], [x, y + 1]] });
+      if (i % 2 === 0) corte.rotulos.push({ p: [x, y + 2], valor: (paso * i).toFixed(2) + ' m',
+        capa: 'C-ANNO-TEXT', alineacion: 1 });
+    }
+    corte.trazos.push({ capa: FINO, contorno: COLORES[FINO], puntos: [[cx - 100, nivel], [cx + 100, nivel]] });
+  }
+  return componerLamina({ ...datos, grupos, subtitulo: decimal(datos.subtitulo),
+    notas: datos.notas.map(decimal), filas: datos.filas.map(f => f.map(decimal)) }, dibujar);
+}
+
 const marcaAgua = (texto) => texto.replace('FRAVA Canal v', 'FRAVA Agua v');
-const laminaAguaHtml = (r, meta) => marcaAgua(laminaA3Html(datosPlanoAgua(r, meta)).html);
+const laminaAguaHtml = (r, meta) => marcaAgua(laminaA3Html(componerAgua(datosPlanoAgua(r, meta))).html);
 function dxfAgua(r, meta) {
-  const { dxf } = dxfLaminaComun(datosPlanoAgua(r, meta));
+  const { dxf } = dxfLaminaComun(componerAgua(datosPlanoAgua(r, meta)));
   return marcaAgua(dxf).replace(/^  0\nATTRIB\n[\s\S]*?(?=^  0\n)/gm, (atributo) => {
     // El código CRP-01 necesita más espacio antes del rótulo fijo «· REV.» del cajetín.
     return atributo.includes('  2\nLAMINA\n') && r.obra === 'rompePresion'
-      ? atributo.replace(/( 40\n)[^\n]+/, (_, grupoAltura) => grupoAltura + '2.3')
+      ? atributo.replace(/ 40\n[^\n]+/, ' 40\n2.5\n 41\n0.85')
       : atributo;
   });
 }
 
-module.exports = { grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };
+module.exports = { seccionRayada, componerAgua, grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };

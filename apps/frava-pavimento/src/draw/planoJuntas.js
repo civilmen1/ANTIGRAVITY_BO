@@ -1,5 +1,6 @@
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { personalizar, figuraPavimento, dxfPavimento, PAVE, FINO } = require('./planosPavimento');
 const { RETIRO } = require('./planillaJuntas');
@@ -15,8 +16,8 @@ function losa(v, x, y, largo, alto) {
 function plantaJuntas({ carriles, anchoCarril, L, pasador, barra, escalaMinima }) {
   const escala = elegirEscala(escalaMinima);
   const k = 1000 / escala;
-  const v = grupo([0, 31], 1 / k, 'PLANTA', 124);
-  v.ancho = 258;
+  const v = grupo([-6, 31], 1 / k, 'PLANTA', 124);
+  v.ancho = 248;
   v.texto(0, 53, 'Escala 1:' + escala);
   const largo = L * k, ancho = anchoCarril * k;
   const x0 = -1.5 * largo, y0 = -6 - carriles * ancho / 2;
@@ -73,6 +74,23 @@ function detalleJunta(x, h, titulo, nombre, { longitud, diametro, separacion }) 
   return v;
 }
 
+function isometricaJuntas({ L, anchoCarril, carriles, pasadores: { h } }, planta) {
+  const v = grupo([197, -36], .01, 'VISTA ISOMÉTRICA', 110);
+  v.ancho = 114;
+  v.texto(0, 46, 'Sin escala');
+  const caras = [];
+  for (let c = 0; c < carriles; c++) {
+    const y = (c - carriles/2) * anchoCarril;
+    const perfil = [[y,0],[y+anchoCarril,0],[y+anchoCarril,h],[y,h]];
+    for (const i of [-1,0,1]) caras.push(...extruir(perfil, (i-.5)*L, (i+.5)*L, { relleno: '#CED4D9' }));
+  }
+  const barras = planta.trazos.filter(t => t.capa === RBAR).map(t => t.puntos.map(([x,y]) =>
+    [(x-planta.centro[0])*planta.factor, (y-planta.centro[1]+6)*planta.factor, h/2]));
+  proyectarArmado(v, caras, barras);
+  for (const t of v.trazos) t.capa = 'C-ANNO-ISOM';
+  return v;
+}
+
 function datosPlanoJuntas(r, meta = {}) {
   const { carriles, pasadores: { h, k, P, fc = 28 }, amarre: { fy = 414 }, rp, ra } = r;
   const grupos = [plantaJuntas(r), detalleJunta(carriles > 1 ? -65 : 0, h, 'JUNTA TRANSVERSAL', 'Pasadores lisos', r.pasador)];
@@ -80,8 +98,9 @@ function datosPlanoJuntas(r, meta = {}) {
     + rp.admisible.toFixed(1) + ' MPa · ' + (rp.cumple ? 'Cumple' : 'No cumple'));
   if (carriles > 1) grupos.push(detalleJunta(65, h, 'JUNTA LONGITUDINAL', 'Barras de amarre corrugadas', r.barra));
   const subtitulo = 'Planta y detalles de juntas';
-  return {
-    titulo: 'JUNTAS DE PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, figura: figuraPavimento(grupos),
+  grupos.push(isometricaJuntas(r, grupos[0]));
+  return componerLamina({
+    titulo: 'JUNTAS DE PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos,
     filas: [
       ['Espesor de losa', 'h = ' + metros(h), true], ['Reacción k', k + ' MN/m³'],
       ['Carga de rueda', P + ' kN'], ["Resistencia f'c", fc + ' MPa'],
@@ -92,14 +111,14 @@ function datosPlanoJuntas(r, meta = {}) {
     ],
     notas: [
       'Pasadores a media altura de la losa, con una mitad engrasada.',
-      'Ninguna barra de amarre a menos de 0,40 m de una junta transversal.',
+      'Ninguna barra de amarre a menos de 0.40 m de una junta transversal.',
       'El corte y el sello de las juntas los define la especificación del proyecto.',
       'La fuente no da una regla para decidir cuándo se exigen pasadores; lo decide el calculista.',
       'Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
     ],
     cajetin: { proyecto: meta.proyecto || 'Pavimentos', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'PJ-01', ...datosRevision({ ...meta, version }) },
-  };
+  }, figuraPavimento);
 }
 
 function planoJuntasHtml(...args) {

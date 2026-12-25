@@ -3,7 +3,7 @@ const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { ROTULO } = require('../calc/sanitario');
-const { grupo, dimension, render } = require('./planosAgua');
+const { componerAgua, seccionRayada, grupo, dimension, render } = require('./planosAgua');
 const { geometriaCamara } = require('./vista3dCamara');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { PROYECTO_SANITARIO } = require('./documentoAgua');
@@ -34,28 +34,6 @@ function dibujarIsometria(vista, caras) {
     vista.linea(vertices, TUBO, undefined, relleno);
     vista.linea([...vertices, vertices[0]], TUBO);
   }
-}
-
-// Mismo fondo gris de la CRP, con líneas de sección visibles en SVG y DXF.
-function seccionRayada(vista, puntos) {
-  vista.linea(puntos, 'C-CANL-SECT', undefined, '#CED4D9');
-  const contorno = [...puntos, puntos[0]];
-  const diagonales = puntos.map(([x, y]) => y - x);
-  for (let d = Math.ceil(Math.min(...diagonales) / 3) * 3; d < Math.max(...diagonales); d += 3) {
-    const cortes = [];
-    for (const [i, b] of contorno.slice(1).entries()) {
-      const a = contorno[i];
-      const desde = diagonales[i], hasta = b[1] - b[0];
-      if (d < Math.min(desde, hasta) || d >= Math.max(desde, hasta)) continue;
-      cortes.push(a[0] + (b[0] - a[0]) * (d - desde) / (hasta - desde));
-    }
-    cortes.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < cortes.length; i += 2) {
-      const [a, b] = cortes.slice(i, i + 2);
-      if (b > a) vista.linea([[a, a + d], [b, b + d]], FINO);
-    }
-  }
-  vista.linea(contorno);
 }
 
 function datosLaminaCamara(r, meta = {}, id) {
@@ -104,6 +82,11 @@ function datosLaminaCamara(r, meta = {}, id) {
   dimension(planta, [-muro, -39], [muro, -39], 'Ø interior 1,20 m');
   dimension(planta, [-boca, 35], [boca, 35], 'Ø boca 0,60 m');
   dibujarIsometria(iso, geometriaCamara(r, camara.id).caras);
+  const [xMax, yMax] = iso.trazos.flatMap(t => t.puntos).reduce((a, b) => a[0] > b[0] ? a : b);
+  const derecha = xMax - iso.centro[0];
+  iso.linea([[derecha, yMax - iso.centro[1]], [derecha + 4, 5], [derecha + 15, 5]], FINO);
+  iso.texto(derecha + 10, 7, 'H = ' + metros(profundidad));
+  iso.rotulos.at(-1).anclado = true;
 
   const y = (cota) => (cota - fondo - profundidad / 2) * k;
   const hombro = y(terreno - Math.min(0.35, profundidad / 3));
@@ -226,8 +209,8 @@ function datosLaminaCamara(r, meta = {}, id) {
   };
 }
 
-const htmlEstructura = (datos) => laminaA3Html(datos).html.replace('FRAVA Canal v', 'FRAVA Agua v');
-const dxfEstructura = (datos) => dxfLaminaComun(datos).dxf.replace('FRAVA Canal v', 'FRAVA Agua v');
+const htmlEstructura = (datos) => laminaA3Html(componerAgua(datos)).html.replace('FRAVA Canal v', 'FRAVA Agua v');
+const dxfEstructura = (datos) => dxfLaminaComun(componerAgua(datos)).dxf.replace('FRAVA Canal v', 'FRAVA Agua v');
 const laminaCamaraHtml = (...args) => htmlEstructura(datosLaminaCamara(...args));
 const dxfCamara = (...args) => dxfEstructura(datosLaminaCamara(...args));
 

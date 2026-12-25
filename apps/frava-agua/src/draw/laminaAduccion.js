@@ -4,10 +4,10 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { CLASES_PRESION, MATERIALES } = require('../calc/tuberias');
 const { formatoBO, progresiva } = require('./perfilAduccion');
 
-const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
+const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, componerPerfil, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
-const GUITARRA = 205;
-const FILA = 4;
+const GUITARRA = 204;
+const FILA = 3.8;
 const PIE = GUITARRA + 8 * FILA;
 const TITULO = 'PERFIL LONGITUDINAL DE ADUCCIÓN';
 const COTAS = ['terreno', 'tubo', 'piezo', 'estatica'];
@@ -122,7 +122,10 @@ function dibujoHoja(r, hoja, total) {
   }
 
   const singulares = accesorios(r).filter((p) => p.x >= desde && (p.x < hasta || (p.x === hasta && hoja.numero === total)));
-  const cajas = [];
+  const cajas = rotulos.filter(t => t.valor.startsWith('estática')).map(({p:[x,y]}) => ({
+    izq: x + ORIGEN_VISTAS[0] - 20, der: x + ORIGEN_VISTAS[0] + 20,
+    arriba: ORIGEN_VISTAS[1] - y - 3, abajo: ORIGEN_VISTAS[1] - y + 1,
+  }));
   const guias = singulares.map((p) => [[x(p.x), z(p.cota) - 1], [x(p.x), z(p.cota) - 4]]);
   const perfiles = trazos.filter(({ capa }) => [TERRENO, TUBO, AGUA].includes(capa))
     .map(({ puntos: vertices }) => vertices.map(([u, v]) => [u + ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - v]));
@@ -234,12 +237,11 @@ function datosHoja(r, meta, hoja, total) {
   const { grupo, filas, guitarra } = dibujoHoja(r, hoja, total);
   const exageracion = hoja.exageracion;
   const lamina = codigoHoja(hoja.numero);
-  return {
+  return componerPerfil({
     titulo: TITULO,
     subtitulo: `${progresiva(hoja.desde)} – ${progresiva(hoja.hasta)}`,
     escala: { escalaH: hoja.escalaH, escalaV: hoja.escalaV },
     grupos: [grupo], filas, guitarra,
-    figura: (P) => figuraSvg(grupo, P),
     notas: [
       `A3 por tramos · Exageración vertical ≈ ${formatoBO(exageracion, 1)}×.`,
       'Perfil ampliado sobre la guitarra. La carga estática fuera de la ventana se acota en el borde.',
@@ -250,7 +252,7 @@ function datosHoja(r, meta, hoja, total) {
     ],
     cajetin: { proyecto: meta.proyecto || 'Sistema de agua potable', elaborado: meta.usuario,
       fecha: meta.fecha, lamina, contenido: TITULO, ...datosRevision({ ...meta, hoja: hoja.numero, hojas: total }) },
-  };
+  }, hoja.puntos[0].D);
 }
 
 function laminaAduccionHtml(r, meta = {}) {
