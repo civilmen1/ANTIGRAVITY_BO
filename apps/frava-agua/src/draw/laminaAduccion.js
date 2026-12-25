@@ -1,3 +1,4 @@
+const { cruzaCaja } = require('../../../frava-canal/src/draw/encuadre');
 const { ZONA, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -6,8 +7,8 @@ const { formatoBO, progresiva } = require('./perfilAduccion');
 
 const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, componerPerfil, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
-const GUITARRA = BASE + 7.5;
-const FILA = 4.25;
+const GUITARRA = BASE + 1.5;
+const FILA = 5;
 const PIE = GUITARRA + 8 * FILA;
 const TITULO = 'PERFIL LONGITUDINAL DE ADUCCIÓN';
 const COTAS = ['terreno', 'tubo', 'piezo', 'estatica'];
@@ -55,21 +56,6 @@ function accesorios(r) {
   ];
 }
 
-function cruzaCaja(a, b, { izq, der, arriba, abajo }) {
-  let desde = 0, hasta = 1;
-  for (const [i, min, max] of [[0, izq, der], [1, arriba, abajo]]) {
-    const cambio = b[i] - a[i];
-    if (cambio === 0) {
-      if (a[i] < min || a[i] > max) return false;
-      continue;
-    }
-    const t1 = (min - a[i]) / cambio, t2 = (max - a[i]) / cambio;
-    desde = Math.max(desde, Math.min(t1, t2));
-    hasta = Math.min(hasta, Math.max(t1, t2));
-  }
-  return desde <= hasta;
-}
-
 function dibujoHoja(r, hoja, total) {
   const { desde, hasta, escalaH, escalaV, puntos, min, max } = hoja;
   const x = (v) => IZQUIERDA + (v - desde) * 1000 / escalaH;
@@ -84,7 +70,7 @@ function dibujoHoja(r, hoja, total) {
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
-  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango,
+  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, base: GUITARRA - 2, progresivasArriba: true,
     paso: escalaV <= 250 ? 10 : 20 }, (u, v, valor, alineacion) => texto(u, v, valor, { alineacion }));
   for (const [valor, capa, color, trazo, tipo] of [
     [(p) => p.terreno, TERRENO, '#866342'],
@@ -227,7 +213,7 @@ function dibujoHoja(r, hoja, total) {
       ['Presión estática máxima (m.c.a.)', formatoBO(maxima)],
     ];
   });
-  const arriba = TECHO - 2;
+  const arriba = TECHO - 7;
   const abajo = PIE + 0.5;
   const centro = aLocal([ZONA.x + ZONA.w / 2, (arriba + abajo) / 2]);
   return { guitarra, filas, grupo: { centro, ancho: ZONA.w, alto: abajo - arriba, factor: escalaH / 1000, trazos, rotulos } };
