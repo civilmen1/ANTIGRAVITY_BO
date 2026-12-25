@@ -157,7 +157,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 146 | Memorias: resumen, valor calculado frente al límite y formato único | codex | apps/*/src/draw (memorias), apps/*/src/ui | ACEPTADA · integrada con la 147 (1 ronda) |
 | 147 | Memorias: segunda vuelta de la 146 (flexión, cortante, qué rige y resumen) | codex | apps/*/src/draw (memorias), apps/*/src/ui, apps/*/test | ACEPTADA · integrada (1 ronda) |
 | 148 | Láminas de Viga, Zapata, Columna, Losa y Muro: hoja aprovechada, texto ISO 3098 y armado en 3D | codex | apps/*/src/draw (láminas), apps/*/test | ACEPTADA · integrada (1 ronda) |
-| 149 | Láminas de Vial, Pavimento y Agua con la composición nueva, y remates de las estructurales | codex | apps/*/src/draw (láminas), apps/*/test | EN CURSO |
+| 149 | Láminas de Vial, Pavimento y Agua con la composición nueva, y remates de las estructurales | codex | apps/*/src/draw (láminas), apps/*/test | CAMBIOS · sigue en la 150 |
+| 150 | Láminas de Vial, Pavimento y Agua: segunda vuelta de la 149 | codex | apps/*/src/draw (láminas), apps/*/test | EN CURSO |
 
 ## Ciclo automático
 
