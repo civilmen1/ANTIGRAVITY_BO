@@ -41,7 +41,7 @@ const salidas = Object.fromEntries(Object.entries(casos).map(([caso, entrada]) =
 const canalSupercritico = { b: 2, z: 0, n: 0.014, S: 0.02, Q: 3 };
 const crestaSupercritica = 0.6 * tiranteNormal(canalSupercritico);
 const caidaVillon = { Q: 0.5, dz: 0.80, b: 0.5798, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 } };
-const notaCanal = 'Canal del ejemplo p. 74, supuesto de Claude: b = 0.5 m, z = 1, n = 0.025, S = 0.001.';
+const notaCanal = 'Canal del ejemplo p. 74, supuesto: b = 0.5 m, z = 1, n = 0.025, S = 0.001.';
 for (const [caso, modulo, resultado, lamina, meta] of [
   ['Resalto', 'Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 }), 'RE-01'],
   ['Remanso', 'Remanso', calcularRemansoUI(INICIAL_REMANSO), 'RM-01'],
@@ -175,11 +175,11 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
             assert set(adicionales) <= cuadro.keys()
             por_ordenada = {texto.dxf.insert.y: texto for texto in layout.query("TEXT")
                             if texto.dxf.insert.x == 394}
-            destacados = [texto for nombre, texto in cuadro.items() if nombre.startswith("ALTURA DE MURO")]
+            destacados = [texto for nombre, texto in cuadro.items() if nombre.upper().startswith("ALTURA DE MURO")]
             assert destacados
             for texto in [*destacados, *(cuadro[nombre] for nombre in adicionales)]:
                 valor = por_ordenada[texto.dxf.insert.y]
-                assert min(texto.dxf.height, valor.dxf.height) >= 2.6, (texto.dxf.text, valor.dxf.text)
+                assert min(texto.dxf.height, valor.dxf.height) >= 2.5 - 1e-6, (texto.dxf.text, valor.dxf.text)
         if caso == "Creager":
             ecuacion, = [
                 texto.dxf.text for texto in layout.query("TEXT") if "Perfil WES:" in texto.dxf.text

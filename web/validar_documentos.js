@@ -49,7 +49,9 @@ const numerosDe = () => {
 const numerosLamina = () => {
   const r = new Set();
   for (const t of document.querySelectorAll('svg text')) {
-    if (/\d\/\d+\/\d{4}|ISO 128|^\d+\. |Escala|HOJA|REV\./.test(t.textContent)) continue;
+    // Las escalas cambian con la composición y las notas se redactan de nuevo: no son valores del cálculo.
+    if (/\d\/\d+\/\d{4}|ISO 128|^\d+\. |Escala|Esc\. |^(H )?1:\d+( · V 1:\d+)?$|HOJA|REV\./.test(t.textContent.trim())) continue;
+    if (Number(t.getAttribute('x')) === 16 && Number(t.getAttribute('y')) >= 246) continue;
     for (const n of t.textContent.replace(/(\d),(\d)/g, '$1.$2').match(/\d+(\.\d+)?/g) || []) r.add(n);
   }
   return [...r].sort();
@@ -64,6 +66,12 @@ const revisarLamina = ([acero, planilla]) => {
     if (t.textContent.trim() && ![2.5, 3.5, 5, 7, 10].some((x) => Math.abs(x - h) < 0.02)) malos[h.toFixed(2)] = (malos[h.toFixed(2)] || 0) + 1;
   }
   if (Object.keys(malos).length) r.push(`alturas de texto fuera de la serie ISO 3098 (2.5, 3.5, 5, 7, 10): ${Object.entries(malos).map(([h, n]) => `${h} mm × ${n}`).join(', ')}`);
+  const textos = [...s.querySelectorAll('text')];
+  for (const t of textos) if (/cotejo|formato anterior|[A-Za-z]_[A-Za-z]/.test(t.textContent)) r.push(`texto interno en la lámina: «${t.textContent.trim().slice(0, 40)}»`);
+  const notas = textos.filter((t) => Number(t.getAttribute('x')) === 16 && Number(t.getAttribute('y')) >= 246).map((t) => t.textContent.trim());
+  if (notas.length && !/^1\. /.test(notas[0])) r.push(`las notas van numeradas (1., 2., …): «${notas[0].slice(0, 30)}»`);
+  const cuadro = new Set(textos.filter((t) => Number(t.getAttribute('x')) === 292 && Number(t.getAttribute('y')) < 130).map((t) => parseFloat(getComputedStyle(t).fontSize).toFixed(1)));
+  if ([...cuadro].some((h) => h !== '2.5' && h !== '3.5') || cuadro.size > 2) r.push(`el cuadro de datos usa alturas ${[...cuadro].join(', ')} mm`);
   // Mayor rectángulo vacío dentro del marco, en celdas de 5 mm.
   const W = 80; const H = 55; const g = Array.from({ length: H }, () => Array(W).fill(0));
   for (const el of s.querySelectorAll('text,line,polyline,polygon,rect,circle,path')) {

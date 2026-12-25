@@ -159,7 +159,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 148 | Láminas de Viga, Zapata, Columna, Losa y Muro: hoja aprovechada, texto ISO 3098 y armado en 3D | codex | apps/*/src/draw (láminas), apps/*/test | ACEPTADA · integrada (1 ronda) |
 | 149 | Láminas de Vial, Pavimento y Agua con la composición nueva, y remates de las estructurales | codex | apps/*/src/draw (láminas), apps/*/test | CAMBIOS · sigue en la 150 |
 | 150 | Láminas de Vial, Pavimento y Agua: segunda vuelta de la 149 | codex | apps/*/src/draw (láminas), apps/*/test | ACEPTADA · integrada (1 ronda) |
-| 151 | Láminas de Canal con la composición nueva, y remates de Vial y Agua | codex | apps/frava-canal/src/draw (láminas), apps/frava-{vial,agua}/src/draw, test | EN CURSO |
+| 151 | Láminas de Canal con la composición nueva, y remates de Vial y Agua | codex | apps/frava-canal/src/draw (láminas), apps/frava-{vial,agua}/src/draw, test | CAMBIOS · sigue en la 152 |
+| 152 | Láminas de Canal, segunda vuelta | codex | apps/frava-canal/src/draw (láminas), apps/frava-{vial,agua}/src/draw, test | EN CURSO |
 
 ## Ciclo automático
 
