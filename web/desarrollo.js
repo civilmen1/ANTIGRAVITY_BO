@@ -1,7 +1,8 @@
 // Comprueba el «Desarrollo numérico» de las memorias (de Claude; ni Codex ni Antigravity lo modifican).
 // Vuelve a calcular cada sustitución tal como la lee el usuario y la compara con el resultado impreso.
 //   node desarrollo.js     prueba el evaluador
-const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-flexion-0': 9, 'viga-cortante-0': 7 };
+const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-flexion-0': 9, 'viga-cortante-0': 7,
+  'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
@@ -19,6 +20,9 @@ const cerca = (v, impreso) => {
   return Math.abs(v - Number(impreso)) <= Math.max(0.005 * Math.abs(Number(impreso)), 0.51 * 10 ** -dec);
 };
 
+// Cifras significativas de un número escrito con decimales; un entero se escribe completo.
+const cifras = (n) => n.includes('.') ? n.replace('.', '').replace(/^0+/, '').length : 0;
+
 // pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones.
 function revisarDesarrollo(id, pasos, calculados) {
   const r = [];
@@ -27,6 +31,12 @@ function revisarDesarrollo(id, pasos, calculados) {
     if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
     if (!/^-?\d+(\.\d+)?$/.test(valor.replace('−', '-'))) { r.push(`«${concepto}» tiene el resultado «${valor}»`); continue; }
     if (!/[+−·×/√²^(⌈]/.test(sustitucion)) r.push(`«${concepto}» no sustituye valores: «${sustitucion}»`);
+    // Más cifras no hacen más exacta la cuenta. Dentro de ⌈ ⌉ y ⌊ ⌋ pueden hacer falta para no saltar de entero.
+    if (cifras(valor) > 5 || /\.\d{4,}$/.test(valor) && Number(valor.replace('−', '-')) === 0) r.push(`«${concepto}» da ${valor}: el resultado lleva 5 cifras significativas como máximo`);
+    if (/\d{4,}\.\d{2,}$/.test(valor)) r.push(`«${concepto}» da ${valor}: desde 1000 basta un decimal`);
+    const maximo = /[⌈⌊]/.test(sustitucion) ? 9 : 6;
+    const largo = (sustitucion.match(/\d+(\.\d+)?/g) || []).find((n) => cifras(n) > maximo);
+    if (largo) r.push(`«${concepto}» sustituye ${largo}: ${maximo} cifras significativas como máximo`);
     const { v, error } = evaluar(sustitucion);
     if (error) r.push(`«${concepto}»: ${error}`);
     else if (!cerca(v, valor.replace('−', '-'))) r.push(`«${concepto}»: ${sustitucion} da ${Number(v.toPrecision(5))} y la memoria dice ${valor}`);
@@ -50,6 +60,9 @@ if (require.main === module) {
   assert.equal(revisarDesarrollo('x', [p], []).length, 0);
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3', '6.1', 'kN']], [])[0], /la memoria dice 6.1/);
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '6', '6', 'kN']], [])[0], /no sustituye/);
+  assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3', '6.00000', 'kN']], [])[0], /5 cifras/);
+  assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3.0000001', '6.0', 'kN']], [])[0], /6 cifras/);
+  assert.equal(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014017', '']], []).length, 0);
   assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
   console.log('desarrollo.js: evaluador correcto');
 }
