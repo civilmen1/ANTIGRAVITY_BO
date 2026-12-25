@@ -7,7 +7,6 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 
 const SITIO = path.join(__dirname, 'sitio');
@@ -19,6 +18,10 @@ const pedidas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
 const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
+// Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
+const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1 };
+const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado)/;
+const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-unaDireccion)/;
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -40,6 +43,53 @@ const numerosDe = () => {
     r.push(...(t.replace(/(\d),(\d)/g, '$1.$2').match(/\d+(\.\d+)?/g) || []));
   }
   return r.sort();
+};
+
+// Números de una lámina, como conjunto: la composición puede cambiar, los valores no.
+const numerosLamina = () => {
+  const r = new Set();
+  for (const t of document.querySelectorAll('svg text')) {
+    if (/\d\/\d+\/\d{4}|ISO 128|^\d+\. |Escala|HOJA|REV\./.test(t.textContent)) continue;
+    for (const n of t.textContent.replace(/(\d),(\d)/g, '$1.$2').match(/\d+(\.\d+)?/g) || []) r.add(n);
+  }
+  return [...r].sort();
+};
+
+const revisarLamina = ([acero, planilla]) => {
+  const r = [];
+  const s = document.querySelector('svg'); const b = s.getBoundingClientRect(); const e = b.width / 420;
+  const malos = {};
+  for (const t of s.querySelectorAll('text')) {
+    const h = parseFloat(getComputedStyle(t).fontSize);
+    if (t.textContent.trim() && ![2.5, 3.5, 5, 7, 10].some((x) => Math.abs(x - h) < 0.02)) malos[h.toFixed(2)] = (malos[h.toFixed(2)] || 0) + 1;
+  }
+  if (Object.keys(malos).length) r.push(`alturas de texto fuera de la serie ISO 3098 (2.5, 3.5, 5, 7, 10): ${Object.entries(malos).map(([h, n]) => `${h} mm × ${n}`).join(', ')}`);
+  // Mayor rectángulo vacío dentro del marco, en celdas de 5 mm.
+  const W = 80; const H = 55; const g = Array.from({ length: H }, () => Array(W).fill(0));
+  for (const el of s.querySelectorAll('text,line,polyline,polygon,rect,circle,path')) {
+    const q = el.getBoundingClientRect(); const x = (q.left - b.left) / e - 10; const y = (q.top - b.top) / e - 10; const w = q.width / e; const h = q.height / e;
+    if (w > 200 && h > 100) continue; // marcos y fondos no ocupan la hoja
+    for (let j = Math.max(0, Math.floor(y / 5)); j <= Math.min(H - 1, Math.floor((y + h) / 5)); j++) for (let i = Math.max(0, Math.floor(x / 5)); i <= Math.min(W - 1, Math.floor((x + w) / 5)); i++) g[j][i] = 1;
+  }
+  const alto = Array(W).fill(0); let m = [0];
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) alto[i] = g[j][i] ? 0 : alto[i] + 1;
+    for (let i = 0; i < W; i++) { let h = 99; for (let k = i; k < W && alto[k]; k++) { h = Math.min(h, alto[k]); const a = h * (k - i + 1) * 25; if (a > m[0]) m = [a, (k - i + 1) * 5, h * 5, 10 + i * 5, 10 + (j - h + 1) * 5]; } }
+  }
+  if (m[0] > 9000) r.push(`hueco vacío de ${m[1]} × ${m[2]} mm en x ${m[3]}, y ${m[4]} (máximo 9000 mm²)`);
+  const vistas = [...s.querySelectorAll('g[data-vista]')];
+  if (vistas.length < 3) r.push(`hay ${vistas.length} vistas marcadas con <g data-vista="…">; se piden al menos 3`);
+  const iso = vistas.find((v) => /ISOM/.test(v.dataset.vista));
+  if (!iso) r.push('falta la vista isométrica (data-vista="VISTA ISOMÉTRICA")');
+  else {
+    const q = iso.getBoundingClientRect();
+    if ((q.width / e) * (q.height / e) < 5000) r.push(`la vista isométrica mide ${Math.round(q.width / e)} × ${Math.round(q.height / e)} mm: muy pequeña`);
+    const barras = [...iso.querySelectorAll('polyline,line,polygon,path,circle')].filter((x) => /#B52323/i.test(x.outerHTML)).length;
+    if (acero && barras < 6) r.push(`la vista isométrica muestra ${barras} barras; debe verse el armado`);
+  }
+  if (planilla && !([...s.querySelectorAll('text')].some((t) => /PLANILLA DE ACEROS/.test(t.textContent)) && [...s.querySelectorAll('text')].some((t) => /^Total/.test(t.textContent.trim())))) r.push('falta la planilla de aceros con su total en la lámina');
+  for (const c of s.querySelectorAll('text')) if (/\d,\d/.test(c.textContent)) r.push(`coma decimal en «${c.textContent.trim().slice(0, 40)}»`);
+  return r;
 };
 
 const revisarSvg = () => {
@@ -156,8 +206,7 @@ const revisarMemoria = (comparativa) => {
         fs.writeFileSync(path.join(SALIDA, `${id}.html`), html);
         await hoja.pdf({ path: path.join(SALIDA, `${id}.pdf`), preferCSSPageSize: true, printBackground: true });
         const memoria = /Control del documento/.test(html);
-        const huella = crypto.createHash('sha1').update(html.replace(/\d+\/\d+\/\d{4}/g, 'F')).digest('hex');
-        const actual = memoria ? { numeros: await hoja.evaluate(numerosDe) } : { huella };
+        const actual = memoria ? { numeros: await hoja.evaluate(numerosDe) } : { lamina: await hoja.evaluate(numerosLamina) };
         if (crear) { ref[id] = actual; continue; }
         const antes = ref[id];
         if (!antes) falla(id, 'documento nuevo: no está en la referencia');
@@ -167,7 +216,11 @@ const revisarMemoria = (comparativa) => {
           if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.includes(n)));
           else for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
           if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
-        } else if (antes.huella !== huella) falla(id, 'la lámina cambió');
+        } else {
+          const faltan = (antes.lamina || []).filter((n) => !actual.lamina.includes(n));
+          if (faltan.length) falla(id, `la lámina ya no muestra ${faltan.length} valores: ${faltan.slice(0, 8).join(' ')}`);
+          if (LAMINAS[app]) for (const m of [...await hoja.evaluate(revisarLamina, [CON_ACERO.test(id), CON_PLANILLA.test(id)]), ...await hoja.evaluate(revisarSvg)]) falla(id, m);
+        }
         if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) falla(id, m);
         if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
       }
