@@ -3,7 +3,7 @@ const { vista3dAforo, figuraIsometrica } = require('./vista3d');
 const { G, DATOS_MURO_USBR } = require('../calc/canal');
 
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const EXTREMO_ARRIBA_VILLON = [['Q0', 'Caudal aguas arriba Q₀', 'm³/s'], ['y0', 'Tirante aguas arriba y₀', 'm']];
@@ -199,7 +199,6 @@ function memoriaAforoHtml(r, meta = {}) {
     items.push({ dato: 'Límite de flujo libre', valor: num(r.limiteSumergencia, 'significativos'),
       fuente: 'Criterio de sumergencia del motor Parshall (src/calc/aforos.js)' });
   }
-  const avisos = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
   const perfil = estructura && r.tipo === 'creager' ? `
     <table><caption>Perfil WES aguas abajo</caption><thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th></tr></thead>
     <tbody>${r.perfil.filter((_, i) => i % 4 === 0)
@@ -211,12 +210,12 @@ function memoriaAforoHtml(r, meta = {}) {
         valor == null ? '' : 'mm')).join('')}</table>
     <p>${esc(r.muros[0].fuente)} · ${esc(r.muros[0].estado)}</p>` : '';
   const contenido = estructura ? `
-    <h2>1. Datos</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
-    <h2>2. Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
+    <h2>Datos de entrada</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
+    <h2>Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
     ${diseno?.metodo ?? villon?.metodo ?? ''}
     ${dimension ? '<p>La dimensión se obtiene por bisección.</p>' : ''}
     ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
-    <h2>3. Resultados</h2>
+    <h2>Resultados</h2>
     <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila(villon ? 'Caudal vertido Qv' : 'Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
     ${diseno?.resultados ?? villon?.resultados ?? ''}
     ${perfil}
@@ -225,25 +224,24 @@ function memoriaAforoHtml(r, meta = {}) {
     ${['orificio', 'compuerta', 'francis', 'thomson', 'parshall'].includes(r.tipo)
       ? figuraIsometrica(vista3dAforo(r)) : ''}` : '';
 
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de aforo</title><style>
-    ${CSS_BASE}
-    figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
+  return documentoHtml({ titulo: 'Memoria de aforo', subtitulo: estructura ? estructura.nombre : 'Medición de caudales',
+      codigo, meta: { ...meta, proyecto: meta.proyecto || 'Medición de caudales' },
+    css: `figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
     svg{display:block;width:100%;height:145px}
-    figcaption{font-size:9pt;padding-bottom:4px}
-  </style></head><body>
-    ${cabecera({ titulo: 'Memoria de aforo', subtitulo: estructura ? estructura.nombre : 'Medición de caudales',
-      codigo, meta: { ...meta, proyecto: meta.proyecto || 'Medición de caudales' } })}
-    ${contenido}
-    ${r.ok ? `<h2>4. Verificaciones</h2>
-    ${avisos ? `<ul>${avisos}</ul>` : '<p>El caudal calculado es positivo y finito.</p>'}
-    ${tablaTrazabilidad(items)}
+    figcaption{font-size:9pt;padding-bottom:4px}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    resumen: r.ok ? [['Caudal', num(r.Q, 'significativos'), 'm³/s'], ...[...estructura.derivados, ...estructura.datos]
+      .filter(([k]) => Number.isFinite(r[k] ?? r.entrada[k])).slice(0, 3)
+      .map(([k, nombre, u]) => [nombre, num(r[k] ?? r.entrada[k], 'significativos'), u])] : [],
+    controles: r.ok ? Number.isFinite(r.sumergencia) ? [control('Sumergencia · Parshall', r.sumergencia, r.limiteSumergencia, '', r.sumergencia <= r.limiteSumergencia ? 'Cumple' : 'Aviso', false, 4)] : [] : [],
+    adicionales: r.ok ? `${tablaTrazabilidad(items)}
     ${seccionValidacion('AFO')}
-    <h2>7. Alcance y limitaciones</h2>
+    <h2>Alcance y limitaciones</h2>
     <p>Se aplican las ecuaciones de la estructura seleccionada. El aforador Parshall calcula el caudal libre.</p>
-    ${estructura?.alcance ? `<p>${estructura.alcance}</p>` : ''}
-    ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${avisos}</ul>`}
-    ${pie(codigo, meta)}
-  </body></html>`;
+    ${estructura?.alcance ? `<p>${estructura.alcance}</p>` : ''}` : '',
+    secciones: r.ok ? `${contenido}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+  });
 }
 
 module.exports = { memoriaAforoHtml };

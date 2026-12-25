@@ -26,7 +26,7 @@ test('Luz mínima aplicada, aviso y veredicto de la luz ingresada', () => {
   assert.equal(entrada.ln, 3.1);
   assert.equal(resultado.avisos.length, 1);
   const html = memoriaDirectoHtml(entrada, resultado);
-  assert.ok(html.includes(resultado.avisos[0]));
+  assert.ok(html.includes(resultado.avisos[0].replace(/(\d),(?=\d)/g, '$1.')));
   assert.match(html, /Veredicto global · No cumple/);
   assert.match(html, /Momento total: negativo exterior<\/td><td>—/);
 });

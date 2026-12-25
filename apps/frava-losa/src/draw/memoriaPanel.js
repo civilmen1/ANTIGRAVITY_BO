@@ -1,7 +1,7 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { franjas } = require('../calc/notas');
-const { documentoLosa } = require('./documentoLosa');
+const { controlLosa, documentoLosa, controlFlexion } = require('./documentoLosa');
 
 // Ficha §2.2. El lado largo es horizontal. Orden de los trazos en sentido horario.
 const bordes = ['', '', 'NESO', 'EO', 'NE', 'NS', 'N', 'E', 'NEO', 'NES'];
@@ -19,20 +19,18 @@ function resumenPanel(d, r) {
     ['Carga muerta mayorada qDu', num(r.qDu, 2), 'kN/m²'], ['Carga viva mayorada qLu', num(r.qLu, 2), 'kN/m²'],
     ['Carga total mayorada qu', num(r.qu, 2), 'kN/m²'], ['Acero mínimo', num(r.AsMin, 0), 'mm²/m'],
   ];
-  const controles = [['Espesor', 'h ≥ ' + num(r.hMinimo, 2) + ' mm (C.9-13)', r.cumpleEspesor]];
+  const controles = [deDetalle(controlLosa('Espesor · C.9-13', d.h, r.hMinimo, 'mm', r.cumpleEspesor, true, 2, 'h ≥ ' + num(r.hMinimo, 2) + ' mm'))];
   for (const [k, nombre] of Object.entries(franjas)) {
     const f = r.armado[k];
     filas.push(['Momento ' + nombre, num(f?.M, 2), 'kN·m/m'], ['Acero ' + nombre, num(f?.As, 0), 'mm²/m'],
       ['Separación ' + nombre, num(f?.s, 0), 'mm']);
-    if (f) controles.push(['Momento ' + nombre,
-      'φMn ≥ ' + num(f.M, 2) + ' kN·m/m, εt ≥ 0.004. ' +
-      (f.s == null ? 'Sin armado viable.' : 'φMn = ' + num(f.phiMn, 2) + ' kN·m/m, εt = ' + num(f.et, 5)), f.cumple]);
+    if (f) controles.push(controlFlexion(nombre, f, 'kN·m/m'));
   }
   const c = r.cortante;
   for (const [luz, vu, vc] of [['corta', c.Vua, c.phiVca], ['larga', c.Vub, c.phiVcb]]) {
     filas.push(['Cortante en la luz ' + luz + ' Vu', num(vu, 1), 'kN/m'],
       ['Resistencia a cortante en la luz ' + luz + ' φVc', num(vc, 1), 'kN/m']);
-    controles.push(['Cortante en la luz ' + luz, 'Vu ≤ ' + num(vc, 2) + ' kN/m (C.11-3)', vu <= vc]);
+    controles.push(controlLosa('Cortante en la luz ' + luz + ' · C.11-3', vu, vc, 'kN/m', vu <= vc, false, 2, 'Vu ≤ ' + num(vc, 2) + ' kN/m'));
   }
   filas.push(['Carga sobre cada viga larga', num(r.cargaVigaLarga, 2), 'kN/m'],
     ['Carga sobre cada viga corta', num(r.cargaVigaCorta, 2), 'kN/m'], ['Espesor mínimo', num(r.hMinimo, 0), 'mm']);

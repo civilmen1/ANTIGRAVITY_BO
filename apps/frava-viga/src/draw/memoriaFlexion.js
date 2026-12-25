@@ -1,5 +1,5 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoViga, estado } = require('./documentoViga');
+const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoViga } = require('./documentoViga');
 
 const flexion = documentoViga({
   tipo: 'flexion',
@@ -26,13 +26,13 @@ const flexion = documentoViga({
     ['Longitud de desarrollo', num(r.ld, 0), 'mm'],
   ],
   verificaciones(d, r) {
-    const resistencia = ['Resistencia · C.10.2', 'φMn ≥ ' + num(d.Mu, 1) + ' kN·m', estado(r.cumpleResistencia)];
+    const resistencia = control('Resistencia · C.10.2', r.phiMn, d.Mu, 'kN·m', r.cumpleResistencia ?? false, true, 1, 'φMn ≥ ' + num(d.Mu, 1) + ' kN·m');
     if (r.barras === null) return [resistencia];
     const minimo = r.As !== null && r.As < r.AsMin ? r.As : r.AsMin;
     return [resistencia,
-      ['Ductilidad · C.10.3.5', 'εt ≥ 0.004', estado(r.cumpleDuctilidad)],
-      ['Acero mínimo · C.10.5', 'As provisto ≥ ' + num(minimo, 1) + ' mm²', estado(r.cumpleMinimo)],
-      ['Fisuración · C.10.6.4', 's ≤ ' + num(r.sMaxFisuracion, 1) + ' mm', estado(r.cumpleFisuracion)],
+      control('Ductilidad · C.10.3.5', r.et, 0.004, '', r.cumpleDuctilidad, true, 5, 'εt ≥ 0.004'),
+      deDetalle(control('Acero mínimo · C.10.5', r.AsProvisto, minimo, 'mm²', r.cumpleMinimo, true, 1, 'As provisto ≥ ' + num(minimo, 1) + ' mm²')),
+      control('Fisuración · C.10.6.4', r.separacion, r.sMaxFisuracion, 'mm', r.cumpleFisuracion, false, 1, 's ≤ ' + num(r.sMaxFisuracion, 1) + ' mm'),
     ];
   },
 });

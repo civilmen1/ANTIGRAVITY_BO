@@ -1,4 +1,4 @@
-const { esc, num, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -51,24 +51,33 @@ function filasSeccion(r) {
 function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verificaciones, referencia = norma, entradaHtml) {
   const meta = { ...datos, proyecto: datos?.proyecto || 'Columnas', version: expo.version };
   const { titulo, grupo } = MENU.find(o => o.id === tipo);
-  const codigo = codigoDocumento(tipo, d);
-  const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Columna v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Columna v').replace('<h2>8.', '<h2>6.');
   const cumple = r.cumple ?? r.cumpleCuantia;
   const controles = verificaciones ?? (tipo === 'esbeltez'
-    ? [['Amplificación · C.10.10.2.1', 'δ ≤ 1.4', estado(cumple)]]
-    : [['Cuantía · C.10.9.1', '0.01 ≤ ρ ≤ ' + d.cuantiaMax, estado(r.cumpleCuantia)]]);
-  if (tipo === 'verificar') controles.push(['Resistencia axial', 'Pu/φPn ≤ 1', estado(r.relacion <= 1)]);
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg{display:block;width:100%;max-width:540px;margin:auto}</style></head><body>${encabezado}
-    <h2>1. Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
-    <h2>2. Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodo.filter(Boolean).map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
-    <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
-    <h2>4. Verificaciones</h2>${tablaVial(controles, ['Comprobación', verificaciones ? 'Valor y límite' : 'Límite', 'Estado'])}
-    <p class="${cumple ? 'ok' : 'no'}">Veredicto global · ${estado(cumple)}</p>
-    <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Columna v' + expo.version + '</footer>')}</body></html>`;
+    ? [control('Amplificación · C.10.10.2.1', r.delta, 1.4, '', cumple, false, 3, 'δ ≤ 1.4')]
+    : [['Cuantía · C.10.9.1', num(r.cuantia, 5), '0.01 ≤ ρ ≤ ' + d.cuantiaMax, estado(r.cumpleCuantia)]]);
+  if (tipo === 'verificar') controles.push(control('Resistencia axial', r.relacion, 1, '', r.relacion <= 1, false, 3, 'Pu/φPn ≤ 1'));
+  const a = d.armado;
+  const seccion = d.seccion === 'circular' ? 'Ø' + (d.D ?? d.diametro) : (d.b ?? d.ancho) + ' × ' + (d.h ?? d.alto ?? d.altura);
+  const datosResumen = [['Sección', seccion, 'mm']];
+  if (a) {
+    const cantidad = a.barras ?? (a.barrasX + ' × ' + a.barrasY + ' por cara');
+    datosResumen.push(['Armadura', cantidad + ' Ø' + a.diametro, 'mm'], ['φPn máx.', num(r.phiPnMax, 1), 'kN']);
+  } else if (tipo === 'transversal') {
+    datosResumen.push(['Refuerzo transversal', 'Ø' + d.diametroTransversal + ' c/' + d.separacion, 'mm'], filas[0]);
+  } else if (tipo === 'esbeltez') {
+    datosResumen.push(['Esbeltez', num(r.esbeltez, 2)], ['Momento amplificado', num(r.Mc, 2), 'kN·m']);
+  } else if (tipo === 'madera') {
+    datosResumen.push(['Carga admisible', num(r.Nadm, 1), 'kN']);
+  } else {
+    datosResumen.push(['Resistencia φPn', num(r.phiPn, 1), 'kN'], ['Peso total', num(r.pesoTotal, 1), 'kg']);
+  }
+  return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    controles, resumen: datosResumen,
+    css: 'svg{display:block;width:100%;max-width:540px;margin:auto}',
+    avisos: r.avisos, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
+    <h2>Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodoHtml(metodo)}
+    <h2>Resultados</h2>${tablaVial(filas)}${detalle}` });
 }
 
 module.exports = { documentoColumna, metodoSeccion, filasSeccion, estado };

@@ -1,6 +1,6 @@
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { TEXTOS, formatoAlturaSalida } = require('./planosAgua');
-const { esc, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones } =
+const { esc, fila, documentoAgua, control, deDetalle, metodoHtml, codigoDocumento, tablaTrazabilidad, observaciones } =
   require('./documentoAgua');
 
 function filasTuberias(r) {
@@ -18,22 +18,28 @@ function filasTuberias(r) {
 function memoriaObraAgua(r, meta, secciones) {
   const { titulo, codigo: lamina } = TEXTOS[r.obra];
   const codigo = meta.codigo || codigoDocumento(lamina.split('-')[0], r.entrada);
-  const encabezado = cabecera({ titulo: `Memoria · ${titulo}`, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta });
   const tuberias = [
     'Rebose: Q = Cd·A·√(2gh); diámetro ≥ al de entrada.',
     'Limpieza: A₀ = 2·S·√H/(Cd·T·√(2g)). S en m², Q en m³/s, H y h en m, T en s.',
     'Se selecciona el siguiente diámetro del catálogo PVC. Verificar el diámetro interior con el fabricante.',
   ];
   const bloques = [...secciones, ['Tuberías', tuberias, filasTuberias(r)]];
-  const contenido = bloques.map(([seccion, ecuaciones, filas]) => `<h2>${esc(seccion)}</h2>
-    ${ecuaciones.map((eq) => `<p class="eq">${esc(eq)}</p>`).join('')}
+  const contenido = bloques.map(([seccion, , filas]) => `<h3>${esc(seccion)}</h3>
     <table>${filas.map(([a, b, c]) => fila(a, b, c)).join('')}</table>`).join('');
+  const tuberia = r.tuberias;
   const trazabilidad = tablaTrazabilidad(bloques.flatMap(([, , filas]) => filas)
     .map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente })));
-  return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE}</style></head><body>${encabezado}${contenido}${trazabilidad}
-    ${observaciones([...r.errores, ...r.avisos, ...r.notas])}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
+  return documentoAgua({ titulo: `Memoria · ${titulo}`, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
+    avisos: [...r.errores, ...r.avisos],
+    secciones: `<h2>Datos de entrada</h2><table>${secciones[0][2].slice(0, 2).map(([a,b,c]) => fila(a,b,c)).join('')}</table>
+      <h2>Método y ecuaciones</h2>${metodoHtml(bloques.flatMap(b => b[1]))}
+      <h2>Resultados</h2>${contenido}`, adicionales: trazabilidad,
+    resumen: [['Volumen', fmt(r.volumen, 3), 'm³'], ['Altura de muros', fmt(r.alturaTotal), 'm']],
+    controles: ['rebose', 'limpieza'].map(k => {
+      const { D, Dmin } = tuberia[k];
+      return deDetalle(control('Diámetro de ' + k + ' · ' + r.citas.tuberias, D == null ? null : D * 1000, Dmin * 1000, 'mm', D == null ? null : D >= Dmin, true));
+    }), notas: r.notas,
+  });
 }
 
 function memoriaTanqueHtml(r, meta = {}) {

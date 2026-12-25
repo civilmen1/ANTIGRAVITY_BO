@@ -1,8 +1,8 @@
 // Memoria hidráulica A4 (HTML para expo-print).
 const { vista3dRapida, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
-const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+const { control,
+  esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const MODELOS = {
@@ -216,38 +216,37 @@ function memoriaRapidaHtml(r, meta = {}) {
     dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado,
   }));
   const contenido = r.ok ? `
-    <h2>1. Datos</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas])}</table>
-    <h2>2. Método y ecuaciones</h2>
+    <h2>Datos de entrada</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas])}</table>
+    <h2>Método y ecuaciones</h2>
     <div class="eq">q = Q/b, ${trapezoidal ? 'y꜀ por bisección de Q²·T/(g·A³) = 1, con A = d·(b + z·d), T = b + 2·z·d y P = b + 2·d·√(1 + z²),' : 'y꜀ = (q²/g)^(1/3),'} g = ${num(G, 2)} m/s²<br>${modelo.ecuaciones.join('<br>')}
     ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}
     ${trapezoidal ? '<br>La poza y el colchón tienen sección rectangular de ancho b.' : ''}
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
-    <h2>3. Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
+    <h2>Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
     ${r.tipo === 'caida' ? tablaTransiciones(r) + tablaObstaculos(r.obstaculos) : ''}
     ${esquema(r, modelo)}
-    ${figuraIsometrica(vista3dRapida(r))}
-    <h2>4. Verificaciones</h2>${mensajes ? `<ul>${mensajes}</ul>` : '<p>Cálculo completado.</p>'}
-    ${tablaTrazabilidad(trazabilidad)}
-    ${seccionValidacion('RAP')}
-    <h2>7. Alcance y limitaciones</h2>
-    <p>El alcance se limita al cálculo hidráulico. El diseño estructural, la subpresión y la socavación quedan fuera del cálculo.
-      El disipador de impacto (VI) queda pendiente de fuente.</p>
-    ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${mensajes}</ul>`;
+    ${figuraIsometrica(vista3dRapida(r))}` : `<h2>Errores</h2><ul>${mensajes}</ul>`;
 
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de rápida y caída</title><style>
-    ${CSS_BASE}
-    figure{margin:12px 0;text-align:center}
+  return documentoHtml({ titulo: 'Memoria de rápida y caída', subtitulo: nombre, codigo, meta,
+    css: `figure{margin:12px 0;text-align:center}
     svg{display:block;width:100%;height:130px}
     figure[style] svg{height:auto;width:auto;max-width:100%;margin:auto}
     .perfil{font-size:8pt}
     .perfil th,.perfil td{padding:2px}
-    caption{font-weight:700;text-align:left;margin-top:8px}
-  </style></head><body>
-    ${cabecera({ titulo: 'Memoria de rápida y caída', subtitulo: nombre, codigo, meta })}
-    ${contenido}
-    ${pie(codigo, meta)}
-  </body></html>`;
+    caption{font-weight:700;text-align:left;margin-top:8px}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    controles: r.poza && r.entrada.dn != null ? [control('Tirante aguas abajo · ' + r.poza.tipo,
+      r.entrada.dn, r.poza.tiranteRequerido, 'm', r.deltaZ > 0 ? 'Aviso' : 'Cumple', true, 3)] : [],
+    resumen: r.ok ? [...SALIDAS, ...modelo.salidas].filter(([k]) => Number.isFinite(r[k])).slice(0, 4).map(([k, nombre, u]) => [nombre, num(r[k]), u]) : [],
+    adicionales: r.ok ? `${tablaTrazabilidad(trazabilidad)}
+    ${seccionValidacion('RAP')}
+    <h2>Alcance y limitaciones</h2>
+    <p>El alcance se limita al cálculo hidráulico. El diseño estructural, la subpresión y la socavación quedan fuera del cálculo.
+      El disipador de impacto (VI) queda pendiente de fuente.</p>` : '',
+    secciones: contenido,
+  });
 }
 
 module.exports = { memoriaRapidaHtml };

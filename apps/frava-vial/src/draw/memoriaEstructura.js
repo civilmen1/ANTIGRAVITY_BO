@@ -1,4 +1,4 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { nombres, defecto, recubrimientos } = require('../calc/cajonEstructura');
 const { filasEntrada } = require('../ui/datos');
 const { documentoVial, tablaVial } = require('./documentoVial');
@@ -65,17 +65,18 @@ function memoriaEstructuraHtml(d, r, meta) {
   ['Grupo', 'MuPos', 'MuNeg', 'Vu', 'φVc', 'MsPos', 'MsNeg']);
   const acero = [], verificaciones = [];
   for (const [k, e] of grupos) {
-    verificaciones.push([nombres[k], 'Cortante', `${num(e.Vu, 2)} / ${num(e.phiVc, 2)} kN/m`, veredicto(e.cumpleCorte)]);
+    verificaciones.push(control(nombres[k] + ' · Cortante · R1 p. 98', e.Vu, e.phiVc, 'kN/m', e.cumpleCorte));
     for (const [cara, c] of Object.entries(e.caras)) {
       const etiqueta = nombres[k] + ' · ' + cara;
       acero.push([etiqueta, num(c.d, 1), num(c.AsReq, 1), num(c.AsMin, 1), num(e.AsTemp, 1), num(c.As, 1),
         barra(c), num(c.fss, 1), c.fss === 0 ? 'Sin límite' : num(c.sFisura, 1)]);
-      verificaciones.push([etiqueta, 'Flexión y fisuración', c.cumple
-        ? `s = ${c.barra.sep} mm, fss = ${num(c.fss, 1)} MPa` : 'Sin barra admisible', veredicto(c.cumple)]);
+      verificaciones.push([etiqueta + ' · Flexión y fisuración · R1, Ec. 5.7.3.4-1', c.cumple
+        ? `s = ${c.barra.sep} mm, fss = ${num(c.fss, 1)} MPa` : 'Sin barra admisible',
+        (c.sFisura > 0 && c.fss ? 's ≤ ' + num(c.sFisura, 1) + ' mm, ' : '') + 'fss ≤ ' + num(0.6 * generales.fy, 1) + ' MPa', veredicto(c.cumple)]);
     }
   }
-  verificaciones.push(['Suelo', 'Presión de servicio', `${num(r.presionSuelo.qmax, 2)} / ${num(d.qadm, 2)} kPa`,
-    veredicto(r.presionSuelo.cumple)]);
+  verificaciones.push(control('Suelo · Presión de servicio', r.presionSuelo.qmax, d.qadm, 'kPa', r.presionSuelo.cumple,
+    false, 2, d.qadm == null ? 'Sin qadm' : '≤ ' + num(d.qadm, 2) + ' kPa'));
   const detalle = `<h2>4. Solicitaciones</h2><p>Momentos en kN·m/m y cortantes en kN/m. Pos indica tracción interior
     y Neg exterior. En el muro interior, la cara derecha se considera interior.</p>${solicitaciones}
     <h2>5. Armadura</h2><p>Áreas en mm²/m, d y sFisura en mm, fss en MPa. Ø en mm y separación en cm.
@@ -84,17 +85,12 @@ function memoriaEstructuraHtml(d, r, meta) {
   const controles = `<p>R1, p. 98. Cortante a dv = 0.72h desde la cara, Vu ≤ φVc = 0.90 · 0.166√f’c b dv (N).
     R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s ≤ 122583 γe/(βs fss) − 2dc y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
     Suelo en Servicio I, qmax = máx((W + VLL)/Bc + 6|McLL|/Bc²) ≤ qadm del proyecto.</p>
-    ${tablaVial(verificaciones, ['Elemento', 'Control', 'Demanda / límite o valores', 'Estado'])}`;
-  // La plantilla vial fija una sola tabla de resultados. Ampliar aquí sus secciones sin cambiar las hidráulicas.
-  const html = documentoVial({ titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,
+    `;
+  return documentoVial({ titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,
+    generales: '<h3>Datos generales</h3>' + tablaVial(datos, ['Dato', 'Valor', 'Unidad', 'Origen']),
+    detalle, controles: verificaciones, criterios: controles,
     metodo, filas: filasCargas(r.cargas), motivo: grupos.some(([, e]) => !e.cumpleCorte)
       ? 'Falla por cortante.' : 'Ver detalle de las comprobaciones.' }, meta);
-  return html.replace('</style>', '.armadura{font-size:8.5pt}.armadura td{padding:3px 2px}</style>')
-    .replace('<h2>2.', () => '<h3>Datos generales</h3>' + tablaVial(datos, ['Dato', 'Valor', 'Unidad', 'Origen']) + '<h2>2.')
-    .replace('<h2>3. Resultados', '<h2>3. Cargas')
-    .replace('<h2>4. Verificaciones', () => detalle + '<h2>6. Verificaciones')
-    .replace('<h2>5. Observaciones', () => controles + '<h2>7. Observaciones')
-    .replace('<h2>6. Control', '<h2>8. Control');
 }
 
 module.exports = { TITULO_ESTRUCTURA, filasEstructura, memoriaEstructuraHtml };

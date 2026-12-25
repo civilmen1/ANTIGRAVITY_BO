@@ -110,9 +110,9 @@ function Axial({ tipo, ...props }) {
         {nombre} · <Text style={destacado}>{valor} {unidad}</Text>
       </Text>)}
       <Titulo>Verificaciones</Titulo>
-      {controlesAxiales(entrada, r).map(([nombre, valor, veredicto]) => <View key={nombre}>
+      {controlesAxiales(entrada, r, true).map(([nombre, valor, limite, veredicto]) => <View key={nombre}>
         <Text style={destacado}>{nombre} · {veredicto}</Text>
-        <Texto>{valor}</Texto>
+        <Texto>Calculado {valor} · Límite {limite}</Texto>
       </View>)}
       <Mensajes mensajes={avisos} />
       <BotonesMemoria {...props} principal={false} accion={'memoria-' + tipo} titulo={MENU.find(o => o.id === tipo).titulo}

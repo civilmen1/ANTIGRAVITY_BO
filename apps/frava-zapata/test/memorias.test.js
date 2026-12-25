@@ -18,7 +18,7 @@ test('El formulario admite coma decimal, conserva la resistencia explícita y re
 
 test('Cada comprobación fallida tiene aviso y la sección insuficiente no propone armado', () => {
   const { entrada, resultado: r } = calcular('verificar', { ...inicial.verificar, PD: 5000, h: 0.2 });
-  const fallas = verificacionesZapata(entrada, r).filter(f => f[2] === 'No cumple');
+  const fallas = verificacionesZapata(entrada, r).filter(f => f[3] === 'No cumple');
   assert.equal(fallas.length, 8);
   assert.equal(r.avisos.length, fallas.length);
   const html = memoriaZapataHtml(entrada, r);
@@ -43,11 +43,11 @@ test('La memoria identifica el despegue, conserva la revisión y escapa los dato
   const html = memoriaZapataHtml(entrada, resultado, {
     proyecto: 'A & B', revision: 1, revisiones: [{ rev: 0, motivo: 'Inicio' }, { rev: 1, motivo: 'Cambio de carga' }],
   });
-  for (const texto of ['A &amp; B', 'FZ-verificar-', 'Cálculo: FRAVA Zapata v1.1.0', 'Rev. 1', 'Inicio', 'Cambio de carga']) {
+  for (const texto of ['A &amp; B', 'FZ-VERIFICAR-', 'Cálculo: FRAVA Zapata v1.1.0', 'Rev. 1', 'Inicio', 'Cambio de carga']) {
     assert.ok(html.includes(texto), texto);
   }
   const observaciones = html.split('5. Observaciones')[1];
-  for (const mensaje of [...resultado.avisos, ...resultado.notas]) assert.ok(observaciones.includes(mensaje));
+  for (const mensaje of [...resultado.avisos, ...resultado.notas]) assert.ok(observaciones.includes(mensaje.replace(/(\d),(?=\d)/g, '$1.')));
 });
 
 test('Franjas opcionales y cuantía por metro con anchos editados', () => {

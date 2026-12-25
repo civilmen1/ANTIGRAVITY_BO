@@ -31,6 +31,14 @@ Contrato verificado por `tools/validar_memorias_*.py` (tareas 086 y 090):
 6. Al pie va `FRAVA <App> v<versión>`. **Nunca** aparece la palabra «preliminar».
 7. Si hay sensibilidad o desempeño (p. ej. Q/Qd = 0.5 … 1.5), va en una tabla aparte (`class="desempeno"`).
 
+8. **Una sola base** (`documentoHtml` en `apps/frava-canal/src/draw/controlDocumento.js`): numera las secciones y pone el resumen, el control
+   y «Página n de m». Una memoria nueva no arma su propia página. Lo comprueba `web/validar_documentos.js` (tareas 146 y 147).
+9. **Resumen** en la primera página: veredicto, comprobación que rige con su uso, y de 2 a 6 datos que irían al plano (hasta tres decimales).
+   Rige una comprobación de resistencia, estabilidad, servicio o hidráulica; las medidas mínimas de detalle solo si no cumplen.
+   Con algún «Aviso» o «No verificado» dice «Con observaciones».
+10. **Verificaciones** en tabla `Comprobación | Calculado | Límite | Estado | Uso`. Calculado y límite van en la misma magnitud y con unidad.
+11. Punto decimal y miles sin separador en todo el documento, también en gráficos y observaciones.
+
 ## 3. Láminas (PDF y DXF iguales)
 
 Reglas de las tareas 034 y 035 y de la skill `mejora-planos-dxf`:

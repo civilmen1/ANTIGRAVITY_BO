@@ -1,5 +1,5 @@
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { esc, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, tabla, seccionEntrada } =
+const { esc, documentoAgua, control, codigoDocumento, tablaTrazabilidad, observaciones, tabla, seccionEntrada } =
   require('./documentoAgua');
 
 function memoriaRedHtml(r, meta = {}, entrada) {
@@ -26,20 +26,26 @@ function memoriaRedHtml(r, meta = {}, entrada) {
     ['Diámetro mínimo por tramo', r.tramos.map((t) => `${t.id} · ${fmt(t.Dmin * 1000)}`).join(', '), 'mm', r.citas.diametro],
     ['Secundaria alimentada por un extremo', '≤ 300', 'm', r.citas.secundaria],
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente }));
-  return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} th,td{font-size:9px}</style></head><body>
-    ${cabecera({ titulo, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta })}
-    ${seccionEntrada(entrada)}
-    <h2>Método</h2><p>Red ${r.tipo}. ${r.tipo === 'abierta' ? 'Acumulación desde los extremos y propagación de cargas desde el reservorio.'
+  return documentoAgua({ titulo, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
+    avisos: [...r.errores, ...r.avisos],
+    resumen: [['Demanda total', fmt(r.Qdemanda), 'L/s'], ['Nudos', r.nudos.length], ['Tramos', r.tramos.length]],
+    controles: [...r.nudos.filter(n => !n.reservorio).flatMap(n => [
+      control(n.id + ' · Presión · ' + r.citas.presion, n.presion, r.presionMin, 'm.c.a.', n.presion >= r.presionMin, true),
+      control(n.id + ' · Estática · ' + r.citas.presion, n.estatica, 70, 'm.c.a.', n.estatica <= 70)]),
+      ...r.tramos.flatMap(t => [
+        control(t.id + ' · Velocidad máxima · ' + r.citas.velocidad, t.v, 2, 'm/s', t.v <= 2),
+        control(t.id + ' · Velocidad mínima · ' + r.citas.velocidad, t.v, 0.30, 'm/s', t.v >= 0.30 ? 'Cumple' : 'Aviso', true),
+      ])],
+    notas: r.notas,
+    secciones: `${seccionEntrada(entrada)}
+    <h2>Método y ecuaciones</h2><p>Red ${r.tipo}. ${r.tipo === 'abierta' ? 'Acumulación desde los extremos y propagación de cargas desde el reservorio.'
       : 'Balance de caudales y corrección Hardy Cross q = −Σh/(1,85·Σ(h/Q)).'}</p>
     <p>Hazen–Williams con constante 0,2785 en SI. El signo del caudal y de la pérdida sigue el sentido Desde–Hasta.</p>
-    <h2>Iteraciones y cierre</h2><p>${r.iteraciones} iteraciones · ${r.cierres.length} mallas.
+    <h2>Resultados</h2><h3>Iteraciones y cierre</h3><p>${r.iteraciones} iteraciones · ${r.cierres.length} mallas.
     Tolerancias de 0,10 m y 0,10 l/s por malla. ${esc(r.citas.mallas)}.</p>${cierre}
-    <h2>Nudos</h2>${nudos}<h2>Tramos</h2>${tramos}
-    <h2>Verificaciones</h2><p>${r.ok ? 'Sin errores de verificación.' : 'Se encontraron incumplimientos.'}</p>
-    ${tablaTrazabilidad(traza)}
-    ${observaciones([...r.errores, ...r.avisos, ...r.notas])}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
+    <h2>Nudos</h2>${nudos}<h2>Tramos</h2>${tramos}`,
+    detalle: `<p>${r.ok ? 'Sin errores de verificación.' : 'Se encontraron incumplimientos.'}</p>`, adicionales: tablaTrazabilidad(traza),
+  });
 }
 
 module.exports = { memoriaRedHtml };

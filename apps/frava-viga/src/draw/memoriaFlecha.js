@@ -1,5 +1,5 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoViga, estado } = require('./documentoViga');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoViga } = require('./documentoViga');
 
 const flecha = documentoViga({
   tipo: 'flecha',
@@ -30,8 +30,8 @@ const flecha = documentoViga({
     ['Altura mínima sin calcular flechas', num(r.hMinimo, 0), 'mm'],
   ],
   verificaciones: (d, r) => [
-    ['Carga viva · C.9.5(b)', '≤ L/' + d.limiteViva + ' = ' + num(r.limiteViva, 2) + ' mm', estado(r.cumpleViva)],
-    ['Flecha total · C.9.5(b)', '≤ L/' + d.limiteTotal + ' = ' + num(r.limiteTotal, 2) + ' mm', estado(r.cumpleTotal)],
+    control('Carga viva · C.9.5(b)', r.flechaViva, r.limiteViva, 'mm', r.cumpleViva, false, 2, '≤ L/' + d.limiteViva + ' = ' + num(r.limiteViva, 2) + ' mm'),
+    control('Flecha total · C.9.5(b)', r.flechaTotal, r.limiteTotal, 'mm', r.cumpleTotal, false, 2, '≤ L/' + d.limiteTotal + ' = ' + num(r.limiteTotal, 2) + ' mm'),
   ],
 });
 

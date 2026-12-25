@@ -1,7 +1,7 @@
 const { texto, linea } = require('./graficosPoblacion');
 
 const formatoBO = (valor, decimales = 2) => Number.isFinite(valor)
-  ? valor.toLocaleString('es-BO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales }) : '—';
+  ? valor.toLocaleString('es-BO', { useGrouping: false, minimumFractionDigits: decimales, maximumFractionDigits: decimales }) : '—';
 
 function progresiva(x, decimales = 2) {
   const unidades = Math.round(Math.abs(x) * 10 ** decimales);

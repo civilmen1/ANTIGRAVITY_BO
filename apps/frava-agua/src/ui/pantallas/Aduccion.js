@@ -11,7 +11,7 @@ import { MATERIALES, DIAMETROS_PVC, C_ANCLAJE_CONTINUO } from '../../calc/tuberi
 import { progresiva, svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
 import { codigoHoja, dxfAduccion, laminaAduccionHtml, particionar } from '../../draw/laminaAduccion';
 import { vista3dAduccion } from '../../draw/vista3dAduccion';
-import { TITULO_MEMORIA, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
+import { TITULO_MEMORIA, controlesAduccion, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
 import { entradaMemoria } from '../../draw/documentoAgua';
 import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
@@ -139,8 +139,8 @@ export default function Aduccion(props) {
         ['Cámaras', String(r.camaras.length)], ['Ventosas', String(r.valvulasAire.length)], ['Purgas', String(r.purgas.length)],
         ['Celeridad equivalente', formato(r.celeridad, 1), 'm/s'], ['Tiempo crítico', formato(r.tiempoCritico, 2), 's'],
       ]} />}
-      {r.verificaciones?.map(({ criterio, ok, cita }) => (
-        <Text key={criterio} style={s.nota}>{ok ? 'OK' : 'Observación'} · {criterio} · {cita}.</Text>
+      {controlesAduccion(r).map(([criterio, calculado, limite, estado]) => (
+        <Text key={criterio} style={s.nota}>{criterio} · Calculado {calculado} · Límite {limite} · {estado}</Text>
       ))}
       {r.combinacion && <>
         <Text style={s.nota}>Alternativa que agota la carga disponible · {r.combinacion.cita}.</Text>

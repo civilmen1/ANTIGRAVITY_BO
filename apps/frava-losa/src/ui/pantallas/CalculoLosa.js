@@ -30,10 +30,24 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
       <Resultados valores={datos.filas} />
       {Alternativas && <Alternativas filas={datos.alternativas} />}
       <Titulo>Verificaciones</Titulo>
-      {datos.controles.map(([nombre, limite, ok]) => <View key={nombre} style={{ marginBottom: E.medio }}>
-        <Text style={{ fontFamily: F.textoB, color: ok ? C.ok : C.mal }}>{nombre} · {estado(ok)}</Text>
-        <Texto>{limite}</Texto>
-      </View>)}
+      {datos.controles.map(([titulo, limite, ok, calculado]) => {
+        const [nombre, fuente] = titulo.split(' · ');
+        const flexion = limite.startsWith('φMn');
+        const relacion = nombre === 'Relación l2/l1';
+        const cita = fuente && fuente !== 'ficha' && !(flexion && tipo === 'panel') ? ' (' + fuente + ')' : '';
+        return <View key={titulo} style={{ marginBottom: E.medio }}>
+          <Text style={{ fontFamily: F.textoB, color: ok ? C.ok : C.mal }}>
+            {nombre}{relacion ? ' = ' + calculado : ''} · {estado(ok)}
+          </Text>
+          {flexion ? <>
+            <Texto>Límite y valor calculado</Texto>
+            <Texto>{limite}{cita}. {calculado}</Texto>
+          </> : <>
+            {!relacion && <Texto>Calculado · {calculado}</Texto>}
+            <Texto>{limite}{cita}</Texto>
+          </>}
+        </View>;
+      })}
     </>}
     <Mensajes mensajes={r.avisos} />
     <Mensajes mensajes={r.notas} />

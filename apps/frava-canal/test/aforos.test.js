@@ -217,7 +217,7 @@ test('De Marchi valida el régimen, la cresta y el caudal disponible', () => {
   assert.match(resolverCarga(datosLateral).errores[0], /Tipo de aforo incompatible/);
 });
 
-test('Las memorias nuevas presentan las ocho secciones y sus fuentes', () => {
+test('Las memorias nuevas presentan las nueve secciones y sus fuentes', () => {
   for (const [datos, nombre, fuente] of [
     [datosCreager, /Vertedero de cimacio Creager \(perfil WES\)/, /Design of Small Dams/],
     [datosCrestaAncha, /Vertedero de cresta ancha/, /Bos/],
@@ -231,7 +231,7 @@ test('Las memorias nuevas presentan las ocho secciones y sus fuentes', () => {
     assert.match(html, /Trazabilidad/);
     assert.match(html, /viewBox="0 0 320 130"/);
     assert.doesNotMatch(html, /undefined|NaN|null|vista isométrica/);
-    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => m[1]), ['1', '2', '3', '4', '5', '6', '7', '8']);
+    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => m[1]), ['1', '2', '3', '4', '5', '6', '7', '8', '9']);
     if (r.tipo === 'creager') {
       const tabla = html.match(/<caption>Perfil WES aguas abajo<\/caption>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/);
       assert.equal([...tabla[1].matchAll(/<tr>/g)].length, 5);

@@ -161,7 +161,7 @@ test('Caída vertical: criterio de resalto desde los datos de la herramienta y m
   }
 });
 
-test('Memorias RAP: ocho secciones, esquema, trazabilidad y fuentes', () => {
+test('Memorias RAP: nueve secciones, esquema, trazabilidad y fuentes', () => {
   for (const [r, fuente] of [
     [calcularRapida(CARABUCO), /Carabuco/],
     [calcularEscalonada(ANEXO_3), /Chanson/],
@@ -169,7 +169,7 @@ test('Memorias RAP: ocho secciones, esquema, trazabilidad y fuentes', () => {
   ]) {
     assert.ok(r.ok, r.errores.join('; '));
     const html = memoriaRapidaHtml(r, { proyecto: 'Proyecto <RAP>' });
-    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => m[1]), [...'12345678']);
+    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => m[1]), [...'123456789']);
     assert.match(html, /FC-RAP-[0-9A-F]{6}/);
     assert.match(html, /Trazabilidad/);
     assert.match(html, fuente);

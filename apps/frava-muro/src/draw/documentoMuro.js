@@ -1,4 +1,4 @@
-const { esc, num, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
 const { campos, inicial, completar, criterios } = require('../ui/datos');
@@ -52,31 +52,28 @@ function filasMuro(r) {
 }
 
 function verificaciones(d, r) {
-  if (!r.estatico) return [['Bishop', '≥ ' + num(d.fsMinimo, 2), estado(r.cumple)]];
+  if (!r.estatico) return [control('Bishop · proyecto', r.FS, d.fsMinimo, '', r.cumple, true)];
   const filas = [];
+  const B = d.B ?? d.hiladas[0].ancho;
   for (const [caso, sufijo] of [[r.estatico, ''], [r.sismo, 'Sismo']]) {
     if (!caso) continue;
     const nombre = sufijo ? 'Sismo · ' : 'Estático · ';
-    filas.push([nombre + 'Vuelco', '≥ ' + d['fsVuelco' + sufijo], estado(caso.cumpleVuelco)],
-      [nombre + 'Deslizamiento', '≥ ' + d['fsDeslizamiento' + sufijo], estado(caso.cumpleDeslizamiento)],
-      [nombre + '|e|/B', '≤ ' + num(d['excentricidad' + sufijo], 5), estado(caso.cumpleExcentricidad)],
-      [nombre + 'Presión máxima', '≤ ' + d['qadm' + sufijo] + ' kPa', estado(caso.cumplePresion)]);
+    filas.push(control(nombre + 'Vuelco', caso.FSv, d['fsVuelco' + sufijo], '', caso.cumpleVuelco, true, 2, '≥ ' + d['fsVuelco' + sufijo]),
+      control(nombre + 'Deslizamiento', caso.FSd, d['fsDeslizamiento' + sufijo], '', caso.cumpleDeslizamiento, true, 2, '≥ ' + d['fsDeslizamiento' + sufijo]),
+      control(nombre + '|e|/B', Math.abs(caso.e) / B, d['excentricidad' + sufijo], '', caso.cumpleExcentricidad, false, 5),
+      control(nombre + 'Presión máxima', caso.sigmaMax, d['qadm' + sufijo], 'kPa', caso.cumplePresion, false, 1, '≤ ' + d['qadm' + sufijo] + ' kPa'));
   }
   for (const j of r.juntas || []) {
     const junta = 'Junta bajo la hilada ' + j.hilada;
-    filas.push([junta + ' · Normal', '≤ ' + num(j.sigmaAdm, 1) + ' kPa', estado(j.sigmaMax <= j.sigmaAdm)],
-      [junta + ' · Cortante', '≤ ' + num(j.tauAdm, 1) + ' kPa', estado(j.tauMax <= j.tauAdm)]);
+    filas.push(control(junta + ' · Normal', j.sigmaMax, j.sigmaAdm, 'kPa', j.sigmaMax <= j.sigmaAdm, false, 1),
+      control(junta + ' · Cortante', j.tauMax, j.tauAdm, 'kPa', j.tauMax <= j.tauAdm, false, 1));
   }
   return filas;
 }
 
-function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r)) {
+function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r), controles = verificaciones(d, r), figura = '', resumen) {
   const meta = { ...datos, proyecto: datos?.proyecto || 'Contención y taludes', version: expo.version };
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
-  const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FM-');
-  const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Muro v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Muro v').replace('<h2>8.', '<h2>6.');
   const ecuaciones = [...metodo];
   if (r.estatico) ecuaciones.push(
     'Por metro de muro. Se verifica la estabilidad exterior, sin diseño de armadura. El estudio geotécnico aporta qadm. Se omiten el empuje pasivo y el peso del suelo sobre la puntera.',
@@ -85,15 +82,15 @@ function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r)) {
     r.sismo && 'COR-024 p. 8 y EST-017 p. 13. ΔE = max(0, γH²[(1−kv)KAE−Ka]/2) + max(0, (KAE−Ka)qH). Actúa a puntoSismo·H sobre el talón, con la inclinación estática. Se suma kh·W en el centro de gravedad. kv solo interviene en Mononobe-Okabe.');
   ecuaciones.push('Los límites de seguridad son criterio de proyecto. Referencia para los valores iniciales de FS y excentricidad cuando corresponda · ' +
     (tipo === 'gavion' ? 'MAN-4 p. 5–6 y A13-7 p. 18.' : 'COR-024 p. 10–11.'));
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid}</style></head><body>${encabezado}
-    <h2>1. Datos de entrada</h2>${datosEntrada(tipo, d)}
-    <h2>2. Método y ecuaciones</h2>${ecuaciones.filter(Boolean).map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
-    <h2>3. Resultados</h2>${tablaVial(filas)}
-    <h2>4. Verificaciones</h2>${tablaVial(verificaciones(d, r), ['Comprobación', 'Límite', 'Estado'])}
-    <p class="${r.cumple ? 'ok' : 'no'}">Veredicto global · ${estado(r.cumple)}</p>
-    <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Muro v' + expo.version + '</footer>')}</body></html>`;
+  return documentoHtml({ app: 'Muro', prefijo: 'FM', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    controles, resumen: resumen ?? (tipo === 'talud' ? [filas[0], filas.at(-1)] : [
+      ['FS al vuelco', num(r.estatico.FSv, 2)], ['FS al deslizamiento', num(r.estatico.FSd, 2)],
+      ['Presión máxima', num(r.estatico.sigmaMax, 1), 'kPa'],
+    ]),
+    avisos: r.avisos, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2>${datosEntrada(tipo, d)}
+    <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}
+    <h2>Resultados</h2>${figura}${tablaVial(filas)}` });
 }
 
 module.exports = { documentoMuro, filasMuro, verificaciones, estado };

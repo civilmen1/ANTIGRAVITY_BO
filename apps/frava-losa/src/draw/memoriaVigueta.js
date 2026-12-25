@@ -1,6 +1,6 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoLosa, cargasTramo } = require('./documentoLosa');
+const { controlLosa, documentoLosa, cargasTramo } = require('./documentoLosa');
 
 function resumenVigueta(d, r) {
   const momento = 'kN·m/m';
@@ -19,10 +19,11 @@ function resumenVigueta(d, r) {
     ['Hormigón de carpeta y nervios', num(r.cantidades.hormigon, 3), 'm³/m²'],
   ];
   const controles = [
-    ['Flexión', 'Momento de ficha ≥ Mu = ' + num(r.Mu, 2) + ' ' + momento, r.cumpleFlexion],
-    ['Cortante estimado', 'Vu ≤ ' + num(r.macizado ? r.phiVcMacizo : r.phiVc, 2) +
-      ' kN' + (r.macizado ? ' con macizado' : '') + ' (C.11.2.1.1)', r.cumpleCortante],
-    ['Largo con entregas', 'L ≤ ' + num(r.largoMaximo, 2) + ' m (SOBOPRET)', r.cumpleLargo],
+    controlLosa('Flexión · ficha', r.momentoSerie, r.Mu, momento, r.cumpleFlexion, true, 2, 'Momento de ficha ≥ Mu = ' + num(r.Mu, 2) + ' ' + momento),
+    controlLosa('Cortante estimado · C.11.2.1.1', r.Vu,
+      r.macizado ? r.phiVcMacizo : r.phiVc, 'kN', r.cumpleCortante, false, 2,
+      'Vu ≤ ' + num(r.macizado ? r.phiVcMacizo : r.phiVc, 2) + ' kN' + (r.macizado ? ' con macizado' : '')),
+    deDetalle(controlLosa('Largo con entregas · SOBOPRET', r.largoVigueta, r.largoMaximo, 'm', r.cumpleLargo, false, 2, 'L ≤ ' + num(r.largoMaximo, 2) + ' m')),
   ];
   const alternativas = r.alternativas.map(a => [a.paso, a.h, a.tipo, a.serie ?? '—',
     num(a.pesoPropio, 2), num(a.hormigon, 3), a.paso === d.paso && a.h === d.h ? 'Elegida' : '']);

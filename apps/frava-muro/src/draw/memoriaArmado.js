@@ -1,6 +1,6 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoMuro, estado, verificaciones } = require('./documentoMuro');
+const { control, num, deDetalle } = require('../../../frava-canal/src/draw/controlDocumento');
+const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
+const { documentoMuro } = require('./documentoMuro');
 const { armaduras, croquisArmado } = require('./croquisArmado');
 
 const metodo = [
@@ -27,6 +27,7 @@ function filasElemento(e) {
 function memoriaArmadoHtml(d, r, meta) {
   const filas = [['Coeficiente de empuje activo Ka', num(r.Ka)]];
   const controles = [];
+  const resumen = [];
   for (const { nombre, e, db, rotulo } of armaduras(d, r)) {
     if (e === r.horizontal) {
       filas.push(['Refuerzo horizontal: cuantía mínima', num(e.cuantia, 4)],
@@ -45,17 +46,18 @@ function memoriaArmadoHtml(d, r, meta) {
           ['Presión mayorada en el talón', num(m.quTalon, 1), 'kPa']);
       }
       for (const [dato, valor, unidad] of filasElemento(e)) filas.push([nombre + ': ' + dato, valor, unidad]);
-      controles.push([nombre + ' · Flexión', 'Mu ≤ φMn, εt ≥ 0,005', estado(e.cumpleFlexion)],
-        [nombre + ' · Cortante', 'Vu ≤ φVc', estado(e.cumpleCortante)]);
+      const resistencia = e.AsRequerido > 0 ? momentoNominal({ b: 1000, d: e.d, fc: d.fc, fy: d.fy }, e.AsRequerido) : null;
+      resumen.push([nombre, rotulo.replaceAll(' ', '').replace('c/', ' c/'), 'mm']);
+      const ductilidad = resistencia ? ' · φMn = ' + num(resistencia.phiMn, 2) + ' kN·m/m, εt = ' + num(resistencia.et, 5) + ' ≥ 0.005' : '';
+      controles.push(control(nombre + ' · Flexión', e.AsProvisto, e.AsRequerido, 'mm²/m', e.cumpleFlexion, true, 1,
+        e.AsRequerido == null ? 'Sin armado viable' : 'As ≥ ' + num(e.AsRequerido, 1) + ' mm²/m' + ductilidad),
+        control(nombre + ' · C.11.2.1.1 · Cortante', e.Vu, e.phiVc, 'kN/m', e.cumpleCortante));
     }
     filas.push([nombre + (e.cara ? ' · cara ' + e.cara : ''), rotulo, 'mm']);
-    controles.push([nombre + ' · Separación libre', '≥ ' + Math.max(db, 25) + ' mm', estado(e.cumpleSeparacion)]);
+    controles.push(deDetalle(control(nombre + ' · C.7.6.1 · Separación libre', e.separacion == null ? null : e.separacion - db,
+      Math.max(db, 25), 'mm', e.cumpleSeparacion, true, 0)));
   }
-  // La base utiliza la tabla de Bishop para todo resultado sin bloque estático.
-  const columnas = ['Comprobación', 'Límite', 'Estado'];
-  return documentoMuro('armado', d, r, meta, metodo, filas)
-    .replace(tablaVial(verificaciones(d, r), columnas), tablaVial(controles, columnas))
-    .replace('<h2>3. Resultados</h2>', `<h2>3. Resultados</h2><figure>${croquisArmado(d, r)}</figure>`);
+  return documentoMuro('armado', d, r, meta, metodo, filas, controles, `<figure>${croquisArmado(d, r)}</figure>`, resumen);
 }
 
 module.exports = { memoriaArmadoHtml, filasElemento };

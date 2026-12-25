@@ -1,4 +1,4 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoZapata, estado, metodoArmado, filasCorte, filasArmado, comprobarArmado } = require('./documentoZapata');
 
 function plantaCabezal(d, { B, L }) {
@@ -35,13 +35,16 @@ function resumenCabezal(d, r) {
     ['Esfuerzo del pilote: límite mayorado', num(r.pilote.limiteMayorado, 1), 'kN'],
   ];
   const verificaciones = [
-    ['Capacidad admisible', 'Rmax ≤ ' + num(d.Radm, 1) + ' kN · C.15.2.2', estado(r.cumpleCapacidad)],
-    ['Sin tracción', 'Rmin ≥ 0 kN · criterio de proyecto', estado(r.sinTraccion)],
-    ...comprobarArmado(cortes, flexiones),
-    ['Esfuerzo del pilote', 'Rmax ≤ 0.25f′c·Ag y Ru máx ≤ 0.35f′c·Ag · C.15.11.3', estado(r.pilote.cumple)],
-    ['Altura mínima', 'h − empotramiento − recubrimiento ≥ 300 mm · C.15.7', estado(r.cumpleAltura)],
+    control('Capacidad admisible · C.15.2.2', r.Rmax, d.Radm, 'kN', r.cumpleCapacidad, false, 1, 'Rmax ≤ ' + num(d.Radm, 1) + ' kN'),
+    ['Sin tracción · criterio de proyecto', num(r.Rmin, 1) + ' kN', 'Rmin ≥ 0 kN', estado(r.sinTraccion)],
+    ...comprobarArmado(cortes, flexiones, d),
+    control('Pilote en servicio · C.15.11.3', r.Rmax, r.pilote.limiteServicio, 'kN', r.Rmax <= r.pilote.limiteServicio,
+      false, 1, '0.25f′c·Ag = ' + num(r.pilote.limiteServicio, 1) + ' kN'),
+    control('Pilote mayorado · C.15.11.3', r.RuMax, r.pilote.limiteMayorado, 'kN', r.RuMax <= r.pilote.limiteMayorado,
+      false, 1, '0.35f′c·Ag = ' + num(r.pilote.limiteMayorado, 1) + ' kN'),
+    deDetalle(control('Altura mínima · C.15.7', r.dX + d.diametro / 2, 300, 'mm', r.cumpleAltura, true, 0, 'h − empotramiento − recubrimiento ≥ 300 mm')),
   ];
-  return { filas, verificaciones };
+  return { filas, verificaciones, criterio: 'Rmax ≤ 0.25f′c·Ag y Ru máx ≤ 0.35f′c·Ag · C.15.11.3' };
 }
 
 function memoriaCabezalHtml(d, r, meta) {

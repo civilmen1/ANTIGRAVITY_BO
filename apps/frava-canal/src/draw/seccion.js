@@ -197,7 +197,7 @@ function anotarSeccion(g, u, cota, tx, compacto) {
     tx([x, altura], `1 : ${fmt(g.z)}`, { anchor: 'end', factor });
   }
   if (g.p) tx([0, ymin - 10 * u], `x² = 2p·y, p = ${fmt(g.p)} m`, { factor: 0.8 });
-  if (g.rotulo) tx([0, ymin - (g.p ? 21 : 16) * u], g.rotulo, { factor: 0.8 });
+  if (g.rotulo) tx([0, ymin - (compacto && g.b > 0 ? 29 : g.p ? 21 : 16) * u], g.rotulo, { factor: 0.8 });
   if (!compacto && !g.circular) {
     tx([g.borde + g.camino / 2, g.H + 2.5 * u], `camino de servicio ${fmt(g.camino, 1)} m · 2%`, { factor: 0.75 });
     tx([-g.borde - g.banqueta / 2, g.H + 2.5 * u], 'banqueta', { factor: 0.75 });
