@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// Validador independiente de memorias y láminas (de Claude; ni Codex ni Antigravity lo modifican).
+// Abre cada herramienta en la web construida, pulsa todos los botones «Ver…» y revisa el documento que recibe el usuario.
+//   node validar_documentos.js [app ...]     revisa
+//   node validar_documentos.js --referencia  vuelve a escribir referencia_documentos.json (solo Claude)
+// Los PDF y los HTML quedan en web/capturas/documentos/ para mirarlos.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { chromium } = require('playwright');
+
+const SITIO = path.join(__dirname, 'sitio');
+const REF = path.join(__dirname, 'referencia_documentos.json');
+const SALIDA = path.join(__dirname, 'capturas', 'documentos');
+const crear = process.argv.includes('--referencia');
+const TODAS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'columna', 'viga', 'losa', 'mezclas'];
+const pedidas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const APPS = pedidas.length ? pedidas : TODAS;
+// Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
+const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
+const fallas = new Set();
+const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
+
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
+const servidor = http.createServer((req, res) => {
+  let f = path.join(SITIO, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (f.startsWith(SITIO) && fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  if (!f.startsWith(SITIO) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream' });
+  res.end(fs.readFileSync(f));
+});
+
+// Números de las tablas de la memoria, con punto decimal; sin la fecha ni el cuadro de revisiones.
+const numerosDe = () => {
+  const r = [];
+  for (const c of document.querySelectorAll('table:not(.meta):not(.firmas) td')) {
+    const t = c.textContent;
+    if (/\d\/\d+\/\d{4}/.test(c.closest('tr').textContent)) continue;
+    r.push(...(t.replace(/(\d),(\d)/g, '$1.$2').match(/\d+(\.\d+)?/g) || []));
+  }
+  return r.sort();
+};
+
+const revisarSvg = () => {
+  const r = [];
+  for (const svg of document.querySelectorAll('svg')) {
+    const marco = svg.getBoundingClientRect();
+    const textos = [...svg.querySelectorAll('text')].filter((t) => t.textContent.trim())
+      .map((t) => [t.getBoundingClientRect(), t.textContent.trim().slice(0, 30)]).filter(([b]) => b.width && b.height);
+    for (const [b, t] of textos) if (b.left < marco.left - 1 || b.right > marco.right + 1 || b.top < marco.top - 1 || b.bottom > marco.bottom + 1) r.push(`«${t}» se sale del dibujo`);
+    for (let i = 0; i < textos.length; i++) for (let j = i + 1; j < textos.length; j++) {
+      const [a, p] = textos[i]; const [b, q] = textos[j];
+      const dx = Math.min(a.right, b.right) - Math.max(a.left, b.left); const dy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (dx > 1 && dy > 0.35 * Math.min(a.height, b.height, a.width, b.width)) r.push(`«${p}» se encima con «${q}»`);
+    }
+  }
+  return r;
+};
+
+const revisarMemoria = (comparativa) => {
+  const r = [];
+  const texto = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+  const h2 = [...document.querySelectorAll('h2')];
+  h2.forEach((h, i) => { if (!texto(h).startsWith(`${i + 1}. `)) r.push(`la sección «${texto(h)}» debería ser la ${i + 1}`); });
+  if (h2[0] && !/^1\. Datos de entrada$/.test(texto(h2[0]))) r.push(`la primera sección es «${texto(h2[0])}», no «1. Datos de entrada»`);
+  const res = document.querySelector('.resumen');
+  if (!res) r.push('falta el resumen (.resumen) debajo de la cabecera');
+  else {
+    if (h2[0] && !(res.compareDocumentPosition(h2[0]) & Node.DOCUMENT_POSITION_FOLLOWING)) r.push('el resumen va antes de la primera sección');
+    const datos = res.querySelectorAll('.dato').length;
+    if (datos < 2 || datos > 6) r.push(`el resumen tiene ${datos} datos; deben ser de 2 a 6`);
+    if (!comparativa && !/Cumple|No cumple|Sin límites que verificar|Con observaciones/.test(texto(res))) r.push('el resumen no dice el veredicto');
+  }
+  const ver = h2.find((h) => /Verificaciones/.test(texto(h)));
+  if (!ver) r.push('falta la sección Verificaciones');
+  else if (!comparativa) {
+    const partes = []; for (let e = ver.nextElementSibling; e && e.tagName !== 'H2' && !e.querySelector('h2'); e = e.nextElementSibling) partes.push(e);
+    const tablas = partes.flatMap((e) => e.tagName === 'TABLE' ? [e] : [...e.querySelectorAll('table')]);
+    const buena = tablas.find((t) => ['Comprobación', 'Calculado', 'Límite', 'Estado'].every((c, i) => texto(t.querySelectorAll('thead th')[i] || document.createElement('i')) === c));
+    if (!buena) { if (!partes.some((e) => /Sin límites que verificar/.test(texto(e)))) r.push('Verificaciones no tiene la tabla Comprobación | Calculado | Límite | Estado'); }
+    else for (const tr of buena.querySelectorAll('tbody tr')) {
+      const c = [...tr.children].map(texto);
+      if (!c[1] || c[1] === '—') r.push(`«${c[0]}» no muestra el valor calculado`);
+      if (!/^(Cumple|No cumple|Aviso|No verificado)$/.test(c[3] || '')) r.push(`«${c[0]}» tiene el estado «${c[3]}»`);
+    }
+  }
+  const copia = document.body.cloneNode(true); copia.querySelectorAll('style,script').forEach((e) => e.remove());
+  const plano = [...copia.querySelectorAll('td,th,p,li,text,figcaption,h3,div')].filter((e) => !e.querySelector('td,p,li,text,div')).map((e) => e.textContent).join('\n');
+  const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
+  if (comas.length) r.push(`usa coma decimal en ${comas.length} valores: ${comas.slice(0, 5).join(' ')}`);
+  for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^trabazon$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
+  const codigo = document.querySelector('.meta')?.textContent.match(/F[A-Z]{1,2}-\S+?(?=\s|$)/)?.[0] || '';
+  if (!/^F[A-Z]{1,2}-[A-Z0-9]+-[0-9A-F]{6}/.test(codigo)) r.push(`el código «${codigo}» no tiene la forma FX-TIPO-123ABC en mayúsculas`);
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    const c = getComputedStyle(e);
+    if (c.textTransform === 'uppercase') r.push('hay títulos en mayúsculas forzadas');
+    if (parseFloat(c.fontSize) < 10.6 && !e.closest('sup,sub')) r.push(`«${texto(e).slice(0, 25)}» mide menos de 8 pt`);
+  }
+  const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
+  if (!/counter\(page\)/.test(css) || !/counter\(pages\)/.test(css)) r.push('las páginas no llevan número («Página n de m» en @page)');
+  const control = document.querySelector('.control');
+  if (!control || !control.querySelector('.firmas') || !/Historial de revisiones/.test(texto(control))) r.push('las firmas y el historial van juntos en un bloque .control');
+  else if (getComputedStyle(control).breakInside !== 'avoid') r.push('el bloque .control se puede partir entre dos páginas');
+  return [...new Set(r)];
+};
+
+(async () => {
+  await new Promise((r) => servidor.listen(0, r));
+  const base = `http://127.0.0.1:${servidor.address().port}`;
+  const nav = await chromium.launch();
+  const ref = crear ? {} : JSON.parse(fs.readFileSync(REF, 'utf8'));
+  fs.mkdirSync(SALIDA, { recursive: true });
+  const hoja = await (await nav.newContext({ viewport: { width: 794, height: 1123 } })).newPage();
+  let total = 0;
+  for (const app of APPS) {
+    const p = await (await nav.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+    p.setDefaultTimeout(15000);
+    await p.addInitScript(() => {
+      window.docs = [];
+      window.open = () => ({ document: { open() {}, write(h) { window.docs.push(h); }, close() {}, readyState: 'complete', title: 'x' }, focus() {}, print() {}, addEventListener() {} });
+    });
+    await p.goto(`${base}/${app}/`);
+    await p.getByText('La Paz', { exact: true }).first().click();
+    const vistos = new Set();
+    for (const o of require(path.join(__dirname, '..', 'apps', `frava-${app}`, 'src', 'ui', 'menu.js')).OBRAS) {
+      await p.locator(`[role=button][aria-label^="${o.titulo}."]:visible`).first().click(); await p.waitForTimeout(500);
+      const botones = p.locator('[role=button]:visible').filter({ hasText: /^Ver( |$)/ });
+      for (let i = 0; i < await botones.count(); i++) {
+        if (await botones.nth(i).getAttribute('aria-disabled') === 'true') continue;
+        await p.evaluate(() => { window.docs = []; }); await botones.nth(i).click(); await p.waitForTimeout(350);
+        const html = (await p.evaluate(() => window.docs))[0];
+        const id = `${app}-${o.id}-${i}`;
+        if (!html) { falla(id, 'el botón no abre ningún documento'); continue; }
+        vistos.add(id); total++;
+        await hoja.setContent(html, { waitUntil: 'load' });
+        fs.writeFileSync(path.join(SALIDA, `${id}.html`), html);
+        await hoja.pdf({ path: path.join(SALIDA, `${id}.pdf`), preferCSSPageSize: true, printBackground: true });
+        const memoria = /Control del documento/.test(html);
+        const huella = crypto.createHash('sha1').update(html.replace(/\d+\/\d+\/\d{4}/g, 'F')).digest('hex');
+        const actual = memoria ? { numeros: await hoja.evaluate(numerosDe) } : { huella };
+        if (crear) { ref[id] = actual; continue; }
+        const antes = ref[id];
+        if (!antes) falla(id, 'documento nuevo: no está en la referencia');
+        else if (memoria) {
+          const quedan = [...actual.numeros]; const faltan = [];
+          for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
+          if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
+        } else if (antes.huella !== huella) falla(id, 'la lámina cambió');
+        if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) falla(id, m);
+        if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
+      }
+      await p.locator('[role=button]:visible').filter({ hasText: 'Inicio' }).first().click(); await p.waitForTimeout(200);
+    }
+    if (!crear) for (const id of Object.keys(ref)) if (id.startsWith(`${app}-`) && !vistos.has(id)) falla(id, 'el documento ya no se puede abrir');
+    await p.context().close();
+  }
+  await nav.close(); servidor.close();
+  if (crear) fs.writeFileSync(REF, JSON.stringify(ref) + '\n');
+  const lista = [...fallas];
+  for (const m of lista.slice(0, 250)) console.log('FALLA', m);
+  if (lista.length > 250) console.log(`… y ${lista.length - 250} más`);
+  console.log(`${total} documentos · ${lista.length} fallas`);
+  process.exit(lista.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
