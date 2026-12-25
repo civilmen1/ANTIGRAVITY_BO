@@ -67,3 +67,9 @@ test('rótulos de nudo quedan fuera de todas las tuberías en la malla cuadrada'
     assert.ok(tuberias.every(({ puntos }) => !cruza(puntos, caja(rotulo))), rotulo.valor);
   }
 });
+
+test('la tabla de tramos mantiene el paso de 6.2 mm del cuadro de datos', () => {
+  const { complemento: { textos } } = datosPlantaRed(r);
+  const filas = ['Tramo', ...r.tramos.map(t => t.id)].map(id => textos.find(t => t.valor === id).p[1]);
+  filas.slice(1).forEach((y, i) => assert.ok(Math.abs(y - filas[i] - 6.2) < 1e-8));
+});

@@ -40,7 +40,7 @@ for (const [caso, entrada] of Object.entries(casos)) {
       assert.doesNotMatch(lamina, /app 01 de 10/);
       assert.match(lamina, /HOJA 1 DE 1/);
       assert.ok(lamina.includes(contenido));
-      for (const rotulo of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'ALTURA DE MURO']) {
+      for (const rotulo of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'Altura de muro']) {
         assert.ok(lamina.includes(rotulo), rotulo);
       }
       for (const { altura } of r.muros) assert.ok(lamina.includes(`H muro = ${altura.toFixed(2)} m`));

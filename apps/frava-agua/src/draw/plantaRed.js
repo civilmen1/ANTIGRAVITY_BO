@@ -108,7 +108,7 @@ function datosPlantaRed(r, meta = {}) {
   // La tabla se imprime en papel para mantener una única ventana UTM.
   const { textos, lineas } = datos.complemento;
   const inicio = 43 + datos.filas.length * 6.2;
-  const paso = Math.min(12, Math.max(6, (228 - inicio) / (r.tramos.length + 1)));
+  const paso = 6.2;
   const capacidad = Math.floor((232 - inicio) / paso);
   const cabecera = ['Tramo', 'Ø (mm)', 'L (m)', 'Q (l/s)', 'v (m/s)'];
   const tramos = r.tramos.slice(0, capacidad - 1).map(t =>

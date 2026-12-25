@@ -49,7 +49,7 @@ function componerLamina(datos, dibujar, csv) {
   const texto = (x, y, valor, alineacion = 0, h = 2.5) => textos.push({ p: [x, y], valor, alineacion, h });
   if (!datos.cajetin.elaborado?.trim()) lineas.push([[271, 283], [326, 283]]);
   const proyecto = datos.cajetin.proyecto?.trim();
-  const predeterminados = ['Vigas', 'Losas', 'Columnas', 'Cimentaciones', 'Contención y taludes',
+  const predeterminados = ['Canal de riego', 'CANAL DE RIEGO', 'OBRA HIDRÁULICA', 'Vigas', 'Losas', 'Columnas', 'Cimentaciones', 'Contención y taludes',
     'Drenaje vial', 'Pavimentos', 'Sistema de agua potable', 'Sistema de drenaje pluvial',
     'Sistema de alcantarillado sanitario'];
   if (!proyecto || predeterminados.includes(proyecto)) datos.cajetin.proyecto = 'Sin nombre de proyecto';
@@ -77,7 +77,7 @@ function componerLamina(datos, dibujar, csv) {
     }
     const titulo = v.rotulos[0];
     const delta = cima - titulo.p[1];
-    if (!v.tabla && delta > 0 && delta <= 16) {
+    if (!v.ventana && !v.tabla && delta > 0 && delta <= 16) {
       titulo.p[1] += delta;
       v.centro = [v.centro[0], v.centro[1] + delta / 2];
       v.alto += delta;
@@ -168,7 +168,7 @@ function lineasNotas(notas, altura = 2.5) {
   const ancho = texto => Array.from(texto).reduce((mm, c) =>
     mm + (/[ilI.,:;!| ']/.test(c) ? .95 : /[MWmw@%]/.test(c) ? 3.1 : /[A-ZÁÉÍÓÚÑ]/.test(c) ? 2.5 : 2), 0);
 
-  return notas.flatMap((nota, i) => {
+  const filas = notas.flatMap((nota, i) => {
     const lineas = [`${i + 1}.`];
     for (const palabra of nota.split(/ +/)) {
       const ultimo = lineas.at(-1);
@@ -178,6 +178,12 @@ function lineasNotas(notas, altura = 2.5) {
     }
     return lineas;
   });
+  // En notas extensas se pueden compartir renglones sin reducir el cuerpo.
+  for (let i = 1; filas.length > 11 && i < filas.length; i++) {
+    const juntas = filas[i - 1] + '    ' + filas[i];
+    if (ancho(juntas) * altura / 2.5 <= 210) filas.splice(i - 1, 2, juntas);
+  }
+  return filas;
 }
 
 module.exports = { componerLamina, laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };
