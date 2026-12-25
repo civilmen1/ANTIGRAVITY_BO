@@ -153,7 +153,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 142 | Rediseño de la portada: buscador, filtros y modo claro y oscuro | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 143 | Pulido visual de la portada: barra superior, espaciado y un solo color de enlace | antigravity | web/inicio | ACEPTADA · integrada (1 ronda) |
 | 144 | Rediseño de las diez apps con el estilo de la portada | codex | apps/frava-canal/src/ui, apps/*/App.js, apps/*/src/ui | ACEPTADA · integrada (1 ronda) |
-| 145 | Modo oscuro en las diez apps | codex | apps/frava-canal/src/ui, apps/*/App.js, apps/*/src/ui | EN CURSO |
+| 145 | Modo oscuro en las diez apps | codex | apps/frava-canal/src/ui, apps/*/App.js, apps/*/src/ui | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
