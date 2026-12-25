@@ -1,12 +1,13 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { getDocumentAsync } from 'expo-document-picker';
 import { leerBytes } from '../../../../frava-agua/src/data/archivos';
 import { leerXlsx } from '../../../../frava-agua/src/calc/xlsx';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { materialesPiloteCsv } from '../../draw/planoPilote';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
@@ -50,7 +51,7 @@ function Estrato({ e, i, cantidad, mover, quitar, actualizar, c }) {
       onChange={t => actualizar({ tipo: t, negativa: t === 'cohesivo' && negativa })} />
     <Campos datos={e} cambiar={actualizar} claves={['espesor', 'gamma', 'gammaSat', arcilla ? 'cu' : 'phi']} automaticos={{ gammaSat: gamma }} />
     {arcilla && <>
-      <Text>Fricción negativa</Text>
+      <Texto>Fricción negativa</Texto>
       <Opciones opciones={siNo} valor={negativa} onChange={v => actualizar({ negativa: v })} />
     </>}
     <Boton texto={abierto ? 'Ocultar coeficientes' : 'Coeficientes opcionales'} secundario onPress={() => abrir(!abierto)} />
@@ -87,13 +88,13 @@ function Planilla({ reemplazar, pedirDescarga, ocupado }) {
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   };
   return <>
-    <Text>Importar o pegar reemplaza los estratos. Use las columnas de la plantilla en el mismo orden.</Text>
+    <Texto>Importar o pegar reemplaza los estratos. Use las columnas de la plantilla en el mismo orden.</Texto>
     <Boton texto="Plantilla Excel" secundario deshabilitado={ocupado} onPress={() => pedirDescarga(descargar, 'plantilla-estratos')} />
     <Boton texto="Importar XLSX o CSV" secundario onPress={importar} />
     <Boton texto={texto == null ? 'Pegar desde Excel' : 'Cancelar pegado'} secundario onPress={() => editar(texto == null ? '' : null)} />
     {texto != null && <>
-      <TextInput multiline accessibilityLabel="Filas de Excel" value={texto} onChangeText={editar}
-        style={{ height: 110, padding: E.pequeno, borderWidth: 1, borderColor: C.tinta }} />
+      <Campo multiline etiqueta="Filas de Excel" teclado="default" valor={texto} onChange={editar}
+        style={{ height: 112 }} />
       <Boton texto="Aplicar filas" onPress={() => aplicar(texto)} />
     </>}
     {!!error && <Text style={{ color: C.mal }}>{error}</Text>}
@@ -122,7 +123,7 @@ export default function Pilote(props) {
   const usar = () => props.usarCabezal({ dp: d.d, Radm: r.QadmPorPilote,
     ...(d.material === 'hormigon' ? { fcPilote: d.fc ?? defecto.fc } : {}),
     ...(d.grupo && { nx: d.grupo.nx, ny: d.grupo.ny, sx: d.grupo.s, sy: d.grupo.s }) });
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Pilote a compresión</Titulo>
     <Opciones opciones={[['excavado', 'Excavado'], ['hincado', 'Hincado']]} valor={datos.instalacion}
@@ -132,10 +133,10 @@ export default function Pilote(props) {
     <Opciones opciones={[['circular', 'Circular'], ['cuadrada', 'Cuadrada']]} valor={datos.seccion} onChange={seccion => cambiar({ seccion })} />
     <Campos datos={datos} cambiar={cambiar} claves={['d', 'L', 'cabeza', 'nf', 'N', ...(datos.material === 'hormigon' ? ['fc'] : []), 'fsGlobal', 'kdc']}
       automaticos={defecto} />
-    <Text>Deje el nivel freático vacío si no se detectó agua y kdc vacío para calcularlo según φ.</Text>
-    <Text>Limitar la punta a la profundidad crítica</Text>
+    <Texto>Deje el nivel freático vacío si no se detectó agua y kdc vacío para calcularlo según φ.</Texto>
+    <Texto>Limitar la punta a la profundidad crítica</Texto>
     <Opciones opciones={siNo} valor={datos.limitarPunta} onChange={limitarPunta => cambiar({ limitarPunta })} />
-    <Text>Calcular grupo</Text>
+    <Texto>Calcular grupo</Texto>
     <Opciones opciones={siNo} valor={!!g} onChange={v => cambiar({ grupo: v ? g ?? { nx: 2, ny: 2, s: 1.8 } : null })} />
     {g && <Campos datos={g} cambiar={v => cambiar({ grupo: { ...g, ...v } })} claves={['nx', 'ny', 's']} />}
     <Titulo n="02">Estratos</Titulo>
@@ -152,36 +153,37 @@ export default function Pilote(props) {
       onPress={() => reemplazar([...datos.estratos, { tipo: 'cohesivo' }])} />
     <Boton texto="Exportar estratos CSV" secundario deshabilitado={props.ocupado}
       onPress={() => props.pedirDescarga(exportar, 'csv-estratos')} />
-    <Boton texto="Calcular" acento={props.acento} onPress={() => mostrar(calcularPilote(d))} />
+    <Boton texto="Calcular" principal onPress={() => mostrar(calcularPilote(d))} />
+  </>}>
     {salida && <>
       <Mensajes mensajes={salida.errores} error />
       {r && <>
         <Titulo>Resultados</Titulo>
         <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
         <SvgXml xml={informe.perfil.xml} width="100%" height={305} />
-        <Text>{informe.perfil.leyenda}</Text>
+        <Texto>{informe.perfil.leyenda}</Texto>
         <Cuadro filas={informe.capas} />
         <Resultados valores={informe.filas} />
         <Titulo>Qadm según la longitud</Titulo>
         <SvgXml xml={informe.curva} width="100%" height={205} />
-        <Text>Pilote aislado. El punto naranja indica la longitud elegida.</Text>
+        <Texto>Pilote aislado. El punto naranja indica la longitud elegida.</Texto>
         <Titulo>Verificaciones</Titulo>
         <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />
         <Mensajes mensajes={salida.avisos} />
-        <BotonesMemoria {...props} accion="memoria-pilote" titulo="Capacidad del pilote" generar={meta => memoriaPiloteHtml(d, r, meta)} />
+        <BotonesMemoria {...props} principal={false} accion="memoria-pilote" titulo="Capacidad del pilote" generar={meta => memoriaPiloteHtml(d, r, meta)} />
         <BotonesPlano {...props} accion="pilote" titulo="Capacidad del pilote"
           generarHtml={meta => planoZapataHtml(caso, meta)} generarDxf={meta => planoZapataDxf(caso, meta)}
           nombreDxf={() => nombreDxf('Zapata', 'pilote', new Date())} />
         <Boton texto="Planilla de materiales (CSV)" acento={props.acento} deshabilitado={props.ocupado}
           onPress={() => props.pedirDescarga(materiales, 'materiales-pilote')} />
-        {r.friccionNegativa > 0 && <Text>El cabezal recibe Radm sin descontar fricción negativa. Incluya esa acción en las cargas del cabezal.</Text>}
-        {!g && <Text>Sin grupo se conserva la retícula del cabezal. Verifique la capacidad del grupo antes del diseño.</Text>}
-        {(g?.nx > 3 || g?.ny > 3) && <Text>El cabezal admite hasta tres pilotes por lado.</Text>}
-        {(d.seccion !== 'circular' || d.material !== 'hormigon') && <Text>El cabezal solo verifica pilotes circulares de hormigón.</Text>}
+        {r.friccionNegativa > 0 && <Texto>El cabezal recibe Radm sin descontar fricción negativa. Incluya esa acción en las cargas del cabezal.</Texto>}
+        {!g && <Texto>Sin grupo se conserva la retícula del cabezal. Verifique la capacidad del grupo antes del diseño.</Texto>}
+        {(g?.nx > 3 || g?.ny > 3) && <Texto>El cabezal admite hasta tres pilotes por lado.</Texto>}
+        {(d.seccion !== 'circular' || d.material !== 'hormigon') && <Texto>El cabezal solo verifica pilotes circulares de hormigón.</Texto>}
         <Boton texto="Usar en el cabezal" acento={props.acento} onPress={usar}
           deshabilitado={g?.nx > 3 || g?.ny > 3 || d.seccion !== 'circular' || d.material !== 'hormigon'} />
       </>}
       <Mensajes mensajes={salida.notas} />
     </>}
-  </ScrollView>;
+  </Distribucion>;
 }

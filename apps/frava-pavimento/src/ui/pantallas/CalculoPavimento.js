@@ -1,6 +1,7 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
@@ -86,7 +87,7 @@ export function Diseno({ d, cambiar, acento }) {
   const niveles = [50, 60, 70, 75, 80, 85, 87.5, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 99.9, 99.99, 99.999];
   return <>
     <Campos d={d} cambiar={cambiar} lista={['W18']} />
-    <Text>Confiabilidad recomendada · DAP-03 p. 53</Text>
+    <Texto>Confiabilidad recomendada · DAP-03 p. 53</Texto>
     <Cuadro ancho={92} filas={[
       ['Vía', 'Urbana %', 'Rural %'], ['Autopista', '85–99.9', '80–99.9'],
       ['Arteria principal', '80–99', '75–95'], ['Colectora', '80–95', '75–95'], ['Local', '50–80', '50–80'],
@@ -114,7 +115,7 @@ export function Drenaje({ flexible }) {
   const calidad = ['Excelente · 2 h', 'Buena · 1 día', 'Aceptable · 1 semana', 'Mala · 1 mes', 'Muy mala · no drena'];
   return <>
     <Titulo>{flexible ? 'Drenaje m · DAP-03 p. 70' : 'Drenaje Cd · DAP-04 p. 34'}</Titulo>
-    <Text>Tiempo para eliminar el 50 % del agua libre y porcentaje del tiempo cerca de la saturación.</Text>
+    <Texto>Tiempo para eliminar el 50 % del agua libre y porcentaje del tiempo cerca de la saturación.</Texto>
     <Cuadro filas={[['Calidad', '<1%', '1–5%', '5–25%', '>25%'], ...valores.map((v, i) => [calidad[i], ...v])]} />
   </>;
 }
@@ -125,10 +126,11 @@ export default function CalculoPavimento({ children, tipo, calculo, filas, memor
   useEffect(() => {
     if (tipo === 'rigido') comunicarRigido?.(ok ? resultado : null);
   }, [tipo, ok, resultado, comunicarRigido]);
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     {children}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={[...new Set(errores)]} error />
     <Mensajes mensajes={[...avisos, ...notas]} />
@@ -141,7 +143,7 @@ export default function CalculoPavimento({ children, tipo, calculo, filas, memor
     </>}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, resultado, { ...meta, origenes: props.origenes })} />
-  </ScrollView>;
+  </Distribucion>;
 }
 
 export function SelectorEditable({ datos, campo, titulo, opciones }) {

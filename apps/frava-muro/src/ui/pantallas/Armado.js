@@ -1,10 +1,11 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Text } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
@@ -22,10 +23,10 @@ export default function Armado(props) {
   const { entrada, resultado: r } = salida;
   const titulo = OBRAS.find(o => o.id === 'armado').titulo;
   const inputs = lista => <DatosNumericos campos={lista} etiquetas={campos} d={d} set={set} />;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     <Titulo>Pantalla y zapata</Titulo>
     {inputs(geometria)}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
@@ -33,6 +34,7 @@ export default function Armado(props) {
     <Titulo>Hormigón y acero</Titulo>
     {inputs(['fc', 'fy', 'recubrimientoPantalla', 'recubrimientoZapata',
       'diametroPantalla', 'diametroHorizontal', 'diametroZapata', 'diametroTemperatura'])}
+  </>}>
     <Titulo n="02">Resultados por metro de muro</Titulo>
     <Mensajes mensajes={salida.errores} error />
     {salida.ok && <>
@@ -59,5 +61,5 @@ export default function Armado(props) {
     {salida.ok && <BotonesPlano {...props} accion="armado" titulo={titulo}
       generarHtml={meta => planoMuroHtml('armado', salida, meta)} generarDxf={meta => planoMuroDxf('armado', salida, meta)}
       nombreDxf={() => nombreDxf('Muro', 'armado', new Date())} />}
-  </ScrollView>;
+  </Distribucion>;
 }

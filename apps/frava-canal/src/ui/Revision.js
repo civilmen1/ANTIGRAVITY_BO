@@ -17,7 +17,7 @@ export default function Revision({ estado, acento, onNuevaRevision }) {
 
   return (
     <View style={s.bloque}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: abierto }}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: abierto }} aria-expanded={abierto}
         style={s.cabecera} onPress={() => setAbierto(!abierto)}>
         <Text style={s.titulo}>Revisión del documento {abierto ? '▴' : '▾'}</Text>
         <Text style={s.detalle}>Rev. {estado.revision} · {ultima.motivo}</Text>
@@ -30,7 +30,7 @@ export default function Revision({ estado, acento, onNuevaRevision }) {
             ))}
           </View>
           <Campo etiqueta="Motivo de la revisión" accessibilityLabel="Motivo de la revisión"
-            teclado="default" valor={motivo} onChange={setMotivo} style={s.entrada} />
+            teclado="default" valor={motivo} onChange={setMotivo} />
           {error ? <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text> : null}
           <Boton texto="Nueva revisión" acento={acento} onPress={agregar} />
         </>
@@ -40,14 +40,10 @@ export default function Revision({ estado, acento, onNuevaRevision }) {
 }
 
 const s = StyleSheet.create({
-  bloque: { borderTopWidth: 2, borderColor: C.tinta, marginTop: 8 },
+  bloque: { borderBottomWidth: 1, borderColor: C.linea, marginTop: 8 },
   cabecera: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
-  titulo: { fontFamily: F.textoB, fontSize: 15, color: C.tinta },
+  titulo: { fontFamily: F.textoB, fontSize: 14, color: C.agua },
   detalle: { fontFamily: F.texto, fontSize: 14, color: C.gris },
   historial: { gap: 6, marginBottom: 12 },
-  entrada: {
-    flex: 1, minWidth: 0, minHeight: 44, fontFamily: F.monoB, fontSize: 18,
-    color: C.tinta, paddingHorizontal: 10, paddingVertical: 8,
-  },
   error: { fontFamily: F.textoB, color: C.mal, marginBottom: 10 },
 });

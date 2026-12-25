@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { numero } from '../../../../frava-agua/src/calc/tablaPuntos';
 import Planilla from './Planilla';
@@ -60,7 +60,7 @@ export default function Pca(props) {
     {d.modo === 'verificar' && campo('h')}
     {campo('MR')}
     {campo('LSF')}
-    <Text>Transferencia en juntas</Text>
+    <Texto>Transferencia en juntas</Texto>
     <Opciones acento={acento} opciones={[['pasadores', 'Pasadores'], ['trabazon', 'Trabazón']]}
       valor={d.juntas} onChange={juntas => actualizar({ juntas })} />
     <Opciones acento={acento} opciones={[[true, 'Con berma de hormigón'], [false, 'Sin berma de hormigón']]}
@@ -71,17 +71,17 @@ export default function Pca(props) {
         const { subbase, ...resto } = d;
         cambiar(tipo === 'directo' ? resto : { ...resto, subbase: { tipo, espesor: subbase?.espesor ?? 150 } });
       }} />
-    {d.subbase && <Text>Ingresa k de la subrasante.</Text>}
+    {d.subbase && <Texto>Ingresa k de la subrasante.</Texto>}
     {campo('k')}
     {d.subbase && campo('espesor', 'subbase')}
     <Text style={{ fontFamily: F.textoB }}>k de diseño · {k == null ? 'Fuera de tabla' : k.toFixed(2) + ' MN/m³'}</Text>
     <Titulo>Tránsito</Titulo>
     <Opciones acento={acento} opciones={[[true, 'Camiones totales'], [false, 'TPDC']]} valor={directo}
       onChange={v => v !== directo && actualizar({ transito: v ? { camiones: Math.round(calculo.resultado?.camiones ?? 0) || '' } : transitoInicial })} />
-    {!directo && <Text>Camiones de seis o más ruedas durante el primer año.</Text>}
+    {!directo && <Texto>Camiones de seis o más ruedas durante el primer año.</Texto>}
     {Object.keys(d.transito).map(clave => campo(clave, 'transito'))}
     <Titulo>Espectro de ejes</Titulo>
-    <Text>1 t = 9,80665 kN</Text>
+    <Texto>1 t = 9,80665 kN</Texto>
     <Opciones acento={acento} opciones={[['kN', 'kN'], ['t', 'Toneladas']]} valor={unidad} onChange={u => {
       if (unidad === u) return;
       actualizar({ ejes: ejes.map((e, i) => ({ ...d.ejes[i], carga: Number.isFinite(e.carga)

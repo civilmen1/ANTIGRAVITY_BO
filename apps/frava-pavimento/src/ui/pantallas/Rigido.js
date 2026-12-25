@@ -1,6 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
-import { Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
 import { PSI_MPA } from '../../calc/aashto93';
 import { filasRigido, memoriaRigidoHtml } from '../../draw/memoriaRigido';
 import { PlanoPavimento } from './Flexible';
@@ -18,13 +17,13 @@ export default function Rigido(props) {
   const datos = { d, cambiar, acento: props.acento };
   const { Mr, LS, roca, subbase, k, ...comunes } = d;
   return <CalculoPavimento {...props} tipo="rigido" calculo={calculo} filas={filasRigido} memoria={memoriaRigidoHtml}>
-    <Text>Ejemplo inicial · DAP-04 p. 42–43</Text>
+    <Texto>Ejemplo inicial · DAP-04 p. 42–43</Texto>
     <Diseno {...datos} />
     <Titulo>Concreto</Titulo>
     <Campos {...datos} lista={['Sc']} />
     <Alternativa {...datos} claves={['Ec', 'fc']} />
     <Titulo>Transferencia J · DAP-04 p. 37</Titulo>
-    <Text>Berma asfáltica sin anclar o de concreto anclada. Sí y no indican si hay dispositivos de transferencia.</Text>
+    <Texto>Berma asfáltica sin anclar o de concreto anclada. Sí y no indican si hay dispositivos de transferencia.</Texto>
     <Cuadro filas={[
       ['Pavimento', 'Asfalto sí', 'Asfalto no', 'Anclada sí', 'Anclada no'],
       ['Con juntas', '3.2', '3.8–4.4', '2.5–3.1', '3.6–4.2'],
@@ -40,7 +39,7 @@ export default function Rigido(props) {
       }} />
     {k != null ? <Campos {...datos} lista={['k']} /> : <>
       <Campos {...datos} lista={['Mr']} />
-      <Text>Deje la profundidad vacía si no hay roca conocida.</Text>
+      <Texto>Deje la profundidad vacía si no hay roca conocida.</Texto>
       <Campos {...datos} lista={['roca']} />
       <Opciones opciones={[[true, 'Con subbase'], [false, 'Sin subbase']]} valor={!!subbase}
         acento={props.acento} onChange={con => cambiar(con ? { ...d, subbase: subbase || { espesor: '', E: '' } }

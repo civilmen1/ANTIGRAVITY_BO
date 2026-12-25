@@ -1,13 +1,14 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Text } from 'react-native';
+import { Texto, Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { acerosZapataCsv } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
 import { filasZapata, verificacionesZapata, memoriaZapataHtml } from '../../draw/memoriaZapata';
@@ -32,25 +33,26 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
     cambiar(prev => ({ ...prev, [k]: v }));
   };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
-    <Text>ACI 318-08, según el texto de NSR-10 Título C</Text>
+  return <Distribucion datos={<>
+    <Texto>ACI 318-08, según el texto de NSR-10 Título C</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Sustituya los valores del ejemplo por los datos del proyecto.</Text>
+    <Texto>Sustituya los valores del ejemplo por los datos del proyecto.</Texto>
     <Titulo>{tanteo ? 'Tanteo de 5 en 5 cm' : 'Geometría de la zapata'}</Titulo>
     {inputs(...geometria)}
     <Titulo>Columna centrada</Titulo>
     {inputs('cx', 'cy')}
     <Titulo>Cargas de servicio</Titulo>
-    <Text>Mx desplaza la resultante en X y My en Y.</Text>
+    <Texto>Mx desplaza la resultante en X y My en Y.</Texto>
     {inputs('PD', 'PL', 'MxD', 'MxL', 'MyD', 'MyL')}
     <Titulo>Materiales y armado</Titulo>
     {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro')}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs('qadm', 'Df', 'gammaSuelo')}
-    {tanteo && <Boton texto="Calcular" acento={props.acento} onPress={() => guardar(calcular(tipo, datos))} />}
+    {tanteo && <Boton texto="Calcular" principal onPress={() => guardar(calcular(tipo, datos))} />}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
-    {!salida && <Text>Toque Calcular para dimensionar la zapata con estos datos.</Text>}
+    {!salida && <Texto>Toque Calcular para dimensionar la zapata con estos datos.</Texto>}
     {salida && <>
       <Mensajes mensajes={salida.errores} error />
       {salida.ok && <>
@@ -62,7 +64,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />
     </>}
-    <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
+    <BotonesMemoria {...props} principal={!tanteo} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!salida?.ok} generar={meta => memoriaZapataHtml(salida.entrada, r, meta)} />
     {salida?.ok && r.flexionX.cumple && r.flexionY.cumple && <>
       <BotonesPlano {...props} accion={tipo} titulo="Armado de la zapata"
@@ -70,7 +72,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
         nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
       <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
-      <Text>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Text>
+      <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
     </>}
-  </ScrollView>;
+  </Distribucion>;
 }

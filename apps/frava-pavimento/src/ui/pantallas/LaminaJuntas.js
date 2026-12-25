@@ -1,11 +1,10 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
-import { E } from '../../../../frava-canal/src/ui/tema';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { inicial, camposLosa, alabeo } from '../datos';
 import { laminaJuntas } from '../menu';
@@ -37,23 +36,24 @@ export default function LaminaJuntas(props) {
   };
   const campo = key => <Campo key={key} etiqueta={campos[key][0]} unidad={campos[key][1]}
     valor={String(d[key])} onChange={v => editar(prev => ({ ...prev, [key]: v }))} />;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Calzada y losa</Titulo>
     {['carriles', 'anchoCarril', 'L', 'h', 'k', 'E'].map(campo)}
     <Titulo n="02">Pasadores lisos</Titulo>
     {['P', 'fc', 'separacion'].map(campo)}
     <Titulo n="03">Barras de amarre</Titulo>
-    <Text>Se toma el ancho del carril como distancia al borde libre. Con un carril se omiten los amarres.</Text>
+    <Texto>Se toma el ancho del carril como distancia al borde libre. Con un carril se omiten los amarres.</Texto>
     {['diametro', 'fy'].map(campo)}
+  </>}>
     <Mensajes mensajes={calculo.errores} error />
     {r && <>
-      <Text>Esfuerzo portante {r.rp.esfuerzo.toFixed(1)} MPa · Admisible {r.rp.admisible.toFixed(1)} MPa · {r.rp.cumple ? 'Cumple' : 'No cumple'}</Text>
-      <BotonesPlano {...props} accion={laminaJuntas.id} titulo={laminaJuntas.titulo}
+      <Texto>Esfuerzo portante {r.rp.esfuerzo.toFixed(1)} MPa · Admisible {r.rp.admisible.toFixed(1)} MPa · {r.rp.cumple ? 'Cumple' : 'No cumple'}</Texto>
+      <BotonesPlano {...props} principal accion={laminaJuntas.id} titulo={laminaJuntas.titulo}
         generarHtml={meta => planoJuntasHtml(r, meta)} generarDxf={meta => planoJuntasDxf(r, meta)}
         nombreDxf={() => nombreDxf('Pavimento', 'juntas', new Date())} />
       <Boton texto="Descargar planilla por km (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(csv, 'planilla-juntas')} />
     </>}
-  </ScrollView>;
+  </Distribucion>;
 }

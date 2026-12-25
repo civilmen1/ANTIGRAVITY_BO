@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Switch } from 'react-native';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Interruptor, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
@@ -77,16 +76,16 @@ export default function Captacion(props) {
   };
   const codigo = rio ? 'TO-01' : 'CV-01';
   return (
-    <PanelDiseno cabecera={cabecera} acento={acento} valido={r.ok} vistas={[
+    <PanelDiseno avisoInicial="Completa el caudal de diseño y los datos de la fuente para ver la captación."
+      cabecera={cabecera} acento={acento} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCaptacion(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaCaptacion(r, 'planta') },
       { id: 'corte', etiqueta: 'Corte', generar: () => vistaCaptacion(r, 'corte') },
-    ]}>
+    ]} datos={<>
       <Mensajes mensajes={[ROTULO]} />
       <Opciones opciones={TIPOS} valor={d.tipo} onChange={set('tipo')} acento={acento} />
       <Titulo>Hay tanque o planta</Titulo>
-      <Switch value={d.hayTanque} onValueChange={set('hayTanque')} accessibilityLabel="Hay tanque o planta"
-        trackColor={{ true: acento }} />
+      <Interruptor value={d.hayTanque} onValueChange={set('hayTanque')} accessibilityLabel="Hay tanque o planta" />
       <DatosNumericos campos={['Qdis', ...(rio && !d.hayTanque ? ['Qmaxd'] : [])]} etiquetas={etiquetas} d={d} set={set} />
       {rio ? <>
         <Titulo>Geometría de la toma</Titulo>
@@ -107,6 +106,7 @@ export default function Captacion(props) {
         <Titulo>Diámetro de rebose</Titulo>
         <Opciones opciones={[['', 'Automático'], ...COMERCIALES]} valor={d.Drebose} onChange={set('Drebose')} acento={acento} />
       </>}
+    </>}>
       <Mensajes mensajes={r.errores} error />
       <Mensajes mensajes={r.avisos} />
       {r.cambioClimatico?.resultado && <Mensajes mensajes={[r.cambioClimatico.resultado]} />}

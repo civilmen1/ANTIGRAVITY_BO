@@ -162,7 +162,7 @@ export default function Caudales(props) {
       ...(dibujoPendiente ? [] : [{ id: '3d', etiqueta: '3D', generar: generar3d }]),
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaAforo(r) },
       { id: 'seccion', etiqueta: 'Esquema', generar: () => svgDeMemoria(generar(meta)) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos de aforo</Titulo>
       <Opciones acento={acento} valor={d.tipo} onChange={cambiarTipo} opciones={TIPOS_AFORO} />
       {d.tipo === 'parshall' && (
@@ -206,6 +206,7 @@ export default function Caudales(props) {
         return <DatosNumericos key={clave} campos={[clave]} etiquetas={etiquetas} d={d} set={set} />;
       })}
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       {diseno && r.candidatas && <DisenoParshall r={r} />}
       {r.ok ? (

@@ -1,6 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { View } from 'react-native';
+import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { capas, filasFlexible, memoriaFlexibleHtml } from '../../draw/memoriaFlexible';
 import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
@@ -31,14 +31,14 @@ export function PlanoPavimento({ tipo, calculo, ...props }) {
     <Titulo>Datos de la vía</Titulo>
     {camposVia.map(([k, etiqueta, unidad]) => <Campo key={k} etiqueta={etiqueta} unidad={unidad}
       valor={datos[k]} onChange={v => cambiar({ ...datos, [k]: v })} />)}
-    {error && <Text>{error}</Text>}
+    {error && <Texto>{error}</Texto>}
     <BotonesPlano {...props} accion={tipo} titulo="Sección típica" deshabilitado={!calculo.ok || !!error}
       generarHtml={meta => planoPavimentoHtml(caso, meta)} generarDxf={meta => planoPavimentoDxf(caso, meta)}
       nombreDxf={() => nombreDxf('Pavimento', tipo, new Date())} />
     <Boton texto="Parámetros para Civil 3D (CSV)" acento={props.acento}
       deshabilitado={props.ocupado || !calculo.ok || !!error}
       onPress={() => props.pedirDescarga(csv, 'civil3d-' + tipo)} />
-    <Text>En Civil 3D: propiedades del subensamblaje LaneSuperelevationAOR del ensamblaje del corredor</Text>
+    <Texto>En Civil 3D: propiedades del subensamblaje LaneSuperelevationAOR del ensamblaje del corredor</Texto>
   </>;
 }
 
@@ -53,7 +53,7 @@ export default function Flexible(props) {
   const { d, cambiar, calculo } = usePavimento('flexible', props.transito);
   return <CalculoPavimento {...props} tipo="flexible" calculo={calculo} filas={filasFlexible}
     memoria={memoriaFlexibleHtml} detalle={detalle}>
-    <Text>Ejemplo inicial · Guayaramerín, tramo 1 (GUAY p. 1)</Text>
+    <Texto>Ejemplo inicial · Guayaramerín, tramo 1 (GUAY p. 1)</Texto>
     <Diseno d={d} cambiar={cambiar} acento={props.acento} />
     <Titulo>Subrasante</Titulo>
     <Alternativa d={d} cambiar={cambiar} claves={['Mr', 'CBR']} acento={props.acento} />
@@ -66,7 +66,7 @@ export default function Flexible(props) {
       return <View key={k}>
         <Titulo>{k === 'base' ? 'Base' : 'Subbase'}</Titulo>
         <Alternativa {...capa} claves={['E', 'CBR']} acento={props.acento} />
-        <Text>Deje a vacío para calcularlo desde el módulo.</Text>
+        <Texto>Deje a vacío para calcularlo desde el módulo.</Texto>
         <Campos {...capa} lista={['a', 'm']} />
       </View>;
     })}

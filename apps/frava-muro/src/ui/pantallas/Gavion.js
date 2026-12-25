@@ -1,6 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { View } from 'react-native';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { E } from '../../../../frava-canal/src/ui/tema';
 import { memoriaGavionHtml } from '../../draw/memoriaGavion';
 import { campos, inicial } from '../datos';
@@ -9,9 +9,9 @@ import CalculoMuro from './CalculoMuro';
 function Hiladas({ filas, editar }) {
   return <>
     <Titulo>Hiladas desde la base · m</Titulo>
-    <Text>El desfase se mide desde el frente de la primera hilada.</Text>
+    <Texto>El desfase se mide desde el frente de la primera hilada.</Texto>
     {filas.map((h, i) => <View key={i} style={{ flexDirection: 'row', gap: E.pequeno, alignItems: 'center' }}>
-      <Text>{i + 1}</Text>
+      <Texto>{i + 1}</Texto>
       {['ancho', 'alto', 'desfase'].map(k => <View key={k} style={{ flex: 1 }}>
         <Campo etiqueta={campos[k][0]} valor={String(h[k])} editable={i !== 0 || k !== 'desfase'}
           onChange={v => editar(filas.map((fila, j) => i === j ? { ...fila, [k]: v } : fila))} />

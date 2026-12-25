@@ -1,10 +1,11 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
 import { croquisCircular } from '../../draw/diagramaSvg';
 import { estado } from '../../draw/documentoColumna';
@@ -38,15 +39,15 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, ...props }) {
       onChange={altura => cambiar({ ...obra, altura })} />
     {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
       onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />}
-    {error && <Text>{error}</Text>}
+    {error && <Texto>{error}</Texto>}
     {ok && <>
       <BotonesPlano {...props} accion={tipo} titulo={axial ? 'Columna · Compresión axial' : 'Armado de columna'} deshabilitado={!!error}
         generarHtml={meta => planoColumnaHtml(caso, meta)} generarDxf={meta => planoColumnaDxf(caso, meta)}
         nombreDxf={() => nombreDxf('Columna', tipo, new Date())} />
       <Boton texto={titulo + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !!error}
         onPress={() => props.pedirDescarga(csv, planilla + '-' + tipo)} />
-      {!axial && <Text>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Text>}
-      {!!resultado?.caras?.length && <Text>El peso excluye las placas y los extremos para soldar.</Text>}
+      {!axial && <Texto>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Texto>}
+      {!!resultado?.caras?.length && <Texto>El peso excluye las placas y los extremos para soldar.</Texto>}
     </>}
   </>;
 }
@@ -64,11 +65,11 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
   const cumple = r?.cumple ?? r?.cumpleCuantia;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
-    <Text>{norma}</Text>
+  return <Distribucion datos={<>
+    <Texto>{norma}</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     <Titulo>Sección</Titulo>
     <Opciones opciones={[['rectangular', 'Rectangular'], ['circular', 'Circular']]} valor={d.seccion}
       onChange={cambiarSeccion} acento={props.acento} />
@@ -83,7 +84,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     {armado && <>
       <Titulo>Armado perimetral</Titulo>
       {circular ? inputs('barras') : <>
-        <Text>Incluya las esquinas en cada cara. La flexión principal corresponde a h.</Text>
+        <Texto>Incluya las esquinas en cada cara. La flexión principal corresponde a h.</Texto>
         {inputs('barrasX', 'barrasY')}
       </>}
       {inputs('diametro', 'recubrimiento', 'estribo')}
@@ -94,6 +95,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       {inputs('factorPnMax', 'cuantiaMax')}
     </>}
     {children?.({ inputs, d, set })}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
     {ok && <>
@@ -112,5 +114,5 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
     {armado && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
-  </ScrollView>;
+  </Distribucion>;
 }

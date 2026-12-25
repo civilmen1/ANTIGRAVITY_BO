@@ -54,7 +54,7 @@ export default function Alcantarilla(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAlcantarilla(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaAlcantarilla(r) },
       { id: 'seccion', etiqueta: 'Sección del canal', generar: corte },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Camino</Titulo>
@@ -67,6 +67,7 @@ export default function Alcantarilla(props) {
       <Titulo n="05">Material de las transiciones</Titulo>
       <Opciones acento={acento} valor={d.transicion} onChange={set('transicion')}
         opciones={[['tierra', 'Tierra'], ['concreto', 'Concreto']]} />
+    </>}>
       <Titulo n="06">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosAlcantarilla(r)} />

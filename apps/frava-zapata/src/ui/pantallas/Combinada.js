@@ -1,13 +1,14 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Text } from 'react-native';
+import { Texto, Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { acerosZapataCsv, tieneArmado } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
 import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombinada';
@@ -31,14 +32,15 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
     return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
   };
   const informe = ok && resumen(entrada, r);
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
-    <Text>ACI 318-08, según el texto de NSR-10 Título C</Text>
+  return <Distribucion datos={<>
+    <Texto>ACI 318-08, según el texto de NSR-10 Título C</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Sustituya los valores del ejemplo por los datos del proyecto.</Text>
+    <Texto>Sustituya los valores del ejemplo por los datos del proyecto.</Texto>
     {formulario(inputs, datos, set)}
     <Titulo>Materiales y armado</Titulo>
     {inputs('fc', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro')}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
     {ok && <>
@@ -61,23 +63,23 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
         nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
       <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
-      <Text>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Text>
-      {tipo === 'combinada' && <Text>La planilla excluye el acero transversal fuera de las franjas.</Text>}
+      <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
+      {tipo === 'combinada' && <Texto>La planilla excluye el acero transversal fuera de las franjas.</Texto>}
     </>}
-  </ScrollView>;
+  </Distribucion>;
 }
 
 function formularioCombinada(inputs) {
   return <>
     <Titulo>Geometría de la zapata</Titulo>
-    <Text>El largo L sigue el eje X. Ambas columnas se centran en el ancho B.</Text>
+    <Texto>El largo L sigue el eje X. Ambas columnas se centran en el ancho B.</Texto>
     {inputs('L', 'B', 'h', 'a1', 's')}
     {[1, 2].map(i => <React.Fragment key={i}>
       <Titulo>Columna {i} · cargas de servicio</Titulo>
       {inputs('c' + i + 'x', 'c' + i + 'y', 'PD' + i, 'PL' + i)}
     </React.Fragment>)}
     <Titulo>Franjas transversales</Titulo>
-    <Text>Deje el ancho en blanco para usar cx + d limitado por el borde.</Text>
+    <Texto>Deje el ancho en blanco para usar cx + d limitado por el borde.</Texto>
     {inputs('franja1', 'franja2')}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs('qadm', 'Df', 'gammaSuelo')}

@@ -82,7 +82,7 @@ export default function Transiciones(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTransicion(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaTransicion(r) },
       { id: 'seccion', etiqueta: 'Corte', generar: corte },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos de la transición</Titulo>
       <Opciones acento={acento} valor={d.tipo}
         opciones={[['expansion', 'Expansión · f a c'], ['contraccion', 'Contracción · c a f']]} onChange={set('tipo')} />
@@ -95,6 +95,7 @@ export default function Transiciones(props) {
       <Opciones acento={acento} valor={d.tipoPerdida} opciones={OPCIONES_K} onChange={set('tipoPerdida')} />
       {!d.tipoPerdida && <DatosNumericos campos={['K']} etiquetas={CAMPOS} d={d} set={set} />}
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       {r.ok ? (
         <>

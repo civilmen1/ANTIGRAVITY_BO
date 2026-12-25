@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
-import { Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from './CalculoPavimento';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
@@ -47,7 +47,7 @@ export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, lee
   }
   return <>
     <Titulo>{titulo}</Titulo>
-    <Text>{ayuda}</Text>
+    <Texto>{ayuda}</Texto>
     <Boton texto="Plantilla Excel" secundario deshabilitado={ocupado} onPress={() => descargar(true)} />
     <Boton texto="Importar XLSX o CSV" secundario onPress={() => cargar('archivo')} />
     <Boton texto="Pegar desde Excel" secundario onPress={() => cargar('portapapeles')} />

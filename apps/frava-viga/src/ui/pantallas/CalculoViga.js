@@ -1,6 +1,7 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Text } from 'react-native';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
@@ -15,14 +16,15 @@ export default function CalculoViga({ memoria, children, ...props }) {
   const { entrada, resultado, ok, errores, avisos, notas } = salida;
   const texto = { barras: '', ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     <Text style={{ fontFamily: F.textoB, color: C.tinta, marginBottom: E.medio }}>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     <Titulo>Sección y materiales</Titulo>
     {inputs('b', 'h', 'fc', 'fy', 'recubrimiento', 'estribo', 'diametro')}
     {children(inputs)}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
     {ok && <>
@@ -37,5 +39,5 @@ export default function CalculoViga({ memoria, children, ...props }) {
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => html(entrada, resultado, meta)} />
-  </ScrollView>;
+  </Distribucion>;
 }

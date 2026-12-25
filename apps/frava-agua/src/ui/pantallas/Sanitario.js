@@ -98,12 +98,13 @@ export default function Sanitario(props) {
     setD({ ...d, C: datos.C, CE: datos.CE, filas });
   };
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+    <PanelDiseno avisoInicial="Completa la red de colectores y los caudales para ver el esquema."
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D cámara', generar: (opciones) => vista3dCamara(r, elegida, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaSanitario(r) },
       { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(redPerfil) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => vistaSeccionSanitario(tramo) },
-    ]}>
+    ]} datos={<>
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Red de colectores</Titulo>
       <TablaPuntos {...props} tipo="sanitario" filas={d.filas} onChange={set('filas')} tabla={tabla}
@@ -142,6 +143,7 @@ export default function Sanitario(props) {
         <Opciones opciones={[['', 'Colector más largo'], ...r.tramos.map((t) => [t.a, t.a])]}
           valor={origen} onChange={(valor) => { setInicio(valor); setHoja(1); }} acento={acento} />
       </>}
+    </>}>
       <Mensajes mensajes={r.errores.filter((error) => !red.errores.includes(error))} error />
       <Mensajes mensajes={r.avisos} />
       {!!camposDiametro.length && <BotonOptimizar acento={acento} d={entrada} calcular={calcular}

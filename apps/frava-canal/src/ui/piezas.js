@@ -2,13 +2,21 @@ import React from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { C, E, F, R } from './tema';
 
-export function Campo({ etiqueta, unidad, valor, onChange, ayuda, teclado = 'decimal-pad', ...resto }) {
+export function Texto({ style, ...props }) {
+  return <Text {...props} style={[s.texto, style]} />;
+}
+
+export function Campo({ etiqueta, unidad, valor, onChange, ayuda, teclado = 'decimal-pad', style, ...resto }) {
+  const [foco, enfocar] = React.useState(false);
   return (
     <View style={s.campo}>
       <Text style={s.etiqueta}>{etiqueta}</Text>
-      <View style={s.cajaInput}>
+      <View style={[s.cajaInput, foco && s.foco]}>
         <TextInput
-          style={s.input}
+          accessibilityLabel={etiqueta}
+          onFocus={() => enfocar(true)}
+          onBlur={() => enfocar(false)}
+          style={[s.input, teclado === 'default' && { fontFamily: F.texto }, style]}
           value={valor}
           onChangeText={onChange}
           keyboardType={teclado}
@@ -22,7 +30,7 @@ export function Campo({ etiqueta, unidad, valor, onChange, ayuda, teclado = 'dec
   );
 }
 
-export function Opciones({ opciones, valor, onChange, acento }) {
+export function Opciones({ opciones, valor, onChange }) {
   return (
     <View style={s.opciones}>
       {opciones.map(([v, t]) => {
@@ -31,12 +39,11 @@ export function Opciones({ opciones, valor, onChange, acento }) {
           <Pressable
             key={v}
             onPress={() => onChange(v)}
-            style={[s.opcion, activo && { backgroundColor: C.tinta, borderColor: C.tinta }]}
+            style={[s.opcion, activo && s.activa]}
             accessibilityRole="button"
-            accessibilityState={{ selected: activo }}
+            accessibilityState={{ selected: activo }} aria-pressed={activo}
           >
-            <Text style={[s.opcionTxt, activo && { color: C.papel }]}>{t}</Text>
-            {activo ? <View style={[s.marca, { backgroundColor: acento ?? C.agua }]} /> : null}
+            <Text style={[s.opcionTxt, activo && { color: C.agua }]}>{t}</Text>
           </Pressable>
         );
       })}
@@ -44,52 +51,60 @@ export function Opciones({ opciones, valor, onChange, acento }) {
   );
 }
 
-export function Boton({ texto, onPress, acento, secundario, deshabilitado }) {
-  // Sombra dura desplazada: un bloque de tinta detrás del botón (funciona igual en Android).
+export function Boton({ texto, onPress, principal = false, deshabilitado }) {
   return (
-    <View style={[s.botonCaja, deshabilitado && { opacity: 0.45 }]}>
-      <View style={s.botonSombra} />
-      <Pressable
-        onPress={onPress}
-        disabled={deshabilitado}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          s.boton,
-          { backgroundColor: secundario ? C.blanco : (acento ?? C.agua) },
-          pressed && { transform: [{ translateX: 4 }, { translateY: 4 }] },
-        ]}
-      >
-        <Text style={[s.botonTxt, secundario && { color: C.tinta }]}>{texto}</Text>
-      </Pressable>
-    </View>
+    <Pressable accessibilityRole="button" disabled={deshabilitado} onPress={onPress}
+      style={({ pressed, focused }) => [s.boton, principal && s.principal, focused && s.foco,
+        pressed && s.activa, deshabilitado && s.inactivo]}>
+      {({ pressed }) => <Text style={[s.botonTxt, principal && !pressed && { color: C.blanco },
+        deshabilitado && { color: C.gris }]}>{texto}</Text>}
+    </Pressable>
   );
+}
+
+export function Interruptor({ value, onValueChange, accessibilityLabel }) {
+  return <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
+    accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onValueChange(!value)} style={s.interruptor}>
+    <View style={[s.pista, value && s.encendido]}><View style={s.circulo} /></View>
+  </Pressable>;
 }
 
 export function Titulo({ n, children }) {
   return (
     <View style={s.titulo}>
-      <Text style={s.tituloN}>{n}</Text>
+      {n != null && <Text style={s.tituloN}>{n}</Text>}
       <Text style={s.tituloTxt}>{children}</Text>
     </View>
   );
 }
 
+const control = {
+  minHeight: 44, minWidth: 44, maxWidth: '100%', borderRadius: R.pequeno, borderWidth: 1,
+  borderColor: C.fuerte, backgroundColor: C.blanco, justifyContent: 'center',
+};
 const s = StyleSheet.create({
-  campo: { marginBottom: E.medio, flex: 1 },
-  etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: E.minimo },
-  cajaInput: { borderRadius: R.medio, flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.tinta, backgroundColor: C.blanco },
-  input: { flex: 1, minWidth: 0, fontFamily: F.monoB, fontSize: 18, color: C.tinta, paddingHorizontal: E.medio, paddingVertical: E.pequeno },
-  unidad: { fontFamily: F.mono, fontSize: 13, color: C.gris, paddingRight: E.medio },
-  ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: E.minimo },
-  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: E.pequeno, marginBottom: E.medio },
-  opcion: { borderRadius: R.pequeno, borderWidth: 2, borderColor: C.tinta, paddingHorizontal: E.medio, paddingVertical: E.pequeno, backgroundColor: C.blanco },
-  opcionTxt: { fontFamily: F.textoB, fontSize: 13, color: C.tinta },
-  marca: { position: 'absolute', left: E.pequeno, right: E.pequeno, bottom: -E.minimo, height: E.minimo, borderRadius: R.pequeno },
-  botonCaja: { marginBottom: 16, marginRight: 4 },
-  botonSombra: { position: 'absolute', top: 4, left: 4, right: -4, bottom: -4, backgroundColor: C.tinta },
-  boton: { borderWidth: 2, borderColor: C.tinta, paddingVertical: 14, paddingHorizontal: 16 },
-  botonTxt: { fontFamily: F.display, fontSize: 15, color: C.blanco, letterSpacing: 0.5, textAlign: 'center' },
-  titulo: { flexDirection: 'row', alignItems: 'baseline', marginTop: 22, marginBottom: 10, borderTopWidth: 3, borderColor: C.tinta, paddingTop: 8 },
-  tituloN: { fontFamily: F.monoB, fontSize: 13, color: C.gris, marginRight: 8 },
-  tituloTxt: { fontFamily: F.display, fontSize: 18, color: C.tinta, letterSpacing: -0.3 },
+  texto: { fontFamily: F.texto, fontSize: 14, lineHeight: 20, color: C.tinta, marginVertical: 4 },
+  campo: { marginBottom: E.grande, flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  etiqueta: { fontFamily: F.textoB, fontSize: 14, lineHeight: 20, color: C.tinta, marginBottom: 4 },
+  cajaInput: { ...control, flexDirection: 'row', alignItems: 'center' },
+  foco: { borderColor: C.agua, outlineColor: C.agua, outlineWidth: 2, outlineOffset: 2 },
+  input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: F.mono, fontSize: 16, color: C.tinta,
+    paddingHorizontal: 12, paddingVertical: 8, outlineWidth: 0 },
+  unidad: { fontFamily: F.texto, fontSize: 14, color: C.gris, paddingRight: 12, maxWidth: '50%' },
+  ayuda: { fontFamily: F.texto, fontSize: 13, lineHeight: 18, color: C.gris, marginTop: 4 },
+  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  opcion: { ...control, paddingHorizontal: 12, paddingVertical: 8 },
+  activa: { backgroundColor: C.aguaClara, borderColor: C.agua },
+  opcionTxt: { fontFamily: F.textoB, fontSize: 14, color: C.gris, textAlign: 'center' },
+  interruptor: { minHeight: 44, width: 48, justifyContent: 'center' },
+  pista: { borderRadius: 16, padding: 4, backgroundColor: C.gris },
+  encendido: { alignItems: 'flex-end', backgroundColor: C.agua },
+  circulo: { width: 20, height: 20, borderRadius: 12, backgroundColor: C.blanco },
+  boton: { ...control, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12 },
+  principal: { backgroundColor: C.agua, borderColor: C.agua },
+  inactivo: { backgroundColor: C.papel, borderColor: C.linea },
+  botonTxt: { fontFamily: F.textoB, fontSize: 15, color: C.agua, textAlign: 'center' },
+  titulo: { flexDirection: 'row', alignItems: 'baseline', marginTop: 20, marginBottom: 12, gap: 8 },
+  tituloN: { fontFamily: F.textoB, fontSize: 13, color: C.gris },
+  tituloTxt: { flex: 1, fontFamily: F.textoB, fontSize: 18, color: C.tinta },
 });

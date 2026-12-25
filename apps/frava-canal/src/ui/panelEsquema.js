@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { cajaSvg, encuadrar, limitar } from '../draw/encuadre';
 import { ELEVACION_ISO, GIRO_Z_GRADOS } from '../draw/vista3d';
+import Distribucion from './Distribucion';
 import { Opciones } from './piezas';
 import { C, F } from './tema';
 
@@ -28,13 +29,13 @@ function muestraToques({ nativeEvent: { touches } }) {
 function Control({ texto, etiqueta = texto, onPress, selected }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={etiqueta}
-      accessibilityState={{ selected }} onPress={onPress} style={s.control}>
+      accessibilityState={{ selected }} aria-pressed={selected} onPress={onPress} style={s.control}>
       <Text style={s.textoControl}>{texto}</Text>
     </Pressable>
   );
 }
 
-function Figura({ vista }) {
+function Figura({ vista, alto, avisoInicial }) {
   const es3d = vista.id === '3d';
   const [camara, setCamara] = useState(INICIAL);
   const [modo, setModo] = useState(null);
@@ -45,9 +46,16 @@ function Figura({ vista }) {
   const ultimoToque = useRef(null);
   const mover = !es3d || (modo ?? (camara.zoom > 1 ? 'mover' : 'girar')) === 'mover';
   const { giro, elevacion } = camara;
-  const xml = useMemo(() => es3d ? vista.generar({ giro, elevacion }) : vista.generar(),
+  const generado = useMemo(() => es3d ? vista.generar({ giro, elevacion }) : vista.generar(),
     [es3d, vista.generar, giro, elevacion]);
-  const caja = useMemo(() => cajaSvg(xml), [xml]);
+  // Algunas vistas (p. ej. el perfil pluvial) necesitan más datos que otras del mismo panel.
+  const anterior = useRef(null);
+  const disponible = useMemo(() => cajaSvg(generado), [generado]);
+  useEffect(() => {
+    if (disponible) anterior.current = { xml: generado, caja: disponible };
+  }, [generado, disponible]);
+  const xml = disponible ? generado : anterior.current?.xml;
+  const caja = disponible ?? anterior.current?.caja;
   const escala = caja ? Math.min(medidas.width / caja[2], medidas.height / caja[3]) : 0;
   const dibujo = useMemo(() => encuadrar(xml, camara), [xml, camara]);
   const contexto = useRef(null);
@@ -135,9 +143,11 @@ function Figura({ vista }) {
     },
   }));
 
+  if (!caja) return <Text style={s.aviso}>{avisoInicial}</Text>;
   return (
     <>
-      <View style={s.figura} onLayout={({ nativeEvent }) => setMedidas(nativeEvent.layout)} {...responder.panHandlers}>
+      {!disponible && <Text style={s.aviso}>{AVISO}</Text>}
+      <View style={[s.figura, { height: alto }]} onLayout={({ nativeEvent }) => setMedidas(nativeEvent.layout)} {...responder.panHandlers}>
         <View style={s.recorte} pointerEvents="none">
           {dibujo && escala > 0 && <SvgXml xml={dibujo} width={caja[2] * escala} height={caja[3] * escala} />}
         </View>
@@ -154,7 +164,7 @@ function Figura({ vista }) {
   );
 }
 
-export function PanelDiseno({ acento, vistas, valido, cabecera, children }) {
+export function PanelDiseno({ acento, vistas, valido, cabecera, datos, avisoInicial = 'Completa los datos de entrada para ver el esquema.', children }) {
   const { height } = useWindowDimensions();
   const [teclado, setTeclado] = useState(() => Keyboard.isVisible());
   const [seleccion, setSeleccion] = useState('3d');
@@ -174,36 +184,30 @@ export function PanelDiseno({ acento, vistas, valido, cabecera, children }) {
   const disponibles = valido ? vistas : ultimasVistas.current;
   const vista = disponibles.find(({ id }) => id === seleccion) ?? disponibles[0];
 
-  return (
-    <View style={s.raiz}>
-      <View style={[s.panel, { height: teclado ? height * 0.28 : Math.max(200, height * 0.40) }]}>
+  const panel = (
+    <View style={s.panel}>
+      {!vista ? <Text style={s.aviso}>{avisoInicial}</Text> : <>
         {!valido && <Text style={s.aviso}>{AVISO}</Text>}
-        {vista && (
-          <>
-            <Opciones acento={acento} valor={vista.id} onChange={setSeleccion}
-              opciones={disponibles.map(({ id, etiqueta }) => [id, etiqueta])} />
-            <Figura key={vista.id} vista={vista} />
-          </>
-        )}
-      </View>
-      <ScrollView style={s.raiz} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-        {cabecera}
-        {children}
-      </ScrollView>
+        <Opciones acento={acento} valor={vista.id} onChange={setSeleccion}
+          opciones={disponibles.map(({ id, etiqueta }) => [id, etiqueta])} />
+        <Figura key={vista.id} vista={vista} avisoInicial={avisoInicial}
+          alto={teclado ? 120 : Math.max(180, Math.min(360, height * 0.28))} />
+      </>}
     </View>
   );
+  return <Distribucion dibujo={panel} datos={<>{cabecera}{datos}</>}>
+    {children}
+  </Distribucion>;
 }
 
 const s = StyleSheet.create({
-  raiz: { flex: 1 },
-  panel: { paddingHorizontal: 18, paddingVertical: 4, borderBottomWidth: 1, borderColor: C.linea, backgroundColor: C.blanco },
-  figura: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  panel: { padding: 12, marginBottom: 12, borderWidth: 1, borderRadius: 16, borderColor: C.linea, backgroundColor: C.blanco },
+  figura: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   recorte: { overflow: 'hidden' },
-  pie: { color: C.gris, fontFamily: F.texto, fontSize: 12 },
-  aviso: { backgroundColor: C.linea, color: C.tinta, fontFamily: F.textoB, fontSize: 12, padding: 4 },
-  scroll: { padding: 18, paddingBottom: 40 },
+  pie: { color: C.gris, fontFamily: F.texto, fontSize: 12, lineHeight: 16, marginVertical: 8 },
+  aviso: { color: C.gris, fontFamily: F.texto, fontSize: 14, lineHeight: 20, padding: 4 },
   controles: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  control: { minWidth: 44, minHeight: 38, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: C.linea, borderRadius: 4, paddingHorizontal: 6 },
-  textoControl: { color: C.tinta, fontFamily: F.textoB, fontSize: 16 },
+  control: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: C.fuerte, borderRadius: 8, paddingHorizontal: 8 },
+  textoControl: { color: C.agua, fontFamily: F.textoB, fontSize: 16 },
 });

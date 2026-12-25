@@ -1,6 +1,7 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Text } from 'react-native';
+import { Texto, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
@@ -19,7 +20,7 @@ export function Apoyo({ d, setD, acento }) {
     <Opciones opciones={apoyos} valor={d.apoyo} acento={acento}
       onChange={apoyo => setD({ ...d, apoyo, ...(apoyo === 'voladizo'
         ? (d.forma ? { forma: 'rectangular' } : { conLosa: false }) : {}) })} />
-    {d.apoyo === 'voladizo' && <Text>El voladizo solo admite sección rectangular.</Text>}
+    {d.apoyo === 'voladizo' && <Texto>El voladizo solo admite sección rectangular.</Texto>}
   </>;
 }
 
@@ -29,12 +30,13 @@ export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, 
   const { entrada, resultado, ok, errores, avisos, notas } = r;
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     <Text style={{ fontFamily: F.textoB, color: C.tinta, marginBottom: E.medio }}>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     {children({ d, set, setD, inputs, acento: props.acento })}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
     {ok && (tarjetas ? tarjetas(entrada, resultado) : <>
@@ -49,7 +51,7 @@ export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, 
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => html(entrada, resultado, meta)} />
-  </ScrollView>;
+  </Distribucion>;
 }
 
 export function SeccionViga({ memoria, children, ...props }) {
@@ -72,7 +74,7 @@ export default function FlexionT(props) {
     {inputs => <>
       <Titulo>Flexión</Titulo>
       {inputs('Mu')}
-      <Text>Deje ambas capas en blanco para calcular las barras o indique el armado a revisar.</Text>
+      <Texto>Deje ambas capas en blanco para calcular las barras o indique el armado a revisar.</Texto>
       {inputs('n1', 'n2')}
     </>}
   </SeccionViga>;

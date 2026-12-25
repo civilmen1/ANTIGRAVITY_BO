@@ -1,6 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { graficoVerificacion } from '../../draw/diagramaSvg';
 import { memoriaVerificarHtml, filasVerificar } from '../../draw/memoriaVerificar';
 import CalculoColumna from './CalculoColumna';
@@ -10,8 +9,8 @@ export default function Verificar(props) {
     {({ inputs, d }) => <>
       <Titulo>Solicitaciones</Titulo>
       {d.seccion === 'circular'
-        ? <Text>Use Pu positivo. Momento compuesto Mu = √(Mux² + Muy²).</Text>
-        : <Text>Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.</Text>}
+        ? <Texto>Use Pu positivo. Momento compuesto Mu = √(Mux² + Muy²).</Texto>
+        : <Texto>Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.</Texto>}
       {inputs('Pu', 'Mux', 'Muy')}
     </>}
   </CalculoColumna>;

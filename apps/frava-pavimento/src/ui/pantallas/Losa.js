@@ -1,5 +1,6 @@
+import { Texto, Interruptor } from '../../../../frava-canal/src/ui/piezas';
 import React from 'react';
-import { Switch, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { alabeo, fatiga } from '../datos';
 import { filasLosa, memoriaLosaHtml } from '../../draw/memoriaLosa';
 import CalculoPavimento, { Campos, useLosa } from './CalculoPavimento';
@@ -10,8 +11,8 @@ function SeccionOpcional({ titulo, valores, datos }) {
   const activa = claves[0] in d;
   return <>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text>{titulo}</Text>
-      <Switch accessibilityLabel={titulo} value={activa} onValueChange={usar => {
+      <Texto>{titulo}</Texto>
+      <Interruptor accessibilityLabel={titulo} value={activa} onValueChange={usar => {
         const nuevo = { ...d };
         if (usar) Object.assign(nuevo, valores);
         else claves.forEach(k => delete nuevo[k]);

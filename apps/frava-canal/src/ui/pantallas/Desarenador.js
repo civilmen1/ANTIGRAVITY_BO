@@ -54,7 +54,7 @@ export default function Desarenador(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dDesarenador(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaDesarenador(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => seccionDesarenador(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos del desarenador</Titulo>
       <DatosNumericos campos={DATOS} etiquetas={ETIQUETAS} d={d} set={set} />
       <Text style={estiloTexto}>Referencia para elegir d en hidroeléctricas · Villón, p. 104</Text>
@@ -73,6 +73,7 @@ export default function Desarenador(props) {
       <Titulo n="02">Canal de llegada</Titulo>
       <DatosNumericos campos={LLEGADA} etiquetas={ETIQUETAS} d={d} set={set} />
 
+    </>}>
       <Titulo n="03">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosDesarenador(r)} />

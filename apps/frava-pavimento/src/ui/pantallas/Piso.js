@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E } from '../../../../frava-canal/src/ui/tema';
 import { tipos, posiciones, clases, modos, juntas } from '../../opcionesPiso';
 import { inicial } from '../datos';
@@ -66,7 +66,7 @@ function Detalle({ e, r }) {
       </>}
     </>}
     <Titulo>Relación según el espesor</Titulo>
-    <Text>El límite es 1. Se omiten los espesores con geometría no válida.</Text>
+    <Texto>El límite es 1. Se omiten los espesores con geometría no válida.</Texto>
     <SvgXml xml={curvaPiso(r)} width="100%" height={210} />
   </>;
 }

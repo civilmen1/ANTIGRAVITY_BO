@@ -50,7 +50,7 @@ export default function Sifon(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dSifon(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaSifon(r) },
       { id: 'seccion', etiqueta: 'Sección del barril', generar: () => seccionSifon(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Cotas del perfil</Titulo>
@@ -61,6 +61,7 @@ export default function Sifon(props) {
       <Opciones acento={acento} valor={d.Ke} opciones={TIPOS} onChange={set('Ke')} />
       <Titulo n="05">Rejilla opcional</Titulo>
       <DatosNumericos campos={REJILLA} etiquetas={ETIQUETAS} d={d} set={set} />
+    </>}>
       <Titulo n="06">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosSifon(r)} />

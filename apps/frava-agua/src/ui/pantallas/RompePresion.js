@@ -32,7 +32,7 @@ export default function RompePresion(props) {
     desnivel: conSugerencia(ETIQUETAS.desnivel, r.desnivel, 'Usa la diferencia piezométrica del cálculo de Aducción.'),
   };
   return (
-    <PanelObraAgua {...props} r={r} memoria={memoriaRompePresionHtml}>
+    <PanelObraAgua {...props} r={r} memoria={memoriaRompePresionHtml} datos={<>
       <Titulo n="01">Retención y dimensiones</Titulo>
       {!aduccion && <Mensajes mensajes={['Ingresa manualmente los diámetros de entrada y salida y el desnivel piezométrico de la aducción.']} />}
       {aduccion?.camaras.length > 0 && <Opciones
@@ -41,6 +41,7 @@ export default function RompePresion(props) {
       <DatosNumericos campos={['Q', 'tiempo', 'H', 'B', 'desnivel']} etiquetas={etiquetas} d={d} set={set} />
       <Titulo n="02">Tuberías</Titulo>
       <DatosNumericos campos={Object.keys(TUBERIAS)} etiquetas={etiquetas} d={d} set={set} />
+    </>}>
       <ResultadosObraAgua r={r} filas={[
         ['Volumen', formato(r.volumen, 3), 'm³'], ['Ancho', formato(r.B), 'm'], ['Longitud', formato(r.L), 'm'],
         ['Primera cámara', formato(r.L1), 'm'], ['Segunda cámara', formato(r.L2), 'm'],

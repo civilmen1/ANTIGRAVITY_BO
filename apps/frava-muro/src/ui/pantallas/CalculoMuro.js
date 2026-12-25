@@ -1,9 +1,10 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
-import { Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Text } from 'react-native';
+import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { filasMuro, verificaciones, estado } from '../../draw/documentoMuro';
@@ -42,10 +43,10 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
   };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const sismo = conSismo(d);
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
-    <Text>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     {children({ d, cambiar, inputs, set })}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs('gamma', 'phi')}
@@ -55,19 +56,19 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
       {inputs('kh', 'profundidadMax', 'dovelas')}
       <Titulo>Seguridad · criterio de proyecto</Titulo>
       {inputs('fsMinimo')}
-      <Boton texto="Calcular" acento={props.acento} onPress={() => guardar(calcular(tipo, d))} />
+      <Boton texto="Calcular" principal onPress={() => guardar(calcular(tipo, d))} />
     </> : <>
       {inputs('i', 'q', 'mu', 'qadm')}
       <Titulo>Acción horizontal</Titulo>
-      <Text>Use kh = 0 para evaluar solo el caso estático.</Text>
+      <Texto>Use kh = 0 para evaluar solo el caso estático.</Texto>
       {inputs('kh')}
       {sismo && <>
         <Titulo>Sismo</Titulo>
         {inputs('kv', 'puntoSismo')}
-        <Text>Presión admisible del estudio geotécnico</Text>
+        <Texto>Presión admisible del estudio geotécnico</Texto>
         {inputs('qadmSismo')}
         {tipo === 'voladizo' && <>
-          <Text>Inercia del relleno sobre el talón</Text>
+          <Texto>Inercia del relleno sobre el talón</Texto>
           <Opciones opciones={[[true, 'Incluir'], [false, 'Excluir']]} valor={d.inerciaRelleno}
             onChange={set('inerciaRelleno')} acento={props.acento} />
         </>}
@@ -76,18 +77,19 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
       {inputs('fsVuelco', 'fsDeslizamiento', 'excentricidad')}
       {sismo && inputs('fsVuelcoSismo', 'fsDeslizamientoSismo', 'excentricidadSismo')}
     </>}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
-    {!salida && <Text>Toque Calcular para buscar el círculo crítico con estos datos.</Text>}
+    {!salida && <Texto>Toque Calcular para buscar el círculo crítico con estos datos.</Texto>}
     {salida && <>
       <Mensajes mensajes={salida.errores} error />
       {salida.ok && <Resumen {...salida} />}
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />
     </>}
-    <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
+    <BotonesMemoria {...props} principal={!talud} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!salida?.ok} generar={meta => memoria(salida.entrada, salida.resultado, meta)} />
     {salida?.ok && <BotonesPlano {...props} accion={tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       generarHtml={meta => planoMuroHtml(tipo, salida, meta)} generarDxf={meta => planoMuroDxf(tipo, salida, meta)}
       nombreDxf={() => nombreDxf('Muro', tipo, new Date())} />}
-  </ScrollView>;
+  </Distribucion>;
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
 import { catalogo, series } from '../../calc/catalogoSobopret';
 import { memoriaViguetaHtml, resumenVigueta } from '../../draw/memoriaVigueta';
@@ -12,11 +12,11 @@ const pasos = [...new Map(catalogo.map(f => [f.paso, f.paso + ' · ' + f.tipo]))
 function Alternativas({ filas }) {
   return <>
     <Titulo>Alternativas</Titulo>
-    <Text>Paso × altura en mm · serie mínima</Text>
+    <Texto>Paso × altura en mm · serie mínima</Texto>
     {filas.map(([paso, h, tipo, serie, peso, hormigon, marca]) =>
       <View key={paso + '-' + h} style={{ paddingVertical: E.medio, borderBottomWidth: 1, borderColor: C.linea }}>
         <Text style={{ fontFamily: F.textoB }}>{paso} × {h} · {tipo} · {serie}{marca && ' · ' + marca}</Text>
-        <Text>Peso {peso} kN/m² · Hormigón {hormigon} m³/m²</Text>
+        <Texto>Peso {peso} kN/m² · Hormigón {hormigon} m³/m²</Texto>
       </View>)}
   </>;
 }

@@ -47,13 +47,14 @@ export default function PuenteCanal(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dPuenteCanal(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaPuenteCanal(r) },
       { id: 'seccion', etiqueta: 'Sección del conducto', generar: () => seccionPuenteCanal(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Conducto rectangular</Titulo>
       <DatosNumericos campos={CONDUCTO} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="03">Transición · tabla 7.1</Titulo>
       <Opciones acento={acento} valor={d.tipoPerdida} opciones={TIPOS} onChange={set('tipoPerdida')} />
+    </>}>
       <Titulo n="04">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosPuenteCanal(r)} />
