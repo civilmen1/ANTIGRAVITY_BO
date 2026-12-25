@@ -150,7 +150,6 @@ function datosLaminaCaptacion(r, meta = {}) {
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;
-  for (const corte of [longitudinal, transversal]) corte.rotulos[0].valor += ` 1:${escala}`;
   plantaVertiente(planta, r, k);
   corteVertiente(longitudinal, r, k, true);
   corteVertiente(transversal, r, k, false);

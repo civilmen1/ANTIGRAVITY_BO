@@ -1,3 +1,5 @@
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -14,9 +16,9 @@ import { variablesRed } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
 import TablaPuntos from '../TablaPuntos';
 import Exportaciones from '../Exportaciones';
-import { EXTRAS, leerTablaPuntos, aRed, georreferenciarDxfRed } from '../../calc/tablaPuntos';
+import { EXTRAS, leerTablaPuntos, aRed } from '../../calc/tablaPuntos';
 
-const INICIAL = { filas: [], Pf: '', Qdis: '', conexiones: '', C: '', material: 'pvc' };
+const INICIAL = VACIOS.red;
 const ETIQUETAS = {
   Pf: ['Población de diseño', 'hab'],
   Qdis: ['Caudal de diseño', 'l/s', { ayuda: 'Mayor entre Qmáx.h y Qmáx.d + Qi. Se usa en el reparto por longitud.' }],
@@ -27,8 +29,7 @@ const ETIQUETAS = {
 export default function Red(props) {
   const { acento, poblacion, cabecera } = props;
   const [manual, setManual] = useState(null);
-  const [d, setD] = useState(INICIAL);
-  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
+  const { d, set, controlEjemplo } = useEjemplo('red', INICIAL, props.poblacion);
   const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.red }), [d.filas]);
   const red = useMemo(() => aRed(tabla), [tabla]);
   const entrada = useMemo(() => ({
@@ -63,6 +64,7 @@ export default function Red(props) {
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaRed(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => vistaPresionesRed(r) },
     ]} datos={<>
+      {controlEjemplo}
       <Titulo n="01">Tabla de puntos</Titulo>
       <TablaPuntos {...props} tipo="red" filas={d.filas} onChange={set('filas')} tabla={tabla}
         errores={red.errores} />
@@ -85,7 +87,7 @@ export default function Red(props) {
       <BotonesMemoria {...props} accion="memoria-red" titulo={`Memoria · ${TITULO}`}
         deshabilitado={!r.nudos.length} generar={(meta) => memoriaRedHtml(r, meta, datosMemoria())} />
       <BotonesPlano {...props} accion="red" titulo={TITULO} deshabilitado={!r.nudos.length}
-        generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => georreferenciarDxfRed(dxfRed(r, meta), r.nudos)}
+        generarHtml={(meta) => laminaRedHtml(r, meta)} generarDxf={(meta) => dxfRed(r, meta)}
         nombreDxf={() => nombreDxf('red', CODIGO, new Date())} />
       <Exportaciones {...props} tipo="red" r={r} tabla={tabla} />
     </PanelDiseno>

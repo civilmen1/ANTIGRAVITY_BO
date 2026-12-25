@@ -1,5 +1,7 @@
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useCallback } from 'react';
-import { DatosNumericos, Mensajes, Resultados, formato, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
@@ -11,12 +13,7 @@ import { vista3dAgua } from '../../draw/vista3dAgua';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesTanque } from '../variablesDiseno';
 
-const INICIAL = {
-  Qmaxd: '', alimentacion: 'gravedad', C: '25', t: '1', incendio: 'no', densidad: '', Qi: '',
-  duracionIncendio: '', horasReserva: '4', forma: 'circular', H: '2.5', relacion: '1',
-  revancha: '0.20', unidades: '', Dentrada: '', Dsalida: '', cargaRebose: '0.10', tiempoLimpieza: '4',
-  pendienteFondo: '1', cotaFondo: '', nivelFreatico: '',
-};
+const INICIAL = VACIOS.tanque;
 export const TUBERIAS = {
   Dentrada: ['Diámetro interior de entrada', 'm'],
   Dsalida: ['Diámetro interior de salida', 'm'],
@@ -75,7 +72,7 @@ export default function Tanque(props) {
     return calcularTanque({ ...numeros, Dentrada: numeros.Dentrada ?? diametroLlegada, poblacion,
       alimentacion: d.alimentacion, forma: d.forma, incendio: d.incendio === 'si' });
   }, [poblacion, diametroLlegada]);
-  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD, controlEjemplo } = useEjemplo('tanque', INICIAL, props.poblacion, calcular);
   const etiquetas = {
     ...ETIQUETAS,
     Qmaxd: conSugerencia(ETIQUETAS.Qmaxd, poblacion?.Qmaxd, 'Campo vacío: Qmáx.d de Población.'),
@@ -87,6 +84,7 @@ export default function Tanque(props) {
   };
   return (
     <PanelObraAgua {...props} r={r} memoria={memoriaTanqueHtml} datos={<>
+      {controlEjemplo}
       <Titulo n="01">Capacidad</Titulo>
       <Opciones opciones={[['gravedad', 'Gravedad'], ['bombeo', 'Bombeo']]} valor={d.alimentacion} onChange={set('alimentacion')} acento={acento} />
       <DatosNumericos campos={['Qmaxd', 'C', 't', 'horasReserva']} etiquetas={etiquetas} d={d} set={set} />

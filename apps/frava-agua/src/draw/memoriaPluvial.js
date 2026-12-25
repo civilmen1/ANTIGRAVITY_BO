@@ -2,7 +2,7 @@ const { ROTULO, NOTA_CLIMA, CLIMA, RETORNOS, intensidadIDF } = require('../calc/
 const { FUENTE } = require('../calc/sumideros');
 const { PROYECTO_PLUVIAL } = require('./esquemasPluvial');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { esc, documentoAgua, control, deDetalle, codigoDocumento, CSS_CUADRO_1, tabla, seccionEntrada, tablaTrazabilidad } = require('./documentoAgua');
+const { esc, documentoAgua, nombreDato, control, deDetalle, codigoDocumento, CSS_CUADRO_1, tabla, seccionEntrada, tablaTrazabilidad } = require('./documentoAgua');
 
 const TITULO_PLUVIAL = 'Memoria · Drenaje pluvial';
 const TITULO_SUMIDERO = 'Memoria · Cunetas y sumideros';
@@ -29,7 +29,8 @@ function documento(titulo, tipo, datos, meta, contenido, r, adicionales) {
   return documentoAgua({ titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL,
     avisos: [...r.errores, ...r.avisos],
     css: pluvial ? CSS_CUADRO_1 : '', secciones: contenido, adicionales, controles,
-    resumen: pluvial ? [['Tramos', r.tramos.length], ['Cámaras', r.camaras.length]]
+    resumen: pluvial ? [['Caudal máximo de diseño', fmt(Math.max(...r.tramos.map(t => t.Q)), 3), 'L/s'],
+      ['Diámetro máximo', fmt(Math.max(...r.tramos.map(t => t.D)) * 1000, 0), 'mm']]
       : [['Espaciamiento', fmt(r.espaciamiento), 'm'], ['Captación admisible', fmt(r.captacion * 1000), 'L/s'], ['Velocidad', fmt(r.v), 'm/s']],
   });
 }
@@ -104,7 +105,7 @@ function memoriaSumideroHtml(r, meta = {}) {
     En pendiente, ventana Hsiung–Li Q/L = (K + 0,45/1,12^M)·√(g·y³).</p>
     <h2>Resultados</h2>
     ${tabla(['Magnitud', 'Resultado', 'Unidad'], [
-      ['Tipo de sumidero', r.tipo, ''], ['Régimen de ventana', r.regimenVentana ?? '—', ''],
+      ['Tipo de sumidero', nombreDato(r.tipo), ''], ['Régimen de ventana', r.regimenVentana ?? '—', ''],
       ['Régimen de reja', r.regimenReja ?? '—', ''], ['Tirante', fmt(d.y, 3), 'm'],
       ['Velocidad', fmt(r.v), 'm/s'], ['Q₀', fmt(r.Qo * 1000), 'l/s'], ['Q adm cuneta', fmt(r.Qadm * 1000), 'l/s'],
       ['Factor de seguridad', fmt(r.seguridad), ''], ['Captación admisible', fmt(r.captacion * 1000), 'l/s'],

@@ -70,7 +70,7 @@ function dibujoHoja(r, hoja, total) {
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
-  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, base: GUITARRA - 2, progresivasArriba: true,
+  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, base: GUITARRA - 2, progresivasArriba: true, techo: TECHO + 4,
     paso: escalaV <= 250 ? 10 : 20 }, (u, v, valor, alineacion) => texto(u, v, valor, { alineacion }));
   for (const [valor, capa, color, trazo, tipo] of [
     [(p) => p.terreno, TERRENO, '#866342'],

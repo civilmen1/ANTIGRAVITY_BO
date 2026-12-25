@@ -2,6 +2,24 @@ const { EXTRAS, encabezadosTabla } = require('../calc/tablaPuntos');
 const documento = require('../../../frava-canal/src/draw/controlDocumento');
 const { expo } = require('../../app.json');
 
+const { MATERIALES } = require('../calc/tuberias');
+const { METODOS, UNIONES } = require('../calc/sanitario');
+const { IDF, SUPERFICIES, CLIMA } = require('../calc/pluvial');
+
+const nombres = {
+  ...Object.fromEntries(Object.entries(MATERIALES).map(([id, m]) => [id, m.nombre])),
+  ...Object.fromEntries([...METODOS, ...UNIONES, ...IDF.map(c => [c.id, c.nombre]),
+    ...CLIMA.map(([id, , nombre]) => [id, nombre]), ...SUPERFICIES.map(s => [s.id, s.nombre])]),
+  hw: 'Hazen–Williams', dw: 'Darcy–Weisbach', ladera: 'Ladera', fondo: 'Fondo',
+  tanque: 'Tanque', red: 'Red', auto: 'Automático', si: 'Sí', no: 'No',
+  bajo: 'Bajo', alto: 'Alto', manual: 'Limpieza manual', mecanica: 'Limpieza mecánica',
+  plasticoGoma: 'Unión de plástico o goma', propia: 'Ecuación propia',
+  residencial: 'Residencial', comercial: 'Comercial', longitud: 'Por longitud', area: 'Por área',
+  gravedad: 'Gravedad', bombeo: 'Bombeo', circular: 'Circular', rectangular: 'Rectangular',
+  ventana: 'Ventana', reja: 'Reja', combinado: 'Combinado',
+};
+const nombreDato = valor => Object.hasOwn(nombres, valor) ? nombres[valor] : valor;
+
 const PROYECTO_SANITARIO = 'Sistema de alcantarillado sanitario';
 
 function metadatos(meta, proyecto = 'Sistema de agua potable') {
@@ -23,8 +41,8 @@ function observaciones(avisos) {
 }
 
 // Los Cuadros 1 usan 26 columnas en una hoja horizontal.
-const CSS_CUADRO_1 = '@page{size:A4 landscape;margin:10mm} .cuadro-1 table{table-layout:fixed} '
-  + '.cuadro-1 th,.cuadro-1 td{font-size:8pt;padding:2px;overflow-wrap:anywhere}';
+const CSS_CUADRO_1 = '@page{size:A4 landscape;margin:10mm} .cuadro-1 table{table-layout:auto} '
+  + '.cuadro-1 th,.cuadro-1 td{font-size:8pt;padding:2px 1px;border-right:1px solid #ced6da;overflow-wrap:normal;word-break:normal} .cuadro-1 td{white-space:nowrap}';
 
 function tabla(encabezados, filas) {
   const celda = (valor) => documento.esc(valor == null || String(valor).trim() === '' ? '—' : valor);
@@ -45,10 +63,14 @@ function entradaMemoria(tipo, filas, datos, campos, inicial = {}) {
     const valor = datos[campo];
     const ingresado = valor != null && String(valor).trim() !== ''
       && (defecto == null || valor !== inicial[campo]);
-    return [nombre, ingresado ? valor : defecto, unidad,
+    const dato = ingresado ? valor : defecto;
+    const precision = unidad === 'mm' ? 2 : unidad === 'm' || /l\//i.test(unidad) ? 3 : 5;
+    const visible = typeof dato === 'number' && !Number.isInteger(dato)
+      ? documento.num(dato, precision) : nombreDato(dato);
+    return [nombre, visible, unidad,
       ingresado ? 'Ingresado' : defecto != null ? `Por defecto · ${cita}` : '—'];
   });
   return { tabla, generales };
 }
 
-module.exports = { ...documento, documentoAgua, metadatos, codigoDocumento, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, entradaMemoria, PROYECTO_SANITARIO };
+module.exports = { ...documento, nombreDato, documentoAgua, metadatos, codigoDocumento, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, entradaMemoria, PROYECTO_SANITARIO };

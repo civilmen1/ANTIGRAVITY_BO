@@ -1,4 +1,4 @@
-const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { escenaDatos, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -257,6 +257,16 @@ function seccion(perfil) {
   const p = ([x, y]) => [(x - cx) / v.factor - (perfil.armado ? 2 : 0), (y - cy) / v.factor];
   v.origen = p([0, 0]);
   perfil.dibujar(v, p);
+  if (perfil.arco) {
+    const { xc, yc, R } = perfil.arco;
+    const [x, y] = p([xc, yc]);
+    const [a, b] = p(perfil.traza[Math.floor(perfil.traza.length / 2)]);
+    const radio = v.rotulos.find(t => t.valor.startsWith('R = '));
+    radio.valor = 'R = ' + fijo(R) + ' m';
+    radio.p = [v.centro[0] + x + (a - x) * .35 - 14, y + (b - y) * .35];
+    const altura = v.rotulos.find(t => t.giro === 90);
+    altura.valor = 'H = ' + fijo(perfil.H) + ' m';
+  }
   v.linea(perfil.terreno.map(p), 'C-TOPO-EXST');
   return v;
 }
@@ -291,7 +301,7 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
     perfil.anotar(corte, planta);
     grupos.push(planta);
   }
-  grupos[0].texto(0, -85, 'Veredicto global · ' + estado(resultado.cumple), 2.6);
+  if (!talud) grupos[0].texto(0, -85, 'Veredicto global · ' + estado(resultado.cumple), 2.6);
   if (!talud && !perfil.armado) grupos.push(cuadroEstabilidad(tipo, entrada, resultado));
   const obra = talud ? 'talud' : tipo;
   const titulo = OBRAS.find(o => o.id === obra).titulo.toUpperCase();
@@ -326,6 +336,14 @@ function planoMuroDxf(...args) {
   const mover = ([x, y]) => [x - dx, y - dy];
   const corte = { ...v, trazos: v.trazos.map(t => ({ ...t, puntos: t.puntos.map(mover) })),
     rotulos: v.rotulos.map(t => ({ ...t, p: mover(t.p) })) };
+  if (datos.arco) {
+    // Mantener el veredicto en el modelo DXF, en su celda del cuadro de papel.
+    const [fila] = datos.filas;
+    const p = [404 - ORIGEN_VISTAS[0], ORIGEN_VISTAS[1] - 36];
+    otras.push({ tabla: true, centro: [p[0] - 14, p[1]], ancho: 32, alto: 10, trazos: [],
+      rotulos: [{ p, valor: fila[1], capa: 'C-ANNO-TEXT', h: 2.5, alineacion: 2, negrita: true }] });
+    datos.filas[0] = [fila[0], '', true];
+  }
   const { dxf } = dxfLaminaComun({ ...datos, grupos: [corte, ...otras] });
   const [cx, cy] = v.origen.map(x => -x * v.factor);
   return personalizar(circulosDxf(dxf, corte))

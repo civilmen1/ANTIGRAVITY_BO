@@ -195,7 +195,7 @@ function datosPlanoAgua(r, meta = {}) {
     ['Altura de muros', metros(r.alturaTotal)],
     ...(r.unidades ? [['Unidades de esta geometría', r.unidades], ['Capacidad por unidad', `${fmt(r.volumenUnidad)} m³`]]
       : [['Carga de Francis', `${fmt(r.cargaFrancis, 4)} m`], ['Desnivel de aducción', r.desnivel == null ? 'Por definir' : metros(r.desnivel)]]),
-    ...['entrada', 'salida', 'rebose', 'limpieza'].map((nombre) => [nombre.toUpperCase(), diametro(r.tuberias[nombre].D)]),
+    ...['entrada', 'salida', 'rebose', 'limpieza'].map((nombre) => [nombre[0].toUpperCase() + nombre.slice(1), diametro(r.tuberias[nombre].D)]),
   ];
   if (r.unidades) filas.push(['Pendiente del fondo', `${fmt(r.entrada.pendienteFondo)} %`],
     ['Cota de salida sobre fondo', `${formatoAlturaSalida(r.tuberias.salida)} m`]);
@@ -242,12 +242,24 @@ function componerAgua(datos, dibujar = render) {
     const iso = i === 1;
     const trazos = v.trazos.map(t => ({ ...t, puntos: t.puntos.map(p => mover(p, iso ? 1.32 : 1)) }));
     for (const t of rotulos) t.p = mover(t.p);
+    if (!iso && !rotulos[0].valor.includes('1:')) {
+      const inferior = Math.min(...trazos.flatMap(t => t.puntos.map(p => p[1])), ...rotulos.map(t => t.p[1]));
+      const xEscala = i === 0 && inferior < 5 ? (datos.grupos[3].desplazamientoX ?? -14) - 25 : centro[0];
+      const yEscala = i === 3 && datos.grupos[0].circular ? -89 : inferior - 6;
+      rotulos.push({ ...rotulos[0], p: [xEscala, yEscala], valor: 'Esc. 1:' + datos.escala });
+      if (i === 0) for (const { p: [x, y], valor } of rotulos) {
+        if (valor !== 'A' && valor !== 'B') continue;
+        const punto = (u, w) => valor === 'A' ? [x + u, y - 2 - w] : [x + 2 + w, y + u + 1];
+        trazos.push({ capa: FINO, contorno: COLORES[FINO],
+          puntos: [[0, 0], [0, 5], [-1, 3], [0, 5], [1, 3]].map(([u, w]) => punto(u, w)) });
+      }
+    }
     if (iso) {
       rotulos[0].p[1] = centro[1] + 61;
       rotulos.at(-1).p[1] = centro[1] + 55;
       if (rotulos.length > 2) rotulos[1].p[1] = centro[1] - 59;
     }
-    return { ...v, centro, rotulos, trazos, ancho: iso ? 180 : 130, alto: iso ? 144 : v.alto };
+    return { ...v, centro, rotulos, trazos, ancho: iso ? 180 : 130, alto: iso ? 144 : v.alto + (i === 0 ? 14 : 10) };
   });
   if (grupos.length === 4) {
     const corte = grupos[3];
@@ -256,7 +268,7 @@ function componerAgua(datos, dibujar = render) {
     const circular = grupos[0].circular;
     const [cx, cy] = corte.centro;
     const nivel = cy + (circular ? -42 : 47);
-    corte.alto = 100;
+    corte.alto = 106;
     corte.centro[1] += circular ? 3 : 5;
     corte.ancho = 220;
     for (let i = 0; i <= 8; i++) {
