@@ -92,7 +92,7 @@ export default function Infiltracion(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dInfiltracion(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaInfiltracion(r) },
       { id: 'seccion', etiqueta: 'Corte', generar: () => svgCorteInfiltracion(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />
       <Titulo n="02">Método de infiltración</Titulo>
@@ -113,6 +113,7 @@ export default function Infiltracion(props) {
       <Opciones acento={acento} valor={d.revestido} opciones={OPCIONES_REVESTIMIENTO}
         onChange={set('revestido')} />
       {d.revestido === 'si' && <DatosNumericos campos={REVESTIMIENTO} etiquetas={ETIQUETAS} d={d} set={set} />}
+    </>}>
       <Titulo n="04">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosInfiltracion(r)} />

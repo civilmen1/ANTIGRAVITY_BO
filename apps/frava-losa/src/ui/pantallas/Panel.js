@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E, F, R } from '../../../../frava-canal/src/ui/tema';
 import { esquemaBordes, leyenda, memoriaPanelHtml, resumenPanel } from '../../draw/memoriaPanel';
 import CalculoLosa from './CalculoLosa';
@@ -20,11 +20,11 @@ export default function Panel(props) {
     {({ d, inputs, set }) => <>
       {inputs('la', 'lb', 'h')}
       <Titulo>Caso de bordes</Titulo>
-      <Text>lb horizontal, la vertical. {leyenda}</Text>
+      <Texto>lb horizontal, la vertical. {leyenda}</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        {casos.map(caso => <Pressable key={caso} accessibilityRole="button" accessibilityState={{ selected: d.caso === caso }}
+        {casos.map(caso => <Pressable key={caso} accessibilityRole="button" accessibilityState={{ selected: d.caso === caso }} aria-pressed={d.caso === caso}
           onPress={() => set('caso')(caso)} style={{ width: '31%', alignItems: 'center', paddingVertical: E.pequeno,
-            marginTop: E.pequeno, borderRadius: R.pequeno, borderWidth: 2, borderColor: d.caso === caso ? C.tinta : C.linea,
+            marginTop: E.pequeno, borderRadius: R.pequeno, borderWidth: 1, borderColor: d.caso === caso ? C.agua : C.linea,
             backgroundColor: d.caso === caso ? C.aguaClara : C.blanco }}>
           <SvgXml xml={esquemaBordes(caso)} width="85%" height={50} />
           <Text style={{ fontFamily: F.textoB }}>Caso {caso}</Text>

@@ -35,10 +35,11 @@ const ETIQUETAS = {
 export const conSugerencia = ([nombre, unidad, opciones], valor, ayuda) =>
   [nombre, unidad, { ...opciones, placeholder: valor == null ? undefined : formato(valor), ayuda: ayuda ?? opciones?.ayuda }];
 
-export function PanelObraAgua({ r, memoria, children, ...props }) {
+export function PanelObraAgua({ r, memoria, datos, children, ...props }) {
   const { titulo, codigo } = TEXTOS[r.obra];
   return (
-    <PanelDiseno acento={props.acento} cabecera={props.cabecera} valido={r.ok} vistas={[
+    <PanelDiseno avisoInicial="Completa el caudal, las dimensiones y las tuberías para ver el esquema."
+      datos={datos} acento={props.acento} cabecera={props.cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAgua(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaOrtogonalAgua(r, 'planta') },
       { id: 'corte', etiqueta: 'Corte', generar: () => vistaOrtogonalAgua(r, 'corte') },
@@ -85,7 +86,7 @@ export default function Tanque(props) {
     Dentrada: conSugerencia(ETIQUETAS.Dentrada, diametroLlegada),
   };
   return (
-    <PanelObraAgua {...props} r={r} memoria={memoriaTanqueHtml}>
+    <PanelObraAgua {...props} r={r} memoria={memoriaTanqueHtml} datos={<>
       <Titulo n="01">Capacidad</Titulo>
       <Opciones opciones={[['gravedad', 'Gravedad'], ['bombeo', 'Bombeo']]} valor={d.alimentacion} onChange={set('alimentacion')} acento={acento} />
       <DatosNumericos campos={['Qmaxd', 'C', 't', 'horasReserva']} etiquetas={etiquetas} d={d} set={set} />
@@ -95,6 +96,7 @@ export default function Tanque(props) {
       <Opciones opciones={[['circular', 'Circular'], ['rectangular', 'Rectangular']]} valor={d.forma} onChange={set('forma')} acento={acento} />
       <DatosNumericos campos={['H', ...(d.forma === 'rectangular' ? ['relacion'] : []), 'revancha', 'unidades',
         ...Object.keys(TUBERIAS), 'pendienteFondo', 'cotaFondo', 'nivelFreatico']} etiquetas={etiquetas} d={d} set={set} />
+    </>}>
       <ResultadosObraAgua r={r} filas={[
         ['Regulación', formato(r.Vr, 3), 'm³'], ['Incendio', formato(r.Vi, 3), 'm³'],
         ['Reserva', formato(r.Vre, 3), 'm³'], ['Capacidad adoptada', formato(r.volumen, 3), 'm³'],

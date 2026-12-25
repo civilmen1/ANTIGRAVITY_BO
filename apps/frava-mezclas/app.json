@@ -5,11 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#F4F1E8",
+    "backgroundColor": "#EEF1F0",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F4F1E8"
+      "backgroundColor": "#EEF1F0"
     },
     "android": {
       "package": "com.civilmens.fravamezclas",
@@ -38,7 +38,7 @@
       "name": "FRAVA Mezclas",
       "shortName": "Mezclas",
       "favicon": "./assets/icon.png",
-      "backgroundColor": "#F6F8F7",
+      "backgroundColor": "#EEF1F0",
       "themeColor": "#0E1B26"
     },
     "experiments": {

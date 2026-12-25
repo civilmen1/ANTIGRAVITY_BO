@@ -1,8 +1,9 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Text } from 'react-native';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../../frava-canal/src/ui/tema';
 import { BotonesMemoria, BotonesPlano, compartirDxf, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
@@ -88,10 +89,11 @@ function Planos({ tipo, calculo, otro, ...props }) {
 export default function CalculoVial({ children, calculo, filas, memoria, tipo, otro, ...props }) {
   const { ok, entrada, resultado, errores, avisos, notas } = calculo;
   return (
-    <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+    <Distribucion datos={<>
       {props.cabecera}
       <Titulo n="01">Datos de entrada</Titulo>
       {children}
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       <Mensajes mensajes={errores} error />
       {ok && <>
@@ -103,6 +105,6 @@ export default function CalculoVial({ children, calculo, filas, memoria, tipo, o
       </>}
       <BotonesMemoria {...props} deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta)} />
       {ok && <Planos {...props} tipo={tipo} calculo={calculo} otro={otro} />}
-    </ScrollView>
+    </Distribucion>
   );
 }

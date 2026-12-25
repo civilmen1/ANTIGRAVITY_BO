@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
 import { svgPlantaRemanso, laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
 import { vista3dRemanso } from '../../draw/vista3d';
@@ -27,7 +27,7 @@ const ETIQUETAS = {
 
 function TablaTramos({ filas }) {
   return (
-    <View style={s.tabla}>
+    <ScrollView horizontal><View style={s.tabla}>
       <View style={s.fila}>
         {['Tramo', 'x (m)', 'y (m)', 'Δx (m)'].map((titulo) => <Text key={titulo} style={s.cabecera}>{titulo}</Text>)}
       </View>
@@ -38,7 +38,7 @@ function TablaTramos({ filas }) {
           ))}
         </View>
       ) : null)}
-    </View>
+    </View></ScrollView>
   );
 }
 
@@ -60,7 +60,7 @@ export default function Remanso(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRemanso(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaRemanso(r) },
       { id: 'seccion', etiqueta: 'Perfil', generar: () => svgPerfil(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos de remanso</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={SECCIONES} />
       <DatosNumericos campos={campos.slice(0, 3)} etiquetas={ETIQUETAS} d={d} set={set} />
@@ -72,6 +72,7 @@ export default function Remanso(props) {
         opciones={[['directo', 'Directo: hasta y₂'], ['tramosFijos', 'Tramos fijos: Δx']]} />
       <DatosNumericos campos={campos.slice(-2)} etiquetas={ETIQUETAS} d={d} set={set} />
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       {r.ok ? (
         <>
@@ -96,8 +97,8 @@ export default function Remanso(props) {
 
 const s = StyleSheet.create({
   etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 },
-  tabla: { backgroundColor: C.blanco, borderWidth: 2, borderColor: C.tinta },
+  tabla: { backgroundColor: C.blanco, width: 416, borderWidth: 1, borderColor: C.linea },
   fila: { flexDirection: 'row', borderBottomWidth: 1, borderColor: C.linea },
   cabecera: { flex: 1, padding: 6, fontFamily: F.textoB, color: C.tinta },
-  celda: { flex: 1, padding: 6, fontFamily: F.mono, color: C.tinta, fontSize: 11 },
+  celda: { flex: 1, padding: 6, fontFamily: F.mono, color: C.tinta, fontSize: 12 },
 });

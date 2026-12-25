@@ -1,16 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Switch, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { useFonts } from 'expo-font';
-// Solo los pesos que usamos (importar el paquete entero mete ~40 fuentes al APK).
-const ArchivoBlack_400Regular = require('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf');
-const Archivo_400Regular = require('@expo-google-fonts/archivo/400Regular/Archivo_400Regular.ttf');
-const Archivo_700Bold = require('@expo-google-fonts/archivo/700Bold/Archivo_700Bold.ttf');
-const JetBrainsMono_500Medium = require('@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf');
-const JetBrainsMono_700Bold = require('@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf');
-
 import { BotonOptimizar } from './src/ui/optimizar';
 import { VARIABLES_DISENO } from './src/ui/variablesDiseno';
 import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
@@ -19,21 +12,21 @@ import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
 import { svgPlantaCanal } from './src/draw/planos';
 import { vista3dCanal } from './src/draw/vista3d';
 import { memoriaHtml } from './src/draw/memoria';
-import { REGIONES, DEPARTAMENTOS, regionDe } from './src/data/region';
+import { REGIONES, regionDe } from './src/data/region';
 import { leer, guardar } from './src/data/almacen';
 import { registrar, vaciarCola } from './src/data/leads';
 import { APP_VERSION, ENLACE_DESCARGA } from './src/config';
-import { C, E, F, R } from './src/ui/tema';
-import { Campo, Opciones, Boton, Titulo } from './src/ui/piezas';
+import { C, F } from './src/ui/tema';
+import { Campo, Opciones, Boton, Titulo, Interruptor } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
 import Revision from './src/ui/Revision';
 import { normalizarEstado, nuevaRevision } from './src/ui/revisiones';
 import { abrirDocumento, compartirDxf } from './src/ui/documento';
-import Inicio from './src/ui/Inicio';
+import Inicio, { Barra, ElegirDepto, FUENTES } from './src/ui/Inicio';
 import { SECCION_TRAPECIAL } from './src/ui/iconos';
 import { OBRAS, estadoInicial, abrir, volver, recientes } from './src/ui/menu';
 import { PanelDiseno } from './src/ui/panelEsquema';
-import Resalto, { Mensajes } from './src/ui/pantallas/Resalto';
+import Resalto, { Mensajes, Resultados } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
 import Caudales from './src/ui/pantallas/Caudales';
 import Desarenador from './src/ui/pantallas/Desarenador';
@@ -64,9 +57,9 @@ const OPCIONES_N_MAMPOSTERIA = Object.entries(REVESTIMIENTOS.mamposteria.variant
   ([clave, { n }]) => [clave, `n = ${n.toFixed(3)} (${clave === 'chow' ? 'Chow' : 'Horton/Villón'})`],
 );
 const DOCUMENTOS = [
-  { accion: 'memoria', nombre: 'Memoria de cálculo', descarga: 'DESCARGAR PDF' },
-  { accion: 'plano', nombre: 'Plano tipo A3', descarga: 'DESCARGAR PDF' },
-  { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'DESCARGAR DXF' },
+  { accion: 'memoria', nombre: 'Memoria de cálculo', descarga: 'Descargar PDF' },
+  { accion: 'plano', nombre: 'Plano tipo A3', descarga: 'Descargar PDF' },
+  { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'Descargar DXF' },
 ];
 
 const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon, alcantarilla: Alcantarilla, tomaCanal: TomaCanal, infiltracion: Infiltracion };
@@ -150,7 +143,11 @@ function Pantalla() {
   const set = (k) => (v) => setD((p) => normalizar({ ...p, [k]: v }));
 
   if (!listo) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
-  if (!depto) return <ElegirDepto onElegir={(dep) => { guardar('depto.json', dep); setDepto(dep); }} />;
+  if (!depto) return <SafeAreaView style={s.raiz}>
+    <StatusBar style="dark" />
+    <ElegirDepto nombre="Canal" descripcion="Calcula el flujo y dimensiona canales de riego y obras de arte."
+      onElegir={(dep) => { guardar('depto.json', dep); setDepto(dep); }} />
+  </SafeAreaView>;
 
   const meta = (p) => ({
     proyecto: p?.proyecto || 'Canal de riego',
@@ -218,23 +215,23 @@ function Pantalla() {
   const cabecera = (
     <>
       <Text style={s.etq}>Proyecto · {metaActual.proyecto}</Text>
-      <Revision estado={estadoRevision} acento={region.color} onNuevaRevision={registrarRevision} />
+      <Revision estado={estadoRevision} acento={C.agua} onNuevaRevision={registrarRevision} />
     </>
   );
 
   const contenidoCanal = visitadas.includes('canal') && (
-    <PanelDiseno acento={region.color} cabecera={cabecera} valido={r.ok} vistas={[
+    <PanelDiseno acento={C.agua} cabecera={cabecera} valido={r.ok} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaCanal(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(r, { ancho: 360, alto: 200 }) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Tipo de sección</Titulo>
-      <Opciones acento={region.color} valor={d.seccion} onChange={set('seccion')}
+      <Opciones acento={C.agua} valor={d.seccion} onChange={set('seccion')}
         opciones={SECCIONES.map((tipo) => [
           tipo,
           <React.Fragment>
             <Svg width={20} height={17} viewBox="0 0 24 20">
-              <Path d={FORMAS[tipo].trazo} fill="none" stroke={tipo === d.seccion ? C.papel : C.tinta} strokeWidth={2} />
+              <Path d={FORMAS[tipo].trazo} fill="none" stroke={tipo === d.seccion ? C.agua : C.tinta} strokeWidth={2} />
             </Svg>
             {` ${FORMAS[tipo].nombre}`}
           </React.Fragment>,
@@ -248,29 +245,29 @@ function Pantalla() {
             ? `= ${f(pendienteDesdeMm(entrada.S, '%'))} % = ${f(pendienteDesdeMm(entrada.S, '‰'))} ‰` : undefined} />
         <View style={s.unidades}>
           <Text style={s.etq}>Unidad</Text>
-          <Opciones acento={region.color} valor={d.unidadPendiente}
+          <Opciones acento={C.agua} valor={d.unidadPendiente}
             opciones={UNIDADES_PENDIENTE.map((unidad) => [unidad, unidad])}
             onChange={(unidad) => setD((prev) => cambiarUnidadPendiente(prev, unidad))} />
         </View>
       </View>
       <Text style={s.etq}>Revestimiento</Text>
-      <Opciones acento={region.color} valor={d.revestimiento} onChange={set('revestimiento')}
+      <Opciones acento={C.agua} valor={d.revestimiento} onChange={set('revestimiento')}
         opciones={opcionesRevestimiento(d.seccion)} />
       {d.revestimiento === 'mamposteria' && (
         <>
           <Text style={s.etq}>Rugosidad de Manning</Text>
-          <Opciones acento={region.color} valor={d.varianteN} onChange={set('varianteN')}
+          <Opciones acento={C.agua} valor={d.varianteN} onChange={set('varianteN')}
             opciones={OPCIONES_N_MAMPOSTERIA} />
         </>
       )}
       {esTierra && (
         <>
           <Text style={s.etq}>Tipo de suelo</Text>
-          <Opciones acento={region.color} valor={d.suelo} onChange={set('suelo')} opciones={OPCIONES_SUELO} />
+          <Opciones acento={C.agua} valor={d.suelo} onChange={set('suelo')} opciones={OPCIONES_SUELO} />
           {CONDICIONES_TIERRA.filter(([clave]) => campos.includes(clave)).map(([clave, etiqueta]) => (
             <View key={clave} style={[s.fila, { alignItems: 'center' }]}>
               <Text style={s.verTxt}>{etiqueta}</Text>
-              <Switch accessibilityLabel={etiqueta} value={d[clave] === true} onValueChange={set(clave)} />
+              <Interruptor accessibilityLabel={etiqueta} value={d[clave] === true} onValueChange={set(clave)} />
             </View>
           ))}
         </>
@@ -281,7 +278,7 @@ function Pantalla() {
         <Text style={s.ayuda}>Espesor fijo · {REVESTIMIENTOS.geomembrana.espesor * 1000} mm</Text>
       )}
       <Text style={s.etq}>Criterio de diseño</Text>
-      <Opciones acento={region.color} valor={d.modo} onChange={set('modo')}
+      <Opciones acento={C.agua} valor={d.modo} onChange={set('modo')}
         opciones={[['automatico', 'Automático (recomendado)'], ['fijo', 'Lo pongo yo']]} />
       {r.ok && (
         <Text style={s.ayuda}>
@@ -293,7 +290,7 @@ function Pantalla() {
         <View style={s.fila}>
           <Text style={s.ayuda}>{sugerencia.texto}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Usar el ancho de fondo sugerido"
-            onPress={() => set('b')(sugerencia.b.toFixed(2))} hitSlop={6}>
+            onPress={() => set('b')(sugerencia.b.toFixed(2))} style={{ minHeight: 44, minWidth: 44 }}>
             <Text style={[s.ayuda, s.usar]}>Usar</Text>
           </Pressable>
         </View>
@@ -302,7 +299,7 @@ function Pantalla() {
       {campos.includes('definirParabola') && (
         <>
           <Text style={s.etq}>Definir por</Text>
-          <Opciones acento={region.color} valor={d.definirParabola ?? 'p'} onChange={set('definirParabola')}
+          <Opciones acento={C.agua} valor={d.definirParabola ?? 'p'} onChange={set('definirParabola')}
             opciones={[['p', 'p'], ['espejo', 'Espejo T y altura H']]} />
         </>
       )}
@@ -312,26 +309,20 @@ function Pantalla() {
         valor={d.p} onChange={set('p')}
         ayuda={r.ok ? `T a la altura H = ${f(r.Tcorona)} m` : undefined} />}
       <Text style={s.etq}>Bordo libre</Text>
-      <Opciones acento={region.color} valor={d.criterioBL} onChange={set('criterioBL')}
+      <Opciones acento={C.agua} valor={d.criterioBL} onChange={set('criterioBL')}
         opciones={[['usbr', 'USBR (conservador)'], ['practico', 'Práctico y/3']]} />
       <Campo etiqueta="Longitud del tramo" unidad="m" valor={d.longitud} onChange={set('longitud')} ayuda={esTierra ? 'Para el cómputo de excavación' : 'Para el cómputo de revestimiento y excavación'} />
 
+    </>}>
       <Titulo n="03">Resultado</Titulo>
       {r.ok ? (
         <>
-          <View style={s.grilla}>
-            {[['TIRANTE y', f(r.y, 3), 'm'], [circular ? 'Ø D' : parabolica ? 'PARÁMETRO p' : 'ANCHO b', f(circular ? r.diametro : parabolica ? r.p : r.b), 'm'], ['ALTURA H', f(r.H), 'm'], ['VELOCIDAD', f(r.V), 'm/s'],
-              ['BORDO LIBRE', f(r.BL), 'm'], ['FROUDE', f(r.Fr), r.regimen.toLowerCase()]].map(([a, v, u]) => (
-              <View key={a} style={s.celda}>
-                <Text style={s.celdaEt}>{a}</Text>
-                <Text style={s.celdaV}>{v}<Text style={s.celdaU}> {u}</Text></Text>
-              </View>
-            ))}
-          </View>
+          <Resultados valores={[['Tirante y', f(r.y, 3), 'm'], [circular ? 'Ø D' : parabolica ? 'Parámetro p' : 'Ancho b', f(circular ? r.diametro : parabolica ? r.p : r.b), 'm'], ['Altura H', f(r.H), 'm'], ['Velocidad', f(r.V), 'm/s'],
+              ['Bordo libre', f(r.BL), 'm'], ['Froude', f(r.Fr), r.regimen.toLowerCase()]]} />
           {r.verificaciones.map((v) => (
             <View key={v.id} style={s.ver}>
               <Text style={[s.verMarca, { backgroundColor: v.ok ? C.ok : v.id === 'talud' ? C.aviso : C.mal }]}>
-                {v.ok ? 'OK' : v.id === 'talud' ? 'AVISO' : 'NO'}
+                {v.ok ? 'Cumple' : v.id === 'talud' ? 'Aviso' : 'No cumple'}
               </Text>
               <Text style={[s.verTxt, !v.ok && v.id === 'talud' && { color: C.aviso }]}>{v.texto}</Text>
             </View>
@@ -347,7 +338,7 @@ function Pantalla() {
         r.errores.map((e) => <Text key={e} style={s.aviso}>{e}</Text>)
       )}
 
-      <BotonOptimizar acento={region.color} d={d} setD={setD} calcular={calcularCanalUI}
+      <BotonOptimizar acento={C.agua} d={d} setD={setD} calcular={calcularCanalUI}
         resultadoActual={observacionesCanal(r)} variables={VARIABLES_DISENO.canal(d)}
         etiquetas={{ b: ['Ancho de fondo b'], z: ['Talud z'], D: ['Diámetro D'], p: ['Parámetro p'],
           T: ['Espejo T'], H: ['Altura H'], revestimiento: ['Revestimiento', null, opcionesRevestimiento(d.seccion)] }} />
@@ -358,17 +349,17 @@ function Pantalla() {
         <View key={accion}>
           <Text style={s.etq}>{nombre}</Text>
           <View style={s.fila}>
-            <Boton texto="VER" secundario onPress={() => pedir(accion, true)} deshabilitado={ocupado} />
+            <Boton texto="Ver" secundario onPress={() => pedir(accion, true)} deshabilitado={ocupado} />
             <View style={s.descarga}>
-              <Boton texto={descarga} acento={accion === 'dxf' ? C.obra : accion === 'plano' ? region.color : C.agua}
+              <Boton texto={descarga} principal={accion === 'memoria'}
                 onPress={() => pedir(accion)} deshabilitado={ocupado} />
             </View>
           </View>
-          {accion === 'dxf' && <Text style={s.ayuda}>VER abre la vista previa del plano PDF con la misma lámina.</Text>}
+          {accion === 'dxf' && <Text style={s.ayuda}>Ver abre la vista previa del plano PDF con la misma lámina.</Text>}
         </View>
       ))}
-      <Pressable onPress={() => Share.share({ message: `${region.compartir} ${ENLACE_DESCARGA}` })}>
-        <Text style={s.compartir}>Pasásela a quien está por construir un canal →</Text>
+      <Pressable accessibilityRole="button" style={{ minHeight: 44 }} onPress={() => Share.share({ message: `${region.compartir} ${ENLACE_DESCARGA}` })}>
+        <Text style={s.compartir}>Compártela a quien está por construir un canal →</Text>
       </Pressable>
 
       <Text style={s.pie}>
@@ -382,15 +373,9 @@ function Pantalla() {
     <SafeAreaView style={s.raiz} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
       {obraActual ? (
-        <View style={s.barra}>
-          <Pressable accessibilityRole="button" onPress={() => setHerramienta(volver(herramienta))}
-            style={s.inicio}>
-            <Text style={s.inicioTxt}>← Inicio</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={s.obra}>{obraActual.titulo}</Text>
-        </View>
+        <Barra titulo={obraActual.titulo} onInicio={() => setHerramienta(volver(herramienta))} />
       ) : (
-        <Inicio version={APP_VERSION} proyecto={metaActual.proyecto} depto={depto} acento={region.color}
+        <Inicio version={APP_VERSION} proyecto={metaActual.proyecto} depto={depto} acento={C.agua}
           ultimas={ultimas} onAbrir={abrirObra} onCambiarDepto={() => setDepto(null)} />
       )}
       {visitadas.map((id) => {
@@ -398,7 +383,7 @@ function Pantalla() {
         return (
           <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
             {VistaHerramienta ? (
-              <VistaHerramienta cabecera={cabecera} acento={region.color} meta={metaActual} ocupado={ocupado}
+              <VistaHerramienta cabecera={cabecera} acento={C.agua} meta={metaActual} ocupado={ocupado}
                 pedirDescarga={(abrirArchivo, accion) => pedirDocumento({ accion, abrir: abrirArchivo })}
                 verMemoria={(abrirArchivo) => pedirDocumento({ abrir: abrirArchivo }, true)} />
             ) : contenidoCanal}
@@ -409,7 +394,7 @@ function Pantalla() {
       <Registro
         visible={!!pedido}
         depto={depto}
-        acento={region.color}
+        acento={C.agua}
         onCerrar={() => setPedido(null)}
         onListo={async (p) => {
           guardar('perfil.json', p);
@@ -424,29 +409,8 @@ function Pantalla() {
   );
 }
 
-function ElegirDepto({ onElegir }) {
-  return (
-    <SafeAreaView style={s.raiz}>
-      <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.marca}>FRAVA <Text style={s.marcaN}>· 01/10</Text></Text>
-        <Text style={s.hola}>Tu canal de riego, calculado en el celular.</Text>
-        <Text style={s.bajada}>¿De qué departamento sos?</Text>
-        {DEPARTAMENTOS.map(([dep, reg]) => (
-          <Pressable key={dep} onPress={() => onElegir(dep)} style={s.dep}>
-            <Text style={s.depTxt}>{dep}</Text>
-            <View style={[s.depMarca, { backgroundColor: REGIONES[reg].color }]} />
-          </Pressable>
-        ))}
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
 export default function App() {
-  const [fuentes] = useFonts({
-    ArchivoBlack_400Regular, Archivo_400Regular, Archivo_700Bold, JetBrainsMono_500Medium, JetBrainsMono_700Bold,
-  });
+  const [fuentes] = useFonts(FUENTES);
   if (!fuentes) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
   return <SafeAreaProvider><Pantalla /></SafeAreaProvider>;
 }
@@ -455,42 +419,18 @@ const s = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: C.papel },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.papel },
   oculta: { display: 'none' },
-  barra: {
-    flexDirection: 'row', alignItems: 'center', gap: E.medio,
-    paddingHorizontal: E.grande, paddingVertical: E.pequeno,
-    borderBottomWidth: 1, borderColor: C.linea, backgroundColor: C.blanco,
-  },
-  inicio: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: E.medio,
-    borderRadius: R.medio, backgroundColor: C.papel2,
-  },
-  inicioTxt: { fontFamily: F.textoB, fontSize: 14, color: C.tinta },
-  obra: { flex: 1, fontFamily: F.display, fontSize: 19, color: C.tinta },
-  scroll: { padding: 18, paddingBottom: 40 },
-  marca: { fontFamily: F.display, fontSize: 20, color: C.tinta, letterSpacing: 1 },
-  marcaN: { fontFamily: F.mono, fontSize: 13, color: C.gris, letterSpacing: 0 },
-  bajada: { fontFamily: F.texto, fontSize: 17, color: C.tinta, marginTop: 4 },
-  hola: { fontFamily: F.display, fontSize: 34, lineHeight: 37, color: C.tinta, marginTop: 28, marginBottom: 6, letterSpacing: -1 },
-  fila: { flexDirection: 'row', gap: 10 },
-  unidades: { marginTop: 1 },
+  fila: { flexDirection: 'row', gap: 8 },
+  unidades: { maxWidth: '58%' },
   descarga: { flex: 1 },
   ayuda: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginBottom: 12 },
   usar: { fontFamily: F.textoB, color: C.tinta, textDecorationLine: 'underline' },
-  etq: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
-  grilla: { flexDirection: 'row', flexWrap: 'wrap', padding: 4, backgroundColor: C.aguaClara, borderWidth: 2, borderColor: C.tinta },
-  celda: { width: '48%', margin: '1%', padding: 10, backgroundColor: C.blanco },
-  celdaEt: { fontFamily: F.textoB, fontSize: 11, color: C.gris, letterSpacing: 0.6 },
-  celdaV: { fontFamily: F.monoB, fontSize: 26, color: C.tinta, marginTop: 2 },
-  celdaU: { fontFamily: F.mono, fontSize: 13, color: C.gris },
+  etq: { fontFamily: F.textoB, fontSize: 14, lineHeight: 20, color: C.tinta, marginBottom: 4 },
   ver: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  verMarca: { fontFamily: F.monoB, fontSize: 11, color: C.blanco, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
+  verMarca: { fontFamily: F.textoB, fontSize: 12, color: C.blanco, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
   verTxt: { fontFamily: F.texto, fontSize: 14, color: C.tinta, flex: 1 },
   computo: { fontFamily: F.texto, fontSize: 14, color: C.tinta, marginTop: 6 },
   mono: { fontFamily: F.monoB },
   aviso: { fontFamily: F.textoB, fontSize: 14, color: C.mal, marginTop: 8 },
   compartir: { fontFamily: F.textoB, fontSize: 15, color: C.tinta, textDecorationLine: 'underline', marginTop: 4 },
   pie: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: 28, lineHeight: 17 },
-  dep: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 2, borderColor: C.tinta, paddingVertical: 14 },
-  depTxt: { fontFamily: F.display, fontSize: 22, color: C.tinta },
-  depMarca: { width: 22, height: 22 },
 });

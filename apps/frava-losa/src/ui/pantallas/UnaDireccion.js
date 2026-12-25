@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { memoriaUnaDireccionHtml, resumenUnaDireccion } from '../../draw/memoriaUnaDireccion';
 import { campos, opciones } from '../datos';
 import CalculoLosa from './CalculoLosa';
@@ -38,8 +37,8 @@ export function PlanoTramo({ tipo, calculo, ...props }) {
       nombreDxf={() => nombreDxf(tipo, 'LO-01', new Date())} />
     <Boton texto={'Planilla de ' + planilla + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !modelo}
       onPress={() => props.pedirDescarga(descargar, planilla + '-' + tipo)} />
-    <Text>{vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
-      : 'La planilla incluye el anclaje indicado en voladizo. No incluye empalmes ni ganchos.'}</Text>
+    <Texto>{vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
+      : 'La planilla incluye el anclaje indicado en voladizo. No incluye empalmes ni ganchos.'}</Texto>
   </>;
 }
 

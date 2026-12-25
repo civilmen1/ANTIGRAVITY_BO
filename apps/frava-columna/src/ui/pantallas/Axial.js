@@ -1,7 +1,8 @@
+import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
@@ -43,17 +44,17 @@ function Axial({ tipo, ...props }) {
   const angular = d.forma === 'cuatro-angulares';
   const canales = d.forma === 'dos-canales';
   const destacado = { fontFamily: F.textoB, color: C.tinta, marginVertical: E.pequeno };
-  return <ScrollView contentContainerStyle={{ padding: E.grande, paddingBottom: E.amplio }} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {props.cabecera}
     <Titulo n="01">Sección</Titulo>
-    <Text>Los valores iniciales son ejemplos. Sustitúyalos por los datos del proyecto.</Text>
+    <Texto>Los valores iniciales son ejemplos. Sustitúyalos por los datos del proyecto.</Texto>
     {madera ? <>
       {opciones('seccion', [['rectangular', 'Rectangular'], ['circular', 'Circular']])}
       {croquis}
       {d.seccion === 'circular' ? campos('diametro') : campos('b', 'h')}
       <Titulo>Grupo de madera</Titulo>
       {opciones('grupo', ['A', 'B', 'C'].map(g => [g, g]))}
-      <Text>{esfuerzos(d.grupo)}</Text>
+      <Texto>{esfuerzos(d.grupo)}</Texto>
       <Titulo>Carga y apoyos</Titulo>
       {campos('N', 'areaApoyo')}
       {opciones('provisional', [[false, 'Definitiva'], [true, 'Provisional']])}
@@ -64,7 +65,7 @@ function Axial({ tipo, ...props }) {
         {d['apoyo' + eje] === 'libre' && campos('K' + eje)}
       </View>)}
       <Titulo>Peso opcional</Titulo>
-      <Text>Indique la densidad para el peso por metro y la longitud física para el total.</Text>
+      <Texto>Indique la densidad para el peso por metro y la longitud física para el total.</Texto>
       {campos('densidad', 'longitudFisica')}
     </> : <>
       {opciones('forma', Object.entries(formas), forma => {
@@ -80,7 +81,7 @@ function Axial({ tipo, ...props }) {
       {canales ? <>
         {opciones('orientacion', [['alas-adentro', 'Alas adentro'], ['alas-afuera', 'Alas afuera']])}
         {campos('ancho', 'altura', 'ala', 'espesorAlma', 'espesorAla')}
-        <Text>Copie el área, las inercias y el centroide del catálogo de su proveedor.</Text>
+        <Texto>Copie el área, las inercias y el centroide del catálogo de su proveedor.</Texto>
         {campos('area', 'inerciaMayor', 'inerciaMenor', 'centroide')}
       </> : campos('ancho', 'alto')}
       {d.forma === 'cajon' && campos('espesor')}
@@ -98,7 +99,8 @@ function Axial({ tipo, ...props }) {
       {d.calidad === 'otra' && campos('Fy')}
       {campos('Pu', 'L', 'Kx', 'Ky')}
     </>}
-    <Boton texto="Calcular" acento={props.acento} onPress={() => mostrarResultado(true)} />
+    <Boton texto="Calcular" principal onPress={() => mostrarResultado(true)} />
+  </>}>
     {mostrar && <Mensajes mensajes={errores} error />}
     {mostrar && ok && <>
       <Titulo n="02">Resultados</Titulo>
@@ -109,15 +111,15 @@ function Axial({ tipo, ...props }) {
       <Titulo>Verificaciones</Titulo>
       {controlesAxiales(entrada, r).map(([nombre, valor, veredicto]) => <View key={nombre}>
         <Text style={destacado}>{nombre} · {veredicto}</Text>
-        <Text>{valor}</Text>
+        <Texto>{valor}</Texto>
       </View>)}
       <Mensajes mensajes={avisos} />
-      <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={MENU.find(o => o.id === tipo).titulo}
+      <BotonesMemoria {...props} principal={false} accion={'memoria-' + tipo} titulo={MENU.find(o => o.id === tipo).titulo}
         generar={meta => memoriaAxialHtml(entrada, r, meta)} />
       <PlanoColumna {...props} tipo={tipo} entrada={entrada} resultado={r} ok={ok} />
     </>}
     <Mensajes mensajes={notas} />
-  </ScrollView>;
+  </Distribucion>;
 }
 
 export const AceroArmada = props => <Axial {...props} tipo="acero-armada" />;

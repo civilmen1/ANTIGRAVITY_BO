@@ -8,14 +8,14 @@ export { nombreDxf } from './nombres';
 
 export { abrirDocumento };
 
-export function BotonesMemoria({ acento, meta, pedirDescarga, verMemoria, accion, titulo, generar, ocupado, deshabilitado }) {
+export function BotonesMemoria({ principal = true, meta, pedirDescarga, verMemoria, accion, titulo, generar, ocupado, deshabilitado }) {
   const abrir = (datos, vistaPrevia) => abrirDocumento(generar(datos), { titulo, vistaPrevia });
   return (
     <>
       <Titulo n="03">Memoria de cálculo</Titulo>
       <Boton texto="Ver memoria" secundario deshabilitado={ocupado || deshabilitado}
         onPress={() => verMemoria(() => abrir(meta, true))} />
-      <Boton texto="Descargar memoria (PDF)" acento={acento} deshabilitado={ocupado || deshabilitado}
+      <Boton texto="Descargar memoria (PDF)" principal={principal} deshabilitado={ocupado || deshabilitado}
         onPress={() => pedirDescarga(abrir, accion)} />
     </>
   );
@@ -27,7 +27,7 @@ export async function compartirDxf(nombreArchivo, textoDxf) {
 }
 
 export function BotonesPlano({
-  acento, meta, ocupado, deshabilitado, verMemoria, pedirDescarga, accion, titulo, generarHtml, generarDxf, nombreDxf,
+  principal = false, meta, ocupado, deshabilitado, verMemoria, pedirDescarga, accion, titulo, generarHtml, generarDxf, nombreDxf,
 }) {
   const bloqueado = ocupado || deshabilitado;
   const abrir = (datos, vistaPrevia) => abrirDocumento(generarHtml(datos), { titulo, vistaPrevia, apaisado: true });
@@ -37,9 +37,9 @@ export function BotonesPlano({
       <Titulo n="04">Plano</Titulo>
       <Boton texto="Ver plano" secundario deshabilitado={bloqueado}
         onPress={() => verMemoria(() => abrir(meta, true))} />
-      <Boton texto="Descargar plano (PDF A3)" acento={acento} deshabilitado={bloqueado}
+      <Boton texto="Descargar plano (PDF A3)" principal={principal} deshabilitado={bloqueado}
         onPress={() => pedirDescarga(abrir, `plano-${accion}`)} />
-      <Boton texto="Descargar DXF" acento={acento} deshabilitado={bloqueado}
+      <Boton texto="Descargar DXF" secundario deshabilitado={bloqueado}
         onPress={() => pedirDescarga(abrirDxf, `dxf-${accion}`)} />
     </>
   );

@@ -58,10 +58,11 @@ export default function Red(props) {
     C: conSugerencia(ETIQUETAS.C, MATERIALES[d.material].C),
   };
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.nudos.length > 0} vistas={[
+    <PanelDiseno avisoInicial="Añade los puntos de la red para ver el esquema."
+      acento={acento} cabecera={cabecera} valido={r.nudos.length > 0} vistas={[
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaRed(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => vistaPresionesRed(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Tabla de puntos</Titulo>
       <TablaPuntos {...props} tipo="red" filas={d.filas} onChange={set('filas')} tabla={tabla}
         errores={red.errores} />
@@ -69,6 +70,7 @@ export default function Red(props) {
       <Opciones opciones={Object.entries(MATERIALES).map(([id, m]) => [id, m.nombre])} valor={d.material}
         onChange={set('material')} acento={acento} />
       <DatosNumericos campos={Object.keys(ETIQUETAS)} etiquetas={etiquetas} d={d} set={set} />
+    </>}>
       {r.nudos.length > 0 && <Resultados valores={[
         ['Tipo de red', r.tipo], ['Mallas', r.cierres.length], ['Iteraciones', r.iteraciones],
         ['Demanda total', formato(r.Qdemanda), 'l/s'],

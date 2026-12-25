@@ -42,11 +42,12 @@ export default function Sumidero(props) {
   const r = calcular(d);
   const tipo = d.ubicacion === 'bajo' ? d.tipoBajo : tipoSumidero(r.entrada.I);
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+    <PanelDiseno avisoInicial="Completa los datos de la cuneta y la lluvia para ver el sumidero."
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: 'seccion', etiqueta: 'Sección de cuneta', generar: () => seccionCuneta(r) },
       { id: '3d', etiqueta: '3D sumidero', generar: (opciones) => vista3dSumidero(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => plantaEspaciamiento(r) },
-    ]}>
+    ]} datos={<>
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Cuneta y lluvia</Titulo>
       <DatosNumericos campos={['I', 'transversal', 'n', 'y', 'F', 'i', 'C', 'calle', 'anchoTributario']}
@@ -67,6 +68,7 @@ export default function Sumidero(props) {
       </>}
       <Titulo>Altura y conexión</Titulo>
       <DatosNumericos campos={['muro', 'D', 'Sconexion', 'Lconexion']} etiquetas={ETIQUETAS} d={d} set={set} />
+    </>}>
       <Mensajes mensajes={r.errores} error />
       <Mensajes mensajes={r.avisos} />
       {r.ok && <Resultados valores={[

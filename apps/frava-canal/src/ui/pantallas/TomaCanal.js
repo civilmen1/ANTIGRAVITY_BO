@@ -48,7 +48,7 @@ export default function TomaCanal(props) {
         T: r.T2, Tcorona: r.T2 + 2 * r.entrada.lateral.z * r.BL2,
         entrada: { z: r.entrada.lateral.z, revestimiento: 'tierra' },
       }) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Canal principal</Titulo>
       <DatosNumericos campos={CANALES[0].campos} etiquetas={ETIQUETAS_CANALES} d={d} set={set} />
       <Titulo n="02">Canal lateral</Titulo>
@@ -57,6 +57,7 @@ export default function TomaCanal(props) {
       <DatosNumericos campos={Object.keys(TUBO)} etiquetas={TUBO} d={d} set={set} />
       <Titulo n="04">Sumergencia de entrada</Titulo>
       <Opciones acento={acento} valor={d.criterioSme} opciones={CRITERIOS_SME} onChange={set('criterioSme')} />
+    </>}>
       <Titulo n="05">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosTomaCanal(r)} />

@@ -117,12 +117,13 @@ export default function Pluvial(props) {
   };
   const curva = IDF.find(({ id }) => id === d.estacion);
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok || Number(d.f) > 0} vistas={[
+    <PanelDiseno avisoInicial="Completa la lluvia de diseño y los puntos de la red para ver el esquema."
+      acento={acento} cabecera={cabecera} valido={r.ok || Number(d.f) > 0} vistas={[
       { id: 'idf', etiqueta: 'Curva IDF', generar: () => curvaIdfSvg(entrada) },
       { id: 'planta', etiqueta: 'Planta', generar: () => r.ok ? vistaPlantaPluvial(r) : '' },
       { id: 'perfil', etiqueta: 'Perfil', generar: () => r.ok
         ? vistaPerfilPluvial({ ...r, tramos: caminoColector(r, inicio) }) : '' },
-    ]}>
+    ]} datos={<>
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Intensidad y período de retorno</Titulo>
       <Opciones opciones={[...IDF.map(({ id, nombre }) => [id, nombre]), ['propia', 'Ecuación propia']]}
@@ -177,6 +178,7 @@ export default function Pluvial(props) {
           valor={datosDiseno[campoDiametro(t.id)]}
           onChange={(valor) => set('filas')(cambiarCelda(d.filas, filaOrigen(t.a), columnaDiametro, valor))} acento={acento} />
       </React.Fragment>)}
+    </>}>
       <Mensajes mensajes={r.errores.filter((error) => !red.errores.includes(error))} error />
       <Mensajes mensajes={r.avisos} />
       {r.ok && r.tramos.map((t) => <React.Fragment key={t.id}>

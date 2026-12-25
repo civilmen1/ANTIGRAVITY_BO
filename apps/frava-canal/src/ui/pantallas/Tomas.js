@@ -144,7 +144,7 @@ export default function Tomas(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dToma(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaToma(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos de la toma</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_TOMA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_TOMA_POR_TIPO[tipo])} />
@@ -160,6 +160,7 @@ export default function Tomas(props) {
           onChange={set('Dmin')} />
       </>}
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra r={r} obtenerValores={resultadosToma} />
       <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularTomaUI}

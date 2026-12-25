@@ -1,20 +1,21 @@
 export const C = {
-  papel: '#F6F8F7',
-  papel2: '#E7EEEC',
+  papel: '#EEF1F0',
+  papel2: '#F7F9F8',
   tinta: '#0E1B26',
-  gris: '#4F5D68',
-  linea: '#C5D1CF',
+  gris: '#465460',
+  linea: '#E2E4E5',
+  fuerte: '#BCBFC2',
+  naranja: '#FF5A1F',
   ok: '#14773F',
   mal: '#B42318',
   agua: '#0B6AA8',
-  aguaClara: '#D8EAF6',
-  obra: '#A8571B',
-  aviso: '#9A6700',
+  aguaClara: '#EAF5FC',
+  obra: '#0B6AA8',
+  aviso: '#785000',
   blanco: '#FFFFFF',
 };
 
 export const F = {
-  display: 'ArchivoBlack_400Regular',
   texto: 'Archivo_400Regular',
   textoB: 'Archivo_700Bold',
   mono: 'JetBrainsMono_500Medium',
@@ -23,11 +24,3 @@ export const F = {
 
 export const R = { pequeno: 8, medio: 12, grande: 16 };
 export const E = { minimo: 4, pequeno: 8, medio: 12, grande: 16, amplio: 24 };
-
-export const sombra = {
-  elevation: 2,
-  shadowColor: C.tinta,
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.12,
-  shadowRadius: 4,
-};

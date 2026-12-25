@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { C, E, F, R } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { alternativas } from '../../draw/memoriaAlternativas';
@@ -11,9 +11,9 @@ const inicio = { ...inicialV2.alternativas, hormigones: resistencias, anchos: [3
   conLosa: false, hf: 120, alaLibre: 3000 };
 
 function Casilla({ texto, activa, cambiar }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: activa }} onPress={cambiar}
-    style={{ padding: E.medio, backgroundColor: activa ? C.tinta : C.blanco, borderRadius: R.pequeno }}>
-    <Text style={{ color: activa ? C.blanco : C.tinta, fontFamily: F.textoB }}>{activa ? '☑' : '☐'} {texto}</Text>
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: activa }} aria-checked={activa} onPress={cambiar}
+    style={{ minHeight: 44, padding: E.medio, backgroundColor: activa ? C.aguaClara : C.blanco, borderRadius: R.pequeno }}>
+    <Text style={{ color: activa ? C.agua : C.tinta, fontFamily: F.textoB }}>{activa ? '☑' : '☐'} {texto}</Text>
   </Pressable>;
 }
 
@@ -26,7 +26,7 @@ function Seleccion({ opciones, valores, cambiar, etiqueta = String }) {
 
 function tarjetas(d, r) {
   return <>
-    <Text>{alternativas.verificaciones(d, r).map(([etiqueta, n]) => etiqueta + ' · ' + n).join('   ')}</Text>
+    <Texto>{alternativas.verificaciones(d, r).map(([etiqueta, n]) => etiqueta + ' · ' + n).join('   ')}</Texto>
     {alternativas.filas(r, d).map(([hg, sec, bw, h, armado, mu, phiMn, flecha, volumen, acero, estado], i) => {
       const fila = r.filas[i];
       return <View key={hg + sec} style={{ marginTop: E.medio, padding: E.medio, gap: E.minimo,
@@ -36,10 +36,10 @@ function tarjetas(d, r) {
           {fila.estado === 'no admisible' ? "No admisible como hormigón estructural (f'c < 17 MPa, C.1.1.1)" : estado}
         </Text>
         {fila.estado === 'cumple' && <>
-          <Text>{bw} × {h} mm · {armado}</Text>
-          <Text>φMn {phiMn} ≥ Mu {mu} kN·m</Text>
-          <Text>Flecha total {flecha} ≤ {num(fila.limiteTotal, 2)} mm</Text>
-          <Text>Hormigón {volumen} m³/m · Acero {acero} kg/m</Text>
+          <Texto>{bw} × {h} mm · {armado}</Texto>
+          <Texto>φMn {phiMn} ≥ Mu {mu} kN·m</Texto>
+          <Texto>Flecha total {flecha} ≤ {num(fila.limiteTotal, 2)} mm</Texto>
+          <Texto>Hormigón {volumen} m³/m · Acero {acero} kg/m</Texto>
         </>}
       </View>;
     })}
@@ -51,7 +51,7 @@ export default function Alternativas(props) {
     {({ d, set, setD, inputs, acento }) => <>
       <Apoyo {...{ d, setD, acento }} />
       <Titulo>Luz hasta 15 m y cargas</Titulo>
-      <Text>Ingrese wD sin el peso propio de la viga. Incluya el peso de la losa.</Text>
+      <Texto>Ingrese wD sin el peso propio de la viga. Incluya el peso de la losa.</Texto>
       {inputs('L', 'wD', 'wL', 'alturaMaxima', 'pasoAltura', 'pesoUnitario')}
       <Titulo>Hormigones · f’c en MPa</Titulo>
       <Seleccion opciones={resistencias} valores={d.hormigones} cambiar={set('hormigones')} etiqueta={fc => hormigon(fc).nombre} />

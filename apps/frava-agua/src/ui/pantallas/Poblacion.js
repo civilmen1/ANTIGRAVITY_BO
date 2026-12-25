@@ -86,10 +86,11 @@ export default function Poblacion(props) {
   }
 
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+    <PanelDiseno avisoInicial="Completa los datos de población para ver la proyección."
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
       { id: 'proyeccion', etiqueta: 'Proyección', generar: () => svgProyeccion(r, acento) },
       { id: 'caudales', etiqueta: 'Caudales', generar: () => svgCaudales(r, acento) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Población actual</Titulo>
       <DatosNumericos campos={['Po', 'anioBase', ...CAMPOS_CENSOS]} etiquetas={ETIQUETAS} d={d} set={set} />
       <Text style={s.nota}>Para la curva logística, P1 y P2 son censos posteriores a Po con intervalos iguales. Para calcular i, usa P1 y P2 y los años que los separan.</Text>
@@ -121,6 +122,7 @@ export default function Poblacion(props) {
       <Opciones acento={acento} valor={d.incendio} opciones={MODOS_INCENDIO} onChange={set('incendio')} />
       <DatosNumericos campos={['densidad', 'duracionIncendio']} etiquetas={ETIQUETAS} d={d} set={set} />
 
+    </>}>
       <Titulo n="06">Resultados</Titulo>
       {r.ok ? <>
         <Resultados valores={resultadosPoblacion(r)} />
@@ -149,6 +151,6 @@ const s = StyleSheet.create({
   nota: { color: C.gris, fontFamily: F.texto, fontSize: 12, marginVertical: 4 },
   fila: { flexDirection: 'row', gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderColor: C.linea },
   componente: { flex: 1, color: C.tinta, fontFamily: F.texto },
-  periodo: { minWidth: 76, textAlign: 'right', color: C.tinta, fontFamily: F.mono, fontSize: 11 },
+  periodo: { minWidth: 76, textAlign: 'right', color: C.tinta, fontFamily: F.mono, fontSize: 12 },
   encabezado: { color: C.tinta, fontFamily: F.textoB, marginTop: 4 },
 });

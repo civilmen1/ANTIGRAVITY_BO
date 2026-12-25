@@ -1,11 +1,12 @@
+import Distribucion from '../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Campo, Opciones, Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
 import { Mensajes, Resultados } from '../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../frava-canal/src/data/compartir';
-import { C, E, F } from '../../../frava-canal/src/ui/tema';
+import { C, F } from '../../../frava-canal/src/ui/tema';
 import { nombres, reglas } from '../calc/resistenciaMedia';
 import { asentamientoRecomendado } from '../calc/tablas';
 import { catalogo, comparacion, estado, planilla, verificaciones } from '../draw/filas';
@@ -88,7 +89,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
     const nombre = multiple ? 'mezcla-catalogo.csv' : 'mezcla-h' + casos[0].entrada.fc + '-dosificacion.csv';
     return compartir(escribirTexto(nombre, planilla(casos)), { nombre, mimeType: 'text/csv', titulo: obra.titulo });
   }
-  return <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
+  return <Distribucion datos={<>
     {children}
     <Titulo n="01">Datos de entrada</Titulo>
     <Text style={s.texto}>El diseño y la tabla comparten materiales. Sustituya el ejemplo por los datos de laboratorio.</Text>
@@ -98,6 +99,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
       <Text style={s.texto}>Deje en blanco lo que no corresponda. Los ensayos sustituyen los valores de tabla.</Text>
       {opcionales.map(grupo)}
     </>}
+  </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
     {ok && <>
@@ -109,11 +111,10 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
       generar={meta => documentoMezclas(casos, meta)} />
     <Boton texto="Descargar planilla (CSV)" acento={props.acento} deshabilitado={!ok || props.ocupado}
       onPress={() => props.pedirDescarga(descargar, 'csv-' + obra.id)} />
-  </ScrollView>;
+  </Distribucion>;
 }
 
 const s = StyleSheet.create({
-  contenido: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: E.grande, paddingBottom: 40 },
   texto: { fontFamily: F.texto, color: C.tinta, lineHeight: 20 },
   etiqueta: { fontFamily: F.textoB, color: C.tinta, marginBottom: 8 },
   ayuda: { fontFamily: F.texto, color: C.gris, lineHeight: 19, marginBottom: 12 },
@@ -121,7 +122,7 @@ const s = StyleSheet.create({
   linea: { flexDirection: 'row', alignItems: 'stretch' },
   celda: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: F.mono, color: C.tinta, fontSize: 13, paddingVertical: 8 },
   fuerte: { fontFamily: F.textoB },
-  elegida: { backgroundColor: C.tinta, color: C.blanco, fontFamily: F.monoB },
+  elegida: { backgroundColor: C.aguaClara, color: C.agua, fontFamily: F.monoB },
   rotulo: { textAlign: 'center', fontSize: 13, fontFamily: F.textoB, color: C.gris, backgroundColor: C.papel2, padding: 5 },
   control: { flexDirection: 'row', gap: 8, paddingVertical: 6 },
   grado: { paddingBottom: 6, borderBottomWidth: 1, borderColor: C.linea },

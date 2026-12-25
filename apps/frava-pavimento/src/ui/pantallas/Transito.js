@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, E, F } from '../../../../frava-canal/src/ui/tema';
-import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { filasTransito, memoriaTransitoHtml } from '../../draw/memoriaTransito';
 import CalculoPavimento, { Campos, usePavimento } from './CalculoPavimento';
 
@@ -21,15 +21,15 @@ function Vehiculo({ v, cambiar, quitar, acento, indice }) {
         <Campo etiqueta="TMDA" unidad="veh/d" valor={String(v.tmda)} onChange={tmda => cambiar({ ...v, tmda })} />
       </View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: abierto }}
-      style={{ padding: E.medio, backgroundColor: C.papel2 }} onPress={() => mostrar(!abierto)}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: abierto }} aria-expanded={abierto}
+      style={{ minHeight: 44, padding: E.medio, backgroundColor: C.papel2 }} onPress={() => mostrar(!abierto)}>
       <Text style={{ fontFamily: F.textoB, color: C.tinta }}>
         {abierto ? 'Ocultar ejes −' : 'Editar ejes +'} · {v.ejes.map(e => e.tipo + ' ' + (e.cargaT || '…') + ' t').join(' · ')}
       </Text>
     </Pressable>
     {abierto && <>
     {v.ejes.map((e, j) => <View key={j}>
-      <Text>Grupo de ejes {j + 1}</Text>
+      <Texto>Grupo de ejes {j + 1}</Texto>
       <Opciones opciones={tipos} acento={acento} valor={e.tipo} onChange={tipo => editar(j, { ...e, tipo })} />
       <Campos d={e} cambiar={eje => editar(j, eje)} lista={['cargaT']} />
       {v.ejes.length > 1 && <Boton texto="Quitar grupo" secundario
@@ -48,14 +48,14 @@ export default function Transito(props) {
   return <CalculoPavimento {...props} tipo="transito" calculo={calculo} filas={filasTransito} memoria={memoriaTransitoHtml}
     detalle={r => <Boton texto="Usar W18 en el diseño" acento={props.acento} deshabilitado={r.W18 <= 0}
       onPress={() => props.usarW18(d.pavimento, r.W18)} />}>
-    <Text>Elija la estructura supuesta para los factores de equivalencia de carga (LEF).</Text>
+    <Texto>Elija la estructura supuesta para los factores de equivalencia de carga (LEF).</Texto>
     <Opciones opciones={[['flexible', 'Flexible'], ['rigido', 'Rígido']]} acento={props.acento}
       valor={d.pavimento} onChange={pavimento => cambiar({ ...resto, pavimento, vehiculos,
         ...(pavimento === 'flexible' ? { SN: SN ?? 3 } : { D: D ?? 25 }) })} />
     <Campos d={d} cambiar={cambiar} lista={[d.pavimento === 'flexible' ? 'SN' : 'D', 'pt', 'anios', 'crecimiento', 'DS', 'DL']} />
     <Titulo>Flota cargada · TESA-9, Cuadro 9.2</Titulo>
-    <Text>Cargas por eje · supuestos del proyecto, verifique los límites legales.</Text>
-    <Text>El TMDA se expresa en vehículos por día. Los TMDA y el crecimiento son ejemplos. Sustitúyalos por sus aforos y proyección (0.03 equivale a 3 %).</Text>
+    <Texto>Cargas por eje · supuestos del proyecto, verifique los límites legales.</Texto>
+    <Texto>El TMDA se expresa en vehículos por día. Los TMDA y el crecimiento son ejemplos. Sustitúyalos por sus aforos y proyección (0.03 equivale a 3 %).</Texto>
     {vehiculos.map((v, i) => <Vehiculo key={i} indice={i} v={v} acento={props.acento}
       cambiar={valor => flota(vehiculos.map((otro, j) => i === j ? valor : otro))}
       quitar={() => flota(vehiculos.filter((_, j) => i !== j))} />)}

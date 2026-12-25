@@ -46,7 +46,8 @@ export function Resultados({ valores }) {
       {valores.map(([etiqueta, valor, unidad]) => (
         <View key={etiqueta} style={s.celda}>
           <Text style={s.etiqueta}>{etiqueta}</Text>
-          <Text style={s.valor}>{valor}{unidad && valor !== '—' ? <Text style={s.unidad}> {unidad}</Text> : null}</Text>
+          <Text style={s.valor}>{valor}</Text>
+          <Text style={s.unidad}>{valor !== '—' ? unidad : ''}</Text>
         </View>
       ))}
     </View>
@@ -67,7 +68,7 @@ export default function Resalto(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dResalto(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaResalto(r) },
       { id: 'seccion', etiqueta: 'Perfil', generar: () => svgResalto(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos del resalto hidráulico</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={OPCIONES_SECCION} />
       <DatosNumericos campos={camposResalto(d).slice(0, -1)} etiquetas={CAMPOS_CANAL} d={d} set={set} />
@@ -76,6 +77,7 @@ export default function Resalto(props) {
         opciones={[['y1', 'y₁ aguas arriba'], ['y2', 'y₂ aguas abajo']]} />
       <DatosNumericos campos={[d.conocido]} etiquetas={CAMPOS_CANAL} d={d} set={set} />
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       {r.ok ? (
         <>
@@ -100,10 +102,12 @@ export default function Resalto(props) {
 }
 
 const s = StyleSheet.create({
-  grilla: { flexDirection: 'row', flexWrap: 'wrap', padding: 4, backgroundColor: C.aguaClara, borderWidth: 2, borderColor: C.tinta },
-  celda: { width: '48%', margin: '1%', padding: 10, backgroundColor: C.blanco },
-  etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.gris, marginBottom: 4 },
-  valor: { fontFamily: F.monoB, fontSize: 17, color: C.tinta },
-  unidad: { fontFamily: F.mono, fontSize: 12, color: C.gris },
-  mensaje: { fontFamily: F.textoB, fontSize: 14, marginTop: 8 },
+  grilla: { borderWidth: 1, borderColor: C.linea, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },
+  celda: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, backgroundColor: C.blanco,
+    borderBottomWidth: 1, borderColor: C.linea },
+  etiqueta: { flexShrink: 1, fontFamily: F.texto, fontSize: 14, lineHeight: 20, color: C.gris },
+  valor: { flexShrink: 1, marginLeft: 'auto', maxWidth: '55%', textAlign: 'right', fontFamily: F.monoB, fontSize: 15, color: C.tinta },
+  unidad: { width: 56, fontFamily: F.texto, fontSize: 13, color: C.gris },
+  mensaje: { fontFamily: F.texto, fontSize: 14, lineHeight: 20, marginVertical: 4, padding: 12,
+    backgroundColor: C.papel2, borderRadius: 8 },
 });

@@ -88,7 +88,7 @@ export default function Rapidas(props) {
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRapida(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaRapida(r) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Datos de la rápida</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_RAPIDA}
         onChange={(tipo) => setD((prev) => tipo === prev.tipo ? prev : INICIAL_RAPIDA_POR_TIPO[tipo])} />
@@ -128,6 +128,7 @@ export default function Rapidas(props) {
         </Text>
       )}
 
+    </>}>
       <Titulo n="02">Resultados</Titulo>
       <ResultadosObra r={r} obtenerValores={resultadosRapida} />
       <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularRapidaUI}

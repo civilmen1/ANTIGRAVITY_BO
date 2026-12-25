@@ -17,7 +17,7 @@ import { valoresNumericos } from '../datosPoblacion';
 import { OPCIONES_PRESION, variablesAduccion } from '../variablesDiseno';
 import TablaPuntos from '../TablaPuntos';
 import Exportaciones from '../Exportaciones';
-import { EXTRAS, leerTablaPuntos, aPerfil } from '../../calc/tablaPuntos';
+import { leerTablaPuntos, aPerfil } from '../../calc/tablaPuntos';
 
 const INICIAL = {
   filas: [], inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
@@ -88,11 +88,12 @@ export default function Aduccion(props) {
     }));
   };
   return (
-    <PanelDiseno acento={acento} cabecera={cabecera} valido={r.puntos.length > 1} vistas={[
+    <PanelDiseno avisoInicial="Añade los puntos de la aducción para ver el perfil."
+      acento={acento} cabecera={cabecera} valido={r.puntos.length > 1} vistas={[
       { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAduccion(r, opciones) },
       { id: 'perfil', etiqueta: 'Perfil', generar: () => svgPerfilAduccion(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => svgPresionesAduccion(r) },
-    ]}>
+    ]} datos={<>
       <Titulo n="01">Perfil y caudal</Titulo>
       <TablaPuntos {...props} tipo="aduccion" filas={d.filas} onChange={set('filas')} tabla={tabla}
         errores={perfil.errores} />
@@ -130,6 +131,7 @@ export default function Aduccion(props) {
         onChange={set('recubrimiento')} acento={acento} />
       <DatosNumericos campos={['e', ...(d.e ? ['E', 'c'] : [])]} etiquetas={ETIQUETAS} d={d} set={set} />
 
+    </>}>
       <Titulo n="03">Resultados</Titulo>
       {r.tramos.length > 0 && <Resultados valores={[
         ...r.tramos.map(({ D, v }, i) => [`D tramo ${i + 1} · v = ${formato(v, 2)} m/s`, formato(D * 1000, 2), 'mm']),
