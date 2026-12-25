@@ -8,6 +8,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { revisarDesarrollo, MINIMOS } = require('./desarrollo');
 
 const SITIO = path.join(__dirname, 'sitio');
 const REF = path.join(__dirname, 'referencia_documentos.json');
@@ -141,6 +142,14 @@ const revisarSvg = () => {
   return r;
 };
 
+// Filas del desarrollo numérico y valores calculados de Verificaciones.
+const leerDesarrollo = () => {
+  const t = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim();
+  const h2 = [...document.querySelectorAll('h2')].map(t);
+  return { titulos: h2, pasos: [...document.querySelectorAll('table.desarrollo tr[data-paso]')].map((f) => ['.concepto', '.formula', '.sustitucion', '.valor', '.unidad'].map((c) => t(f.querySelector(c)))),
+    calculados: [...document.querySelectorAll('.controles tbody tr')].map((f) => [t(f.children[0]), t(f.children[1])]) };
+};
+
 const revisarMemoria = (comparativa) => {
   const r = [];
   const texto = (e) => e.textContent.replace(/\s+/g, ' ').trim();
@@ -180,7 +189,7 @@ const revisarMemoria = (comparativa) => {
     for (const d of res.querySelectorAll('.dato')) if (/\d\.\d{4,}/.test(texto(d))) r.push(`el dato «${texto(d)}» del resumen lleva demasiados decimales`);
   }
   const vistas = new Map();
-  for (const t of document.querySelectorAll('table:not(.meta):not(.firmas):not(.controles)')) for (const tr of t.querySelectorAll('tbody tr')) {
+  for (const t of document.querySelectorAll('table:not(.meta):not(.firmas):not(.controles):not(.desarrollo)')) for (const tr of t.querySelectorAll('tbody tr')) {
     const [n, v] = [...tr.children].map(texto);
     if (v && /\d/.test(v)) { const k = `${n}|${v}`; if (!vistas.has(k)) vistas.set(k, new Set()); vistas.get(k).add(t); }
   }
@@ -259,6 +268,14 @@ const revisarMemoria = (comparativa) => {
         }
         // El redondeo de las memorias anteriores se corrige con el desarrollo numérico; por ahora se exige en los documentos nuevos.
         if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id)) falla(id, m);
+        if (memoria) {
+          const { titulos, pasos, calculados } = await hoja.evaluate(leerDesarrollo);
+          if (id in MINIMOS || pasos.length) {
+            const k = titulos.findIndex((x) => /Desarrollo numérico$/.test(x));
+            if (k < 1 || !/Método y ecuaciones$/.test(titulos[k - 1])) falla(id, 'falta «Desarrollo numérico» después de «Método y ecuaciones»');
+            for (const m of revisarDesarrollo(id, pasos, calculados)) falla(id, m);
+          }
+        }
         if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
       }
       await p.locator('[role=button]:visible').filter({ hasText: 'Inicio' }).first().click(); await p.waitForTimeout(200);

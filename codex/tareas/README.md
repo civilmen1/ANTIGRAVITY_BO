@@ -164,6 +164,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 153 | Cada texto en su cota (láminas de Canal) | codex | apps/frava-canal/src/draw/planos.js, test | ACEPTADA · integrada (1 ronda) |
 | 154 | Todas las herramientas abren con un ejemplo resuelto | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} (ui) | SIGUE EN 155 |
 | 155 | Flechas de corte y remates de Agua | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} | ACEPTADA · integrada (1 ronda) |
+| 156 | Memorias con desarrollo numérico (zapata aislada y viga) | codex | apps/frava-canal/src/draw/controlDocumento.js, apps/frava-{zapata,viga}/src/draw, test | EN CURSO |
 
 ## Ciclo automático
 

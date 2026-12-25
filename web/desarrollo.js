@@ -1,0 +1,55 @@
+// Comprueba el «Desarrollo numérico» de las memorias (de Claude; ni Codex ni Antigravity lo modifican).
+// Vuelve a calcular cada sustitución tal como la lee el usuario y la compara con el resultado impreso.
+//   node desarrollo.js     prueba el evaluador
+const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-flexion-0': 9, 'viga-cortante-0': 7 };
+
+function evaluar(texto) {
+  let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
+    .replace(/⌈/g, 'ceil(').replace(/⌊/g, 'floor(').replace(/[⌉⌋]/g, ')').replace(/²/g, '**2').replace(/³/g, '**3').replace(/\^/g, '**')
+    .replace(/√(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/√\(/g, 'sqrt(').replace(/máx?\(/g, 'max(').replace(/mín?\(/g, 'min(')
+    .replace(/\|([^|]+)\|/g, 'abs($1)').replace(/π/g, 'PI');
+  const resto = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|PI)\b/g, '');
+  if (!s || /[^\d.+\-*/(),]/.test(resto)) return { error: `no se puede calcular «${texto}»` };
+  s = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|PI)\b/g, 'Math.$1');
+  try { const v = Function(`"use strict";return (${s})`)(); return Number.isFinite(v) ? { v } : { error: `«${texto}» no da un número` }; } catch { return { error: `no se puede calcular «${texto}»` }; }
+}
+
+const cerca = (v, impreso) => {
+  const dec = (impreso.split('.')[1] || '').length;
+  return Math.abs(v - Number(impreso)) <= Math.max(0.005 * Math.abs(Number(impreso)), 0.51 * 10 ** -dec);
+};
+
+// pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones.
+function revisarDesarrollo(id, pasos, calculados) {
+  const r = [];
+  if (pasos.length < (MINIMOS[id] ?? 0)) r.push(`el desarrollo numérico tiene ${pasos.length} pasos; se piden al menos ${MINIMOS[id]}`);
+  for (const [concepto, formula, sustitucion, valor] of pasos) {
+    if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
+    if (!/^-?\d+(\.\d+)?$/.test(valor.replace('−', '-'))) { r.push(`«${concepto}» tiene el resultado «${valor}»`); continue; }
+    if (!/[+−·×/√²^(⌈]/.test(sustitucion)) r.push(`«${concepto}» no sustituye valores: «${sustitucion}»`);
+    const { v, error } = evaluar(sustitucion);
+    if (error) r.push(`«${concepto}»: ${error}`);
+    else if (!cerca(v, valor.replace('−', '-'))) r.push(`«${concepto}»: ${sustitucion} da ${Number(v.toPrecision(5))} y la memoria dice ${valor}`);
+  }
+  if (id in MINIMOS) for (const [nombre, texto] of calculados) {
+    const n = texto.match(/-?\d+(\.\d+)?/)?.[0];
+    if (n && !pasos.some((p) => cerca(Number(p[3].replace('−', '-')), n))) r.push(`«${nombre}» usa ${n} y ese valor no sale en el desarrollo`);
+  }
+  return r;
+}
+
+module.exports = { revisarDesarrollo, evaluar, MINIMOS };
+
+if (require.main === module) {
+  const assert = require('node:assert/strict');
+  const es = (t, x) => assert.ok(Math.abs(evaluar(t).v - x) < 1e-3 * Math.max(1, Math.abs(x)), `${t} → ${JSON.stringify(evaluar(t))}`);
+  es('0.75·0.17·√25·1850·267/1000', 314.9); es('216.2·1.85·máx(0; 0.725 − 0.267)', 183.186); es('2·(0.4 + 0.4)²', 1.28);
+  es('8·π·16²/4', 1608.495); es('⌈1165.5/201.1⌉', 6); es('mín[0.17·(1 + 2/1); 0.33]', 0.33); es('2^0.5', 1.41421); es('√(9 + 16)', 5);
+  assert.ok(evaluar('qu·L').error); assert.ok(evaluar('process.exit()').error); assert.ok(evaluar('').error);
+  const p = ['Cortante', 'Vu = qu·b', '2·3', '6.0', 'kN'];
+  assert.equal(revisarDesarrollo('x', [p], []).length, 0);
+  assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3', '6.1', 'kN']], [])[0], /la memoria dice 6.1/);
+  assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '6', '6', 'kN']], [])[0], /no sustituye/);
+  assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
+  console.log('desarrollo.js: evaluador correcto');
+}
