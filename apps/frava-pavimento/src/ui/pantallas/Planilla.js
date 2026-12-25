@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C } from '../../../../frava-canal/src/ui/tema';
+import { useTema } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from './CalculoPavimento';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
@@ -13,6 +13,7 @@ import { filasTexto } from '../../../../frava-agua/src/calc/tablaPuntos';
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, leer, csv, archivoCsv, habilitado,
   importar, pedirDescarga, ocupado }) {
+  const { C } = useTema();
   const [texto, escribir] = useState('');
   const [error, informar] = useState('');
   const [pendiente, revisar] = useState(null);

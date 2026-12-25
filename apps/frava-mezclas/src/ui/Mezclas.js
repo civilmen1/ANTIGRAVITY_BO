@@ -1,12 +1,12 @@
 import Distribucion from '../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { Campo, Opciones, Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
 import { Mensajes, Resultados } from '../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../frava-canal/src/data/compartir';
-import { C, F } from '../../../frava-canal/src/ui/tema';
+import { useTema, crearEstilos, F } from '../../../frava-canal/src/ui/tema';
 import { nombres, reglas } from '../calc/resistenciaMedia';
 import { asentamientoRecomendado } from '../calc/tablas';
 import { catalogo, comparacion, estado, planilla, verificaciones } from '../draw/filas';
@@ -14,6 +14,7 @@ import { documentoMezclas } from '../draw/documentoMezclas';
 import { clases, grupos, opcionales, calcularObra, entradaFormulario } from './datos';
 
 function Grupo({ grupo: [titulo, campos], form, set, acento, multiple }) {
+  const { s } = useTema(estilos);
   return <>
     <Titulo>{titulo}</Titulo>
     {campos.map(([k, etiqueta, unidad, opciones]) => {
@@ -36,6 +37,7 @@ function Grupo({ grupo: [titulo, campos], form, set, acento, multiple }) {
 }
 
 function Comparativa({ caso }) {
+  const { C, s } = useTema(estilos);
   const { entrada: d, resultado: r } = caso;
   const linea = (valores, encabezado) => <View style={s.linea}>
     {reglas.map((k, i) => <Text key={k} style={[s.celda, encabezado && s.fuerte,
@@ -62,6 +64,7 @@ function Comparativa({ caso }) {
 }
 
 function Tabla({ casos }) {
+  const { C, s } = useTema(estilos);
   const k = casos[0].entrada.regla;
   return <>
     <Text style={s.etiqueta}>{nombres[k]} · kg/m³</Text>
@@ -81,6 +84,7 @@ function Tabla({ casos }) {
 }
 
 export default function Mezclas({ obra, form, set, children, ...props }) {
+  const { s } = useTema(estilos);
   const [abierto, plegar] = useState(false);
   const multiple = obra.id === 'catalogo';
   const { casos, errores, ok } = calcularObra(obra.id, entradaFormulario(form));
@@ -114,7 +118,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
   </Distribucion>;
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   texto: { fontFamily: F.texto, color: C.tinta, lineHeight: 20 },
   etiqueta: { fontFamily: F.textoB, color: C.tinta, marginBottom: 8 },
   ayuda: { fontFamily: F.texto, color: C.gris, lineHeight: 19, marginBottom: 12 },
@@ -126,4 +130,4 @@ const s = StyleSheet.create({
   rotulo: { textAlign: 'center', fontSize: 13, fontFamily: F.textoB, color: C.gris, backgroundColor: C.papel2, padding: 5 },
   control: { flexDirection: 'row', gap: 8, paddingVertical: 6 },
   grado: { paddingBottom: 6, borderBottomWidth: 1, borderColor: C.linea },
-});
+}));

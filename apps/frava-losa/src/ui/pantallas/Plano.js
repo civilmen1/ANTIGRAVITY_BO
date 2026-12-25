@@ -1,3 +1,4 @@
+import { papelDibujo } from '../../../../frava-canal/src/ui/tema';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useState } from 'react';
 import { SvgXml } from 'react-native-svg';
@@ -36,7 +37,7 @@ export default function Plano(props) {
     {inputs('la', 'lb', 'h')}
     <Titulo>Caso de bordes</Titulo>
     <Opciones opciones={casos} valor={d.caso} onChange={set('caso')} acento={props.acento} />
-    <SvgXml xml={esquemaBordes(d.caso)} width="100%" height={90} />
+    <SvgXml style={papelDibujo} xml={esquemaBordes(d.caso)} width="100%" height={90} />
     <Texto>lb horizontal, la vertical. {leyenda}</Texto>
     <Titulo>Materiales y armado</Titulo>
     {inputs('fc', 'fy', 'recubrimiento', 'diametro')}

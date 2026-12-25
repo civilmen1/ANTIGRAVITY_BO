@@ -5,7 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, E, F } from '../../../../frava-canal/src/ui/tema';
 import { estado } from '../../draw/documentoColumna';
 import { croquisAxial } from '../../draw/croquisAxial';
 import { esfuerzos, filasAxiales, controlesAxiales, memoriaAxialHtml } from '../../draw/memoriaAxial';
@@ -21,6 +21,7 @@ const apoyos = [
 ];
 
 function Axial({ tipo, ...props }) {
+  const { C } = useTema();
   const madera = tipo === 'madera';
   const [d, cambiar] = useState({ Kx: 1, Ky: 1, ...(madera
     ? { provisional: false, diametro: 200, apoyox: 1, apoyoy: 1 }
@@ -39,7 +40,7 @@ function Axial({ tipo, ...props }) {
       unidad={unidad} valor={String(d[k] ?? '')} onChange={v => actualizar({ [k]: v })} />;
   });
   const croquis = ok && <View style={{ width: '100%', maxWidth: 320, aspectRatio: 320 / 220, alignSelf: 'center' }}>
-    <SvgXml xml={croquisAxial(entrada)} width="100%" height="100%" />
+    <SvgXml style={papelDibujo} xml={croquisAxial(entrada)} width="100%" height="100%" />
   </View>;
   const angular = d.forma === 'cuatro-angulares';
   const canales = d.forma === 'dos-canales';

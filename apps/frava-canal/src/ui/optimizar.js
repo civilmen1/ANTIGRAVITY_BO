@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { optimizarDiseno } from '../calc/optimizar';
 import { Boton } from './piezas';
-import { C, F } from './tema';
+import { useTema, crearEstilos, F } from './tema';
 
 export function BotonOptimizar({ acento, d, setD, calcular, variables, resultadoActual, etiquetas }) {
+  const { s } = useTema(estilos);
   const [propuesta, setPropuesta] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState(false);
@@ -87,10 +88,10 @@ export function BotonOptimizar({ acento, d, setD, calcular, variables, resultado
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   panel: { marginVertical: 12, gap: 6 },
   fila: { flexDirection: 'row', borderBottomWidth: 1, borderColor: C.linea },
   columna: { flex: 1, padding: 6, color: C.tinta, fontFamily: F.texto },
   texto: { color: C.tinta, fontFamily: F.texto },
   error: { color: C.mal, fontFamily: F.texto },
-});
+}));

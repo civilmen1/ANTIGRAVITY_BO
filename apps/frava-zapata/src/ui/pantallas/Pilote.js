@@ -11,7 +11,7 @@ import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/s
 import { materialesPiloteCsv } from '../../draw/planoPilote';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { calcularPilote, defecto } from '../../calc/pilote';
@@ -34,6 +34,7 @@ function Campos({ datos, cambiar, claves, automaticos = {} }) {
 }
 
 function Estrato({ e, i, cantidad, mover, quitar, actualizar, c }) {
+  const { C } = useTema();
   const [abierto, abrir] = useState(false);
   const arcilla = e.tipo === 'cohesivo';
   const { cu, phi, tipo, negativa, gamma } = c.estratos[i];
@@ -60,6 +61,7 @@ function Estrato({ e, i, cantidad, mover, quitar, actualizar, c }) {
 }
 
 function Planilla({ reemplazar, pedirDescarga, ocupado }) {
+  const { C } = useTema();
   const [texto, editar] = useState(null);
   const [error, informar] = useState('');
   const aplicar = filas => {
@@ -102,6 +104,7 @@ function Planilla({ reemplazar, pedirDescarga, ocupado }) {
 }
 
 export default function Pilote(props) {
+  const { C } = useTema();
   const [datos, guardar] = useState({ ...defecto, ...BASE });
   const [salida, mostrar] = useState(() => calcularPilote(entradaPilote(datos)));
   const cambiar = cambios => { guardar(prev => ({ ...prev, ...cambios })); mostrar(null); };
@@ -160,12 +163,12 @@ export default function Pilote(props) {
       {r && <>
         <Titulo>Resultados</Titulo>
         <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
-        <SvgXml xml={informe.perfil.xml} width="100%" height={305} />
+        <SvgXml style={papelDibujo} xml={informe.perfil.xml} width="100%" height={305} />
         <Texto>{informe.perfil.leyenda}</Texto>
         <Cuadro filas={informe.capas} />
         <Resultados valores={informe.filas} />
         <Titulo>Qadm según la longitud</Titulo>
-        <SvgXml xml={informe.curva} width="100%" height={205} />
+        <SvgXml style={papelDibujo} xml={informe.curva} width="100%" height={205} />
         <Texto>Pilote aislado. El punto naranja indica la longitud elegida.</Texto>
         <Titulo>Verificaciones</Titulo>
         <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />

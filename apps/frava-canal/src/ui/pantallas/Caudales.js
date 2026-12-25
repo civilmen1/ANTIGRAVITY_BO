@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
 import { svgPlantaAforo, laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
 import { vista3dAforo } from '../../draw/vista3d';
@@ -9,7 +9,7 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETAS = {
@@ -75,6 +75,7 @@ const ETIQUETAS_DISENO = {
 };
 
 function TablaDiseno({ columnas, filas }) {
+  const { s } = useTema(estilos);
   return (
     <ScrollView horizontal>
       <View>
@@ -91,6 +92,7 @@ function TablaDiseno({ columnas, filas }) {
 }
 
 function DisenoParshall({ r }) {
+  const { s } = useTema(estilos);
   return (
     <>
       <Resultados valores={[[ 'Tirante normal yn', formato(r.yn), 'm' ]]} />
@@ -130,6 +132,7 @@ const RESULTADOS_AFORO = {
 };
 
 export default function Caudales(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera, meta } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_AFORO, calcularAforoUI);
   const diseno = d.tipo === 'parshall' && d.modo === 'diseno';
@@ -235,11 +238,11 @@ export default function Caudales(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 },
   fila: { flexDirection: 'row' },
   celda: { width: 78, padding: 6, color: C.tinta, fontFamily: F.texto },
   estado: { width: 310 },
   encabezado: { fontFamily: F.textoB },
   coeficiente: { fontFamily: F.texto, color: C.tinta, marginTop: 8 },
-});
+}));

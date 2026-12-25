@@ -5,7 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
 import { croquisCircular } from '../../draw/diagramaSvg';
 import { estado } from '../../draw/documentoColumna';
@@ -53,6 +53,7 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, ...props }) {
 }
 
 export default function CalculoColumna({ tipo, memoria, filas, grafico, children, ...props }) {
+  const { C } = useTema();
   const [d, cambiar] = useState(inicial[tipo]);
   const { entrada, resultado: r, ok, errores, avisos, notas } = useMemo(() => calcular(tipo, d), [tipo, d]);
   const texto = Object.fromEntries(Object.entries(completar(d)).map(([k, v]) => [k, String(v)]));
@@ -89,7 +90,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       </>}
       {inputs('diametro', 'recubrimiento', 'estribo')}
       {ok && circular && <View style={{ alignSelf: 'center' }}>
-        <SvgXml xml={croquisCircular(entrada)} width={160} height={160} />
+        <SvgXml style={papelDibujo} xml={croquisCircular(entrada)} width={160} height={160} />
       </View>}
       <Titulo>Parámetros de norma</Titulo>
       {inputs('factorPnMax', 'cuantiaMax')}
@@ -103,8 +104,8 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       <Resultados valores={filas(r)} />
       {grafico && <>
         <Titulo>{r.biaxial ? 'Proyección sobre X · |Mux| y Pu' : 'Diagrama de interacción'}</Titulo>
-        <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 454, backgroundColor: C.blanco }}>
-          <SvgXml xml={grafico(entrada, r)} width="100%" height="100%" />
+        <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 454 }}>
+          <SvgXml style={papelDibujo} xml={grafico(entrada, r)} width="100%" height="100%" />
         </View>
       </>}
       {props.detalle?.(r, entrada)}

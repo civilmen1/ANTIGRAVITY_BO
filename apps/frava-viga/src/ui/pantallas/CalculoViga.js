@@ -4,13 +4,14 @@ import { Text } from 'react-native';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { norma } from '../../calc/observaciones';
 import { estado } from '../../draw/documentoViga';
 import { calcular, inicial, campos } from '../datos';
 
 export default function CalculoViga({ memoria, children, ...props }) {
+  const { C } = useTema();
   const { tipo, titulo, filas, verificaciones, html } = memoria;
   const { d, set, r: salida } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
   const { entrada, resultado, ok, errores, avisos, notas } = salida;

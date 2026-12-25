@@ -1,3 +1,4 @@
+import { papelDibujo } from '../../../../frava-canal/src/ui/tema';
 import React from 'react';
 import { SvgXml } from 'react-native-svg';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -13,7 +14,7 @@ export default function Pasadores(props) {
       const { titulo, filas, svg } = repartoPasadores(calculo.entrada, r);
       return <>
         <Titulo>{titulo}</Titulo>
-        <SvgXml xml={svg} width="100%" height={110} />
+        <SvgXml style={papelDibujo} xml={svg} width="100%" height={110} />
         <Cuadro filas={filas} ancho={85} />
       </>;
     }}>

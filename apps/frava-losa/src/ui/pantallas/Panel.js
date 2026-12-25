@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, E, F, R } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, E, F, R } from '../../../../frava-canal/src/ui/tema';
 import { esquemaBordes, leyenda, memoriaPanelHtml, resumenPanel } from '../../draw/memoriaPanel';
 import CalculoLosa from './CalculoLosa';
 
@@ -16,6 +16,7 @@ function resumenPantalla(d, r) {
 }
 
 export default function Panel(props) {
+  const { C } = useTema();
   return <CalculoLosa {...props} tipo="panel" memoria={memoriaPanelHtml} resumen={resumenPantalla}>
     {({ d, inputs, set }) => <>
       {inputs('la', 'lb', 'h')}
@@ -26,8 +27,8 @@ export default function Panel(props) {
           onPress={() => set('caso')(caso)} style={{ width: '31%', alignItems: 'center', paddingVertical: E.pequeno,
             marginTop: E.pequeno, borderRadius: R.pequeno, borderWidth: 1, borderColor: d.caso === caso ? C.agua : C.linea,
             backgroundColor: d.caso === caso ? C.aguaClara : C.blanco }}>
-          <SvgXml xml={esquemaBordes(caso)} width="85%" height={50} />
-          <Text style={{ fontFamily: F.textoB }}>Caso {caso}</Text>
+          <SvgXml style={papelDibujo} xml={esquemaBordes(caso)} width="85%" height={50} />
+          <Text style={{ fontFamily: F.textoB, color: C.tinta }}>Caso {caso}</Text>
         </Pressable>)}
       </View>
       <Titulo>Materiales y armado</Titulo>

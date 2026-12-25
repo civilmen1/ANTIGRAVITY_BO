@@ -1,11 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, crearEstilos, F } from '../../../../frava-canal/src/ui/tema';
 import { calcularAduccion, CITAS } from '../../calc/aduccion';
 import { MATERIALES, DIAMETROS_PVC, C_ANCLAJE_CONTINUO } from '../../calc/tuberias';
 import { progresiva, svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
@@ -57,6 +57,7 @@ function calcularFormulario(d, poblacion, perfil) {
 }
 
 export default function Aduccion(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera, poblacion } = props;
   const [d, setD] = useState(INICIAL);
   const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
@@ -176,6 +177,6 @@ export default function Aduccion(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   nota: { color: C.gris, fontFamily: F.texto, fontSize: 12, marginVertical: 4 },
-});
+}));

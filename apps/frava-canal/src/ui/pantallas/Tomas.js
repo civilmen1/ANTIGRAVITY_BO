@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { memoriaTomaHtml } from '../../draw/memoriaToma';
 import { svgPlantaToma, laminaTomaHtml, dxfToma } from '../../draw/planos';
 import { vista3dToma } from '../../draw/vista3d';
@@ -10,7 +10,7 @@ import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
   INICIAL_TOMA_POR_TIPO, TIPOS_CAPTACION, TIPOS_TOMA } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETA_FCC = ['Reducción de caudal por cambio climático', '%', { ayuda: 'Opcional, de 0 a 80 %' }];
@@ -122,6 +122,7 @@ function resultadosToma(r) {
 }
 
 export function ResultadosObra({ r, obtenerValores }) {
+  const { s } = useTema(estilos);
   if (!r.ok) return <Mensajes mensajes={r.errores} error />;
   return (
     <>
@@ -136,6 +137,7 @@ export function ResultadosObra({ r, obtenerValores }) {
 }
 
 export default function Tomas(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera, meta } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_TOMA_POR_TIPO.lateral, calcularTomaUI);
   const generar = (datos) => memoriaTomaHtml(r, datos);
@@ -174,6 +176,6 @@ export default function Tomas(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   coeficiente: { fontFamily: F.texto, color: C.tinta, marginTop: 8 },
-});
+}));

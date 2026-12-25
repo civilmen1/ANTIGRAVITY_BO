@@ -12,7 +12,7 @@ import {
 } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, useHerramienta } from './Resalto';
 import { ResultadosObra } from './Tomas';
 
@@ -80,6 +80,7 @@ function resultadosRapida(r) {
 }
 
 export default function Rapidas(props) {
+  const { C } = useTema();
   const { acento, cabecera, meta } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_RAPIDA_POR_TIPO.rapida, calcularRapidaUI);
   const generar = (datos) => memoriaRapidaHtml(r, datos);

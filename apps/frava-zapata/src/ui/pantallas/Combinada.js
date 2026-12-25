@@ -8,7 +8,7 @@ import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { acerosZapataCsv, tieneArmado } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
 import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombinada';
@@ -16,6 +16,7 @@ import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
 
 export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...props }) {
+  const { C } = useTema();
   const [datos, cambiar] = useState(inicial[tipo]);
   useEffect(() => {
     if (props.traspaso) cambiar(prev => ({ ...prev, ...props.traspaso }));

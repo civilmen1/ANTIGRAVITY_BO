@@ -5,7 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
@@ -19,6 +19,7 @@ const ejemplo = Object.fromEntries(Object.entries(inicial.armado).map(([k, v]) =
 const resolver = d => calcular('armado', d, calcularArmado);
 
 export default function Armado(props) {
+  const { C } = useTema();
   const { d, set, r: salida } = useHerramienta(ejemplo, resolver);
   const { entrada, resultado: r } = salida;
   const titulo = OBRAS.find(o => o.id === 'armado').titulo;
@@ -39,7 +40,7 @@ export default function Armado(props) {
     <Mensajes mensajes={salida.errores} error />
     {salida.ok && <>
       <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
-      <SvgXml xml={croquisArmado(entrada, r)} width="100%" height={260} />
+      <SvgXml style={papelDibujo} xml={croquisArmado(entrada, r)} width="100%" height={260} />
       {armaduras(entrada, r).map(({ nombre, e, rotulo }) => {
         const cumple = e.cumple ?? e.cumpleSeparacion;
         return <React.Fragment key={nombre}>

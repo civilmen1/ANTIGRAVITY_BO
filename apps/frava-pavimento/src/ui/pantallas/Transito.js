@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { filasTransito, memoriaTransitoHtml } from '../../draw/memoriaTransito';
 import CalculoPavimento, { Campos, usePavimento } from './CalculoPavimento';
@@ -9,6 +9,7 @@ const tipos = [['sencillo', 'Sencillo'], ['tandem', 'Tándem'], ['tridem', 'Trí
 const nuevoEje = () => ({ tipo: 'sencillo', cargaT: '' });
 
 function Vehiculo({ v, cambiar, quitar, acento, indice }) {
+  const { C } = useTema();
   const [abierto, mostrar] = useState(false);
   const editar = (j, eje) => cambiar({ ...v, ejes: v.ejes.map((e, i) => i === j ? eje : e) });
   return <View style={{ paddingVertical: E.medio, borderBottomWidth: 1, borderColor: C.linea }}>

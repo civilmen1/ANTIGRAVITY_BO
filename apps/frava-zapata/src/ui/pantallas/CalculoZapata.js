@@ -8,7 +8,7 @@ import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { acerosZapataCsv } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { estado } from '../../draw/documentoZapata';
 import { filasZapata, verificacionesZapata, memoriaZapataHtml } from '../../draw/memoriaZapata';
@@ -16,6 +16,7 @@ import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
 
 export default function CalculoZapata({ tipo, geometria, ...props }) {
+  const { C } = useTema();
   const tanteo = tipo === 'dimensionar';
   const [datos, cambiar] = useState(inicial[tipo]);
   const [busqueda, guardar] = useState(null);

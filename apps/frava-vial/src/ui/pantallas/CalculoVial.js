@@ -3,7 +3,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { BotonesMemoria, BotonesPlano, compartirDxf, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
@@ -87,6 +87,7 @@ function Planos({ tipo, calculo, otro, ...props }) {
 }
 
 export default function CalculoVial({ children, calculo, filas, memoria, tipo, otro, ...props }) {
+  const { C } = useTema();
   const { ok, entrada, resultado, errores, avisos, notas } = calculo;
   return (
     <Distribucion datos={<>

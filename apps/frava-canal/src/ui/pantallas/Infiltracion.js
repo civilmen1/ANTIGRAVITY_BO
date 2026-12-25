@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { svgPlantaInfiltracion } from '../../draw/planos';
 import { vista3dInfiltracion, svgCorteInfiltracion } from '../../draw/vista3d';
 import { calcularInfiltracion, comparar, CRITERIOS_R, METODOS_INFILTRACION } from '../../calc/infiltracion';
@@ -11,7 +11,7 @@ import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria } from '../documento';
 import { Campo, Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const CANAL = ['Q0', 'b', 'Z', 'n', 'S', 'L'];
@@ -59,6 +59,7 @@ function calcularParaOptimizar(d) {
 }
 
 function TablaComparacion({ comparacion }) {
+  const { s } = useTema(estilos);
   return (
     <ScrollView horizontal>
       <View>
@@ -77,6 +78,7 @@ function TablaComparacion({ comparacion }) {
 }
 
 export default function Infiltracion(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   const metodo = METODOS_INFILTRACION[d.metodo];
@@ -135,8 +137,8 @@ export default function Infiltracion(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   fila: { flexDirection: 'row', borderBottomWidth: 1, borderColor: C.linea },
   celda: { width: 115, padding: 8, color: C.tinta, fontFamily: F.mono },
   encabezado: { color: C.tinta, fontWeight: 'bold' },
-});
+}));
