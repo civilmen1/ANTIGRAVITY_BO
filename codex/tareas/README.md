@@ -163,7 +163,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 152 | Láminas de Canal, segunda vuelta | codex | apps/frava-canal/src/draw (láminas), apps/frava-{vial,agua}/src/draw, test | CAMBIOS · sigue en la 153 |
 | 153 | Cada texto en su cota (láminas de Canal) | codex | apps/frava-canal/src/draw/planos.js, test | ACEPTADA · integrada (1 ronda) |
 | 154 | Todas las herramientas abren con un ejemplo resuelto | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} (ui) | SIGUE EN 155 |
-| 155 | Flechas de corte y remates de Agua | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} | EN CURSO |
+| 155 | Flechas de corte y remates de Agua | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
