@@ -99,7 +99,6 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
   const tabla = grupo([199, -45], 1 / k, 'ARMADURA POR CARA', 94);
   tabla.ancho = 114;
   const elementos = Object.entries(r.elementos);
-  const equivalencias = new Set();
   for (let i = 0; i <= elementos.length; i++) {
     const y = 21 - 10 * i;
     tabla.linea([[-54, y], [54, y]], 'C-ANNO-DIMS');
@@ -117,13 +116,10 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
     for (const cara of ['interior', 'exterior']) {
       const { cumple, barra } = elemento.caras[cara];
       tabla.texto(cara === 'interior' ? 1 : 36, y, cumple ? `Ø${barra.diam} c/${barra.sep} mm` : 'No cumple');
-      if (cumple) equivalencias.add(`Ø${barra.diam} c/${barra.sep / 10} cm = c/${barra.sep} mm`);
     }
   });
   const pieTabla = 15 - elementos.length * 10;
   tabla.texto(0, pieTabla, 'Diámetro y separación en mm');
-  [...equivalencias].forEach((valor, i) => tabla.texto((i % 2 ? 1 : -1) * 27,
-    pieTabla - 6 * (1 + Math.floor(i / 2)), valor));
   for (const cara of ['interior', 'exterior']) {
     const int = cara === 'interior';
     const superior = separacion('losaSuperior', cara, rec.losaSuperior);
@@ -169,7 +165,7 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
   dimension(v, [y0, xc], [b, xc], '', true);
   dimension(v, [a, xc], [t, xc], '', true);
   v.texto(xc + 4, y0 - 5, fijo(tb), 2.3, 90);
-  v.texto(xc + 4, t + 5, fijo(ts), 2.3, 90);
+  v.texto(xc + 6, (a + t) / 2, fijo(ts), 2.3, 90);
 
   // Cada llamada termina en el eje real de la barra de esa cara.
   const centro = -x0 - (tw + S / 2) * k;
@@ -181,12 +177,16 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
       const barra = anclajes.get(id + cara);
       if (!barra) continue;
       const delta = i ? 1 : -1;
-      const x = losa ? centro + delta * 8 : barra[0][0] + (i ? -11 : 11);
-      const y = losa ? (signo > 0 ? a : b) - signo * 8 : medio + delta * 4;
+      const estrecha = losa && S * k < 44;
+      const x = losa ? centro + delta * (estrecha ? 6.5 : 11) : barra[0][0] + (i ? -11 : 11);
+      const y = losa ? (signo > 0 ? a : b) - signo * (estrecha ? 4 : 8) : medio + delta * 4;
       const punta = losa ? [x + delta * 4, barra[0][1]] : [barra[0][0], y + delta * 2];
       v.linea([punta, losa ? [x, y + signo * 3] : [x + delta * 7, y]], 'C-ANNO-DIMS');
       v.texto(x - 3.5, y - 1, posicion(id));
       v.texto(x + 3.5, y - 1, i ? 'ext.' : 'int.');
+      const acero = r.elementos[id].caras[cara].barra;
+      const altura = estrecha ? -signo * (4 + 4 * i) : (losa ? -signo : delta) * 5;
+      v.texto(estrecha ? centro + delta * 2 : x, y - 1 + altura, `Ø${acero.diam} c/${acero.sep / 10} cm`);
     }
   }
   const iso = grupo([87, 0], 1 / k, 'VISTA ISOMÉTRICA', 190);
@@ -310,7 +310,7 @@ function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax 
   for (const [lado, talud] of [[-1, z1], [1, z2]]) {
     const u = (lado * 40 + fondo) / 2;
     detalle.linea([[u, -5], [lado * 35, -23]], 'C-ANNO-DIMS');
-    detalle.texto(lado * 35, -28, (lado < 0 ? 'z1' : 'z2') + ' = ' + talud + ' H/V');
+    detalle.texto(lado * 35, -28, (lado < 0 ? 'z1' : 'z2') + ' = ' + talud + ' (H/V)');
   }
   return { escala, grupos: [...grupos, detalle] };
 }

@@ -147,7 +147,7 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
   if (complemento) {
     base = base.replace(/^  0\n(?:TEXT|ATTRIB|ATTDEF)\n[\s\S]*?(?=^  0\n)/gm, registro => {
       const campo = registro.match(/  1\n([^\n]*)/)?.[1];
-      const altura = campo === 'FRAVA' ? 7 : campo === '__TITULO__' ? 5
+      const altura = /^__[LF]\d+__$/.test(campo) ? 2.5 : campo === 'FRAVA' ? 7 : campo === '__TITULO__' ? 5
         : campo === 'NOTAS' || campo?.startsWith('CUADRO DE') ? 3.5 : 2.5;
       return registro.replace(/ 40\n[^\n]+\n/, grupos(40, altura));
     });
