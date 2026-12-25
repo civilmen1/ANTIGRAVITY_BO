@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
+import React from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { INICIAL_SUMIDERO, calcularSumidero, tipoSumidero } from '../../calc/sumideros';
+import { calcularSumidero, tipoSumidero } from '../../calc/sumideros';
 import { ROTULO } from '../../calc/pluvial';
 import { PROYECTO_PLUVIAL, CODIGO_SUMIDERO, seccionCuneta, vista3dSumidero, plantaEspaciamiento,
   laminaSumideroHtml, dxfSumidero } from '../../draw/esquemasPluvial';
@@ -13,10 +15,7 @@ import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesSumidero } from '../variablesDiseno';
 
-const INICIAL = {
-  ...Object.fromEntries(Object.entries(INICIAL_SUMIDERO).map(([campo, valor]) => [campo, String(valor)])),
-  ubicacion: 'pendiente', tipoBajo: 'ventana', barras: 'longitudinal',
-};
+const INICIAL = VACIOS.sumidero;
 const ETIQUETAS = {
   I: ['Pendiente longitudinal de aproximación', 'm/m'], transversal: ['Pendiente transversal', 'm/m'],
   n: ['Rugosidad de Manning'], y: ['Tirante en el cordón', 'm'], F: ['Factor F de reducción (Figura 6)'],
@@ -37,8 +36,7 @@ const calcular = (d) => calcularSumidero({ ...valoresNumericos(d, Object.keys(ET
 
 export default function Sumidero(props) {
   const { acento, cabecera } = props;
-  const [d, setD] = useState(INICIAL);
-  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
+  const { d, set, setD, controlEjemplo } = useEjemplo('sumidero', INICIAL, props.poblacion);
   const r = calcular(d);
   const tipo = d.ubicacion === 'bajo' ? d.tipoBajo : tipoSumidero(r.entrada.I);
   return (
@@ -48,6 +46,7 @@ export default function Sumidero(props) {
       { id: '3d', etiqueta: '3D sumidero', generar: (opciones) => vista3dSumidero(r, opciones) },
       { id: 'planta', etiqueta: 'Planta', generar: () => plantaEspaciamiento(r) },
     ]} datos={<>
+      {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Cuneta y lluvia</Titulo>
       <DatosNumericos campos={['I', 'transversal', 'n', 'y', 'F', 'i', 'C', 'calle', 'anchoTributario']}

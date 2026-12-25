@@ -46,3 +46,22 @@ for (const [nombre, generar, resultado] of [
 test('las observaciones vacías tienen texto', () => {
   assert.match(observaciones([]), /Sin observaciones\./);
 });
+
+test('La trazabilidad solo incluye Estado si hay datos en esa columna', () => {
+  const { tablaTrazabilidad } = require('../src/draw/documentoAgua');
+  const fila = { dato: 'Longitud', valor: '1.00', unidad: 'm', fuente: 'Ejemplo' };
+  const sinEstado = tablaTrazabilidad([fila]);
+  assert.doesNotMatch(sinEstado, /Estado|—/);
+  for (const estado of ['REFERENCIA', 'SELECCIONADO']) {
+    const mixta = tablaTrazabilidad([fila, { ...fila, estado }]);
+    assert.match(mixta, /<th>Estado<\/th>/);
+    assert.ok(mixta.includes(estado));
+  }
+});
+
+test('El cierre de una malla conserva la precisión y el signo de valores distintos de cero', () => {
+  const red = calcularRed(casosRed.cerrada);
+  const html = memoriaRedHtml({ ...red, cierres: [{ h: -1e-8, q: -1e-5 }] });
+  assert.match(html, /1 malla\./);
+  assert.match(html, /<td>0\.00000<\/td><td>-0\.00001<\/td>/);
+});

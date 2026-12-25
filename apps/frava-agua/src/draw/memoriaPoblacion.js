@@ -1,12 +1,12 @@
 const { CITAS, METODOS, NOMBRES_METODOS, RANGOS_METODOS, ZONAS } = require('../calc/poblacion');
 const { CAUDALES, habitantes } = require('./graficosPoblacion');
-const { esc, num, fila, documentoAgua, codigoDocumento, tablaTrazabilidad, observaciones } = require('./documentoAgua');
+const { esc, num, fila, documentoAgua, nombreDato, codigoDocumento, tablaTrazabilidad, observaciones } = require('./documentoAgua');
 
 const TITULO_MEMORIA = 'Memoria de población y caudales de diseño';
 const INTERPOLACION_K2 = 'interpolado por la app dentro del rango de la Tabla 2.3';
 const EDICION = '2.ª revisión, diciembre 2004';
 const CLIMA = 'La NB 689:2004 no fija un ajuste por cambio climático. La oferta de la fuente se verifica en la obra de captación.';
-const formato = (valor) => num(valor, 'significativos');
+const formato = valor => num(valor, Number.isInteger(valor) ? 0 : 3);
 const tabla = (filas) => `<table>${filas.map((valores) => fila(...valores)).join('')}</table>`;
 
 function resultadosPoblacion(r) {
@@ -25,8 +25,8 @@ function ecuacion(r) {
   if (metodo === 'logistica') {
     const { P1, P2, t1 } = censos;
     const L = habitantes(r.proyeccion.L);
-    const m = formato(r.proyeccion.m);
-    const a = formato(r.proyeccion.a);
+    const m = num(r.proyeccion.m, 6);
+    const a = num(r.proyeccion.a, 6);
     return `L = [2·${base}·${habitantes(P1)}·${habitantes(P2)} − ${habitantes(P1)}²·(${base} + ${habitantes(P2)})] / (${base}·${habitantes(P2)} − ${habitantes(P1)}²) = ${L} hab.
       m = (L − Po)/Po = ${m}.
       a = ln[Po·(L − P1)/(P1·(L − Po))]/${formato(t1)} = ${a} año⁻¹.
@@ -62,7 +62,7 @@ function memoriaPoblacionHtml(r, meta = {}) {
     ['Caudal medio diario', formato(r.Qmd), 'l/s', CITAS.Qmd],
     ['k1', formato(e.k1), '', CITAS.Qmaxd],
     ['k2', formato(r.k2), '', CITAS.Qmaxh],
-    ['Modo de incendio', e.incendio ?? 'auto', '', CITAS.incendio],
+    ['Modo de incendio', nombreDato(e.incendio ?? 'auto'), '', CITAS.incendio],
     ['Caudal de incendio', formato(r.Qi), 'l/s', CITAS.volumenIncendio],
     ...r.componentes.map(({ obra, caudal, fuente }) => [obra, formato(caudal), 'l/s', fuente]),
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente: `${fuente} · ${EDICION}` }));
@@ -87,7 +87,7 @@ function memoriaPoblacionHtml(r, meta = {}) {
       [`Qmáx.h = ${formato(r.k2)}·${formato(r.Qmaxd)}`, formato(r.Qmaxh), 'l/s'],
     ])}
     <h3>Incendio</h3>
-    <p>Modo ${esc(e.incendio ?? 'auto')}. ${r.consideraIncendio
+    <p>Modo ${esc(nombreDato(e.incendio ?? 'auto'))}. ${r.consideraIncendio
       ? `Densidad: ${formato(e.densidad)} hab/ha. Qi = ${formato(r.Qi)} l/s. Vi = 3,6·${formato(r.Qi)}·${r.duracionIncendio} = ${formato(r.Vi)} m³.`
       : 'El cálculo omite la demanda de incendio.'} ${esc(CITAS.volumenIncendio)}.</p>
     <h2>Caudales por componente</h2>

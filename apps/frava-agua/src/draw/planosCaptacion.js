@@ -42,7 +42,7 @@ function plantaVertiente(v, r, k) {
   }
   v.linea([[-x, 3], [x, 3]], FINO, [2, 1]);
   v.linea([[3, -x], [3, x]], FINO, [2, 1]);
-  v.texto(-x - 2, 3, 'A', 2);
+  v.texto(-x - (r.pantalla ? 25 : 4), 3, 'A', 2);
   v.texto(3, x + 3, 'B', 2);
   v.texto(x + 4, 3, 'A', 2);
   v.texto(3, -x - 3, 'B', 2);
@@ -65,14 +65,12 @@ function corteVertiente(v, r, k, longitudinal) {
   macizo(centro - 0.30 * k, techo + muro, 0.60 * k, 0.05 * k);
   v.linea([[izquierda, agua], [derecha, agua]], AGUA, [3, 1]);
 
-  const cotaMuros = derecha + muro + 5;
-  if (longitudinal) {
-    v.linea([[derecha + muro, techo], [47, techo]], FINO);
-    v.texto(50, techo + muro + 5, `Muros ${metros(r.alturaTotal)}`, 2);
-  } else {
-    dimension(v, [fondo, cotaMuros], [techo, cotaMuros], '', true);
-    for (const nivel of [fondo, techo]) v.linea([[derecha + muro, nivel], [cotaMuros + 1, nivel]], FINO);
-    v.texto(cotaMuros, techo + muro + 4, `Muros ${metros(r.alturaTotal)}`, 2);
+  // En A-A las llamadas de las tuberías ocupan el margen derecho.
+  const borde = longitudinal ? izquierda - muro : derecha + muro;
+  const cotaMuros = longitudinal ? -43.5 : borde + 5;
+  dimension(v, [fondo, cotaMuros], [techo, cotaMuros], `Muros ${metros(r.alturaTotal)}`, true, 3.5);
+  for (const nivel of [fondo, techo]) {
+    v.linea([[borde, nivel], [cotaMuros + (longitudinal ? -1 : 1), nivel]], FINO);
   }
   if (!longitudinal) {
     macizo(derecha, fondo, muro, techo - fondo);
@@ -121,10 +119,10 @@ function corteVertiente(v, r, k, longitudinal) {
   v.texto(24, fondo - muro - 3.7, 'Piso 1,50 %', 2);
 
   if (r.pantalla) {
-    const fuente = izquierda - muro - 5;
-    v.linea([[fuente, agua + 5], [fuente + 3, agua + 2], [izquierda, agua]], AGUA);
+    const fuente = cotaMuros - 1.75;
+    v.linea([[fuente, agua + 7], [fuente + 3, agua + 4], [izquierda, agua]], AGUA);
     v.linea([[izquierda - muro, agua - 2], [izquierda - muro, agua + 7]], AGUA);
-    v.linea([[fuente, agua + 5], [fuente, 21], [-60, 21]], FINO);
+    v.linea([[fuente, agua + 7], [fuente, 21], [-60, 21]], FINO);
     v.texto(-48, 23, 'Afloramiento', 2);
     v.linea([[izquierda - muro, agua + 7], [izquierda - muro, 28], [-41, 28]], FINO);
     v.texto(-35, 30, 'Pantalla', 2);
@@ -150,7 +148,6 @@ function datosLaminaCaptacion(r, meta = {}) {
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;
-  for (const corte of [longitudinal, transversal]) corte.rotulos[0].valor += ` 1:${escala}`;
   plantaVertiente(planta, r, k);
   corteVertiente(longitudinal, r, k, true);
   corteVertiente(transversal, r, k, false);

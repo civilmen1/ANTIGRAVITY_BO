@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
+import React from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Interruptor, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
@@ -38,13 +40,7 @@ const ETIQUETAS = {
   n: ['Manning de galería'], anchoGaleria: ['Ancho de galería', 'm'],
   fcc: ['Reducción climática de caudal (opcional)', '%'],
 };
-const INICIAL = {
-  tipo: 'ladera', hayTanque: true, forma: 'rectangular', Dc: '50.8', dCriba: '5', E: '0.30',
-  Srebose: '2', nRebose: '0.010', Drebose: '', dPantalla: '50.8', rhoSol: '2000',
-  TrCrecida: '20', c: '2', va: '0.80', sGruesa: '0.020', tBarra: '0.0127', lBarra: '0.40',
-  K: '0.85', separacion: '0.20', barrote: '0.10', alfa: '20', mu: '0.62',
-  obstruccion: '0.20', V0: '1', V1: '2', n: '0.025',
-};
+const INICIAL = VACIOS.captacion;
 const RIO = ['QminRio', 'TrCrecida', 'c', 'va', 'sGruesa', 'tBarra', 'lBarra', 'fcc'];
 const LATERAL = ['H', 'Z', 'M', 'K', 'separacion', 'barrote', 'Vr', 'Vc', 'anchoCanal'];
 const TIROLESA = ['Qmax', 'Brio', 'a', 't', 'b', 'L', 'alfa', 'mu', 'obstruccion', 'V0', 'V1', 'n', 'anchoGaleria'];
@@ -63,8 +59,7 @@ function calcularFormulario(d, poblacion) {
 
 export default function Captacion(props) {
   const { acento, cabecera, poblacion } = props;
-  const [d, setD] = useState(INICIAL);
-  const set = (campo) => (valor) => setD((anterior) => ({ ...anterior, [campo]: valor }));
+  const { d, set, setD, controlEjemplo } = useEjemplo('captacion', INICIAL, props.poblacion);
   const calcular = (datos) => calcularFormulario(datos, poblacion);
   const r = calcular(d);
   const rio = d.tipo === 'lateral' || d.tipo === 'tirolesa';
@@ -82,6 +77,7 @@ export default function Captacion(props) {
       { id: 'planta', etiqueta: 'Planta', generar: () => vistaCaptacion(r, 'planta') },
       { id: 'corte', etiqueta: 'Corte', generar: () => vistaCaptacion(r, 'corte') },
     ]} datos={<>
+      {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Opciones opciones={TIPOS} valor={d.tipo} onChange={set('tipo')} acento={acento} />
       <Titulo>Hay tanque o planta</Titulo>

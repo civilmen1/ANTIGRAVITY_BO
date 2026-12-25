@@ -19,7 +19,7 @@ const calcularDatos = datos => calcular('panel', datos);
 
 export default function Plano(props) {
   const { d, set, r } = useHerramienta(inicial.panel, calcularDatos);
-  const [extension, setExtension] = useState('');
+  const [extension, setExtension] = useState('1');
   const metros = valoresNumericos({ extension }, ['extension']).extension;
   const error = errorPlano(r, metros);
   const modelo = !error && armadoLosa(r, metros);

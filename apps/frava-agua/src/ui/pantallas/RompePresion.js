@@ -1,5 +1,7 @@
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useCallback } from 'react';
-import { DatosNumericos, formato, Mensajes, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { DatosNumericos, formato, Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { calcularRompePresion } from '../../calc/rompePresion';
@@ -14,15 +16,14 @@ const ETIQUETAS = {
   H: ['Altura útil de agua', 'm', { ayuda: 'Criterio del proyectista.' }], B: ['Ancho', 'm'],
   desnivel: ['Desnivel piezométrico', 'm'], ...TUBERIAS,
 };
-const INICIAL = { Q: '', tiempo: '5', H: '0.60', B: '', Dentrada: '', Dsalida: '',
-  cargaRebose: '0.10', tiempoLimpieza: '4', desnivel: '', camara: 0 };
+const INICIAL = VACIOS.rompePresion;
 
 export default function RompePresion(props) {
   const { aduccion, acento } = props;
   const calcular = useCallback((d) => calcularRompePresion({
     ...valoresNumericos(d, Object.keys(ETIQUETAS)), camara: d.camara, aduccion,
   }), [aduccion]);
-  const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
+  const { d, r, set, setD, controlEjemplo } = useEjemplo('rompePresion', INICIAL, props.poblacion, calcular);
   const etiquetas = {
     ...ETIQUETAS,
     Q: conSugerencia(ETIQUETAS.Q, aduccion?.entrada.Q),
@@ -33,6 +34,7 @@ export default function RompePresion(props) {
   };
   return (
     <PanelObraAgua {...props} r={r} memoria={memoriaRompePresionHtml} datos={<>
+      {controlEjemplo}
       <Titulo n="01">Retención y dimensiones</Titulo>
       {!aduccion && <Mensajes mensajes={['Ingresa manualmente los diámetros de entrada y salida y el desnivel piezométrico de la aducción.']} />}
       {aduccion?.camaras.length > 0 && <Opciones

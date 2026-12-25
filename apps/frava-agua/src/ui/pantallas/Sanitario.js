@@ -1,3 +1,5 @@
+import { VACIOS, DATOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useCallback, useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -19,10 +21,7 @@ import Exportaciones from '../Exportaciones';
 import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
 import { BASE, EXTRAS, leerTablaPuntos, aSanitario } from '../../calc/tablaPuntos';
 
-const INICIAL = {
-  filas: [], P: '', Dot: '', C: '80', CE: '10', QDC: '', Dmin: '100',
-  k1: '', k2: '', metodo: 'harmon', freatico: 'bajo', union: 'plasticoGoma', limpieza: 'manual',
-};
+const INICIAL = VACIOS.sanitario;
 const ETIQUETAS = {
   P: ['Población de diseño', 'hab'],
   Dot: ['Dotación futura', 'l/hab·d'],
@@ -44,12 +43,11 @@ const NOMBRES_CAUDAL = [
 
 export default function Sanitario(props) {
   const { acento, cabecera, poblacion } = props;
-  const [d, setD] = useState(INICIAL);
+  const { d, set, setD, controlEjemplo } = useEjemplo('sanitario', INICIAL, props.poblacion);
   const [seccion, setSeccion] = useState(null);
   const [camara, setCamara] = useState(null);
   const [inicio, setInicio] = useState('');
   const [hoja, setHoja] = useState(1);
-  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
   const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.sanitario }), [d.filas]);
   const red = useMemo(() => aSanitario(tabla), [tabla]);
   const camposDiametro = useMemo(() => red.tramos.map((t, i) => ({ id: t.id, campo: `diametro${i}` })), [red]);
@@ -74,7 +72,7 @@ export default function Sanitario(props) {
     union: ['Unión', '', INICIAL.union, r.citas.caudales],
     limpieza: ['Limpieza', '', INICIAL.limpieza, r.citas.distancia],
   }, INICIAL);
-  const elegida = elegirCamara(r, camara)?.id;
+  const elegida = elegirCamara(r, camara ?? (d.filas === DATOS.sanitario.filas ? d.filas[2][0] : null))?.id;
   const tramo = r.tramos.find((t) => t.id === seccion) ?? r.tramos[0];
   const origen = r.tramos.some((t) => t.a === inicio) ? inicio : '';
   const redPerfil = useMemo(() => ({ ...r, tramos: caminoColector(r, origen) }), [r, origen]);
@@ -105,6 +103,7 @@ export default function Sanitario(props) {
       { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(redPerfil) },
       { id: 'seccion', etiqueta: 'Sección', generar: () => vistaSeccionSanitario(tramo) },
     ]} datos={<>
+      {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Red de colectores</Titulo>
       <TablaPuntos {...props} tipo="sanitario" filas={d.filas} onChange={set('filas')} tabla={tabla}

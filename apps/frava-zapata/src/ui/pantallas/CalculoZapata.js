@@ -31,7 +31,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
   const { C } = useTema();
   const tanteo = tipo === 'dimensionar';
   const [datos, cambiar] = useState(inicial[tipo]);
-  const [busqueda, guardar] = useState(null);
+  const [busqueda, guardar] = useState(() => tanteo ? calcular(tipo, datos) : null);
   const vivo = useMemo(() => tanteo ? null : calcular(tipo, datos), [tipo, datos, tanteo]);
   const salida = tanteo ? busqueda : vivo;
   const r = salida?.resultado;
