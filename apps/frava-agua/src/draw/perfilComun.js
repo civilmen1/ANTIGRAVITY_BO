@@ -31,7 +31,7 @@ function particionarPerfil(desde, hasta, { escalaH, altoCotas = ALTO_COTAS }, da
 }
 
 function cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, paso,
-  techo = TECHO, base = BASE, pasoH = 100, decimales = 0 }, texto) {
+  progresivasArriba = false, techo = TECHO, base = BASE, pasoH = 100, decimales = 0 }, texto) {
   const inicio = x(desde), fin = DERECHA;
   const cuadricula = [];
   for (const cota of marcas(centroCotas - rango / 2, centroCotas + rango / 2, paso)) {
@@ -40,7 +40,7 @@ function cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, paso,
   }
   for (const prog of marcas(desde, hasta, pasoH)) {
     cuadricula.push([[x(prog), techo], [x(prog), base + 2]]);
-    texto(x(prog), base + 6, progresiva(prog, 0), 1);
+    texto(x(prog), progresivasArriba ? techo - 3.5 : base + 6, progresiva(prog, 0), 1);
   }
   return cuadricula;
 }

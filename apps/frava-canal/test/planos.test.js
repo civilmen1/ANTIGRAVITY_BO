@@ -2,28 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularResalto } = require('../src/calc/resalto');
 const { metodoDirecto, metodoTramosFijos } = require('../src/calc/remanso');
-const { calcularAforo, disenarParshall, resolverCarga, resolverAbertura } = require('../src/calc/aforos');
+const { calcularAforo, disenarParshall } = require('../src/calc/aforos');
 const planos = require('../src/draw/planos');
 const { calcularCanal } = require('../src/calc/canal');
 const { dxfLamina } = require('../src/draw/dxfLamina');
-const { todos: canales } = require('./casosDxf');
+const { todos: canales, obras: { aforos, tirolesa, galeria, galeriaCepis, escalonada, caida } } = require('./casosDxf');
 const { ZONA, ESCALAS, textoEscala } = require('../src/draw/laminaA3');
 
 const resalto = calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: 0.4 });
 const remanso = metodoDirecto({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5,
   n: 0.015, S0: 0.001, y1: 2.5, y2: 1.3, tramos: 20 });
-const aforos = [
-  [calcularAforo({ tipo: 'francis', L: 1, h: 0.2 }), 'VERTEDERO RECTANGULAR FRANCIS', 'L = 1.000 m'],
-  [resolverCarga({ tipo: 'thomson', Q: 0.2 }), 'VERTEDERO TRIANGULAR THOMSON', '90°'],
-  [resolverAbertura({ b: 2, y1: 1.5, Q: 1 }), 'COMPUERTA DE FONDO', 'Cc·a'],
-  [calcularAforo({ tipo: 'orificio', diametro: 0.2, h: 0.4 }), 'ORIFICIO DE PARED DELGADA', 'h = 0.400 m'],
-  [calcularAforo({ tipo: 'orificio', forma: 'rectangular', ancho: 0.3, alto: 0.15, h: 0.4 }),
-    'ORIFICIO DE PARED DELGADA', '0.300 m'],
-  [calcularAforo({ tipo: 'parshall', W: 0.3048, Ha: 0.2 }), 'AFORADOR PARSHALL', 'CORTE C–C · GARGANTA'],
-  [calcularAforo({ tipo: 'creager', L: 10, h: 1, P: 4, Hd: 1 }), 'VERTEDERO DE CIMACIO CREAGER (PERFIL WES)', 'L′'],
-  [calcularAforo({ tipo: 'crestaAncha', b: 2, Lc: 1, h: 0.30, P: 0.5 }), 'VERTEDERO DE CRESTA ANCHA', 'yc'],
-  [calcularAforo({ tipo: 'lateral', B: 2, P: 0.5, Q1: 2, y1: 1, L: 1, Cm: 0.6 }), 'VERTEDERO LATERAL', 'Superficie esquemática'],
-];
 const casos = [
   ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RE-01', resalto.y2.toFixed(3), '5.000 m³/s'],
   ['Remanso', remanso, 'PERFIL DE FLUJO GRADUALMENTE VARIADO', 'RM-01', remanso.L.toFixed(3), '2.500 m'],
@@ -37,7 +25,7 @@ for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
     comprobarVentanas(html, dxf);
     for (const salida of [html, dxf]) {
       for (const texto of [titulo, codigo, valor, rotulo]) assert.ok(salida.includes(texto), texto);
-      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', r.tipo === 'parshall' ? 'CORTE C–C' : 'CORTE B–B', 'ALTURA DE MURO']) {
+      for (const texto of ['VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', r.tipo === 'parshall' ? 'CORTE C–C' : 'CORTE B–B', 'Altura de muro']) {
         assert.ok(salida.includes(texto), texto);
       }
       for (const { altura } of r.muros) assert.ok(salida.includes(`${altura.toFixed(2)} m`));
@@ -137,7 +125,7 @@ for (const [titulo, generar] of isometricas) {
       .filter((datos) => datos.includes('  8\nC-ANNO-ISOM\n'));
     assert.ok(subtitulos.every((datos) => !datos.includes('  1\nFlujo\n')));
     const zona = planos.ZONA_ISOMETRICA;
-    const altoLibre = zona.alto - subtitulos.length * 3.2;
+    const altoLibre = zona.alto - subtitulos.length * 4.5;
     assert.ok(ancho <= zona.ancho + 1e-6 && alto <= altoLibre + 1e-6);
     assert.ok(ancho >= 0.60 * (ZONA.w / 2) || alto >= 0.60 * altoLibre, `${ancho} × ${alto} mm`);
     assert.ok(ancho >= zona.ancho - 1e-6 || alto >= altoLibre - 1e-6,
@@ -222,17 +210,19 @@ test('RM-01 rotula las estaciones desde aguas abajo', () => {
   }
 });
 
-test('RM-01 separa las columnas de progresiva y tirante en papel', () => {
+test('RM-01 alinea progresiva y tirante en filas horizontales de la guitarra', () => {
   const { html } = planos.laminaRemansoHtml(remanso);
-  const rotulos = [...html.matchAll(/<text x="([^"]+)" y="[^"]+" text-anchor="start" font-size="([^"]+)" transform="rotate\(90 [^"]+\)">([^<]+)<\/text>/g)];
+  const perfil = html.match(/<g aria-label="CORTE A–A[^"]*">([^]*?)<\/g>/)[1];
+  const rotulos = [...perfil.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="middle" font-size="([^"]+)">(\d+\+\d{3}|y = \d+\.\d{2} m)<\/text>/g)];
   assert.ok(rotulos.length >= 4);
   assert.equal(rotulos.length % 2, 0);
   for (let i = 0; i < rotulos.length; i += 2) {
-    const [, xProgresiva, hProgresiva, progresiva] = rotulos[i];
-    const [, xTirante, hTirante, tirante] = rotulos[i + 1];
+    const [, x, y, h, progresiva] = rotulos[i];
+    const [, u, v, alto, tirante] = rotulos[i + 1];
     assert.match(progresiva, /^\d+\+\d{3}$/);
     assert.match(tirante, /^y = \d+\.\d{2} m$/);
-    assert.ok(Math.abs(xTirante - xProgresiva) >= 1.3 * Math.max(hProgresiva, hTirante), progresiva);
+    assert.equal(x, u);
+    assert.ok(v - y >= 1.3 * Math.max(h, alto), progresiva);
   }
 });
 
@@ -260,7 +250,8 @@ for (const [r, campos, coeficiente] of [
     const { html } = planos.laminaAforoHtml(r);
     for (const campo of campos) assert.ok(html.includes((r[campo] ?? r.entrada[campo]).toFixed(3)), campo);
     const { valor, estado } = r.coeficientes.find(({ nombre }) => nombre === coeficiente);
-    assert.ok(html.includes(`${valor.toFixed(3)} · ${estado}`));
+    assert.ok(html.includes(valor.toFixed(3)));
+    assert.ok(!html.includes(` · ${estado}`));
   });
 }
 
@@ -277,16 +268,8 @@ const { calcularToma } = require('../src/calc/tomas');
 const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
 const tomaLateral = calcularToma({ tipo: 'lateral', Q: 2.8, H: 1, Z: 0.10, M: 2.037,
   K: 0.85, Vr: 0.218, Vc: 1, anchoCanal: 1.30, azud: { L: 40, P: 3, Qcrecida: 400, dn: 2.5 } });
-const tirolesa = calcularToma({ tipo: 'tirolesa', a: 0.02, t: 0.0254, alfa: 20,
-  mu: 0.62, b: 5, L: 0.30, Qmax: 0.15, Brio: 5, Qdis: 0.20 });
-const galeria = calcularToma({ tipo: 'galeria', K: 1e-3, H: 4, h: 1, R: 50, Lgaleria: 20 });
-const galeriaCepis = calcularToma({ tipo: 'galeria', caso: 'superior', K: 0.0005,
-  H: 15, s: 2, r: 0.1, i: 0.112, Lgaleria: 100, NEestiaje: 1.5 });
 const rapida = calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69,
   dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 });
-const escalonada = calcularEscalonada({ Q: 0.20583255, b: 0.6, h: 0.5, l: 0.6667, alturaTotal: 1 });
-const caida = calcularCaidaVertical({ Q: 1, b: 1, dz: 2 });
-
 const obras = [
   ['Toma', tomaLateral, 'ABCD'], ['Toma', tirolesa, 'ABC'],
   ['Rapida', rapida, 'ABCD'], ['Rapida', escalonada, 'AB'], ['Rapida', caida, 'ABC'],
@@ -314,7 +297,8 @@ for (const [modulo, r, letras] of obras) {
         };
         const etiqueta = etiquetas[nombre] ?? nombre.replace(/^Muro (?:de la |del )?/i, '');
         assert.ok(salida.includes(`ALTURA DE MURO · ${etiqueta}`));
-        assert.ok(salida.includes(`${altura.toFixed(2)} m·${estado}`));
+        assert.ok(salida.includes(`${altura.toFixed(2)} m`));
+        assert.ok(!salida.includes(`m·${estado}`));
       }
       if (!r.muros.length) assert.match(salida, /No se calcula el muro de cámaras ni del pozo: falta NEestiaje/);
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null)\b/);
@@ -389,7 +373,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
       tomaLateral.entrada.K, tomaLateral.azud.H0, tomaLateral.transicion.L,
       ...tomaLateral.transicion.puntos.map(({ ancho }) => ancho),
       ...['d1', 'd2', 'Y', 'longitud'].map((campo) => tomaLateral.azud.colchon.segunda[campo])],
-    ['CORTE B–B · VENTANA', 'CORTE A–A · DEL AZUD', 'SELECCIONADO', 'Krochin',
+    ['CORTE B–B · VENTANA', 'CORTE A–A · DEL AZUD', 'Origen de cada criterio: ver memoria de cálculo', 'Krochin',
       'Coeficiente M', 'Coeficiente K', 'Azud C / Ka (verif.)', 'k contraído / Kc (sel.)']],
   ['Toma', tirolesa, 'TOMA TIROLESA (REJILLA DE FONDO)',
     [tirolesa.c, tirolesa.k, tirolesa.h, tirolesa.Lnec, tirolesa.Ldiseno, tirolesa.Qcap, tirolesa.L_FC,
@@ -811,7 +795,7 @@ test('AF-01 de Villón incluye escalas locales, perfil de la cresta y corte trap
   for (const salida of [html, dxf]) {
     for (const texto of ['Indicadas', 'AF-01', 'VISTA ISOMÉTRICA', 'PLANTA DEL CANAL',
       'CORTE A–A · PERFIL DE LA CRESTA', 'CORTE B–B · POR EL VERTEDERO',
-      'Qv', 'h₀ =', 'h₁ =', 'H muro =', 'DERIVADO', 'Talud de cresta =']) {
+      'Qv', 'h₀ =', 'h₁ =', 'H muro =', 'Origen de cada criterio: ver memoria de cálculo', 'Talud de cresta =']) {
       assert.ok(salida.includes(texto), texto);
     }
   }
@@ -901,7 +885,7 @@ test('TC-01 de la toma de canal a canal incluye escalas, cortes y datos hidrául
   for (const formato of [html, dxf]) {
     for (const texto of ['TC-01', 'Indicadas', 'VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'CORTE C–C',
       'Cota A =', 'Cota B =', 'Cota B′ =', 'Cota C =', 'Cota D =', 'Cota E =', 'H muro =',
-      'ALTURA DE MURO', 'DERIVADO', 'Compuerta 0.508 × 0.508 m', 'SLAC =', 'SLAL =', 'Sme =', 'Sms =', 'Δh =']) {
+      'Altura de muro', 'Origen de cada criterio: ver memoria de cálculo', 'Compuerta 0.508 × 0.508 m', 'SLAC =', 'SLAL =', 'Sme =', 'Sms =', 'Δh =']) {
       assert.ok(formato.includes(texto), texto);
     }
     assert.doesNotMatch(formato, /preliminar/i);

@@ -36,6 +36,9 @@ for (const [caso, entrada] of Object.entries(casos)) {
       assert.match(paginas[i], cajetin);
       assert.match(dxfAduccion(r, {}, h.numero), cajetin);
       const { grupo, guitarra } = dibujoHoja(r, h, hojas.length);
+      const alturas = [...new Set(guitarra.map(c => c.arriba))];
+      assert.equal(alturas.length, 8);
+      alturas.slice(1).forEach((y, j) => assert.equal(y - alturas[j], 5));
       const [cx, cy] = grupo.centro;
       for (const [x, y] of grupo.trazos.flatMap((t) => t.puntos)) {
         assert.ok(Math.abs(x - cx) <= grupo.ancho / 2 + 1e-8);

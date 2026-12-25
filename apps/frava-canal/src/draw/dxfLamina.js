@@ -29,7 +29,7 @@ function dxfLamina(r, meta = {}) {
   return dxfLaminaComun(require('./planos').datosCanal(r, meta));
 }
 
-function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin, escala, grupos: vistas }) {
+function dxfLaminaComun({ vinietas = false, alturaFila = 2.5, complemento, titulo, subtitulo, filas, notas, cajetin, escala, grupos: vistas }) {
   const { vp, hoja, margen, msp, psp, handseed, centinelas } = plantilla.meta;
   const valores = {
     TITULO: titulo, SUBTITULO: subtitulo,
@@ -118,7 +118,7 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
         .replace(centinelas.vcy, 0);
     }).join('');
   });
-  const lineas = lineasNotas(notas, complemento ? 2.5 : ALTURA_NOTAS);
+  const lineas = lineasNotas(notas, complemento ? 2.5 : ALTURA_NOTAS, vinietas);
   base = base.replace(/^  0\nTEXT\n[\s\S]*?(?=^  0\n)/gm, (registro) => {
     if (registro.includes('__N0__')) {
       return lineas.map((valor, i) => {
@@ -147,7 +147,7 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
   if (complemento) {
     base = base.replace(/^  0\n(?:TEXT|ATTRIB|ATTDEF)\n[\s\S]*?(?=^  0\n)/gm, registro => {
       const campo = registro.match(/  1\n([^\n]*)/)?.[1];
-      const altura = campo === 'FRAVA' ? 7 : campo === '__TITULO__' ? 5
+      const altura = /^__[LF]\d+__$/.test(campo) ? alturaFila : campo === 'FRAVA' ? 7 : campo === '__TITULO__' ? 5
         : campo === 'NOTAS' || campo?.startsWith('CUADRO DE') ? 3.5 : 2.5;
       return registro.replace(/ 40\n[^\n]+\n/, grupos(40, altura));
     });
