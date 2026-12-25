@@ -1,4 +1,4 @@
-const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { escenaDatos, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -134,6 +134,20 @@ function perfilMuro(tipo, d, r) {
         v.linea(pieza.map(p), 'C-CANL-HTCH', undefined, '#DDE3E7');
         v.linea(pieza.map(p), gavion ? 'C-WALL-GABN' : 'S-CONC');
       }
+      if (!armado) {
+        // Mv / Eh da la ordenada desde la puntera. En gravedad y gaviones
+        // el trasdós de cálculo une el talón girado con la coronación.
+        const eh = voladizo ? r.Ea * Math.cos((d.i ?? 0) * RAD) : r.Eh;
+        const altura = r.estatico.Mv / eh;
+        const [xt, yt] = piezas[0][1];
+        const u = voladizo ? B : xt - (altura - yt) / Math.tan(r.beta * RAD);
+        const punta = p([u, altura]), [px, py] = punta;
+        const m = voladizo ? pendiente : r.Ev / eh;
+        const largo = Math.min(22 / Math.hypot(1, m), 69 - px);
+        v.linea([[px + largo, py + largo * m], punta], FINO);
+        v.linea([[px + 3, py + 3 * m + 1], punta, [px + 3, py + 3 * m - 1]], FINO);
+        v.texto(px + largo / 2 - 2, py + largo / 2 * m + 4, 'Ea');
+      }
       if (gavion) {
         v.texto(0, -68, 'Base = ' + fijo(B) + ' m   ·   Altura sin girar = ' + fijo(H) + ' m');
         v.texto(0, -78, 'Inclinación α = ' + (d.alfa ?? 6) + '°');
@@ -159,13 +173,7 @@ function perfilMuro(tipo, d, r) {
       v.texto((u + w) / 2, y - 12, fijo(d.espesorBase));
       v.texto(b - w >= 10 ? (b + w) / 2 : b + 10, y - 12, fijo(r.talon));
       if (armado) return dibujarArmado(v, p, d, r);
-      // Resultante sobre el plano vertical del talón, paralela al relleno.
-      const altura = r.estatico.Mv / (r.Ea * Math.cos((d.i ?? 0) * RAD));
-      const punta = p([B, altura]), [px, py] = punta;
-      const longitud = Math.min(18, 70 - px, 60 / Math.max(1, Math.abs(pendiente)));
-      v.linea([[px + longitud, py + longitud * pendiente], punta], FINO);
-      v.linea([[px + 3, py + 3 * pendiente + 1], punta, [px + 3, py + 3 * pendiente - 1]], FINO);
-      v.texto(px + longitud / 2, py + longitud / 2 * pendiente + 4, 'Ea');
+
     },
   };
 }
@@ -211,8 +219,8 @@ function cuadroEstabilidad(tipo, entrada, { estatico, sismo }) {
 }
 
 function isometrica({ piezas, H, traza }, acero) {
-  const alto = traza ? 178 : 102;
-  const v = grupo([77, traza ? 0 : 38], .01, 'VISTA ISOMÉTRICA', alto);
+  const alto = traza || acero ? 178 : 102;
+  const v = grupo([77, traza || acero ? 0 : 38], .01, 'VISTA ISOMÉTRICA', alto);
   v.ancho = 104;
   v.texto(0, alto / 2 - 11, 'Sin escala');
   const caras = piezas.flatMap(pieza => extruir(pieza, 0, H * .75, { relleno: traza ? '#D8BE98' : '#CED9E1' }));
@@ -275,16 +283,21 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
   const perfil = (talud ? perfilTalud : perfilMuro)(tipo, entrada, resultado);
   const corte = seccion(perfil);
   const grupos = [corte, isometrica(perfil, corte.acero)];
+  if (talud) grupos.push(perfil.detalle());
   if (tipo === 'gavion') grupos.push(hiladas(entrada));
   if (tipo === 'voladizo' || tipo === 'gravedad') grupos.push(diagramas(entrada, resultado));
-  if (perfil.armado) grupos.push(plantaArmada(entrada, corte.acero));
+  if (perfil.armado) {
+    const planta = plantaArmada(entrada, corte.acero);
+    perfil.anotar(corte, planta);
+    grupos.push(planta);
+  }
   grupos[0].texto(0, -85, 'Veredicto global · ' + estado(resultado.cumple), 2.6);
-  if (!talud) grupos.push(perfil.cuadro ?? cuadroEstabilidad(tipo, entrada, resultado));
+  if (!talud && !perfil.armado) grupos.push(cuadroEstabilidad(tipo, entrada, resultado));
   const obra = talud ? 'talud' : tipo;
   const titulo = OBRAS.find(o => o.id === obra).titulo.toUpperCase();
   const subtitulo = talud ? (tipo === 'circulo' ? 'Círculo indicado' : 'Círculo crítico')
     : perfil.armado ? 'Sección y armado' : 'Sección y estabilidad';
-  return estructural({
+  return componerLamina({
     titulo, subtitulo, grupos, escala: 'S/E', arco: perfil.arco,
     filas: [['Veredicto global', estado(resultado.cumple), true], ...perfil.filas],
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).', ...perfil.notas],

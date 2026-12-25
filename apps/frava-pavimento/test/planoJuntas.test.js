@@ -27,8 +27,8 @@ test('La lámina y la planilla comparten cantidades y longitudes de los motores'
 test('Un carril omite amarre y conserva el veredicto negativo del pasador', () => {
   const { resultado: r } = calcularJuntasPlano({ ...caso, via: { ...caso.via, carriles: 1 },
     pasadores: { ...caso.pasadores, P: 200 } });
-  assert.equal(datosPlanoJuntas(r).grupos.length, 2);
-  assert.doesNotMatch(planoJuntasHtml(r), /JUNTA LONGITUDINAL|Barras de amarre corrugadas/);
+  assert.equal(datosPlanoJuntas(r).grupos.length, 3);
+  assert.doesNotMatch(planoJuntasHtml(r), /JUNTA LONGITUDINAL|amarre/i);
   assert.match(planoJuntasHtml(r), /No cumple/);
   assert.doesNotMatch(planillaJuntas(r), /Barras de amarre/);
 });

@@ -1,4 +1,4 @@
-const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -66,7 +66,7 @@ function isometrica(caso, escena, corte) {
   const { datos, altura, tipo } = caso;
   const { b, h, circular } = tipo === 'madera' ? { b: datos.diametro, circular: !!datos.diametro }
     : escena ? {} : dimensionesColumna(datos);
-  const v = grupo(corte ? [193, -56] : [-78, -55], .01, 'VISTA ISOMÉTRICA', corte ? 86 : 72);
+  const v = grupo(corte ? [193, -60] : [-78, -55], .01, 'VISTA ISOMÉTRICA', corte ? 78 : 72);
   v.ancho = 100;
   v.texto(0, v.alto / 2 - 11, 'Sin escala');
   if (!corte) v.texto(33, -6, 'H = ' + altura.toFixed(2) + ' m');
@@ -114,8 +114,13 @@ function isometrica(caso, escena, corte) {
   const limites = v.trazos.filter(t => t.relleno).flatMap(t => t.puntos.map(local));
   const extremos = limites.map(p => p[1]);
   const derecha = Math.max(...limites.map(p => p[0]));
-  const cota = Math.min(43, Math.max(31, derecha + 6));
-  dimension(v, [Math.min(...extremos), cota], [Math.max(...extremos), cota], 'H = ' + altura.toFixed(2) + ' m', true, 4);
+  const cota = Math.min(43, Math.max(39, derecha + 6));
+  const pie = Math.min(...extremos), cima = Math.max(...extremos);
+  for (const nivel of [pie, cima]) {
+    const borde = Math.max(...limites.filter(p => p[1] === nivel).map(p => p[0]));
+    v.linea([[borde + 1, nivel], [cota + 1, nivel]], FINO);
+  }
+  dimension(v, [pie, cota], [cima, cota], 'H = ' + altura.toFixed(2) + ' m', true, 4);
   const acero = v.trazos.filter(t => t.capa === ACERO);
   for (const [id, nivel] of [['P1', 9], ['P2', -13]]) {
     const candidatos = acero.filter(t => (t.puntos.length === 2) === (id === 'P1'));
@@ -158,7 +163,7 @@ function elevacionArmada(caso, corte) {
     const z = (i - (n - (espiral ? 0 : 1)) / 2) * paso / escala - 5;
     linea([[-a, z], [a, z + (espiral ? paso / (2 * escala) : 0)]]);
   }
-  v.texto(-u - 5, -6, 'P1');
+  v.texto(-a - 6, -6, 'P1');
   v.texto(a + 5, -3, 'P2');
   return v;
 }
@@ -176,14 +181,14 @@ function interaccion(r, carga) {
   const X = m => -54 + 118 * m / maxM;
   const Y = p => -48 + 108 * (p - minP) / (maxP - minP);
   v.texto(-53, 66, 'φPn (kN)');
-  v.texto(54, Y(0) + 4, 'φMn (kN·m)');
+  v.texto(54, -61, 'φMn (kN·m)');
   v.linea([[X(0), -48], [X(0), 62]], FINO);
   v.linea([[X(0), Y(0)], [67, Y(0)]], FINO);
   for (let i = 0; i <= 4; i++) {
     const m = maxM * i / 4, p = maxP * i / 4;
     if (i) v.linea([[X(m), Y(0) - 1], [X(m), Y(0) + 1]], FINO);
 
-    v.texto(X(m), Y(0) - 6, m.toFixed(1));
+    v.texto(X(m), -55, m.toFixed(1));
     v.linea([[-56, Y(p)], [-54, Y(p)]], FINO);
     v.texto(-65, Y(p) - 1, p.toFixed(0));
   }
@@ -279,7 +284,7 @@ function planoHormigon(caso) {
 
 function datosPlanoColumna(caso, meta = {}) {
   const plano = esAxial(caso.tipo) ? planoAxial(caso, isometrica) : planoHormigon(caso);
-  return estructural({
+  return componerLamina({
     ...plano, escala: 'S/E',
     cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: plano.subtitulo,
       elaborado: meta.usuario, fecha: meta.fecha, lamina: 'CO-01', ...datosRevision({ ...meta, version }) },

@@ -1,4 +1,4 @@
-const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -94,10 +94,10 @@ function alzado({ luz, d, n2, c, rec, cantidad }) {
 }
 
 function isometrica({ luz, c, cantidad }, perfil, corte) {
-  const v = grupo([119, -42], .01, 'VISTA ISOMÉTRICA', 100);
+  const v = grupo([119, -35], .01, 'VISTA ISOMÉTRICA', 114);
   // Reservar la esquina superior derecha para el total de la planilla.
   v.rotulos[0].p[0] -= 40;
-  v.texto(-40, 39, 'Sin escala');
+  v.texto(-40, 46, 'Sin escala');
   const caras = extruir(perfil.puntos.map(([x, y]) => [x / 1000, y / 1000]), 0, luz, {});
   // En el perfil cóncavo el centro de una cara inferior puede quedar más
   // cerca que el del ala. La cara superior y el extremo visible la ocultan.
@@ -115,7 +115,7 @@ function isometrica({ luz, c, cantidad }, perfil, corte) {
       barras.push(perfilBarra.map(p => [x, ...p]));
     }
   }
-  return proyectarArmado(v, caras, barras);
+  return proyectarArmado(v, caras, barras, { alto: 84, cima: 29 });
 }
 
 function figura(v, P, radio) {
@@ -141,7 +141,7 @@ function datosPlanoViga(armado, meta = {}) {
   const corte = seccion(armado, perfil);
   const grupos = [corte, alzado(armado), isometrica(armado, perfil, corte)];
   const subtitulo = 'Sección, alzado y vista isométrica';
-  return estructural({
+  return componerLamina({
     titulo: 'ARMADO DE VIGA', subtitulo, escala: 'S/E', grupos,
     filas: [
       ["f'c", d.fc + ' MPa'], ['fy', d.fy + ' MPa'],

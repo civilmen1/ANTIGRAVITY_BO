@@ -1,7 +1,8 @@
 const { RAD } = require('../calc/empujes');
 const { completar } = require('../ui/datos');
+const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { dimension } = require('../../../frava-agua/src/draw/planosAgua');
+const { dimension, grupo } = require('../../../frava-agua/src/draw/planosAgua');
 
 // El motor devuelve el círculo, pero no expone los cortes. Proyectar el centro
 // sobre cada tramo del terreno y medir la semicuerda en la dirección del tramo.
@@ -36,6 +37,8 @@ function perfilTalud(tipo, d, r) {
   });
   const fondo = Math.min(0, ...traza.map(p => p[1])) - .25 * H;
   const centro = [xc, yc];
+  const paso = (b - a) / dovelas;
+  const baseDovela = x => yc - Math.sqrt(Math.max(0, R ** 2 - (x - xc) ** 2));
   return {
     terreno, traza, piezas: [[...terreno, [der, fondo], [izq, fondo]]], H,
     limites: [...terreno, centro, ...traza], arco: { xc, yc, R, inicio, fin },
@@ -45,6 +48,27 @@ function perfilTalud(tipo, d, r) {
       ['Inclinación β', beta + '°'], ['ru', String(ru)], ['kh', String(kh)], ['Dovelas', String(dovelas)],
       ['Centro (xc, yc)', num(xc, 2) + ' / ' + num(yc, 2) + ' m'], ['Radio', num(R, 2) + ' m']],
     notas: ['Origen en el pie. La traza roja representa la superficie de falla circular.'],
+    detalle() {
+      const margen = Math.floor(dovelas / 3);
+      const desde = a + margen * paso, hasta = b - margen * paso;
+      const minimo = baseDovela(Math.max(desde, Math.min(xc, hasta)));
+      const alto = suelo(hasta) - minimo;
+      const escala = elegirEscala(1000 * Math.max((hasta - desde) / 94, alto / 58));
+      const v = grupo([198, -48], escala / 1000, 'DETALLE DE DOVELAS', 96);
+      v.ancho = 112;
+      v.texto(0, 37, 'Escala 1:' + escala);
+      const p = (x, y) => [(x - (desde + hasta) / 2) / v.factor, (y - minimo - alto / 2) / v.factor];
+      const cortes = Array.from({ length: dovelas - 2 * margen + 1 }, (_, i) => desde + i * paso);
+      for (const x of cortes) v.linea([p(x, suelo(x)), p(x, baseDovela(x))], 'C-ANNO-DIMS');
+      const quiebres = [0, L].filter(x => x > desde && x < hasta);
+      v.linea([desde, ...quiebres, hasta].map(x => p(x, suelo(x))), 'C-TOPO-EXST');
+      v.linea(Array.from({ length: 49 }, (_, i) => {
+        const x = desde + (hasta - desde) * i / 48;
+        return p(x, baseDovela(x));
+      }), 'C-ANNO-DIMS');
+      v.texto(0, -39, 'Ancho de dovela = ' + num(paso, 3) + ' m');
+      return v;
+    },
     dibujar(v, p) {
       const fino = puntos => v.linea(puntos, 'C-ANNO-DIMS');
       const [x, y] = p(centro);
@@ -52,8 +76,8 @@ function perfilTalud(tipo, d, r) {
       fino([[x, y - 2], [x, y + 2]]);
       fino([[x, y], p(traza[48])]);
       for (let j = 1; j < dovelas; j++) {
-        const u = a + (b - a) * j / dovelas;
-        fino([p([u, suelo(u)]), p([u, yc - Math.sqrt(Math.max(0, R ** 2 - (u - xc) ** 2))])]);
+        const u = a + paso * j;
+        fino([p([u, suelo(u)]), p([u, baseDovela(u)])]);
       }
       v.linea(traza.map(p), 'C-TOPO-SLIP');
       const [xx, yy] = p([der, H]), base = p([0, 0])[1];

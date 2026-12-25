@@ -1,11 +1,83 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
+const { seccionRayada, grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { espesoresPavimento, errorVia } = require('./civil3dPavimento');
 const { version } = require('../../app.json').expo;
 
 const PAVE = 'C-ROAD-PAVE', BASE = 'C-ROAD-BASE', SUBB = 'C-ROAD-SUBB', FINO = 'C-ANNO-DIMS';
+
+const { RETIRO } = require('./planillaJuntas');
+const JOIN = 'C-ROAD-JOIN', RBAR = 'C-ROAD-RBAR';
+const metros = m => m.toFixed(2) + ' m';
+
+function losa(v, x, y, largo, alto) {
+  v.linea([[x, y], [x + largo, y], [x + largo, y + alto], [x, y + alto], [x, y]], PAVE);
+}
+
+function plantaJuntas({ carriles, anchoCarril, L, pasador, barra, escalaMinima }, compacta = false) {
+  const escala = elegirEscala(compacta ? Math.max(3000 * L / 84, 1000 * carriles * anchoCarril / 38) : escalaMinima);
+  const k = 1000 / escala;
+  const v = grupo(compacta ? [200, 4] : [-6, 31], 1 / k, 'PLANTA', compacta ? 84 : 124);
+  v.ancho = compacta ? 114 : 248;
+  v.texto(0, compacta ? 31 : 53, 'Escala 1:' + escala);
+  const largo = L * k, ancho = anchoCarril * k;
+  const x0 = -1.5 * largo, y0 = -6 - carriles * ancho / 2;
+  const arriba = y0 + carriles * ancho;
+  losa(v, x0, y0, 3 * largo, carriles * ancho);
+  for (const x of [x0 + largo, x0 + 2 * largo]) {
+    v.linea([[x, y0], [x, arriba]], JOIN);
+    if (!pasador) continue;
+    const mitad = pasador.longitud * k / 2;
+    for (let c = 0; c < carriles; c++) {
+      for (let i = 0; i < pasador.cantidad; i++) {
+        const y = y0 + c * ancho + (i + 0.5) * pasador.separacion * k;
+        v.linea([[x - mitad, y], [x + mitad, y]], RBAR);
+      }
+    }
+  }
+  const inicio = barra ? (L - (barra.cantidad - 1) * barra.separacion) / 2 : 0;
+  for (let c = 1; c < carriles; c++) {
+    const y = y0 + c * ancho;
+    v.linea([[x0, y], [-x0, y]], JOIN);
+    if (!barra) continue;
+    const mitad = barra.longitud * k / 2;
+    for (let j = 0; j < 3; j++) {
+      for (let i = 0; i < barra.cantidad; i++) {
+        const x = x0 + j * largo + (inicio + i * barra.separacion) * k;
+        v.linea([[x, y - mitad], [x, y + mitad]], RBAR);
+      }
+    }
+  }
+  dimension(v, [x0, arriba + 6], [x0 + largo, arriba + 6], metros(L));
+  for (const x of [x0, x0 + largo]) v.linea([[x, arriba + 1], [x, arriba + 7]], FINO);
+  dimension(v, [y0, -x0 + 6], [y0 + ancho, -x0 + 6], metros(anchoCarril), true, 4);
+  for (const y of [y0, y0 + ancho]) v.linea([[-x0 + 1, y], [-x0 + 7, y]], FINO);
+  if (carriles > 1 && barra) {
+    const x = x0 + largo, fin = x + RETIRO * k;
+    dimension(v, [x, y0 - 6], [fin, y0 - 6]);
+    for (const a of [x, fin]) v.linea([[a, y0 - 1], [a, y0 - 7]], FINO);
+    v.linea([[fin, y0 - 6], [fin + 6, y0 - 6]], FINO);
+    v.texto(fin + 19, y0 - 7, metros(RETIRO) + ' mínimo');
+  }
+  return v;
+}
+
+function detalleJunta(x, h, titulo, nombre, { longitud, diametro, separacion }, compacta = false) {
+  const escala = elegirEscala(Math.max(h * 1000 / 28, (longitud ?? 0) * 1000 / 88));
+  const k = 1000 / escala;
+  const v = grupo([x, compacta ? -69 : -63], 1 / k, titulo, 60);
+  v.texto(0, 20, 'Escala 1:' + escala + ' · h = ' + metros(h));
+  const mitad = (longitud ?? 0) * k / 2, alto = h * k;
+  const y = -1 - alto / 2;
+  losa(v, -50, y, 100, alto);
+  v.linea([[0, y], [0, y + alto]], JOIN);
+  if (longitud) v.linea([[-mitad, -1], [mitad, -1]], RBAR);
+  dimension(v, [y, 54], [y + alto, 54], metros(h), true, 4);
+  if (longitud) v.texto(0, -21, nombre + ' Ø' + diametro.toFixed(1) + ' mm c/' + metros(separacion) + ', L = ' + metros(longitud));
+  return v;
+}
 
 function seccion(via, capas, espesor) {
   const ancho = via.carriles * via.anchoCarril;
@@ -21,13 +93,13 @@ function seccion(via, capas, espesor) {
   const cima = alto * k / 2 - 10;
   const nivel = (a, z) => cima - a * pendiente - z * k;
   const perfil = z => [[-x, nivel(x, z)], [0, nivel(0, z)], [x, nivel(x, z)]];
-  dimension(v, [-x, 14], [x, 14], ancho.toFixed(2), false, 3);
+  dimension(v, [-x, 14], [x, 14], 'Calzada · ' + ancho.toFixed(2), false, 3);
   for (const lado of [-1, 1]) {
     v.linea([[lado * x, nivel(x, 0) + 1], [lado * x, 15]], FINO);
     v.texto(lado * x / 2, cima + 4, via.bombeo.toFixed(1) + ' %');
     if (via.berma) {
       v.linea([[lado * x, nivel(x, 0)], [lado * extremo, nivel(extremo, 0)]], 'C-TOPO-EXST');
-      v.texto(lado * (x + extremo) / 2, -30, 'Berma ' + via.berma.toFixed(2) + ' m');
+      v.texto(lado * (x + extremo) / 2, nivel(extremo, 0) - 5, 'Berma ' + via.berma.toFixed(2) + ' m');
     }
   }
   v.linea([[0, 10], [0, nivel(0, espesor) - 4]], FINO, [4, 1, 1, 1]);
@@ -42,37 +114,50 @@ function seccion(via, capas, espesor) {
 }
 
 function detalleCapas(capas, espesor, resultado) {
-  const v = grupo([0, -35], .01, 'DETALLE DE CAPAS', 110);
-  v.ancho = 258;
+  const v = grupo([-34, -35], .01, 'DETALLE DE CAPAS', 110);
+  v.ancho = 192;
   v.texto(0, 45, 'Escala 1:10');
   // A 1:10, un centímetro de espesor ocupa un milímetro en el papel.
   let y = espesor * 50 - 5, anterior = Infinity;
   for (const { capa, cm, nombre, color } of capas) {
     const inferior = y - cm;
-    const rect = [[-104, inferior], [14, inferior], [14, y], [-104, y]];
-    v.linea(rect, capa, undefined, color);
-    v.linea([...rect, rect[0]], capa);
+    const rect = [[-80, inferior], [12, inferior], [12, y], [-80, y]];
+    seccionRayada(v, rect, capa, color, capa === PAVE ? 3 : capa === BASE ? 5 : 7);
+    dimension(v, [inferior, -86], [y, -86], cm.toFixed(1), true, -3);
     const centro = y - cm / 2;
     const etiqueta = Math.min(centro, anterior - 8);
-    v.linea([[14, centro], [21, etiqueta], [27, etiqueta]], FINO);
-    v.texto(67, etiqueta - 1, nombre + ' · e = ' + cm.toFixed(1) + ' cm', 2.6);
+    v.linea([[12, centro], [21, etiqueta], [27, etiqueta]], FINO);
+    v.texto(59, etiqueta - 1, nombre + ' · e = ' + cm.toFixed(1) + ' cm', 2.6);
     anterior = etiqueta;
     y = inferior;
   }
-  v.texto(67, 34, resultado, 3.2);
+  v.texto(-35, y - 6, 'Subrasante');
+  v.texto(59, 34, resultado, 3.2);
   return v;
 }
 
-function figuraPavimento(grupos) {
-  return P => grupos.map(v => {
-    const vial = v.trazos.filter(t => t.capa !== FINO);
-    return vial.map(({ puntos, capa, relleno }) => {
-      const pts = puntos.map(p => P(...p).join(',')).join(' ');
-      const grosor = capa === PAVE ? .70 : capa === 'C-TOPO-EXST' ? .18 : .35;
-      return relleno ? `<polygon points="${pts}" fill="${relleno}"/>`
-        : `<polyline points="${pts}" fill="none" stroke="#0E1B26" stroke-width="${grosor}"/>`;
-    }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
-  }).join('');
+function paquete(capas, espesor, compacto) {
+  const v = grupo(compacto ? [99, -37] : [157, -37], .01, 'VISTA ISOMÉTRICA', 114);
+  v.ancho = compacto ? 74 : 176;
+  v.texto(0, 46, 'Sin escala');
+  let z = espesor;
+  const caras = capas.flatMap(({ cm, color }, i) => {
+    const cima = z;
+    z -= cm / 100;
+    const ancho = espesor * (1.6 + i * .55);
+    return extruir([[0,z],[ancho,z],[ancho,cima],[0,cima]], 0, ancho * 1.25, { relleno: color });
+  });
+  return proyectarArmado(v, caras, []);
+}
+
+function figuraPavimento(v, P) {
+  const vial = v.trazos.filter(t => t.capa !== FINO);
+  return vial.map(({ puntos, capa, relleno, contorno }) => {
+    const pts = puntos.map(p => P(...p).join(',')).join(' ');
+    const grosor = capa === 'C-ANNO-ISOM' ? .13 : capa === PAVE ? .70 : capa === 'C-TOPO-EXST' ? .18 : .35;
+    return relleno ? `<polygon points="${pts}" fill="${relleno}"/>`
+      : `<polyline points="${pts}" fill="none" stroke="${contorno ?? '#0E1B26'}" stroke-width="${grosor}"/>`;
+  }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
 }
 
 function datosPlanoPavimento(caso, meta = {}) {
@@ -88,7 +173,25 @@ function datosPlanoPavimento(caso, meta = {}) {
   ].map((c, i) => ({ ...c, cm: espesores[i] })).filter(c => c.cm > 0);
   const espesor = espesores.reduce((a, b) => a + b, 0) / 100;
   const valor = flexible ? 'SN = ' + r.SNtotal.toFixed(2) : 'k = ' + r.k.toFixed(1) + ' MPa/m';
-  const grupos = [seccion(via, capas, espesor), detalleCapas(capas, espesor, valor)];
+  const juntas = caso.juntas ?? d.juntas;
+  const modulada = !flexible && Number.isFinite(juntas?.L) && juntas.L > 0;
+  const grupos = [seccion(via, capas, espesor), detalleCapas(capas, espesor, valor), paquete(capas, espesor, modulada)];
+  if (modulada) {
+    const planta = plantaJuntas({ ...juntas, ...via }, true);
+    const h = espesores[0] / 100;
+    if (via.carriles > 1 && juntas.barra) {
+      const { diametro, separacion, longitud } = juntas.barra;
+      grupos[2].texto(0, -50, 'Amarre Ø' + diametro.toFixed(1) + ' mm c/' + metros(separacion) + ', L = ' + metros(longitud));
+    }
+    const detalle = detalleJunta(196, h, 'JUNTA TRANSVERSAL', 'Pasadores lisos', juntas.pasador ?? {}, true);
+    for (const vista of [planta, detalle]) {
+      for (const t of vista.trazos) {
+        if (t.capa === JOIN) { t.capa = FINO; t.contorno = '#50626D'; }
+        if (t.capa === RBAR) { t.capa = 'S-CONC-RBAR'; t.contorno = '#B52323'; }
+      }
+      grupos.push(vista);
+    }
+  }
   const filas = [
     ['Tránsito W18', String(d.W18), true], ['Confiabilidad R', d.R + ' %'], ['Desviación So', String(d.So)],
     ['ΔPSI', ((d.pi ?? (flexible ? 4.2 : 4.5)) - d.pt).toFixed(2)],
@@ -98,13 +201,13 @@ function datosPlanoPavimento(caso, meta = {}) {
     ['Carriles', String(via.carriles)], ['Ancho por carril', via.anchoCarril.toFixed(2) + ' m'],
   ];
   const subtitulo = 'Sección típica y detalle de capas';
-  return {
+  return componerLamina({
     titulo: flexible ? 'PAVIMENTO FLEXIBLE' : 'PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, filas,
-    figura: figuraPavimento(grupos),
-    notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
+    notas: [...(!flexible && !modulada ? ['Modulación de juntas: ver lámina de juntas'] : []),
+      'Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
     cajetin: { proyecto: meta.proyecto || 'Pavimentos', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: flexible ? 'PF-01' : 'PR-01', ...datosRevision({ ...meta, version }) },
-  };
+  }, figuraPavimento);
 }
 
 // La plantilla de Canal solo ofrece una escala única, H/V o S/E.
@@ -129,4 +232,4 @@ function dxfPavimento(datos) {
     (_, capa, n, vertices) => capa + ' 90\n' + (n - 1) + '\n 70\n1\n' + vertices);
 }
 
-module.exports = { personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
+module.exports = { plantaJuntas, detalleJunta, JOIN, RBAR, personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };

@@ -29,7 +29,7 @@ for (const [caso, entrada] of Object.entries(casos)) {
       assert.ok(ESCALAS.includes(h.escalaV));
       assert.ok(h.exageracion >= 5 && h.exageracion <= 20, `Hoja ${h.numero}: ${h.exageracion}×`);
       assert.equal(h.exageracion, hojas[0].exageracion);
-      const exageracion = `Exageración vertical ≈ ${formatoBO(h.exageracion, 1)}×`;
+      const exageracion = `Exageración vertical ≈ ${h.exageracion.toFixed(1)}×`;
       assert.ok(paginas[i].includes(exageracion));
       assert.ok(svg.includes(exageracion));
       const cajetin = new RegExp(`HOJA ${h.numero} DE ${hojas.length}`);
@@ -79,7 +79,7 @@ for (const [caso, entrada] of Object.entries(casos)) {
     assert.deepEqual(encontrados, { CRP: r.camaras.length, VA: r.valvulasAire.length, VP: r.purgas.length });
     if (caso === 'largo') {
       assert.equal(r.camaras.length, 3);
-      assert.ok(html.includes("estática = 156,00 m"));
+      assert.ok(html.includes("estática = 156.00 m"));
     }
     if (caso === 'corto') {
       assert.equal(r.camaras.length, 0);

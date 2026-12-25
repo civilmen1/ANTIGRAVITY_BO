@@ -16,11 +16,11 @@ test('Corte y perfil A3 con isométrica confinada a su ventana', () => {
     assert.match(dxf, /CAJETIN_FRAVA/);
     assert.match(planoVialHtml(modelo, vista), /FRAVA Vial v/);
     const isos = datos.grupos.filter(v => v.trazos.some(t => t.capa === 'C-ANNO-ISOM'));
-    assert.equal(isos.length, vista === 'perfil' ? 0 : 1);
+    assert.equal(isos.length, 1);
     for (const v of isos) {
       assert.ok(v.rotulos.some(t => t.valor === 'Sin escala'));
       for (const t of v.trazos) {
-        assert.equal(t.capa, 'C-ANNO-ISOM');
+        assert.ok(['C-ANNO-ISOM', 'S-CONC-RBAR'].includes(t.capa));
         for (const [x, y] of t.puntos) {
           assert.ok(Math.abs(x - v.centro[0]) < v.ancho / 2 && Math.abs(y - v.centro[1]) < v.alto / 2);
         }

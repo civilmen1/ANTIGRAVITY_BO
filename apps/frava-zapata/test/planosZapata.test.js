@@ -40,7 +40,10 @@ test('El gancho se indica cuando corresponde y el peso total se redondea al fina
   assert.match(acerosZapataCsv(caso), /Total,,,,85\.5\n$/);
   for (const generar of [planoZapataHtml, planoZapataDxf]) {
     assert.match(generar(caso), /Las barras llevan gancho normal en los extremos\./);
-    assert.doesNotMatch(generar(calcular('verificar', inicial.verificar)), /gancho/);
+    const sinGancho = generar(calcular('verificar', inicial.verificar));
+    assert.doesNotMatch(sinGancho, /Las barras llevan gancho/);
+    assert.match(sinGancho, /sin ganchos/);
+    assert.match(generar(caso), /sin ganchos/);
   }
 });
 

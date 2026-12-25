@@ -117,7 +117,7 @@ function datosLaminaSumidero(r, meta = {}) {
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala, 84);
   const [, iso, longitudinal, transversal] = vistas;
-  const planta = grupo([-66, 41], escala / 1000, `PLANTA 1:${escala}`, Math.max(58, B * k + 24));
+  const planta = grupo([-66, 41], escala / 1000, `PLANTA 1:${escala}`, 112);
   vistas[0] = planta;
   for (const corte of [longitudinal, transversal]) corte.rotulos[0].valor += ` 1:${escala}`;
   const rectangulo = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]];
@@ -127,10 +127,10 @@ function datosLaminaSumidero(r, meta = {}) {
   planta.linea([[0, -b - 2], [0, b + 2]], FINO, [2, 1]);
   planta.texto(-l - 5, -0.7, 'A');
   planta.texto(l + 5, -0.7, 'A', 1.8);
-  planta.texto(4, -b - 2, 'B');
+  planta.texto(4, -b - 3, 'B');
   planta.texto(4, b + 1, 'B');
-  dimension(planta, [-l, -b - 9], [l, -b - 9], metros(L), false, 2.5);
-  dimension(planta, [-b, l + 11], [b, l + 11], metros(B), true, 3);
+  dimension(planta, [-l, -b - 9], [l, -b - 9], metros(L), false, -4);
+  dimension(planta, [-b, l + 11], [b, l + 11], metros(B), true, 5);
   if (r.tipo !== 'ventana') {
     const d = r.entrada;
     const ancho = d.anchoReja * k;
@@ -215,7 +215,7 @@ function datosLaminaSumidero(r, meta = {}) {
     longitudinal.texto(l + 10, rasante + 2.3, 'Reja', 2);
   }
   return {
-    titulo: 'SUMIDERO DE DRENAJE PLUVIAL', subtitulo: r.tipo.toUpperCase(), escala, grupos: vistas,
+    titulo: 'SUMIDERO DE DRENAJE PLUVIAL', subtitulo: r.tipo === 'combinado' ? 'Sumidero combinado' : 'Sumidero de ' + r.tipo, escala, grupos: vistas,
     figura: (P) => vistas.map((v) => render(v, P)).join(''),
     filas: [['Altura de muros', metros(H), true], ['Espaciamiento', metros(r.espaciamiento)],
       ['Captación admisible', `${fmt(r.captacion * 1000)} l/s`],

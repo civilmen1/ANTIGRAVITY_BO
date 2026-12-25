@@ -23,10 +23,10 @@ function alturasFila([nombre, valor, destacado]) {
   return [ajustar(nombre, 62), ajustar(valor, nombre === 'Motivo' ? 91 : destacado ? 45 : 47)];
 }
 
-function cuadroRevisiones(revisiones, x, base) {
+function cuadroRevisiones(revisiones, x, base, ampliado = false) {
   const filas = [['REV.', 'FECHA', 'DESCRIPCIÓN'], ...revisiones.slice(-3).reverse()
     .map(({ rev, fecha, motivo }) => [rev, fecha || '—', Array.from(motivo).slice(0, 60).join('')])];
-  const paso = 3.8;
+  const paso = ampliado ? 4.2 : 3.8;
   const y = base - filas.length * paso;
   const derecha = x + 180;
   const columnas = [x, x + 16, x + 47];
@@ -36,23 +36,29 @@ function cuadroRevisiones(revisiones, x, base) {
     ...filas.slice(1).map((_, i) => [[x, y + (i + 1) * paso], [derecha, y + (i + 1) * paso]]),
   ];
   const textos = filas.flatMap((fila, i) => fila.map((valor, j) => ({
-    p: [columnas[j] + 3, y + i * paso + 2.8], valor,
+    p: [columnas[j] + 3, y + i * paso + (ampliado ? 3.2 : 2.8)], valor,
   })));
   return { lineas, textos };
 }
 
 // Coordenadas de papel compartidas por SVG y espacio de presentación DXF.
-function estructural(datos, dibujar, csv) {
+function componerLamina(datos, dibujar, csv) {
   const textos = [], lineas = [
-    [[16, 32], [280, 32]], [[16, 235], [404, 235]],
+    [[16, 32], [280, 32]], [[16, 236], [404, 236]],
   ];
   const texto = (x, y, valor, alineacion = 0, h = 2.5) => textos.push({ p: [x, y], valor, alineacion, h });
   if (!datos.cajetin.elaborado?.trim()) lineas.push([[271, 283], [326, 283]]);
+  const proyecto = datos.cajetin.proyecto?.trim();
+  const predeterminados = ['Vigas', 'Losas', 'Columnas', 'Cimentaciones', 'Contención y taludes',
+    'Drenaje vial', 'Pavimentos', 'Sistema de agua potable', 'Sistema de drenaje pluvial',
+    'Sistema de alcantarillado sanitario'];
+  if (!proyecto || predeterminados.includes(proyecto)) datos.cajetin.proyecto = 'Sin nombre de proyecto';
   if (csv) {
     const filas = csv.trim().split(/\r?\n/).slice(1).map(f => f.split(','));
     let y = 42 + datos.filas.length * 6.2;
     texto(292, y, 'PLANILLA DE ACEROS', 0, 3.5);
     filas.unshift(['Posición', 'Ø (mm)', 'Cant.', 'L (m)', 'Peso (kg)']);
+    texto(292, y + filas.length * 6 + 7, 'Longitudes rectas, sin ganchos, empalmes ni anclajes.');
     filas.forEach((fila, i) => {
       y += 6;
       if (i && fila[0] !== 'Total') fila[0] = 'P' + i + ' · ' + fila[0];
@@ -62,16 +68,29 @@ function estructural(datos, dibujar, csv) {
       lineas.push([[290, y + 2], [406, y + 2]]);
     });
   }
+  const vistas = datos.grupos.filter(v => !v.sinTitulo);
+  const cima = Math.max(...vistas.map(v => v.rotulos[0].p[1]));
   for (const v of datos.grupos) {
+    if (v.sinTitulo) {
+      v.rotulos.forEach(t => { t.h = 2.5; });
+      continue;
+    }
+    const titulo = v.rotulos[0];
+    const delta = cima - titulo.p[1];
+    if (!v.tabla && delta > 0 && delta <= 16) {
+      titulo.p[1] += delta;
+      v.centro = [v.centro[0], v.centro[1] + delta / 2];
+      v.alto += delta;
+    }
     v.rotulos.forEach((t, i) => { t.h = i ? 2.5 : 3.5; });
     const [cx, cy] = v.rotulos[0].p;
     const x = ORIGEN_VISTAS[0] + cx, y = ORIGEN_VISTAS[1] - cy + 1.7;
-    const mitad = Math.min(v.ancho / 2 - 4, 54);
+    const mitad = Math.min(v.ancho / 2 - 4, 8 + titulo.valor.length * 1.5);
     lineas.push([[x - mitad, y], [x + mitad, y]]);
   }
   const figura = P => datos.grupos.map(v => {
     const svg = dibujar(v, P);
-    return v.tabla ? svg : `<g data-vista="${esc(v.rotulos[0].valor)}">${svg}</g>`;
+    return v.tabla ? svg : `<g data-vista="${esc(v.sinTitulo || v.rotulos[0].valor)}">${svg}</g>`;
   }).join('');
   return { ...datos, figura, complemento: { textos, lineas } };
 }
@@ -89,13 +108,13 @@ function laminaA3Html({ complemento, titulo, subtitulo, figura, filas, notas, ca
     return `<text x="${W - m - 118}" y="${yy}" font-size="${h}"${destacado ? ' font-weight="700"' : ''}>${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="${valor}" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="0.35"/>`;
   }).join('');
 
-  const lineas = lineasNotas(notas);
+  const lineas = lineasNotas(notas, complemento ? 2.5 : ALTURA_NOTAS);
   const notasSvg = lineas.map((t, i) =>
     `<text x="${m + 6}" y="${Hh - m - 40 + i * PASO_NOTAS}" font-size="${alturaTexto(ALTURA_NOTAS)}">${esc(t)}</text>`).join('');
 
   const fecha = cajetin.fecha || new Date().toLocaleDateString('es-BO');
   const cx = W - m - 180, cy = Hh - m - 34;
-  const cuadro = cuadroRevisiones(cajetin.revisiones, cx, cy);
+  const cuadro = cuadroRevisiones(cajetin.revisiones, cx, cy, complemento);
   const revisionesSvg = cuadro.lineas.map((puntos) =>
     `<polyline points="${puntos.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${TINTA}" stroke-width="0.35"/>`).join('')
     + cuadro.textos.map(({ p: [x, y], valor }) =>
@@ -143,16 +162,22 @@ function laminaA3Html({ complemento, titulo, subtitulo, figura, filas, notas, ca
   };
 }
 
-function lineasNotas(notas) {
+function lineasNotas(notas, altura = 2.5) {
+  // Desde x=16 hasta las revisiones en x=230, con 4 mm de resguardo.
+  // El DXF expresa la altura de mayúsculas y el SVG el cuerpo de la fuente.
+  const ancho = texto => Array.from(texto).reduce((mm, c) =>
+    mm + (/[ilI.,:;!| ']/.test(c) ? .95 : /[MWmw@%]/.test(c) ? 3.1 : /[A-ZÁÉÍÓÚÑ]/.test(c) ? 2.5 : 2), 0);
+
   return notas.flatMap((nota, i) => {
     const lineas = [`${i + 1}.`];
     for (const palabra of nota.split(/ +/)) {
       const ultimo = lineas.at(-1);
-      if (ultimo.length + palabra.length < 145) lineas[lineas.length - 1] = `${ultimo} ${palabra}`;
+      const candidata = `${ultimo} ${palabra}`;
+      if (candidata.length <= 145 && ancho(candidata) * altura / 2.5 <= 210) lineas[lineas.length - 1] = candidata;
       else lineas.push(palabra);
     }
     return lineas;
   });
 }
 
-module.exports = { estructural, laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };
+module.exports = { componerLamina, laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };

@@ -7,12 +7,12 @@ const { ROTULO } = require('../calc/sanitario');
 const { colectorPrincipal } = require('./esquemasSanitario');
 const { formatoBO: fmt, progresiva } = require('./perfilAduccion');
 const { PROYECTO_SANITARIO } = require('./documentoAgua');
-const { IZQUIERDA, DERECHA, TECHO, particionarPerfil, figuraSvg, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
+const { IZQUIERDA, DERECHA, TECHO, particionarPerfil, componerPerfil, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
 const TITULO = 'PERFIL LONGITUDINAL DEL COLECTOR SANITARIO';
 const codigoColector = (n) => `AS-${String(n).padStart(2, '0')}`;
-const G = 191;
-const FILA = 3.4;
+const G = 168;
+const FILA = 5;
 const ETIQUETAS = ['Cámara', 'Progresiva', 'Terreno (m)', 'Fondo llegada (m)', 'Fondo salida (m)',
   'Profundidad (m)', 'L (m)', 'D (mm)', 'S (‰)', 'Q (l/s)', 'v (m/s)', 'y/D', 'τ (Pa)'];
 
@@ -81,16 +81,16 @@ function dibujoHojaColector(hoja) {
   const paso = [1, 2, 5, 10].map((m) => m * magnitud).find((n) => n >= rango / 6);
   const cuadricula = cuadriculaPerfil({ ...hoja, x, z, centroCotas, rango, paso,
     techo, base, decimales: Math.max(0, -Math.floor(Math.log10(paso))) }, texto);
-  linea([[x(hoja.desde), techo], [x(hoja.desde), base]]);
+  cuadricula.push([[x(hoja.desde), techo], [x(hoja.desde), base]]);
   texto(x(hoja.desde) - 5, techo - 2, 'Cota (m)', 2);
-  trazarCuadricula(cuadricula, [], linea);
+
   const filas = [['Cámara', 'Profundidad · caída', true]];
   for (const [campo, capa, color] of [
     ['terreno', 'C-TOPO-EXST', '#866342'], ['clave', 'C-CANL-AGUA', '#0B6AA8'], ['fondo', 'C-CANL-SECT', '#243D4C'],
   ]) {
     for (const { extremos } of hoja.segmentos) linea(extremos.map((p) => [x(p.x), z(p[campo])]), capa, color);
   }
-  const divisor = IZQUIERDA - 6;
+  const divisor = IZQUIERDA - 14;
   const tramoContinuado = hoja.segmentos[0].tramo;
   const continuacion = tramoContinuado.desde < hoja.desde ? tramoContinuado : null;
   const centros = [...(continuacion ? [IZQUIERDA] : []), ...hoja.camaras.map((c) => x(c.x))];
@@ -104,7 +104,7 @@ function dibujoHojaColector(hoja) {
       linea([[ZONA.x + 1, y], [divisor, y]]);
       linea([[divisor, y], [DERECHA + 4, y]]);
     } else linea([[ZONA.x + 1, y], [DERECHA + 4, y]]);
-    if (i < ETIQUETAS.length) texto(ZONA.x + 3, y + 2.5, ETIQUETAS[i], 0);
+    if (i < ETIQUETAS.length) texto(ZONA.x + 3, y + FILA / 2 + 1, ETIQUETAS[i], 0);
   }
   linea([[divisor, G], [divisor, pie]]);
 
@@ -112,12 +112,10 @@ function dibujoHojaColector(hoja) {
     fmt(t.Q), fmt(t.v), fmt(t.yD, 3), fmt(t.tau, 3)] : Array(7).fill('—');
   const columna = (i, valores) => {
     const centro = centros[i];
-    const ancho = Math.min(2 * (centro - divisor), 2 * (DERECHA + 4 - centro),
-      centro - (centros[i - 1] ?? -Infinity), (centros[i + 1] ?? Infinity) - centro);
     valores.forEach((valor, j) => {
-      const y = G + j * FILA + 2.5;
-      const anchoPorAltura = valor === '—' ? 1.5 : 0.85 * valor.length;
-      const h = Math.min(2, 0.90 * ancho / anchoPorAltura);
+      const y = G + j * FILA + FILA / 2 + 1;
+      const h = 2.5;
+      const anchoPorAltura = valor === '—' ? 1 : 0.6 * valor.length;
       texto(centro, y, valor, 1, h);
       const semi = anchoPorAltura * h / 2;
       guitarra.push({ valor, centro, fila: j, izquierda: centro - semi, derecha: centro + semi, arriba: y - h, abajo: y + h / 4 });
@@ -154,24 +152,27 @@ function dibujoHojaColector(hoja) {
     columna(indice, [c.id, progresiva(c.x), fmt(c.terreno), entrada ? fmt(entrada.fondoB) : '—',
       salida ? fmt(salida.fondoA) : '—', fmt(c.profundidad), ...datosTramo(salida)]);
   });
+  trazarCuadricula(cuadricula, cajas.map(({ x, y, semi }) => ({
+    izq: x - semi, der: x + semi, arriba: y - 3, abajo: y + 1,
+  })), linea);
   return { guitarra, filas, grupo: { centro: local(ZONA.x + ZONA.w / 2, (TECHO + pie) / 2),
     ancho: ZONA.w, alto: pie - TECHO + 2, factor: hoja.escalaH / 1000, trazos, rotulos } };
 }
 
 function datosHoja(meta, hoja, total) {
   const { grupo, filas } = dibujoHojaColector(hoja);
-  return {
+  return componerPerfil({
     titulo: meta.titulo ?? TITULO,
     subtitulo: `${progresiva(hoja.desde)} – ${progresiva(hoja.hasta)}`,
     escala: { escalaH: hoja.escalaH, escalaV: hoja.escalaV },
-    grupos: [grupo], filas, figura: (P) => figuraSvg(grupo, P),
+    grupos: [grupo], filas,
     notas: [meta.rotulo ?? ROTULO, `Exageración vertical ${fmt(hoja.exageracion, 1)}×.`,
       meta.fuente ?? 'NB 688:2007, 2.3.8 (QDT), 2.4 (hidráulica), 2.5.8 (cámaras) y 2.5.10 (caídas).',
       'Terreno: ocre · clave: azul · fondo: negro · caídas y empalmes: rojo.'],
     cajetin: { proyecto: meta.proyecto || PROYECTO_SANITARIO, elaborado: meta.usuario, fecha: meta.fecha,
       lamina: (meta.codigo ?? codigoColector)(hoja.numero), contenido: meta.titulo ?? TITULO,
       ...datosRevision({ ...meta, hoja: hoja.numero, hojas: total }) },
-  };
+  }, hoja.segmentos[0].tramo.D);
 }
 
 function metaColector(r, meta) {
