@@ -1,6 +1,6 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { refuerzoTemperatura } = require('../calc/tramo');
-const { documentoLosa, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
+const { controlLosa, documentoLosa, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
 
 function resumenUnaDireccion(d, r, imprimir = false) {
   const filas = [...cargasTramo(r), ['Acero mínimo', num(r.AsMin, 0), 'mm²/m'],
@@ -19,9 +19,9 @@ function resumenUnaDireccion(d, r, imprimir = false) {
     imprimir ? ['Separación del acero de repartición', num(r.temperatura.s, 0), 'mm'] :
       ['Armado de repartición', armado(r.temperatura.s)]);
   const { sMax } = refuerzoTemperatura(d.h, d.fy);
-  controles.push(['Acero de repartición', '0 < s ≤ ' + num(sMax, 1) + ' mm (C.7.12.2.2)',
-    r.temperatura.s > 0 && r.temperatura.s <= sMax]);
-  cortanteYEspesor(r, filas, controles);
+  controles.push(deDetalle(controlLosa('Acero de repartición · C.7.12.2.2', r.temperatura.s, sMax, 'mm',
+    r.temperatura.s > 0 && r.temperatura.s <= sMax, false, 1, '0 < s ≤ ' + num(sMax, 1) + ' mm')));
+  cortanteYEspesor(r, filas, controles, d);
   return { filas, controles };
 }
 

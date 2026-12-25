@@ -1,5 +1,5 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoZapata, estado, metodoArmado, filasCorte, filasArmado, comprobarArmado } = require('./documentoZapata');
+const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoZapata, metodoArmado, filasCorte, filasArmado, comprobarArmado } = require('./documentoZapata');
 
 function resumenCombinada(d, r) {
   const cortes = [['Cortante', r.cortante], ['Punzonamiento de la columna 1', r.punzonamiento1],
@@ -25,9 +25,9 @@ function resumenCombinada(d, r) {
   }
   filas.push(['Acero transversal fuera de las franjas', num(r.transversalMinimo, 0), 'mm²/m']);
   const verificaciones = [
-    ['Presión máxima', 'qmax ≤ ' + num(d.qadm, 1) + ' kPa · C.15.2.2', estado(r.cumplePresion)],
-    ...comprobarArmado(cortes, flexiones),
-    ['Altura mínima', 'dT ≥ 150 mm · C.15.7', estado(r.cumpleAltura)],
+    control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
+    ...comprobarArmado(cortes, flexiones, d),
+    deDetalle(control('Altura mínima · C.15.7', r.dT, 150, 'mm', r.cumpleAltura, true, 0, 'dT ≥ 150 mm')),
   ];
   return { filas, verificaciones };
 }

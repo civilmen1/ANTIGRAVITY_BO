@@ -44,7 +44,7 @@ const memorias = [
   })],
 ];
 const secciones = [
-  'Datos', 'Método y ecuaciones', 'Resultados', 'Verificaciones',
+  'Datos', 'Método y ecuaciones', 'Resultados', 'Verificaciones', 'Observaciones',
   'Trazabilidad de datos y criterios', 'Validación del método',
   'Alcance y limitaciones', 'Control del documento',
 ];
@@ -69,7 +69,8 @@ for (const [tipo, , generar, calcular] of memorias) {
     assert.doesNotMatch(html, /PRELIMINAR/);
 
     const personalizada = generar(resultado, { codigo: 'OBRA<&>', revision: 2, usuario: '<Autor>' });
-    assert.equal(personalizada.match(/OBRA&lt;&amp;&gt;/g)?.length, 2);
+    assert.match(personalizada, /<td>OBRA&lt;&amp;&gt;<\/td>/);
+    assert.match(personalizada, /@bottom-left\{content:"OBRA\\3c &> · Rev\. 2"/);
     assert.equal(personalizada.match(/Rev\. 2/g)?.length, 2);
     assert.match(personalizada, /Cálculo: FRAVA Canal vs\/v<br>&lt;Autor&gt;/);
   });

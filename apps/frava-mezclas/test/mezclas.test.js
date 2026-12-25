@@ -63,7 +63,7 @@ test('catálogo comparte los áridos, respeta la regla y exporta los nueve grado
   assert.ok(casos.every(c => c.entrada.grava.pesoCompactado === 1600));
   assert.equal(planilla(casos).trim().split('\n').length, 10);
   assert.match(planilla(casos), /H-35,estructural,,,,,No cumple,CBH-87/);
-  assert.match(documentoMezclas(casos), /FMZ-catalogo-/);
+  assert.match(documentoMezclas(casos), /FMZ-CATALOGO-/);
 });
 
 test('memoria con barras, historial y datos escapados', () => {

@@ -1,8 +1,6 @@
 const { CITAS, METODOS, NOMBRES_METODOS, RANGOS_METODOS, ZONAS } = require('../calc/poblacion');
 const { CAUDALES, habitantes } = require('./graficosPoblacion');
-const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones,
-} = require('./documentoAgua');
+const { esc, num, fila, documentoAgua, codigoDocumento, tablaTrazabilidad, observaciones } = require('./documentoAgua');
 
 const TITULO_MEMORIA = 'Memoria de población y caudales de diseño';
 const INTERPOLACION_K2 = 'interpolado por la app dentro del rango de la Tabla 2.3';
@@ -70,7 +68,7 @@ function memoriaPoblacionHtml(r, meta = {}) {
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente: `${fuente} · ${EDICION}` }));
   const camposCenso = [['Censo P1', e.censos?.P1, 'hab'], ['Censo P2', e.censos?.P2, 'hab'], ['Intervalo t1', e.censos?.t1, 'años']];
   const contenido = r.ok ? `
-    <h2>Datos</h2>${tabla([
+    <h2>Datos de entrada</h2>${tabla([
       ['Población inicial Po', habitantes(e.Po), 'hab'], ['Año base', e.anioBase ?? '—'],
       ['Período t', e.t, 'años'], ['Método', NOMBRES_METODOS[e.metodo]],
       ...(e.metodo === 'logistica' ? [] : [['Índice i', formato(e.i), '%']]),
@@ -78,9 +76,9 @@ function memoriaPoblacionHtml(r, meta = {}) {
       ['Zona', ZONAS[e.zona]], ['Dotación inicial Do', formato(e.Do), 'l/hab·d'], ['Incremento anual d', formato(e.d), '%'],
       ['Coeficiente k1', formato(e.k1)], ['Coeficiente k2', formato(r.k2), r.k2Interpolado ? INTERPOLACION_K2 : 'Ingresado'],
     ])}
-    <h2>Proyección</h2><p>${esc(CITAS.proyeccion)}</p><p class="eq">${esc(ecuacion(r))}</p>
+    <h2>Método y ecuaciones</h2><h3>Proyección</h3><p>${esc(CITAS.proyeccion)}</p><p class="eq">${esc(ecuacion(r))}</p>
     <p>${esc(CITAS.metodos)}</p>${tablaMetodos(e.metodo)}
-    <h2>Dotación y caudales</h2>
+    <h2>Resultados</h2><h3>Dotación y caudales</h3>
     <p>Rango normativo de Do para Pf y ${esc(ZONAS[e.zona])}: ${r.rangoDotacion.join('–')} l/hab·d. ${esc(CITAS.dotacion)}.</p>
     ${tabla([
       [`Df = ${formato(e.Do)}·(1 + ${formato(e.d)}/100)^${e.t}`, formato(r.Df), 'l/hab·d'],
@@ -96,14 +94,14 @@ function memoriaPoblacionHtml(r, meta = {}) {
     ${tabla(r.componentes.map(({ obra, criterio, caudal, fuente }) => [
       `${obra} · ${criterio} · ${fuente}`, formato(caudal), 'l/s',
     ]))}
-    ${tablaTrazabilidad(trazas)}
-    ${avisos}
-    ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${r.errores.map((error) => `<li>${esc(error)}</li>`).join('')}</ul>${avisos}`;
-  return numerarSecciones(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${TITULO_MEMORIA}</title>
-    <style>${CSS_BASE}</style></head><body>
-    ${cabecera({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta })}
-    ${contenido}
-    ${pie(codigo, meta)}</body></html>`);
+    ` : `<h2>Errores</h2><ul>${r.errores.map((error) => `<li>${esc(error)}</li>`).join('')}</ul>${avisos}`;
+  return documentoAgua({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta,
+    avisos: [...r.errores, ...r.avisos],
+    valido: r.ok, resumen: r.ok ? resultadosPoblacion(r).slice(0, 4) : [],
+    secciones: contenido, adicionales: tablaTrazabilidad(trazas), notas: [CLIMA],
+    controles: r.ok ? [['Dotación · ' + CITAS.dotacion, formato(e.Do) + ' l/hab·d', r.rangoDotacion.join('–') + ' l/hab·d',
+      e.Do >= r.rangoDotacion[0] && e.Do <= r.rangoDotacion[1] ? 'Cumple' : 'Aviso']] : [],
+  });
 }
 
 module.exports = { TITULO_MEMORIA, INTERPOLACION_K2, resultadosPoblacion, memoriaPoblacionHtml };

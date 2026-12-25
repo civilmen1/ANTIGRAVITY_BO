@@ -70,7 +70,7 @@ test('la memoria cita la norma, muestra estiaje e indica si no hay observaciones
   const html = memoriaAduccionHtml(r);
   assert.match(html, /NB 689/);
   assert.match(html, /Reglamento/);
-  assert.match(html, /0,28 en el Reglamento, p\. 148; 0,2785 constante SI/);
+  assert.match(html, /0\.28 en el Reglamento, p\. 148; 0\.2785 constante SI/);
   assert.match(html, /Celeridad equivalente/);
   assert.match(html, /Cambio climático/);
   assert.doesNotMatch(html, /preliminar/i);
@@ -98,7 +98,7 @@ test('la memoria limita la precisión visible y muestra trazabilidad del método
   assert.match(html, /Celeridad no calculada: falta el espesor de la tubería e/);
   assert.match(html, /Pérdida por Hazen-Williams<\/th><td class="n">[\d.,]+<\/td><td>m<\/td>/);
   assert.doesNotMatch(html, /Pérdida por Darcy-Weisbach/);
-  assert.match(html, /Exageración vertical ≈ \d+,\d×/);
+  assert.match(html, /Exageración vertical ≈ \d+\.\d×/);
   assert.match(svgPresionesAduccion(r), /CRP-4/);
   assert.match(svgPresionesAduccion(r), /1\+000/);
 

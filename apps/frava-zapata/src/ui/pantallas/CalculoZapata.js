@@ -1,3 +1,4 @@
+import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
@@ -10,10 +11,21 @@ import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
-import { estado } from '../../draw/documentoZapata';
+import { cuadroZapata, estado } from '../../draw/documentoZapata';
 import { filasZapata, verificacionesZapata, memoriaZapataHtml } from '../../draw/memoriaZapata';
 import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
+
+export function VerificacionesZapata({ controles, aislada = false }) {
+  const filas = aislada ? cuadroControles(controles) : cuadroZapata(controles);
+  for (const [i, [titulo, , , , , datos]] of controles.entries()) {
+    if (!datos?.criterioFlexion) continue;
+    // La condición de diseño acompaña al nombre. El límite se expresa en mm².
+    filas[i + 1][0] = <Text>{titulo.split(' · ')[0]}{'\n'}<Text>{datos.criterioFlexion}</Text></Text>;
+    filas[i + 1][2] = controles[i][2];
+  }
+  return <Cuadro filas={filas} />;
+}
 
 export default function CalculoZapata({ tipo, geometria, ...props }) {
   const { C } = useTema();
@@ -60,7 +72,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
         <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
         <Resultados valores={filasZapata(r)} />
         <Titulo>Verificaciones</Titulo>
-        <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...verificacionesZapata(salida.entrada, r)]} />
+        <VerificacionesZapata aislada controles={verificacionesZapata(salida.entrada, r)} />
       </>}
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />

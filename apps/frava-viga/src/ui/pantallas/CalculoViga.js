@@ -1,3 +1,4 @@
+import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
 import { Text } from 'react-native';
@@ -34,7 +35,7 @@ export default function CalculoViga({ memoria, children, ...props }) {
       </Text>
       <Resultados valores={filas(resultado)} />
       <Titulo>Verificaciones</Titulo>
-      <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...verificaciones(entrada, resultado)]} />
+      <Cuadro filas={cuadroControles(verificaciones(entrada, resultado))} />
     </>}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />

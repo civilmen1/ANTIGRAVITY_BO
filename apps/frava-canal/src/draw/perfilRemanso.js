@@ -9,9 +9,7 @@ const AGUA_CLARA = '#D8EAF6';
 const OBRA = '#A8571B';
 const PAPEL = '#F6F8F7';
 const GRIS = '#4F5D68';
-const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
-} = require('./controlDocumento');
+const { num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion } = require('./controlDocumento');
 const curva = ({ perfil }) => `Curva ${perfil.tipo}${perfil.zona}`;
 
 function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
@@ -78,14 +76,22 @@ function memoriaRemansoHtml(r, meta = {}) {
   ].filter(([k]) => Number.isFinite(e.dims[k]));
   const codigo = meta.codigo || codigoDocumento('REM', e);
 
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
-  ${CSS_BASE}
-  .tramos th,.tramos td{text-align:right;font-family:'Courier New',monospace;font-size:9pt}
-  figure{margin:6px 0;height:230px;border:1px solid #C5D1CF}
-  </style></head><body>
-  ${cabecera({ titulo: 'Memoria de cálculo',
-    subtitulo: 'Curva de remanso · flujo gradualmente variado', codigo, meta })}
-  <h2>1. Datos de diseño</h2>
+  return documentoHtml({ titulo: 'Memoria de cálculo',
+    subtitulo: 'Curva de remanso · flujo gradualmente variado', codigo, meta,
+    css: `.tramos th,.tramos td{text-align:right;font-size:9pt}
+  figure{margin:6px 0;height:230px;border:1px solid #C5D1CF}`,
+    avisos: aviso ? [aviso] : [],
+    resumen: [['Longitud', num(L), 'm'], ['Tirante crítico', num(yc), 'm'], ['Tirante final', num(filas.at(-1)?.y), 'm']],
+    adicionales: `${tablaTrazabilidad([
+    { dato: 'Rugosidad n de Manning', valor: num(e.n, 5), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
+    ...dimensiones.filter(([k]) => k === 'z').map(([k, dato]) => ({
+      dato, valor: num(e.dims[k]), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
+    })),
+  ])}
+  ${seccionValidacion('REM')}
+  <h2>Alcance y limitaciones</h2>
+  <p>Flujo gradualmente variado en canal prismático. El cálculo se limita a la misma rama del perfil.</p>`,
+    secciones: `<h2>Datos de entrada</h2>
   <table>
   ${fila('Sección', NOMBRES_SECCION[e.seccion])}
   ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, num(e.dims[k]), unidad)).join('')}
@@ -96,32 +102,19 @@ function memoriaRemansoHtml(r, meta = {}) {
   ${directo ? fila('Tirante final y₂', num(e.y2), 'm') : fila('Paso Δx', num(e.dx), 'm')}
   ${fila('Tramos solicitados', e.tramos)}
   </table>
-  <h2>2. Método y ecuaciones</h2>
+  <h2>Método y ecuaciones</h2>
   <p>${metodo}. Δx es positivo aguas abajo y negativo aguas arriba.</p>
   <p class="eq">V = Q/A · R = A/P<br>E = y + V²/(2g) · Sf = (V·n)²/R<sup>4/3</sup><br>${ecuacion}${directo ? ' · S̄f = (Sf₁ + Sf₂)/2' : ''}</p>
   <p>Referencias de cálculo. Máximo Villón Béjar, <i>Hidráulica de canales</i>. Ven Te Chow, <i>Open-Channel Hydraulics</i> (1959), cap. 10.</p>
-  <h2>3. Resultados</h2>
+  <h2>Resultados</h2>
   <h3>Perfil calculado</h3>
   <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${num(yn)} m` : '—'} · yc = ${num(yc)} m · L = ${num(L)} m</p>
   <figure>${svgPerfil(r)}</figure>
   ${figuraIsometrica(vista3dRemanso(r))}
   <h3>Tabla de tramos</h3>
   <table class="tramos"><thead><tr><th scope="col">Tramo</th>${COLUMNAS.map(([k, u]) => `<th scope="col">${k}<br>(${u})</th>`).join('')}</tr></thead>
-  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${num(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-  <h2>4. Verificaciones</h2>
-  ${aviso ? `<p><strong>${esc(aviso)}</strong></p>` : '<p>Se completaron los tramos solicitados.</p>'}
-  ${tablaTrazabilidad([
-    { dato: 'Rugosidad n de Manning', valor: num(e.n, 5), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
-    ...dimensiones.filter(([k]) => k === 'z').map(([k, dato]) => ({
-      dato, valor: num(e.dims[k]), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
-    })),
-  ])}
-  ${seccionValidacion('REM')}
-  <h2>7. Alcance y limitaciones</h2>
-  <p>Flujo gradualmente variado en canal prismático. El cálculo se limita a la misma rama del perfil.</p>
-  ${cuadroFirmas(meta)}
-  ${pie(codigo, meta)}
-  </body></html>`;
+  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${num(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+  });
 }
 
 module.exports = { svgPerfil, memoriaRemansoHtml };

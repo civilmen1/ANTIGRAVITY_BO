@@ -1,8 +1,9 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoViga, estado } = require('./documentoViga');
 
+const criterioMinimo = 'As ≥ mín(As,mín, 4·As requerido/3)';
 const flexionT = documentoViga({
-  tipo: 'flexionT',
+  tipo: 'flexionT', criterio: criterioMinimo,
   metodo: [
     'C.8.12. Para T, bf = máx(bw, mín(L/4, bw + 2·mín(8hf, libre/2))). Para L, bf = bw + mín(L/12, 6hf, libre/2). En T aislada se limita bf a 4bw. En rectángulos bf = bw y hf = h.',
     'C.7.6 (pp. 107–108). Separación libre horizontal ≥ máx(db, 25 mm) y vertical ≥ 25 mm. dt = h − recubrimiento − estribo − db/2. d = dt − n2·(db + separación libre vertical)/(n1 + n2). As = (n1 + n2)·π·db²/4.',
@@ -29,13 +30,14 @@ const flexionT = documentoViga({
     ['Separación máxima por fisuración', num(r.sMaxFisuracion, 0), 'mm'],
   ],
   verificaciones(d, r) {
-    if (!r.barras) return [['Armadura suficiente', 'Hasta dos capas', estado(false)]];
+    if (!r.barras) return [['Armadura suficiente', 'Sin solución', 'Hasta dos capas', estado(false)]];
+    const minimo = r.AsReq == null ? r.AsMin : Math.min(r.AsMin, 4 * r.AsReq / 3);
     return [
-      ['Resistencia · C.10.2', 'φMn ≥ ' + num(d.Mu, 1) + ' kN·m', estado(r.cumpleResistencia)],
-      ['Ductilidad · C.10.3.5', 'εt ≥ 0.004', estado(r.cumpleDuctilidad)],
-      ['Acero mínimo · C.10.5', r.AsReq == null ? 'As ≥ As,mín' : 'As ≥ mín(As,mín, 4·As requerido/3)', estado(r.cumpleMinimo)],
-      ['Fisuración · C.10.6.4', 's ≤ ' + num(r.sMaxFisuracion, 1) + ' mm', estado(r.cumpleFisuracion)],
-      ['Cabida · C.7.6', '≤ ' + r.nMaxCapa + ' barras por capa', estado(r.cumpleCabida)],
+      control('Resistencia · C.10.2', r.phiMn, d.Mu, 'kN·m', r.cumpleResistencia ?? false, true, 1, 'φMn ≥ ' + num(d.Mu, 1) + ' kN·m'),
+      control('Ductilidad · C.10.3.5', r.et, 0.004, '', r.cumpleDuctilidad, true, 5, 'εt ≥ 0.004'),
+      deDetalle(control('Acero mínimo · C.10.5', r.AsProvisto, minimo, 'mm²', r.cumpleMinimo, true, 1, (r.AsReq == null ? 'As ≥ As,mín' : criterioMinimo) + ' = ' + num(minimo, 1) + ' mm²')),
+      control('Fisuración · C.10.6.4', r.separacion, r.sMaxFisuracion, 'mm', r.cumpleFisuracion, false, 1, 's ≤ ' + num(r.sMaxFisuracion, 1) + ' mm'),
+      deDetalle(control('Cabida · C.7.6', r.barras[0], r.nMaxCapa, 'barras por capa', r.cumpleCabida, false, 0, '≤ ' + r.nMaxCapa + ' barras por capa')),
     ];
   },
 });

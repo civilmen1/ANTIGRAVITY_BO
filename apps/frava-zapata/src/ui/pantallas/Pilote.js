@@ -16,7 +16,7 @@ import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/R
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { calcularPilote, defecto } from '../../calc/pilote';
 import { coeficientes } from '../../calc/tablasPilote';
-import { estado } from '../../draw/documentoZapata';
+import { cuadroZapata, estado } from '../../draw/documentoZapata';
 import { resumenPilote, memoriaPiloteHtml } from '../../draw/memoriaPilote';
 import { BASE, entradaPilote, etiquetas, estratosCsv, plantillaExcel, importarEstratos } from '../datosPilote';
 
@@ -171,7 +171,7 @@ export default function Pilote(props) {
         <SvgXml style={papelDibujo} xml={informe.curva} width="100%" height={205} />
         <Texto>Pilote aislado. El punto naranja indica la longitud elegida.</Texto>
         <Titulo>Verificaciones</Titulo>
-        <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />
+        <Cuadro filas={cuadroZapata(informe.verificaciones)} />
         <Mensajes mensajes={salida.avisos} />
         <BotonesMemoria {...props} principal={false} accion="memoria-pilote" titulo="Capacidad del pilote" generar={meta => memoriaPiloteHtml(d, r, meta)} />
         <BotonesPlano {...props} accion="pilote" titulo="Capacidad del pilote"

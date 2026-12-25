@@ -94,7 +94,7 @@ test('tanque: la memoria y la lámina muestran una sola cota cuando coinciden lo
   const r = calcularTanque({ ...base, Dsalida: 0.1016 });
   assert.ok(r.ok, r.errores.join('\n'));
   const memoria = memoriaTanqueHtml(r);
-  assert.match(memoria, /Altura de salida<\/t[dh]><td>0,10<\/td>/);
+  assert.match(memoria, /Altura de salida<\/t[dh]><td>0\.10<\/td>/);
   for (const documento of [memoria, laminaAguaHtml(r), dxfAgua(r)]) {
     assert.doesNotMatch(documento, /0,10–0,10/);
   }

@@ -1,35 +1,46 @@
 /* Control documental común de las memorias A4. */
-// Colores de la paleta C de src/ui/tema.js.
-const TINTA = '#0E1B26';
-const PAPEL = '#F6F8F7';
-const LINEA = '#C5D1CF';
-const GRIS = '#4F5D68';
-const OK = '#14773F';
-const MAL = '#B42318';
-const AVISO = '#9A6700';
-
 const CSS_BASE = `
-  @page{size:A4;margin:16mm 15mm}
-  body{font:10.5pt/1.38 'Helvetica Neue',Arial,sans-serif;color:${TINTA}}
-  h1{font:700 20pt 'Archivo Black',Arial,sans-serif;margin:0}
-  h2{font-size:11pt;text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid ${TINTA};margin:16px 0 6px;break-after:avoid}
-  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:6px solid ${TINTA};padding-bottom:6px}
-  .marca{background:${TINTA};color:${PAPEL};padding:6px 10px;font-weight:900;font-size:14pt}
+  @page{size:A4;margin:15mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font:9pt Arial}}
+  body{font:9.5pt/1.32 Helvetica,Arial,sans-serif;color:#182731;font-variant-numeric:tabular-nums;margin:0}
+  header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #0B6AA8;padding-bottom:6px}
+  h1{font-size:17pt;margin:0}
+  .marca{color:#0B6AA8;font-size:14pt;font-weight:bold}
+  h2,h3,figcaption,thead{break-after:avoid}
+  h2{font-size:11pt;color:#0B6AA8;border-bottom:1px solid #aab8c1;margin:14px 0 5px}
+  h3{font-size:10pt;margin:9px 0 4px}
+  p,ul{margin:5px 0}
   table{width:100%;border-collapse:collapse}
-  th,td{text-align:left;padding:3px 4px;border-bottom:1px solid ${LINEA}}
+  th,td{text-align:left;padding:3px 4px;border-bottom:1px solid #ced6da;overflow-wrap:break-word}
   th[scope=row]{font-weight:normal}
-  thead{display:table-header-group}
-  tr,figure,.firmas{break-inside:avoid}
-  .meta{margin-top:8px}
+  thead{display:table-header-group;background:#f2f5f7}
+  tr,figure,svg,.fig,.eq,.control,.resumen{break-inside:avoid}
+  tbody tr:first-child{break-after:avoid}
+  .veredicto,.controles + p{break-before:avoid}
+  .controles tbody tr:last-child{break-before:avoid}
+  figure{margin:10px 0;text-align:center}
+  svg{max-width:100%}
+  .meta{margin:6px 0}
   .meta th,.meta td{border:none}
-  .aviso{color:${AVISO};font-weight:700}
-  .ok{color:${OK};font-weight:700}
-  .no{color:${MAL};font-weight:700}
-  .n{text-align:right;font-family:'Courier New',monospace}
-  .u{color:${GRIS}}
-  .eq{font-family:'Courier New',monospace;background:${PAPEL};padding:6px 8px;border-left:3px solid ${TINTA}}
+  .aviso,.ok,.no{font-weight:bold}
+  .ok,.aviso{color:#0B6AA8}
+  .aviso{text-decoration:underline dotted}
+  .no{color:#111;text-decoration:underline double}
+  table:not(.meta,.firmas,.controles) tr>:nth-child(2),.n,.controles td:not(:first-child),.controles th:not(:first-child){text-align:right}
+  .dano tr>:not(:first-child){text-align:right}
+  .controles th,.controles td:nth-child(4),.controles td:nth-child(5){white-space:nowrap}
+  .controles td:nth-child(2){min-width:75px}
+  .alternativas :is(th,td),.armadura :is(th,td){overflow-wrap:anywhere}
+  .u,.pie{color:#4F5D68}
+  .eq{padding:2px 0;overflow-wrap:anywhere}
+  .formula{display:block;padding-left:12px;break-inside:avoid}
   .firmas td{width:27%;height:20px;vertical-align:top}
-  .pie{margin-top:18px;font-size:8.5pt;color:${GRIS};border-top:1px solid ${LINEA};padding-top:6px}
+  .pie{margin-top:12px;font-size:8.5pt;border-top:1px solid #ced6da;padding-top:6px}
+  .resumen{border:1px solid #0B6AA8;padding:8px 10px;margin-bottom:8px}
+  .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px 12px;margin-top:6px}
+  .dato{font-size:9pt;overflow-wrap:anywhere}
+  .dato b{display:block;font-size:10pt}
+  .alternativas,.armadura{font-size:8.5pt}
+  :is(.alternativas,.armadura) :is(th,td){padding:3px 2px}
 `;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({
@@ -41,7 +52,7 @@ function num(x, d = 3) {
   const valor = Number(x);
   if (!Number.isFinite(valor)) return '—';
   return d === 'significativos'
-    ? valor.toLocaleString('es-BO', { maximumSignificantDigits: 7 })
+    ? valor.toLocaleString('es-BO', { useGrouping: false, maximumSignificantDigits: 7 })
     : valor.toFixed(d);
 }
 
@@ -56,7 +67,7 @@ function ordenarClaves(clave, valor) {
   return ordenado;
 }
 
-function codigoDocumento(tipo, entrada) {
+function codigoDocumento(tipo, entrada, prefijo = 'FC') {
   const json = JSON.stringify(entrada, ordenarClaves);
   // FNV-1a opera sobre los bytes UTF-8 del JSON. Se muestran los 24 bits bajos.
   const bytes = encodeURIComponent(json).replace(/%([0-9A-F]{2})/g,
@@ -66,7 +77,7 @@ function codigoDocumento(tipo, entrada) {
     hash = Math.imul(hash ^ bytes.charCodeAt(i), 0x01000193);
   }
   const hex = (hash & 0xffffff).toString(16).toUpperCase().padStart(6, '0');
-  return `FC-${tipo}-${hex}`;
+  return `${prefijo}-${tipo.toUpperCase()}-${hex}`;
 }
 
 function datosRevision(meta = {}) {
@@ -87,7 +98,7 @@ function datosRevision(meta = {}) {
 }
 
 const revision = (meta) => `Rev. ${datosRevision(meta).revision}`;
-const version = (meta) => `FRAVA Canal v${esc(datosRevision(meta).version)}`;
+const version = (meta) => `FRAVA ${esc(meta.app || 'Canal')} v${esc(datosRevision(meta).version)}`;
 
 function cabecera({ titulo, subtitulo, codigo, meta }) {
   return `<header><div><h1>${esc(titulo)}</h1><div>${esc(subtitulo)}</div></div><div class="marca">FRAVA</div></header>
@@ -102,7 +113,7 @@ function cabecera({ titulo, subtitulo, codigo, meta }) {
 function tablaTrazabilidad(items) {
   const filas = items.map(({ dato, valor, unidad, fuente, estado }) =>
     `<tr><th scope="row">${esc(dato)}</th><td class="n">${esc(valor)}</td><td>${esc(unidad)}</td><td>${esc(fuente)}</td><td class="${estado === 'VERIFICADO' ? 'ok' : estado ? 'aviso' : ''}">${esc(estado ?? '—')}</td></tr>`).join('');
-  return `<h2>5. Trazabilidad de datos y criterios</h2>
+  return `<h2>Trazabilidad de datos y criterios</h2>
   <table><thead><tr><th>Dato</th><th>Valor</th><th>Unidad</th><th>Fuente</th><th>Estado</th></tr></thead>
   <tbody>${filas}</tbody></table>`;
 }
@@ -117,13 +128,13 @@ const VALIDACION = {
 };
 
 function seccionValidacion(tipo) {
-  return `<h2>6. Validación del método</h2><p>${esc(VALIDACION[tipo])}</p>`;
+  return `<h2>Validación del método</h2><p>${esc(VALIDACION[tipo])}</p>`;
 }
 
 function cuadroFirmas(meta) {
   const historial = datosRevision(meta).revisiones.map(({ rev, fecha, motivo }) =>
     `<tr><td>${rev}</td><td>${esc(fecha || '—')}</td><td>${esc(motivo)}</td></tr>`).join('');
-  return `<h2>8. Control del documento</h2>
+  return `<h2>Control del documento</h2>
   <table class="firmas">
     <thead><tr><td></td><th scope="col">Elaboró</th><th scope="col">Revisó</th><th scope="col">Aprobó</th></tr></thead>
     <tbody>
@@ -138,11 +149,102 @@ function cuadroFirmas(meta) {
   <tbody>${historial}</tbody></table>`;
 }
 
-function pie(codigo, meta) {
-  return `<footer class="pie">${esc(codigo)} · ${revision(meta)} · Página generada automáticamente<br>
+function pie(meta) {
+  return `<footer class="pie">${version(meta)} · Página generada automáticamente<br>
   Esta memoria no reemplaza la revisión y firma de un ingeniero civil habilitado.</footer>`;
 }
 
+// El motor decide el estado. El uso se calcula antes de redondear para impresión.
+function control(nombre, valor, limite, unidad, cumple, minimo = false, decimales = 2, criterio = '') {
+  const medida = x => num(x, decimales) + (unidad ? ' ' + unidad : '');
+  const demanda = minimo ? limite : valor;
+  const capacidad = minimo ? valor : limite;
+  const uso = capacidad > 0 && Number.isFinite(demanda) && demanda >= 0 ? demanda / capacidad : null;
+  return [nombre, Number.isFinite(valor) ? medida(valor) : 'Sin solución',
+    criterio || (minimo ? '≥ ' : '≤ ') + medida(limite),
+    typeof cumple === 'string' ? cumple : cumple == null ? 'No verificado' : cumple ? 'Cumple' : 'No cumple', uso];
+}
+
+// La sexta columna es metadato interno y no se imprime.
+function deDetalle(fila) {
+  return [...fila.slice(0, 4), fila[4], 'detalle'];
+}
+
+function tablaControles(filas) {
+  if (!filas.length) return '<p>Sin límites que verificar</p>';
+  const [columnas, ...valores] = cuadroControles(filas);
+  const cuerpo = valores.map(([nombre, valor, limite, estado, razon]) => {
+    const clase = estado === 'No cumple' ? 'no' : estado === 'Cumple' ? 'ok' : 'aviso';
+    return `<tr><td>${esc(nombre)}</td><td>${esc(valor)}</td><td>${esc(limite)}</td><td class="${clase}">${esc(estado)}</td>${razon != null ? '<td>' + razon + '</td>' : ''}</tr>`;
+  });
+  return `<table class="controles"><thead><tr>${columnas.map(c => '<th>' + c + '</th>').join('')}</tr></thead><tbody>${cuerpo.join('')}</tbody></table>`;
+}
+
+function resumenHtml(datos, controles, avisos, comparativa) {
+  const fallos = controles.filter(f => f[3] === 'No cumple');
+  const pendientes = controles.some(f => ['Aviso', 'No verificado'].includes(f[3]));
+  const candidatos = fallos.length ? fallos : controles.filter(f => f[5] !== 'detalle' && f[3] === 'Cumple');
+  const orden = candidatos.filter(f => Number.isFinite(f[4])).sort((a, b) => b[4] - a[4]);
+  const rige = orden[0] || fallos[0];
+  let texto = !controles.length ? 'Sin límites que verificar' : fallos.length ? 'No cumple'
+    : pendientes ? 'Con observaciones' : 'Cumple';
+  if (controles.length && !comparativa) texto = 'Veredicto global · ' + texto;
+  if (rige) {
+    const nombre = rige[0].replace(/ · C\.[\d.]+ · (Cortante|Separación libre)$/, ' · $1')
+      .split(/ · (?:C\.|NSR-|NB |Reglamento|Villón |French |FHWA|HEC-|MAR |DAP-|R1 |Tabla )/)[0];
+    texto += ' · rige ' + nombre + (orden.length ? ', ' + num(rige[4], 2) : '');
+  }
+  if (comparativa) texto = comparativa;
+  if (avisos) texto += ' · ' + avisos + (avisos === 1 ? ' observación' : ' observaciones');
+  const fichas = datos.map(([nombre, valor, unidad]) =>
+    `<div class="dato">${esc(nombre)}<b>${esc(String(valor ?? '').replace(/(\d+)[.,](\d{4,})/g, (_, a, b) => num(a + '.' + b, 3)))} ${esc(unidad)}</b></div>`);
+  return `<section class="resumen"><strong class="${fallos.length && !comparativa ? 'no' : ''}">${esc(texto)}</strong><div class="datos">${fichas.join('')}</div></section>`;
+}
+
+function metodoHtml(textos) {
+  return textos.filter(Boolean).map(t => {
+    const partes = t.replace(/\.\s+(?=[^.,]{1,32}\s=\s)/u, '.\n').split('\n');
+    return '<p class="eq">' + partes.map(p => p.includes(' = ')
+      ? '<span class="formula">' + esc(p) + '</span>' : esc(p)).join(' ') + '</p>';
+  }).join('');
+}
+
+function documentoHtml({ app = 'Canal', prefijo = 'FC', tipo, entrada, titulo, subtitulo, meta,
+  codigo = codigoDocumento(tipo, entrada, prefijo), resumen, secciones, figuras = '', controles = [],
+  avisos = [], notas = [], adicionales = '', detalle = '', comparativa, css = '', valido = true }) {
+  const datos = { ...meta, app };
+  const mensajes = [...avisos, ...notas];
+  for (const [nombre, , limite, estado] of controles) {
+    if (estado === 'No verificado') mensajes.push(nombre + ' · No verificado. ' + limite + '.');
+  }
+  const observaciones = mensajes.length ? '<ul>' + mensajes.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'
+    : '<p>Sin observaciones.</p>';
+  const global = controles.some(f => f[3] === 'No cumple') ? 'No cumple' : 'Cumple';
+  const veredicto = !comparativa && controles.length && controles.every(f => ['Cumple', 'No cumple'].includes(f[3]))
+    ? '<p class="veredicto"><b>Veredicto global · ' + global + '</b></p>' : '';
+  const contenido = valido ? `${secciones}${figuras}
+    <h2>Verificaciones</h2>${comparativa && !controles.length ? '' : tablaControles(controles)}${detalle}${veredicto}
+    <h2>Observaciones</h2>${observaciones}${adicionales}
+    <section class="control">${cuadroFirmas(datos)}${pie(datos)}</section>` : secciones;
+  let numero = 0;
+  const cuerpo = contenido.replace(/<h2>(?:\d+\. )?/g, () => `<h2>${++numero}. `);
+  const rotulo = JSON.stringify(codigo + ' · ' + revision(datos)).replace(/</g, '\\3c ');
+  const html = `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+    <style>${CSS_BASE}${css}@page{@bottom-left{content:${rotulo};font:9pt Arial}}</style></head>
+    <body>${cabecera({ titulo, subtitulo, codigo, meta: datos })}
+    ${valido ? resumenHtml(resumen, controles, mensajes.length - notas.length, comparativa) : ''}${cuerpo}</body></html>`;
+  // Solo texto visible. Las comas de coordenadas SVG y de estilos son sintaxis.
+  return html.replace(/>([^<>]+)</g, (_, t) => '>' + t.replace(/(\d)\.(?=\d{3}(?:\.\d{3})*,\d)/g, '$1').replace(/(\d),(?=\d)/g, '$1.') + '<');
+}
+
+function cuadroControles(filas) {
+  const uso = filas.some(f => Number.isFinite(f[4]));
+  const titulos = ['Comprobación', 'Calculado', 'Límite', 'Estado'];
+  if (uso) titulos.push('Uso');
+  return [titulos, ...filas.map(f => uso ? [...f.slice(0, 4), Number.isFinite(f[4]) ? num(f[4], 2) : ''] : f.slice(0, 4))];
+}
+
 module.exports = {
-  esc, num, fila, datosRevision, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, fila, datosRevision, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  documentoHtml, control, metodoHtml, deDetalle, cuadroControles,
 };

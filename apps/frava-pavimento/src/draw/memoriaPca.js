@@ -64,7 +64,7 @@ function entradaPca(e) {
   if (e.modo !== 'dimensionar') agregar('h', e.h);
   agregar('MR', e.MR);
   agregar('LSF', e.LSF, 1.1);
-  agregar('juntas', e.juntas, 'pasadores');
+  agregar('juntas', e.juntas === 'trabazon' ? 'Trabazón de agregados' : 'Pasadores', 'Pasadores');
   agregar('berma', e.berma == null ? undefined : e.berma ? 'Sí' : 'No', 'No');
   agregar('k', e.k);
   if (e.subbase) {
@@ -88,7 +88,7 @@ function detallePca(e, r) {
     <h3>Interpolación bilineal en espesor y k · PCA 1984, tablas 6a a 8b</h3>
     ${tablaVial(Object.keys(P0).map(t => [nombres[t], P0[t], decimal(r.esfuerzo[t], 5), decimal(r.factorErosion[t], 5)]),
       ['Tipo', 'P₀ (kip)', 'σeq (MPa)', 'FE'])}
-    <h3>Daño por eje</h3>${tablaVial(filas, titulos)}
+    <h3>Daño por eje</h3>${tablaVial(filas, titulos, 'dano')}
     <h3>Eje resuelto · ${nombres[f.tipo]} de ${f.carga} kN</h3>
     <ol><li>n = ${eje.por1000} × ${decimal(r.camiones, 2)} / 1000 = ${decimal(f.repeticiones, 2)}.</li>
     <li>R = ${f.carga} × ${e.LSF ?? 1.1} / (${KIP} × ${P0[f.tipo]}) = ${decimal(f.rel, 5)}.</li>

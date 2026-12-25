@@ -9,7 +9,7 @@ import { acerosZapataCsv, tieneArmado } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
-import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
+import { VerificacionesZapata } from './CalculoZapata';
 import { estado } from '../../draw/documentoZapata';
 import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombinada';
 import { calcular, inicial, campos, completar } from '../datos';
@@ -52,7 +52,8 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
       </>}
       <Resultados valores={planta ? informe.filas.slice(2) : informe.filas} />
       <Titulo>Verificaciones</Titulo>
-      <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...informe.verificaciones]} />
+      {informe.criterio && <Texto>{informe.criterio}</Texto>}
+      <VerificacionesZapata controles={informe.verificaciones} />
     </>}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />

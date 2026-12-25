@@ -94,7 +94,7 @@ test('Dupuit: aporte bilateral, longitud requerida y validación del tirante', (
   assert.equal(calcularToma({ ...galeria, h: 5 }).ok, false);
 });
 
-test('las tres memorias tienen ocho secciones, trazabilidad y esquema SVG', () => {
+test('las tres memorias tienen nueve secciones, trazabilidad y esquema SVG', () => {
   const casos = [[{ ...lateral, azud, anchoCanal: 1.3 }, 'Krochin'], [tirolesa, 'GTZ'], [galeria, 'Dupuit']];
   for (const [entrada, fuente] of casos) {
     const r = calcularToma(entrada);
@@ -102,7 +102,7 @@ test('las tres memorias tienen ocho secciones, trazabilidad y esquema SVG', () =
     const html = memoriaTomaHtml(r, { proyecto: '<Obra>' });
     assert.match(html, /FC-TOM-[0-9A-F]{6}/);
     assert.match(html, /viewBox="0 0 320 130"/);
-    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.deepEqual([...html.matchAll(/<h2>(\d)\./g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assert.ok(html.includes(fuente));
     assert.match(html, /Trazabilidad.*SELECCIONADO/s);
     assert.match(html, /&lt;Obra&gt;/);
@@ -189,7 +189,7 @@ test('galería: conducto, orificios, zanja, cámaras, pozo y memoria CEPIS', () 
   const html = memoriaTomaHtml(r);
   assert.match(html, /OPS\/CEPIS\/02\.61/);
   assert.match(html, /OPS\/CEPIS\/03\.78/);
-  assert.match(html, /Cc = 0,55/);
+  assert.match(html, /Cc = 0\.55/);
 });
 
 test('galería: con NEestiaje se seleccionan los muros de las cámaras y el pozo', () => {

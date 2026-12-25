@@ -1,4 +1,4 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { num, control: comparar } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { documentoColumna, estado } = require('./documentoColumna');
 const { croquisAxial, elevacionCelosia } = require('./croquisAxial');
@@ -37,10 +37,11 @@ function filasAxiales(r) {
   return filas;
 }
 
-function controlesAxiales(d, r) {
+function controlesAxiales(d, r, paraMemoria = false) {
   const filas = [];
   function control(nombre, valor, limite, cumple, unidad = '') {
-    filas.push([nombre, `${fmt(valor, 2)} · máx. ${fmt(limite, 2)} ${unidad}`, estado(cumple)]);
+    filas.push(paraMemoria ? comparar(nombre, valor, limite, unidad, cumple)
+      : [nombre, `${fmt(valor, 2)} · máx. ${fmt(limite, 2)} ${unidad}`, estado(cumple)]);
   }
   if (r.clase) {
     control('Compresión · UAGRM', d.N, r.Nadm, d.N <= r.Nadm, 'kN');
@@ -89,7 +90,7 @@ function memoriaAxialHtml(d, r, meta) {
     r.pesoTotal == null && 'El peso total requiere densidad y longitud física de la pieza.',
   ];
   const detalle = (r.caras ?? r.tramos ?? []).map(c => '<figure style="max-width:320px;margin:auto">' + elevacionCelosia(d, c) + '</figure>').join('');
-  return documentoColumna(tipo, d, r, meta, metodo, filasAxiales(r), detalle, controlesAxiales(d, r),
+  return documentoColumna(tipo, d, r, meta, metodo, filasAxiales(r), detalle, controlesAxiales(d, r, true),
     d.forma ? 'APNB 1225004-1 · anteproyecto de estructuras de acero' : 'Madera · esfuerzos admisibles con cargas de servicio', entrada);
 }
 

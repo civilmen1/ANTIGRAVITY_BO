@@ -50,7 +50,7 @@ for (const [id, [tipo, datos]] of Object.entries(casos)) {
     const { entrada, resultado } = calcular(tipo, datos);
     const html = memorias[tipo](entrada, resultado, { revisiones: [{ rev: 1, motivo: 'A & B' }] });
     assert.ok(html.includes('A &amp; B'));
-    for (const texto of [...resultado.avisos, ...resultado.notas]) assert.ok(html.includes(texto));
+    for (const texto of [...resultado.avisos, ...resultado.notas]) assert.ok(html.includes(texto.replace(/(\d),(?=\d)/g, '$1.')));
     assert.doesNotMatch(html, /undefined|NaN|Infinity|FRAVA Canal|factorPnMax|cuantiaMax|barrasX|barrasY/);
     if (tipo === 'diagrama' || tipo === 'verificar') {
       assert.ok(html.includes('φPn,máx = α·φc·Po. α = ' + campos.factorPnMax[0]));

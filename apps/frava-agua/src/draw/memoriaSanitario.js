@@ -1,6 +1,6 @@
 const { ROTULO } = require('../calc/sanitario');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie, numerarSecciones, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
+const { documentoAgua, control, codigoDocumento, tablaTrazabilidad, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
   require('./documentoAgua');
 
 const TITULO = 'Memoria · Alcantarillado sanitario';
@@ -45,20 +45,21 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
     ['Caídas', '0,40 / 0,75', 'm', r.citas.caidas],
     ['Separación de cámaras', '70 / 150', 'm', r.citas.distancia],
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente }));
-  return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${TITULO}</title>
-    <style>${CSS_BASE} th,td{font-size:9px} ${CSS_CUADRO_1}</style></head><body>
-    ${cabecera({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO })}
-    ${seccionEntrada(entrada)}
-    <h2>Caudales</h2>${caudales}
-    <h2>Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
+  return documentoAgua({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO,
+    avisos: [...r.errores, ...r.avisos],
+    css: CSS_CUADRO_1, resumen: [['Longitud', fmt(c.L), 'm'], ['QDT', fmt(c.QDT, 4), 'L/s']],
+    controles: r.tramos.flatMap(t => [
+      control(t.id + ' · Velocidad · ' + r.citas.hidraulica, t.v, 5, 'm/s', t.v <= 5),
+      control(t.id + ' · Llenado · ' + r.citas.hidraulica, t.yD, t.v > t.Vc ? 0.50 : 0.75, '', t.yD <= (t.v > t.Vc ? 0.50 : 0.75))]),
+    secciones: `${seccionEntrada(entrada)}
+    <h2>Método y ecuaciones</h2><h3>Caudales</h3>${caudales}
+    <h2>Resultados · Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
     <p>Qmáx incluye las descargas concentradas acumuladas.</p>
-    <h2>Cámaras</h2>${camaras}
-    <h2>Verificaciones</h2><p>y/D ≤ 0,75 y ≤ 0,50 cuando v &gt; Vc. Velocidad máxima de 5 m/s.
+    <h2>Cámaras</h2>${camaras}`,
+    detalle: `<p>y/D ≤ 0,75 y ≤ 0,50 cuando v &gt; Vc. Velocidad máxima de 5 m/s.
     Tensión tractiva de 1 Pa y de 0,60 Pa en tramos iniciales, con pendiente de tabla para Qp/Qll &lt; 0,10.</p>
-    <p>${r.ok ? 'Diseño calculado. Ver observaciones.' : 'El cálculo tiene errores.'}</p>
-    ${observaciones([...r.errores, ...r.avisos])}
-    ${tablaTrazabilidad(traza)}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
+    <p>${r.ok ? 'Diseño calculado. Ver observaciones.' : 'El cálculo tiene errores.'}</p>`, adicionales: tablaTrazabilidad(traza),
+  });
 }
 
 module.exports = { TITULO, memoriaSanitarioHtml };

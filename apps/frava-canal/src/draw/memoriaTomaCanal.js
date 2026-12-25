@@ -1,5 +1,5 @@
 const { vista3dTomaCanal, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } = require('./controlDocumento');
+const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosTomaCanal(r) {
   return [
@@ -30,14 +30,20 @@ function memoriaTomaCanalHtml(r, meta = {}) {
     ['Pendiente S', num(S, 6), 'm/m'], ['Manning n', num(n, 5)],
   ];
   const e = r.entrada;
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} figure{text-align:center} svg{max-width:100%}</style></head><body>
-    ${cabecera({ titulo, subtitulo: 'Regulador de cabecera · Villón, cap. 10 · criterios USBR', codigo, meta })}
-    ${r.ok ? `<h2>1. Datos</h2>
+  return documentoHtml({ titulo, subtitulo: 'Regulador de cabecera · Villón, cap. 10 · criterios USBR', codigo, meta,
+    css: `figure{text-align:center} svg{max-width:100%}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    resumen: r.ok ? [5, 14, 7].map(i => resultadosTomaCanal(r)[i]) : [],
+    controles: r.ok ? [control('Pendiente de salida · Villón cap. 10', r.pendiente, 1 / 4, 'm/m', r.pendiente <= 1 / 4, false, 5)] : [],
+    adicionales: r.ok ? `${tablaTrazabilidad(r.coeficientes)}
+    <h2>Validación</h2><p>Enunciado de la p. 181 y resultados derivados de las ecuaciones.
+    El cálculo abarca el dimensionamiento hidráulico de una toma con una compuerta.</p>` : '',
+    secciones: r.ok ? `<h2>Datos de entrada</h2>
     <h3>Canal principal</h3>${tabla([...canal(e.principal), ['Fondo', num(e.principal.fondo), 'm']])}
     <h3>Canal lateral</h3>${tabla(canal(e.lateral))}
     <h3>Tubería</h3>${tabla([['L', num(e.L), 'm'], ['Manning n', num(e.nTubo, 5)], ['Ke', num(e.Ke, 4)]])}
-    <h2>2. Método y ecuaciones</h2>
+    <h2>Método y ecuaciones</h2>
     <p>Se calcula el tirante normal por Manning en cada canal. Con el caudal lateral Q, A requerida = Q/1.07
     (ec. 10.7) y D calculado = √(4A/π) (ec. 10.8). Para cada diámetro comercial se recalcula A = πD²/4
     y v = Q/A. Se selecciona el menor diámetro con v ≤ 1.07 m/s y se calcula hv = v²/(2g).</p>
@@ -52,13 +58,8 @@ function memoriaTomaCanalHtml(r, meta = {}) {
     SLAL = SLAC − Δh. D (cota) = SLAL − Sms − diámetro. E = SLAL − y₂.</p>
     <p>Longitud de salida = máx((T₂ − D)/(2·tan 22.5°), 1.525 m). Se verifica |cota D − cota E|/longitud ≤ 1/4.
     Los muros se obtienen con el bordo libre USBR. Caja: SLAC − cota C + BL₁. Salida: y₂ + BL₂.</p>
-    <h2>3. Resultados</h2>${tabla(resultadosTomaCanal(r))}${figuraIsometrica(vista3dTomaCanal(r))}
-    <h2>4. Verificaciones y trazabilidad</h2>${r.avisos.length ? lista(r.avisos) : '<p>Sin avisos registrados.</p>'}
-    ${tablaTrazabilidad(r.coeficientes)}
-    <h2>5. Validación</h2><p>Enunciado de la p. 181 y resultados derivados de las ecuaciones.
-    El cálculo abarca el dimensionamiento hidráulico de una toma con una compuerta.</p>
-    ${cuadroFirmas(meta)}` : `<h2>Errores</h2>${lista(r.errores)}`}
-    ${pie(codigo, meta)}</body></html>`;
+    <h2>Resultados</h2>${tabla(resultadosTomaCanal(r))}${figuraIsometrica(vista3dTomaCanal(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+  });
 }
 
 module.exports = { memoriaTomaCanalHtml, resultadosTomaCanal };
