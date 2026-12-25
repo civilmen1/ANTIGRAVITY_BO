@@ -1,4 +1,4 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoColumna, estado } = require('./documentoColumna');
 
 function filasTransversal(r) {
@@ -18,14 +18,15 @@ function filasTransversal(r) {
 
 function controlesTransversal(d, r) {
   const espiral = d.refuerzoTransversal === 'espiral';
-  const controles = [['Diámetro · ' + (espiral ? 'C.7.10.4' : 'C.7.10.5'),
-    d.diametroTransversal + ' mm · mínimo ' + r.diametroMinimo + ' mm', estado(r.cumpleDiametro)]];
+  const controles = [control('Diámetro · ' + (espiral ? 'C.7.10.4' : 'C.7.10.5'),
+    d.diametroTransversal, r.diametroMinimo, 'mm', r.cumpleDiametro, true, 0)];
   if (espiral) {
-    controles.push(['Paso libre · C.7.10.4', Number(num(r.pasoLibre, 3)) + ' mm · intervalo 25 a 75 mm', estado(r.cumplePaso)],
-      ['Cuantía · C.10.9.3', num(100 * r.cuantia, 3) + ' % · mínimo ' + num(100 * r.cuantiaMinima, 3) + ' %', estado(r.cumpleCuantia)],
-      ['Paso · C.10.9.3', d.separacion + ' mm · máximo ' + num(r.pasoMaximoPorCuantia, 1) + ' mm', estado(r.cumpleCuantia)]);
+    controles.push(['Paso libre · C.7.10.4', Number(num(r.pasoLibre, 3)) + ' mm', '25 a 75 mm', estado(r.cumplePaso)],
+      control('Cuantía · C.10.9.3', 100 * r.cuantia, 100 * r.cuantiaMinima, '%', r.cumpleCuantia, true, 3),
+      control('Paso · C.10.9.3', d.separacion, r.pasoMaximoPorCuantia, 'mm', r.cumpleCuantia, false, 1));
   } else {
-    controles.push(['Separación · C.7.10.5', d.separacion + ' mm · máximo ' + Number(num(r.separacionMaxima, 3)) + ' mm', estado(r.cumpleSeparacion)]);
+    controles.push(control('Separación · C.7.10.5', d.separacion, r.separacionMaxima, 'mm', r.cumpleSeparacion,
+      false, 0, '≤ ' + Number(num(r.separacionMaxima, 3)) + ' mm'));
   }
   return controles;
 }

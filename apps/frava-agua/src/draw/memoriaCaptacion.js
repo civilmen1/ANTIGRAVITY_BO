@@ -1,8 +1,7 @@
 const { memoriaTomaHtml } = require('../../../frava-canal/src/draw/memoriaToma');
 const { ROTULO, AGUERO, ECUACION_REJA } = require('../calc/captacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { CSS_BASE, cabecera, codigoDocumento, cuadroFirmas, esc, fila, numerarSecciones,
-  observaciones, pie, tablaTrazabilidad } = require('./documentoAgua');
+const { metadatos, documentoAgua, control, codigoDocumento, esc, fila, tablaTrazabilidad } = require('./documentoAgua');
 
 const TITULO_CAPTACION = 'Memoria · Captación de agua';
 const tabla = (datos) => `<table>${datos.map(([nombre, valor, unidad]) =>
@@ -25,20 +24,23 @@ function memoriaRio(r, meta, codigo) {
     ])}
     <p>Caudal de diseño según Reg. 2.4.1 (1): Qmáx.d con tanque o planta y Qmáx.h en alimentación directa.</p>
     ${lista(r.notas)}`;
-  const html = memoriaTomaHtml(r, { ...meta, codigo, proyecto: meta.proyecto || 'Sistema de agua potable' });
-  return numerarSecciones(html.replaceAll('FRAVA Canal', 'FRAVA Agua')
-    .replace(/(<\/header>)/, `$1<p>${esc(ROTULO)}</p>`)
-    .replace('<h2>4. Verificaciones</h2>', `${verificacion}<h2>Observaciones</h2>`));
+  return memoriaTomaHtml(r, metadatos({ ...meta, codigo }), { app: 'Agua',
+    extra: `<p>${esc(ROTULO)}</p>${verificacion}`,
+    controles: [control('Límite ambiental · Reg. 2.4.1 (2); RMCH Ley 1333, art. 48',
+      Qmaxd, 0.20 * QminRio, 'L/s', Qmaxd <= 0.20 * QminRio ? 'Cumple' : 'Aviso'),
+      control('Crecida · Reg. 2.6.1 4', TrCrecida, 20, 'años', TrCrecida >= 20 ? 'Cumple' : 'Aviso', true, 0)] });
 }
 
 function memoriaCaptacionHtml(r, meta = {}) {
   const d = r.entrada;
   const codigo = codigoDocumento(r.requisitos ? 'TR' : 'CV', r.requisitos ?? d);
   if (r.requisitos) return memoriaRio(r, meta, codigo);
-  return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8">
-    <title>${TITULO_CAPTACION}</title><style>${CSS_BASE}</style></head><body>
-    ${cabecera({ titulo: TITULO_CAPTACION, subtitulo: ROTULO, codigo, meta })}
-    <h2>Datos de diseño</h2>
+  return documentoAgua({ titulo: TITULO_CAPTACION, subtitulo: ROTULO, codigo, meta,
+    avisos: [...r.errores, ...r.avisos],
+    resumen: [['Altura adoptada', fmt(r.alturaTotal), 'm'], ['Lado interior', fmt(r.lado), 'm'], ['Rebose', r.Drebose, 'mm']],
+    controles: [control('Estiaje · Reg. 3.4', d.Qdis, d.QminFuente, 'L/s', d.Qdis <= d.QminFuente),
+      control('Velocidad · ' + AGUERO, r.v, 0.60, 'm/s', r.v <= 0.60 ? 'Cumple' : 'Aviso')],
+    secciones: `<h2>Datos de entrada</h2>
     ${tabla([['Tipo', r.tipo], ['Q de diseño', d.Qdis, 'L/s'], ['Aforo de estiaje', d.QminFuente, 'L/s'],
       ['Q máximo de la fuente', d.QmaxFuente, 'L/s'], ['Diámetro de salida', d.Dc, 'mm'], ['Orificio de criba', d.dCriba, 'mm'],
       ['Borde libre', d.E, 'm'], ['Pendiente de rebose', d.Srebose, '%'], ['Manning del rebose', d.nRebose],
@@ -65,14 +67,11 @@ function memoriaCaptacionHtml(r, meta = {}) {
         ['Ancho de pantalla', r.pantalla.b, 'm']] : []),
       ['Rebose', r.Drebose, 'mm'], ['y/D en rebose', r.rebose?.yD], ['Limpieza', r.Dlimpieza, 'mm'],
       ...(r.Vs == null ? [] : [['Sedimentos', r.Vs, 'm³'], ['Reserva para sedimentos', r.A * r.lado ** 2, 'm³']]),
-    ])}
-    <h2>Verificaciones</h2>
-    <p>Caudal de diseño ≤ aforo de estiaje (Reg. 3.4). Rebose dimensionado para el caudal máximo de la fuente
+    ])}`,
+    detalle: `<p>Caudal de diseño ≤ aforo de estiaje (Reg. 3.4). Rebose dimensionado para el caudal máximo de la fuente
     (Reg. 3.5.2 5c). Piso al 1,50 % y limpieza de diámetro comercial superior a la salida (Reg. 3.5.2 5e).</p>
-    ${lista(r.notas)}
-    ${observaciones([...r.errores, ...r.avisos])}
-    ${tablaTrazabilidad(r.coeficientes.map(({ nombre, ...dato }) => ({ dato: nombre, ...dato })))}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
+    ${lista(r.notas)}`, adicionales: tablaTrazabilidad(r.coeficientes.map(({ nombre, ...dato }) => ({ dato: nombre, ...dato }))),
+  });
 }
 
 module.exports = { TITULO_CAPTACION, memoriaCaptacionHtml };

@@ -1,4 +1,4 @@
-const { esc, num, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
 const { nombres, reglas } = require('../calc/resistenciaMedia');
@@ -63,25 +63,40 @@ function documentoMezclas(casos, datos = {}) {
   const { entrada: d, resultado: r } = casos[0];
   const { id, titulo } = OBRAS.find(o => o.id === (multiple ? 'catalogo' : 'diseno'));
   const meta = { ...datos, proyecto: datos.proyecto || 'Mezclas', version: expo.version };
-  const codigo = codigoDocumento(id, casos.map(c => c.entrada)).replace(/^FC-/, 'FMZ-');
-  const inicio = cabecera({ titulo, subtitulo: 'Dosificación de hormigones', codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Mezclas v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Mezclas v').replace('<h2>8.', '<h2>6.');
   const regla = d.regla ?? 'aci';
   const resultados = multiple ? tablaVial(filas.catalogo(casos), filas.columnas) :
     tablaVial(filas.comparacion(r), filas.cabecera, 'comparacion') + grafico(d, r);
-  const controles = casos.flatMap(c => filas.verificaciones(c).map(([t, ...resto]) =>
+  const controles = casos.flatMap(c => verificaciones(c).map(([t, ...resto]) =>
     [(multiple ? 'H-' + c.entrada.fc + ' · ' : '') + t, ...resto]));
   const mensajes = casos.flatMap(c => c.avisos.map(a => (multiple ? 'H-' + c.entrada.fc + ' · ' : '') + a));
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} svg{display:block} h3{break-after:avoid} td,th,.eq{overflow-wrap:anywhere} figure{margin:14px 0} .comparacion tr>:nth-child(${3 + reglas.indexOf(regla)}){font-weight:bold;border-left:2px solid}</style></head>
-    <body>${inicio}<h2>1. Datos de entrada</h2><h3>Datos generales</h3>${entradas(d, multiple)}
-    <h2>2. Método y ecuaciones</h2>${metodo.map(m => '<p class="eq">' + esc(m) + '</p>').join('')}
-    <h2>3. Resultados</h2><p>Regla elegida · ${nombres[regla]} · Materiales en kg/m³. Agua de diseño ${num(r.agua, 1)} kg/m³,
-    aire ${num(r.aire, 1)} %, grava compactada ${num(r.volumenGrava)} m³/m³. a/c máxima ${num(r.acMaximo)}.</p>${resultados}
-    <h2>4. Verificaciones</h2>${tablaVial(controles, ['Comprobación', 'Límite', 'Estado'])}
-    <h2>5. Observaciones</h2><ul>${[...mensajes, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Mezclas v' + expo.version + '</footer>')}</body></html>`;
+  return documentoHtml({ app: 'Mezclas', prefijo: 'FMZ', titulo, meta, tipo: id, entrada: casos.map(c => c.entrada), subtitulo: 'Dosificación de hormigones',
+    controles, comparativa: multiple ? 'Catálogo de hormigones' : '',
+    resumen: multiple ? [['Hormigones', casos.length], ['Cumplen', casos.filter(c => c.resultado.cumple).length]]
+      : [['Resistencia', d.fc, 'MPa'], ['Cemento', num(r.dosificaciones[regla]?.cemento, 1), 'kg/m³'], ['Agua de diseño', num(r.agua, 1), 'kg/m³']],
+    css: `.comparacion tr>:nth-child(${3 + reglas.indexOf(regla)}){font-weight:bold;border-left:1px solid}`,
+    avisos: mensajes, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${entradas(d, multiple)}
+    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}
+    <h2>Resultados</h2><p>Regla elegida · ${nombres[regla]} · Materiales en kg/m³. Agua de diseño ${num(r.agua, 1)} kg/m³,
+    aire ${num(r.aire, 1)} %, grava compactada ${num(r.volumenGrava)} m³/m³. a/c máxima ${num(r.acMaximo)}.</p>${resultados}` });
 }
 
-module.exports = { documentoMezclas };
+// Se conservan las filas originales para la planilla CSV.
+function verificaciones(caso) {
+  const { entrada: d, resultado: r } = caso;
+  const k = d.regla ?? 'aci';
+  const [resistencia, tamano, aire, regla, global] = filas.verificaciones(caso);
+  const aplicables = [resistencia, aire, regla];
+  if (r.tmnMaximo != null) aplicables.push(tamano);
+  const conformes = aplicables.filter(f => f[2] === 'Cumple').length;
+  return [
+    control(resistencia[0] + ' · NSR-10 C.4.3.1', d.fc, r.fcMinimo, 'MPa', resistencia[2], true, 2, resistencia[1]),
+    r.tmnMaximo == null ? [tamano[0], num(d.tmn, 2) + ' mm', tamano[1], 'No verificado']
+      : control(tamano[0] + ' · ACI 318-08 §3.3.2', d.tmn, r.tmnMaximo, 'mm', tamano[2]),
+    [aire[0] + ' · C.4.3.1', d.aireIncorporado || 'Sin aire incorporado', aire[1], aire[2]],
+    [regla[0], r.dosificaciones[k] ? 'Disponible' : 'Sin dosificación', regla[1], regla[2]],
+    [global[0], conformes + ' de ' + aplicables.length + ' criterios aplicables', global[1], global[2]],
+  ];
+}
+
+module.exports = { documentoMezclas, verificaciones };

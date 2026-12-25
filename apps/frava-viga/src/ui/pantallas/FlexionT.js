@@ -1,3 +1,4 @@
+import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React from 'react';
 import { Text } from 'react-native';
@@ -46,7 +47,8 @@ export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, 
       </Text>
       <Resultados valores={filas(resultado)} />
       <Titulo>Verificaciones</Titulo>
-      <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...verificaciones(entrada, resultado)]} />
+      {memoria.criterio && resultado.AsReq != null && <Texto>{memoria.criterio}</Texto>}
+      <Cuadro filas={cuadroControles(verificaciones(entrada, resultado))} />
     </>)}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />

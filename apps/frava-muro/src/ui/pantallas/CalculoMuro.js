@@ -1,3 +1,4 @@
+import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
@@ -26,7 +27,7 @@ function Resumen({ entrada, resultado: r }) {
       ]} />
     </>}
     <Titulo>Verificaciones</Titulo>
-    <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...verificaciones(entrada, r)]} />
+    <Cuadro filas={cuadroControles(verificaciones(entrada, r))} />
   </>;
 }
 

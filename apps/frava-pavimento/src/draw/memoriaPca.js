@@ -64,7 +64,7 @@ function entradaPca(e) {
   if (e.modo !== 'dimensionar') agregar('h', e.h);
   agregar('MR', e.MR);
   agregar('LSF', e.LSF, 1.1);
-  agregar('juntas', e.juntas, 'pasadores');
+  agregar('juntas', e.juntas === 'trabazon' ? 'Trabazón de agregados' : 'Pasadores', 'Pasadores');
   agregar('berma', e.berma == null ? undefined : e.berma ? 'Sí' : 'No', 'No');
   agregar('k', e.k);
   if (e.subbase) {

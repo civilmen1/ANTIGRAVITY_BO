@@ -1,5 +1,5 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoLosa } = require('./documentoLosa');
+const { controlLosa, documentoLosa } = require('./documentoLosa');
 
 function resumenDirecto(d, r) {
   const filas = [
@@ -14,8 +14,8 @@ function resumenDirecto(d, r) {
   }
   const relacion = d.l2 / d.l1;
   const controles = [
-    ['Relación l2/l1 = ' + num(relacion), '0.5 ≤ l2/l1 ≤ 2 (C.13.6.1.2)', relacion >= 0.5 && relacion <= 2],
-    ['Luz libre ingresada', 'ln ≥ 0.65·l1 = ' + num(0.65 * d.l1, 3) + ' m (C.13.6.2)', d.ln >= r.lnEfectiva],
+    ['Relación l2/l1 · C.13.6.1.2', '0.5 ≤ l2/l1 ≤ 2', relacion >= 0.5 && relacion <= 2, num(relacion)],
+    controlLosa('Luz libre ingresada · C.13.6.2', d.ln, 0.65 * d.l1, 'm', d.ln >= r.lnEfectiva, true, 3, 'ln ≥ 0.65·l1 = ' + num(0.65 * d.l1, 3) + ' m'),
   ];
   return { filas, controles };
 }

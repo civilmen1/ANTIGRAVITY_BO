@@ -1,3 +1,4 @@
+import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
@@ -60,7 +61,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
         <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
         <Resultados valores={filasZapata(r)} />
         <Titulo>Verificaciones</Titulo>
-        <Cuadro filas={[['Comprobación', 'Límite', 'Estado'], ...verificacionesZapata(salida.entrada, r)]} />
+        <Cuadro filas={cuadroControles(verificacionesZapata(salida.entrada, r))} />
       </>}
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />

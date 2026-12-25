@@ -1,4 +1,4 @@
-const { num, esc, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { num, control, documentoHtml, principales, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -15,32 +15,23 @@ const fuentes = {
 function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tablas = '') {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
-  const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FL-');
-  const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Losa v');
-  const verificacion = resumen.alternativas ? 5 : 4;
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Losa v').replace('<h2>8.', '<h2>' + (verificacion + 2) + '.');
   const entrada = Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     const origen = v === inicial[tipo][k] ? fuentes[k] || 'FRAVA Losa · ejemplo' : 'Usuario';
     return [nombre, opciones[k]?.[v] ?? Number(v.toPrecision(8)), unidad, origen];
   });
-  const { filas, controles } = resumen;
-  const cumple = controles.every(([, , ok]) => ok);
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} .eq{break-inside:avoid}</style></head>
-    <body>${encabezado}
-    <h2>1. Datos de entrada</h2><h3>Datos generales</h3>
+  const { filas } = resumen;
+  const controles = resumen.controles.map(([nombre, limite, ok, calculado, uso]) =>
+    [nombre, calculado, limite, estado(ok), uso]);
+  return documentoHtml({ app: 'Losa', prefijo: 'FL', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    controles, resumen: principales(filas),
+    avisos: r.avisos, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>
     ${tablaVial(entrada, ['Dato', 'Valor', 'Unidad', 'Origen'])}${esquema}
-    <h2>2. Método y ecuaciones</h2><p>${norma}.</p>
-    ${ecuaciones.map(t => '<p class="eq">' + esc(t) + '</p>').join('')}${tablas}
-    <h2>3. Resultados</h2>${tablaVial(filas)}
-    ${resumen.alternativas ? '<h2>4. Alternativas</h2>' + resumen.alternativas : ''}
-    <h2>${verificacion}. Verificaciones</h2>${tablaVial(controles.map(([nombre, limite, ok]) => [nombre, limite, estado(ok)]),
-      ['Comprobación', 'Límite', 'Estado'])}
-    <p class="${cumple ? 'ok' : 'no'}">Veredicto global · ${estado(cumple)}</p>
-    <h2>${verificacion + 1}. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Losa v' + expo.version + '</footer>')}</body></html>`;
+    <h2>Método y ecuaciones</h2><p>${norma}.</p>
+    ${metodoHtml(ecuaciones)}${tablas}
+    <h2>Resultados</h2>${tablaVial(filas)}
+    ${resumen.alternativas ? '<h2>Alternativas</h2>' + resumen.alternativas : ''}` });
 }
 
 const zonas = { positivo: 'positivo', negativoInterior: 'negativo interior', negativoExterior: 'negativo exterior' };
@@ -50,19 +41,26 @@ function cargasTramo(r) {
     ['Canto útil d', num(r.d, 1), 'mm']];
 }
 
-function controlFlexion(nombre, f, unidad) {
-  const detalle = f.phiMn == null ? 'Sin armado viable.' :
-    'φMn = ' + num(f.phiMn, 2) + ' ' + unidad + ', εt = ' + num(f.et, 5);
-  return ['Momento ' + nombre, 'φMn ≥ ' + num(f.M, 2) + ' ' + unidad + ', εt ≥ 0.004 (C.10.3.5). ' + detalle, f.cumple];
+// Los resúmenes de Losa exponen el estado booleano junto al criterio.
+function controlLosa(nombre, valor, limite, unidad, ok, ...opciones) {
+  const [, calculado, criterio, , uso] = control(nombre, valor, limite, unidad, ok, ...opciones);
+  return [nombre, criterio, ok, calculado, uso];
 }
 
-function cortanteYEspesor(r, filas, controles) {
+function controlFlexion(nombre, f, unidad) {
+  const fila = controlLosa('Momento ' + nombre + ' · C.10.3.5', f.phiMn, f.M, unidad, f.cumple, true, 2,
+    'φMn ≥ ' + num(f.M, 2) + ' ' + unidad + ', εt ≥ 0.004');
+  fila[3] = f.phiMn == null ? 'Sin armado viable.' : 'φMn = ' + fila[3] + ', εt = ' + num(f.et, 5);
+  return fila;
+}
+
+function cortanteYEspesor(r, filas, controles, d = {}) {
   const unidad = r.nervio ? 'kN' : 'kN/m';
   const nombre = r.nervio ? 'Altura mínima' : 'Espesor mínimo';
   filas.push(['Cortante Vu', num(r.Vu, 1), unidad], ['Resistencia a cortante φVc', num(r.phiVc, 1), unidad],
     [nombre, num(r.hMinimo, 0), 'mm']);
-  controles.push(['Cortante', 'Vu ≤ ' + num(r.phiVc, 2) + ' ' + unidad + ' (C.11-3)', r.cumpleCortante],
-    [nombre, 'h ≥ ' + num(r.hMinimo, 2) + ' mm (tabla C.9.5(a))', r.cumpleEspesor]);
+  controles.push(controlLosa('Cortante · C.11-3', r.Vu, r.phiVc, unidad, r.cumpleCortante, false, 2, 'Vu ≤ ' + num(r.phiVc, 2) + ' ' + unidad),
+    controlLosa(nombre + ' · tabla C.9.5(a)', d.h, r.hMinimo, 'mm', r.cumpleEspesor, true, 2, 'h ≥ ' + num(r.hMinimo, 2) + ' mm'));
 }
 
 function metodoTramo(d) {
@@ -81,4 +79,4 @@ function metodoTramo(d) {
   ];
 }
 
-module.exports = { documentoLosa, estado, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo };
+module.exports = { documentoLosa, controlLosa, estado, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo };

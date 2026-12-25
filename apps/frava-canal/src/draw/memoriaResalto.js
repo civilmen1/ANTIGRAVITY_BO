@@ -3,7 +3,7 @@ const { vista3dResalto, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
 
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 function svgResalto(r) {
@@ -53,6 +53,7 @@ const DIMENSIONES = {
 function memoriaResaltoHtml(r, meta = {}) {
   const lista = (mensajes) => `<ul>${mensajes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`;
   const codigo = meta.codigo || codigoDocumento('RES', r.entrada ?? {});
+  let adicionales = '';
   let contenido = lista(r.errores ?? []);
   if (r.ok) {
     const { seccion, dims, Q, y1, y2 } = r.entrada;
@@ -80,44 +81,46 @@ function memoriaResaltoHtml(r, meta = {}) {
       });
     }
     contenido = `
-    <h2>1. Datos de diseño</h2>
+    <h2>Datos de entrada</h2>
     <table>
       ${fila('Sección', NOMBRES_SECCION[seccion])}
       ${DIMENSIONES[seccion].map(([k, nombre, u]) => fila(nombre, num(dims[k]), u)).join('')}
       ${fila('Caudal Q', num(Q), 'm³/s')}
       ${fila(y1 == null ? 'Tirante dado y₂' : 'Tirante dado y₁', num(y1 ?? y2), 'm')}
     </table>
-    <h2>2. Método y ecuaciones</h2>
+    <h2>Método y ecuaciones</h2>
     <p class="eq">M = Q²/(g·A) + A·ȳ · M₁ = M₂<br>
     V = Q/A · Fr = V/√(g·A/T) · Fr(yc) = 1<br>
     E = y + V²/(2g) · ΔE = E₁ − E₂ · η = E₂/E₁</p>
     <p>Fuerza específica según Villón Béjar, <i>HCanales 3.0</i>, «Ecuación general del resalto».
     Clasificación según Chow (1959), <i>Open-Channel Hydraulics</i>, cap. 15.</p>
-    <h2>3. Resultados · ${esc(r.tipo)}</h2>
+    <h2>Resultados · ${esc(r.tipo)}</h2>
     <table><thead><tr><th scope="col">Magnitud</th><th scope="col">Aguas arriba</th><th scope="col">Aguas abajo</th></tr></thead>
     <tbody>${pares.map(([nombre, a, b]) =>
       `<tr><th scope="row">${nombre}</th><td>${num(a)}</td><td>${num(b)}</td></tr>`).join('')}</tbody></table>
     <table>${resultados.map(([nombre, valor, u]) => fila(nombre, num(valor), u)).join('')}</table>
     <figure>${svgResalto(r)}</figure>
     ${figuraIsometrica(vista3dResalto(r))}
-    <h2>4. Verificaciones</h2>
-    <p>Fr₁ &gt; 1 · Fr₂ &lt; 1 · ΔE &gt; 0 · |M₁ − M₂|/M₁ &lt; 1e-9</p>
-    ${r.fuenteL ? `<p>${esc(r.estadoL)} · ${esc(r.fuenteL)} · verificar</p>` : ''}
-    ${r.avisos.length ? lista(r.avisos) : ''}
-    ${tablaTrazabilidad(items)}
+    ${r.fuenteL ? `<p>${esc(r.estadoL)} · ${esc(r.fuenteL)} · verificar</p>` : ''}`;
+    adicionales = `${tablaTrazabilidad(items)}
     ${seccionValidacion('RES')}
-    <h2>7. Alcance y limitaciones</h2>
-    <p>Resalto hidráulico en canal prismático. Verificar la longitud con bibliografía específica o ensayo.</p>
-    ${cuadroFirmas(meta)}`;
+    <h2>Alcance y limitaciones</h2>
+    <p>Resalto hidráulico en canal prismático. Verificar la longitud con bibliografía específica o ensayo.</p>`;
   }
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de resalto hidráulico</title><style>
-  ${CSS_BASE}
-  figure{margin:10px 0 0}
-  </style></head><body>
-  ${cabecera({ titulo: 'Memoria de resalto hidráulico', codigo, meta })}
-  ${contenido}
-  ${pie(codigo, meta)}
-  </body></html>`;
+  return documentoHtml({ titulo: 'Memoria de resalto hidráulico', codigo, meta,
+    css: `figure{margin:10px 0 0}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    resumen: r.ok ? [['Tirante inicial', num(r.y1), 'm'], ['Tirante conjugado', num(r.y2), 'm'], ['Pérdida', num(r.dE), 'm']] : [],
+    controles: r.ok ? [
+      ['Froude de entrada', num(r.Fr1), '> 1', r.Fr1 > 1 ? 'Cumple' : 'No cumple'],
+      ['Froude de salida', num(r.Fr2), '< 1', r.Fr2 < 1 ? 'Cumple' : 'No cumple'],
+      ['Pérdida de energía', num(r.dE, 5) + ' m', '> 0 m', r.dE > 0 ? 'Cumple' : 'No cumple'],
+      ['Residuo |M₁ − M₂|/M₁', (Math.abs(r.M1 - r.M2) / r.M1).toExponential(3), '< 1e-9', Math.abs(r.M1 - r.M2) / r.M1 < 1e-9 ? 'Cumple' : 'No cumple'],
+    ] : [],
+    adicionales,
+    secciones: contenido,
+  });
 }
 
 module.exports = { svgResalto, memoriaResaltoHtml };

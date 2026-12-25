@@ -2,7 +2,7 @@
 const { vista3dToma, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, control, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const ESTRUCTURAS = {
@@ -182,49 +182,58 @@ function contenido(r, estructura) {
   }
   const nombre = esc(estructura.nombre);
   const mostrarEsquema = r.tipo !== 'galeria' || r.caso === 'dosCaras';
-  return `<h2>1. Datos</h2><table>${datos}</table>
-    <h2>2. Método y ecuaciones</h2><div class="eq">${metodo.map((texto) => `<p>${esc(texto)}</p>`).join('')}</div>
+  return `<h2>Datos de entrada</h2><table>${datos}</table>
+    <h2>Método y ecuaciones</h2><div class="eq">${metodo.map((texto) => `<p>${esc(texto)}</p>`).join('')}</div>
     ${r.tipo === 'tirolesa' || r.azud ? `<p>g = ${formato(G)} m/s²</p>` : ''}
-    <h2>3. Resultados</h2>${resultados}
+    <h2>Resultados</h2>${resultados}
     ${mostrarEsquema ? `<figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
       role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
       <figcaption>Esquema sin escala</figcaption></figure>
     ${figuraIsometrica(vista3dToma(r))}` : ''}`;
 }
 
-function memoriaTomaHtml(r, meta = {}) {
+function controlesToma(r) {
+  if (r.tipo === 'tirolesa') return [
+    control('Longitud de rejilla · Krochin', r.entrada.L, r.Ldiseno, 'm', r.entrada.L >= r.Ldiseno ? 'Cumple' : 'Aviso', true, 3),
+    control('Capacidad en crecida · Krochin', r.Qcap, r.entrada.Qdis, 'm³/s', r.Qcap >= r.entrada.Qdis ? 'Cumple' : 'Aviso', true, 3),
+  ];
+  if (r.zanja?.fondoFinal != null) return [
+    control('Profundidad de zanja · M1 §6.3.1b', r.zanja.fondoFinal, 6, 'm', r.zanja.fondoFinal <= 6 ? 'Cumple' : 'Aviso'),
+  ];
+  return [];
+}
+
+function memoriaTomaHtml(r, meta = {}, opciones = {}) {
   const codigo = meta.codigo || codigoDocumento('TOM', { tipo: r.tipo, ...r.entrada });
   const estructura = r.ok && ESTRUCTURAS[r.tipo];
-  const avisos = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
   const clima = r.cambioClimatico;
   const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
     dato: nombre, valor: formato(valor), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
   }));
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Memoria de obra de toma</title><style>
-    ${CSS_BASE}
-    figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
+  return documentoHtml({ titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
+      codigo, meta: { ...meta, proyecto: meta.proyecto || 'Captación de agua' },
+    app: opciones.app,
+    css: `figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
     svg{display:block;margin:auto;max-width:100%}
     figcaption{font-size:9pt;padding-bottom:4px}
-    caption{text-align:left;font-weight:700;margin-top:8px}
-  </style></head><body>
-    ${cabecera({ titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
-      codigo, meta: { ...meta, proyecto: meta.proyecto || 'Captación de agua' } })}
-    ${estructura ? `
-      ${contenido(r, estructura)}
-      <h2>4. Verificaciones</h2>${avisos ? `<ul>${avisos}</ul>` : '<p>Cálculo completado sin avisos.</p>'}
-      ${clima ? `<h3>Consideración de cambio climático</h3>
-        <p>Reducción adoptada (fcc): ${clima.fcc == null ? 'no considerado' : esc(clima.fcc) + ' %'}</p>
-        <p>${esc(clima.referencia)}</p><p>${esc(clima.resultado)}</p>` : ''}
-      ${tablaTrazabilidad(items)}
+    caption{text-align:left;font-weight:700;margin-top:8px}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    resumen: r.ok ? estructura.resultados.filter(([k]) => Number.isFinite(r[k])).slice(-4).map(([k, nombre, u]) => [nombre, formato(r[k]), u]) : [],
+    controles: r.ok ? opciones.controles ?? controlesToma(r) : [],
+    adicionales: r.ok ? `${tablaTrazabilidad(items)}
       ${seccionValidacion('TOM')}
       <p>${esc(r.tipo === 'galeria' && r.caso !== 'dosCaras'
         ? `Método del caso: ${r.metodo.fuente}. Ejemplos de referencia en el Anexo II de M1.` : estructura.validacion)}</p>
       ${r.tipo === 'galeria' ? '<h3>Fuentes</h3><ul><li>M1 · OPS/CEPIS/02.61, Manual de diseño de galerías filtrantes, 2002.</li><li>M2 · OPS/CEPIS/03.78, Guía de diseño para galerías filtrantes para pequeñas localidades, 2003.</li></ul>' : ''}
-      <h2>7. Alcance y limitaciones</h2>
-      <p>El alcance comprende el cálculo hidráulico. Se excluyen el diseño estructural y la estabilidad del azud.</p>
-      ${cuadroFirmas(meta)}` : `<h2>Errores</h2><ul>${avisos}</ul>`}
-    ${pie(codigo, meta)}
-  </body></html>`;
+      <h2>Alcance y limitaciones</h2>
+      <p>El alcance comprende el cálculo hidráulico. Se excluyen el diseño estructural y la estabilidad del azud.</p>` : '',
+    secciones: r.ok ? `${contenido(r, estructura)}
+      ${clima ? `<h3>Consideración de cambio climático</h3>
+        <p>Reducción adoptada (fcc): ${clima.fcc == null ? 'no considerado' : esc(clima.fcc) + ' %'}</p>
+        <p>${esc(clima.referencia)}</p><p>${esc(clima.resultado)}</p>` : ''}
+      ${opciones.extra ?? ''}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+  });
 }
 
 module.exports = { memoriaTomaHtml };

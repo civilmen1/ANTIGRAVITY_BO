@@ -1,34 +1,28 @@
-const { esc, CSS_BASE, codigoDocumento, cabecera, cuadroFirmas, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, control, documentoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { expo } = require('../../app.json');
 const { filasEntrada } = require('../ui/datos');
 
 function tablaVial(filas, encabezados = ['Magnitud', 'Valor', 'Unidad'], clase = '') {
   const columnas = encabezados.map(t => `<th scope="col">${esc(t)}</th>`).join('');
-  const cuerpo = filas.map(fila => `<tr>${encabezados.map((_, i) => `<td>${esc(fila[i])}</td>`).join('')}</tr>`).join('');
+  const cuerpo = filas.map(fila => `<tr>${encabezados.map((_, i) => {
+    const numerica = i > 1 && /^[−+-]?\d+(?:\.\d+)?$/.test(fila[i]);
+    return `<td${numerica ? ' class="n"' : ''}>${esc(fila[i])}</td>`;
+  }).join('')}</tr>`).join('');
   return `<table class="${clase}"><thead><tr>${columnas}</tr></thead><tbody>${cuerpo}</tbody></table>`;
 }
 
-function documentoVial({ titulo, tipo, entrada, resultado, metodo, filas, curva, motivo }, datos = {}) {
+function documentoVial({ titulo, tipo, entrada, resultado, metodo, filas, curva, motivo, controles = [], generales = '', detalle = '', criterios = '' }, datos = {}) {
   const meta = { ...datos, proyecto: datos.proyecto || 'Drenaje vial', version: datos.version || expo.version };
-  const codigo = codigoDocumento(tipo, entrada).replace(/^FC-/, 'FV-');
-  const encabezado = cabecera({ titulo, subtitulo: 'Drenaje vial', codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Vial v');
   const { cumple, avisos, notas } = resultado;
-  const mensajes = [...avisos, ...notas];
-  const secciones = [
-    ['Datos de entrada', tablaVial(filasEntrada(entrada))],
-    ['Método y ecuaciones', metodo],
-    ['Resultados', tablaVial(filas)],
-    ...(curva ? [['Curva de desempeño', curva]] : []),
-    ['Verificaciones', `<p class="${cumple ? 'ok' : 'no'}">${cumple ? 'Cumple' : 'No cumple'}. ${esc(motivo)}</p>`],
-    ['Observaciones', mensajes.length ? `<ul>${mensajes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : '<p>Sin observaciones.</p>'],
-  ];
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Vial v')
-    .replace('<h2>8.', `<h2>${secciones.length + 1}.`);
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} .desempeno{break-inside:avoid} td{overflow-wrap:anywhere}</style></head><body>
-    ${encabezado}${secciones.map(([nombre, html], i) => `<h2>${i + 1}. ${nombre}</h2>${html}`).join('')}
-    ${firmas}${pie(codigo, meta)}</body></html>`;
+  if (tipo === 'CUN') controles.push(control('Tirante · HEC-22, Ec. 5.2', resultado.y, entrada.h, 'm', cumple, false, 3));
+  if (entrada.HWadm != null && tipo !== 'EST') controles.push(control('Carga de diseño · proyecto', resultado.HW, entrada.HWadm, 'm', cumple, false, 3));
+  return documentoHtml({ app: 'Vial', prefijo: 'FV', tipo, entrada, titulo, subtitulo: 'Drenaje vial', meta,
+    controles, avisos, notas, resumen: tipo === 'EST' ? filas.slice(0, 3) : tipo === 'CUN' ? filas.slice(0, 4) : [filas[0], filas[5], filas[7], filas[8]],
+    secciones: `<h2>Datos de entrada</h2>${tablaVial(filasEntrada(entrada))}${generales}
+      <h2>Método y ecuaciones</h2>${metodo}
+      <h2>${tipo === 'EST' ? 'Cargas' : 'Resultados'}</h2>${tablaVial(filas)}${detalle}
+      ${curva ? '<h2>Curva de desempeño</h2>' + curva : ''}`,
+    detalle: `<p class="${cumple ? 'ok' : 'no'}">${cumple ? 'Cumple' : 'No cumple'}. ${esc(motivo)}</p>${criterios}` });
 }
 
 module.exports = { tablaVial, documentoVial };

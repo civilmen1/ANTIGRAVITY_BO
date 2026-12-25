@@ -8,22 +8,12 @@ function metadatos(meta, proyecto = 'Sistema de agua potable') {
   return { ...meta, proyecto: meta.proyecto || proyecto, version: (typeof meta.version === 'string' && meta.version.trim()) || expo.version };
 }
 
-function cabecera({ meta, proyecto, ...datos }) {
-  return documento.cabecera({ ...datos, meta: metadatos(meta, proyecto) })
-    .replace('>FRAVA Canal v', '>FRAVA Agua v');
-}
-
-function cuadroFirmas(meta) {
-  return documento.cuadroFirmas(metadatos(meta)).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Agua v');
+function documentoAgua({ meta, proyecto, ...datos }) {
+  return documento.documentoHtml({ ...datos, app: 'Agua', prefijo: 'FA', meta: metadatos(meta, proyecto) });
 }
 
 function codigoDocumento(tipo, datos) {
-  return documento.codigoDocumento(tipo, datos).replace(/^FC-/, 'FA-');
-}
-
-function numerarSecciones(html) {
-  let numero = 0;
-  return html.replace(/<h2>(?:\d+\. )?/g, () => `<h2>${++numero}. `);
+  return documento.codigoDocumento(tipo, datos, 'FA');
 }
 
 function observaciones(avisos) {
@@ -34,7 +24,7 @@ function observaciones(avisos) {
 
 // Los Cuadros 1 usan 26 columnas en una hoja horizontal.
 const CSS_CUADRO_1 = '@page{size:A4 landscape;margin:10mm} .cuadro-1 table{table-layout:fixed} '
-  + '.cuadro-1 th,.cuadro-1 td{font-size:8px;padding:2px;overflow-wrap:anywhere}';
+  + '.cuadro-1 th,.cuadro-1 td{font-size:8pt;padding:2px;overflow-wrap:anywhere}';
 
 function tabla(encabezados, filas) {
   const celda = (valor) => documento.esc(valor == null || String(valor).trim() === '' ? '—' : valor);
@@ -61,4 +51,4 @@ function entradaMemoria(tipo, filas, datos, campos, inicial = {}) {
   return { tabla, generales };
 }
 
-module.exports = { ...documento, cabecera, cuadroFirmas, codigoDocumento, numerarSecciones, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, entradaMemoria, PROYECTO_SANITARIO };
+module.exports = { ...documento, documentoAgua, metadatos, codigoDocumento, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, entradaMemoria, PROYECTO_SANITARIO };

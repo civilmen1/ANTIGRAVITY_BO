@@ -1,6 +1,6 @@
-const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { control, esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoZapata, estado } = require('./documentoZapata');
+const { documentoZapata } = require('./documentoZapata');
 const { perfilPilote, curvaPilote } = require('./graficosPilote');
 const { etiquetas, columnas } = require('../ui/datosPilote');
 const { defecto } = require('../calc/pilote');
@@ -36,9 +36,9 @@ function resumenPilote(d, r) {
   }
   filas.push(['Qadm por pilote', fmt(r.QadmPorPilote), 'kN'], ['Carga por pilote', fmt(r.cargaPorPilote), 'kN'],
     ['Carga / admisible', fmt(r.relacion, 3)]);
-  const verificaciones = [['Geotecnia', 'Carga ≤ ' + fmt(r.QadmPorPilote) + ' kN · Alva / GEO5', estado(r.cumpleGeotecnia)]];
-  if (r.limiteEstructural != null) verificaciones.push(['Hormigón', 'Carga ≤ ' + fmt(r.limiteEstructural) + ' kN · C.15.11.3', estado(r.cumpleEstructura)]);
-  if (g && d.instalacion === 'excavado') verificaciones.push(['Separación', 's ≥ 3d · Alva', estado(g.cumpleSeparacion)]);
+  const verificaciones = [control('Geotecnia · Alva / GEO5', r.cargaPorPilote, r.QadmPorPilote, 'kN', r.cumpleGeotecnia, false, 1, 'Carga ≤ ' + fmt(r.QadmPorPilote) + ' kN')];
+  if (r.limiteEstructural != null) verificaciones.push(control('Hormigón · C.15.11.3', r.cargaPorPilote, r.limiteEstructural, 'kN', r.cumpleEstructura, false, 1, 'Carga ≤ ' + fmt(r.limiteEstructural) + ' kN'));
+  if (g && d.instalacion === 'excavado') verificaciones.push(control('Separación s/d · Alva', g.separacionRelativa, 3, '', g.cumpleSeparacion, true, 2, '≥ 3'));
   return { filas, verificaciones, capas, perfil: perfilPilote(d), curva: curvaPilote(d, r) };
 }
 

@@ -2,8 +2,7 @@ const { ROTULO, NOTA_CLIMA, CLIMA, RETORNOS, intensidadIDF } = require('../calc/
 const { FUENTE } = require('../calc/sumideros');
 const { PROYECTO_PLUVIAL } = require('./esquemasPluvial');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { CSS_BASE, esc, codigoDocumento, cabecera, numerarSecciones, observaciones, CSS_CUADRO_1, tabla, seccionEntrada,
-  tablaTrazabilidad, cuadroFirmas, pie } = require('./documentoAgua');
+const { esc, documentoAgua, control, codigoDocumento, CSS_CUADRO_1, tabla, seccionEntrada, tablaTrazabilidad } = require('./documentoAgua');
 
 const TITULO_PLUVIAL = 'Memoria · Drenaje pluvial';
 const TITULO_SUMIDERO = 'Memoria · Cunetas y sumideros';
@@ -16,13 +15,21 @@ const CITAS = {
 };
 const traza = (filas) => tablaTrazabilidad(filas.map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente })));
 
-function documento(titulo, tipo, datos, meta, contenido, r) {
+function documento(titulo, tipo, datos, meta, contenido, r, adicionales) {
   const codigo = codigoDocumento(tipo, datos);
-  return numerarSecciones(`<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} th,td{font-size:9px} ${tipo === 'DP' ? CSS_CUADRO_1 : ''}</style></head><body>
-    ${cabecera({ titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL })}
-    ${contenido}${observaciones([...r.errores, ...r.avisos])}
-    ${cuadroFirmas(meta)}${pie(codigo, meta)}</body></html>`);
+  const pluvial = tipo === 'DP';
+  const controles = pluvial ? r.tramos.flatMap(t => [
+    control(t.id + ' · Velocidad · ' + CITAS.hidraulica, t.v, 5, 'm/s', t.v <= 5),
+    control(t.id + ' · Tensión tractiva · ' + CITAS.hidraulica, t.tau, 1.5, 'Pa', t.tau >= 1.5, true),
+  ]) : [['Cuneta', r.distanciaCuneta], ['Captación', r.distanciaCaptacion], ['Tabla 3', r.distanciaTabla],
+    ['Ancho de calle', r.distanciaCalle]].filter(([, v]) => Number.isFinite(v)).map(([nombre, v]) =>
+    control(nombre + ' · ' + FUENTE, r.espaciamiento, v, 'm', r.espaciamiento <= v));
+  return documentoAgua({ titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL,
+    avisos: [...r.errores, ...r.avisos],
+    css: pluvial ? CSS_CUADRO_1 : '', secciones: contenido, adicionales, controles,
+    resumen: pluvial ? [['Tramos', r.tramos.length], ['Cámaras', r.camaras.length]]
+      : [['Espaciamiento', fmt(r.espaciamiento), 'm'], ['Captación admisible', fmt(r.captacion * 1000), 'L/s'], ['Velocidad', fmt(r.v), 'm/s']],
+  });
 }
 
 function memoriaPluvialHtml(r, meta = {}, entrada) {
@@ -52,19 +59,19 @@ function memoriaPluvialHtml(r, meta = {}, entrada) {
     SCS: 'L/(60·a·S^½)', Kirpich: '3,989·L^0,77·S^−0,385 (L en km; ×0,60 si urbano)' }[d.escurrimiento.metodo];
   return documento(TITULO_PLUVIAL, 'DP', r.tramos, meta, `
     ${seccionEntrada(entrada)}
-    <h2>Escorrentía e intensidad</h2>
+    <h2>Método y ecuaciones</h2><h3>Escorrentía e intensidad</h3>
     <p>C ponderado = Σ(A·C)/ΣA. Q = Σ(A·C)·I/360, en m³/s, con área en ha e intensidad en mm/h.
     I base = c·Tr^m/t^n. I de cálculo = I base × factor climático.</p>
     <p>${esc(NOTA_CLIMA)}.</p>
-    <h2>Colectores y cámaras</h2>
+    <h3>Colectores y cámaras</h3>
     <p>t꜀ = tₑ + tₜ para cada camino. tₑ por ${esc(d.escurrimiento.metodo)} = ${esc(te)}. tₜ = L/(60·v).
     En confluencias se adopta el mayor tiempo. Se recalcula la lluvia con el tiempo de llegada y se itera con la velocidad hasta ±10 %. Q sanitario se suma si supera el 5 % de Q pluvial.</p>
     <p>Manning Q = A·RH^(2/3)·S^½/n; τ = ρ·g·RH·S. Pendiente mínima 1,1964/D en ‰ con Qp/Qll = 0,10.
     Verificaciones de τ ≥ 1,5 Pa, v ≤ 5 m/s, recubrimiento ≥ 1,00 m, profundidad ≤ 6,00 m y caída ≤ 2,50 m.</p>
-    <h2>Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
+    <h2>Resultados · Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
     <h2>Cámaras</h2>${camaras}
     <h2>Período de retorno</h2>${tabla(['Tipo', 'Mínimo (años)', 'Aceptable (años)', 'Recomendado (años)'], RETORNOS)}
-    ${traza([
+    `, r, traza([
       ['Método racional', 'Q = C·I·A/360', 'm³/s', CITAS.racional],
       ['Estación IDF', curva?.nombre ?? 'Ecuación propia', '', curva?.rango ? `${CITAS.idf} ${curva.rango}.` : CITAS.idf],
       ...(curva ? [['Coeficientes c / m / n', [curva.c, curva.m, curva.n].map((p) => fmt(p, 5)).join(' / '), '', CITAS.idf]] : []),
@@ -75,18 +82,25 @@ function memoriaPluvialHtml(r, meta = {}, entrada) {
       ...(d.superficie ? [['Superficie y C', `${d.superficie.nombre} · ${fmt(d.superficie.min)}–${fmt(d.superficie.max)}`,
         '', d.superficie.fuente]] : []),
       ...(d.justificacion150 ? [['Diámetro inicial de 150 mm', d.justificacion150, '', CITAS.hidraulica]] : []),
-    ])}`, r);
+    ]));
 }
 
 function memoriaSumideroHtml(r, meta = {}) {
   const d = r.entrada;
   return documento(TITULO_SUMIDERO, 'SP', d, meta, `
-    <h2>Cuneta y captación</h2>
+    <h2>Datos de entrada</h2><h3>Datos generales</h3>
+    ${tabla(['Dato', 'Valor', 'Unidad', 'Origen'], [
+      ['Tirante', fmt(d.y, 3), 'm', 'Ingresado'], ['Pendiente longitudinal', fmt(d.I * 100), '%', 'Ingresado'],
+      ['Intensidad', fmt(d.i), 'mm/h', 'Ingresado'], ['Ancho tributario', fmt(d.anchoTributario), 'm', 'Ingresado'],
+      ['Coeficiente de escorrentía', d.C, '', 'Ingresado'], ['Ancho de calle', d.calle, 'm', 'Ingresado'],
+    ])}
+    <h2>Método y ecuaciones</h2><h3>Cuneta y captación</h3>
     <p>Izzard Q₀ = 0,375·I^½·(z/n)·y^(8/3). z = 1/pendiente transversal. Q adm = F·Q₀.
     La capacidad del sumidero se divide por el coeficiente de seguridad de la Tabla 4.</p>
     <p>En punto bajo, ventana por vertedero Q/L = 1,703·y^1,5 u orificio Q/L = 3,101·h·√(y − h/2).
     Reja por vertedero Q/P = 1,655·y^1,5 u orificio Q/A = 2,91·√y.
     En pendiente, ventana Hsiung–Li Q/L = (K + 0,45/1,12^M)·√(g·y³).</p>
+    <h2>Resultados</h2>
     ${tabla(['Magnitud', 'Resultado', 'Unidad'], [
       ['Tipo de sumidero', r.tipo, ''], ['Régimen de ventana', r.regimenVentana ?? '—', ''],
       ['Régimen de reja', r.regimenReja ?? '—', ''], ['Tirante', fmt(d.y, 3), 'm'],
@@ -101,13 +115,13 @@ function memoriaSumideroHtml(r, meta = {}) {
       ['Tabla 3', fmt(r.distanciaTabla)], ['Ancho de calle', Number.isFinite(r.distanciaCalle) ? fmt(r.distanciaCalle) : '—'],
       ['Adoptada', fmt(r.espaciamiento)],
     ])}
-    ${traza([
+    `, r, traza([
       ['Manning', fmt(d.n, 3), '', FUENTE], ['Reducción de cuneta F', fmt(d.F), '', FUENTE],
       ['Pendiente longitudinal', fmt(d.I * 100), '%', FUENTE],
       ['Intensidad de diseño', fmt(d.i), 'mm/h', 'Valor adoptado en el proyecto.'],
       ['Ancho tributario', fmt(d.anchoTributario), 'm', 'Geometría de la calle.'],
       ['Conexión', `Ø ${fmt(d.D * 1000, 0)} mm · ${fmt(d.Sconexion * 100)} % · ${fmt(d.Lconexion)} m`, '', FUENTE],
-    ])}`, r);
+    ]));
 }
 
 module.exports = { TITULO_PLUVIAL, TITULO_SUMIDERO, CITAS, memoriaPluvialHtml, memoriaSumideroHtml };

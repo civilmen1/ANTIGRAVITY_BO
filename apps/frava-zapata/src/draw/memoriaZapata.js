@@ -1,5 +1,5 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoZapata, estado, minimo, filasCorte } = require('./documentoZapata');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoZapata, comprobarArmado, minimo, filasCorte } = require('./documentoZapata');
 
 const resistencia = a => Math.min(a.phiPnbColumna, a.phiPnbZapata);
 const cortantes = [['Cortante en X', 'cortanteX'], ['Cortante en Y', 'cortanteY'], ['Punzonamiento', 'punzonamiento']];
@@ -29,14 +29,13 @@ function filasZapata(r) {
 
 function verificacionesZapata(d, r) {
   return [
-    ['Presión máxima', 'qmax ≤ ' + num(d.qadm, 1) + ' kPa', estado(r.cumplePresion)],
-    ['Contacto total · criterio de proyecto', 'ex/B + ey/L ≤ 1/6', estado(r.contactoTotal)],
-    ...cortantes.map(([nombre, k]) => [nombre, 'Vu ≤ ' + num(r[k].phiVc, 1) + ' kN', estado(r[k].cumple)]),
-    ...['X', 'Y'].map(eje => ['Flexión en ' + eje, 'Mu ≤ φMn, discriminante ≥ 0', estado(r['flexion' + eje].cumple)]),
-    ['Aplastamiento', 'Pu ≤ ' + num(resistencia(r.aplastamiento), 1) + ' kN', estado(r.aplastamiento.cumple)],
-    ['Altura mínima', 'dy ≥ 150 mm', estado(r.cumpleAltura)],
-    ['Desarrollo recto', 'Disponible en ambos ejes ≥ ' + num(r.desarrollo.ld, 0) + ' mm',
-      r.desarrollo.cumple ? 'Cumple' : 'Requiere gancho'],
+    control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
+    control('Contacto total · criterio de proyecto', r.ex / (r.B ?? d.B) + r.ey / (r.L ?? d.L), 1/6, '', r.contactoTotal, false, 5, 'ex/B + ey/L ≤ 1/6'),
+    ...comprobarArmado(cortantes.map(([nombre, k]) => [nombre, r[k]]), [['Flexión en X', r.flexionX], ['Flexión en Y', r.flexionY]], d, true),
+    control('Aplastamiento', r.Pu, resistencia(r.aplastamiento), 'kN', r.aplastamiento.cumple, false, 1, 'Pu ≤ ' + num(resistencia(r.aplastamiento), 1) + ' kN'),
+    control('Altura mínima · C.15.7', r.dy, 150, 'mm', r.cumpleAltura, true, 0, 'dy ≥ 150 mm'),
+    control('Desarrollo recto · C.15.6', Math.min(r.desarrollo.disponibleX, r.desarrollo.disponibleY), r.desarrollo.ld, 'mm',
+      r.desarrollo.cumple ? 'Cumple' : 'Aviso', true, 0, 'Disponible en ambos ejes ≥ ' + num(r.desarrollo.ld, 0) + ' mm' + (r.desarrollo.cumple ? '' : ' · Requiere gancho')),
   ];
 }
 

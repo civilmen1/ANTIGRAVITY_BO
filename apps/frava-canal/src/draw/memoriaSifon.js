@@ -1,6 +1,6 @@
 const { DECISIONES_SIFON } = require('../calc/sifon');
 const { vista3dSifon, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } = require('./controlDocumento');
+const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosSifon(r) {
   const { laderas, cauce, fondo, cotaMinima, cotaMaxima } = r.recubrimiento;
@@ -37,10 +37,21 @@ function memoriaSifonHtml(r, meta = {}) {
   const tabla = (filas) => `<table>${filas.map((datos) => fila(...datos)).join('')}</table>`;
   const lista = (items) => `<ul>${items.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>`;
   const e = r.entrada;
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} figure{text-align:center} svg{max-width:100%}</style></head><body>
-    ${cabecera({ titulo, subtitulo: 'Barril circular a presión · Villón, cap. 8', codigo, meta })}
-    ${r.ok ? `<h2>1. Datos</h2>${tabla([
+  return documentoHtml({ titulo, subtitulo: 'Barril circular a presión · Villón, cap. 8', codigo, meta,
+    css: `figure{text-align:center} svg{max-width:100%}`,
+    avisos: r.avisos.slice(DECISIONES_SIFON.length),
+    valido: r.ok,
+    resumen: r.ok ? [0, 1, 3].map(i => resultadosSifon(r)[i]) : [],
+    controles: r.ok ? [control('Pérdidas · Villón p. 152', r.hT, r.deltaZ, 'm', r.hT <= r.deltaZ ? 'Cumple' : 'Aviso', false, 4),
+      ['Velocidad · Villón p. 136', num(r.v, 4) + ' m/s', '1.6–3 m/s', r.v >= 1.6 && r.v <= 3 ? 'Cumple' : 'Aviso']] : [],
+    adicionales: r.ok ? `${tablaTrazabilidad([
+      { dato: 'Ke', valor: num(e.Ke, 3), fuente: 'Villón, p. 140', estado: 'SELECCIONADO' },
+      { dato: 'n del barril', valor: num(e.nBarril, 4), fuente: 'El libro no da valor', estado: 'SELECCIONADO' },
+      { dato: 'Diámetro', valor: num(r.D, 4), fuente: e.D == null ? 'Serie comercial, criterio de p. 145' : 'Dato de entrada', estado: 'SELECCIONADO' },
+    ])}
+    <h2>Validación</h2><p>Ejemplo de p. 153 con referencias derivadas de las ecuaciones.</p>
+    <h2>Alcance</h2><p>Dimensionamiento hidráulico. El espesor de tubo y muros corresponde al diseño estructural.</p>` : '',
+    secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla([
       ['Caudal Q', num(e.Q), 'm³/s'], ['Solera b', num(e.b), 'm'], ['Talud Z', num(e.Z), 'H:1V'],
       ['Pendiente S', num(e.S, 6), 'm/m'], ['Manning canal', num(e.n, 4)],
       ...[6, 5, 2, 1].map((i) => [`Cota Z${i}`, num(e[`Z${i}`]), 'm']),
@@ -50,7 +61,7 @@ function memoriaSifonHtml(r, meta = {}) {
         ['An', 'Área neta de rejilla', 'm²'], ['Ag', 'Área bruta de rejilla', 'm²']]
         .filter(([clave]) => e[clave] != null).map(([clave, nombre, unidad]) => [nombre, num(e[clave]), unidad]),
     ])}
-    <h2>2. Método y ecuaciones</h2>
+    <h2>Método y ecuaciones</h2>
     <p>Se fija y1 = yn por Manning. D se toma de la serie comercial más cercana a √(4Q/π·v supuesta), salvo diámetro indicado.
     Le = (T − D)/(2 tan 22.5°) y Li = 1.5 D. Se verifica 1.25 hf frente a ΔZ = Z6 − Z1.</p>
     <p>Con hv = v²/(2g) y H = Z + y + hv en superficie libre, se resuelve por bisección en la rama subcrítica.
@@ -59,21 +70,12 @@ function memoriaSifonHtml(r, meta = {}) {
     hts = 0.20·(hv2 − hv1), hte = 0.10·(hv5 − hv6). Los muros se calculan como y + BL según USBR.</p>
     <p>Las cotas de terreno y cauce se refieren a las secciones de control sobre el tramo bajo.
     El fondo admisible allí queda limitado por la cota superior menos el recubrimiento requerido y el diámetro.</p>
-    <h2>3. Resultados</h2>${tabla(resultadosSifon(r))}
+    <h2>Resultados</h2>${tabla(resultadosSifon(r))}
     <h3>Cargas por sección</h3><table><tr><th>Sección</th><th>Energía (m)</th><th>Cota piezométrica (m)</th></tr>
     ${r.secciones.map(({ numero, H, piezometrica }) => `<tr><td>${numero}</td><td>${num(H, 4)}</td><td>${num(piezometrica, 4)}</td></tr>`).join('')}</table>
     ${figuraIsometrica(vista3dSifon(r))}
-    <h2>4. Decisiones sobre erratas y criterios</h2>${lista(DECISIONES_SIFON)}
-    <h2>5. Verificaciones y trazabilidad</h2>${lista(r.avisos.slice(DECISIONES_SIFON.length))}
-    ${tablaTrazabilidad([
-      { dato: 'Ke', valor: num(e.Ke, 3), fuente: 'Villón, p. 140', estado: 'SELECCIONADO' },
-      { dato: 'n del barril', valor: num(e.nBarril, 4), fuente: 'El libro no da valor', estado: 'SELECCIONADO' },
-      { dato: 'Diámetro', valor: num(r.D, 4), fuente: e.D == null ? 'Serie comercial, criterio de p. 145' : 'Dato de entrada', estado: 'SELECCIONADO' },
-    ])}
-    <h2>6. Validación</h2><p>Ejemplo de p. 153 con referencias derivadas de las ecuaciones.</p>
-    <h2>7. Alcance</h2><p>Dimensionamiento hidráulico. El espesor de tubo y muros corresponde al diseño estructural.</p>
-    ${cuadroFirmas(meta)}` : `<h2>Errores</h2>${lista(r.errores)}`}
-    ${pie(codigo, meta)}</body></html>`;
+    <h2>Decisiones sobre erratas y criterios</h2>${lista(DECISIONES_SIFON)}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+  });
 }
 
 module.exports = { memoriaSifonHtml, resultadosSifon, seccionSifon };

@@ -4,7 +4,7 @@ const { REVESTIMIENTOS, SUELOS } = require('../calc/revestimientos');
 const { svgSeccion, NOMBRES_SECCION, nombreCanal } = require('./seccion');
 
 const {
-  esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, seccionValidacion, cuadroFirmas, pie,
+  esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 function memoriaHtml(r, meta = {}) {
@@ -14,7 +14,6 @@ function memoriaHtml(r, meta = {}) {
   const circular = r.seccion === 'circular';
   const suelo = SUELOS[r.suelo];
   const codigo = meta.codigo || codigoDocumento('CAN', e);
-  const ver = r.verificaciones.map((v) => `<tr><td>${esc(v.texto)}</td><td class="n">${num(v.valor, 2)}</td><td class="${v.ok ? 'ok' : 'no'}">${v.ok ? 'CUMPLE' : 'NO CUMPLE'}</td></tr>`).join('');
   let relacion = 'Dimensiones de entrada fijadas por el usuario.';
   if (circular) {
     relacion = 'y/D ≤ 0.75 (criterio adoptado de llenado).';
@@ -71,15 +70,28 @@ function memoriaHtml(r, meta = {}) {
       fuente: 'Criterio de práctica usual', estado: 'SELECCIONADO' });
   }
 
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-  ${CSS_BASE}
-  .fig{height:230px;border:1px solid #C5D1CF;margin-top:6px}
-  </style></head><body>
-  ${cabecera({ titulo: 'Memoria de cálculo',
-    subtitulo: `Canal de riego ${nombreCanal(r.seccion)} · flujo uniforme`, codigo, meta })}
-  <div>Lámina: CR-01</div>
+  return documentoHtml({ titulo: 'Memoria de cálculo',
+    subtitulo: `Canal de riego ${nombreCanal(r.seccion)} · flujo uniforme`, codigo, meta,
+    css: `.fig{height:230px;border:1px solid #C5D1CF;margin-top:6px}`,
+    avisos: r.avisos,
+    resumen: [['Tirante', num(r.y), 'm'], ['Altura total', num(r.H, 2), 'm'], ['Velocidad', num(r.V), 'm/s'], ['Bordo libre', num(r.BL, 2), 'm']],
+    controles: r.verificaciones.map(v => {
+      const limites = { vmax: rev.vMax, vmin: rev.vMin, fr: 0.8, llenado: 0.75, talud: suelo?.zMin, espejo: e.Hdiseno };
+      const [criterio, ...fuente] = v.texto.split(' (');
+      const nombre = { vmax: 'Velocidad máxima', vmin: 'Velocidad mínima' }[v.id] || criterio.split(/ [≤≥<]/)[0];
+      const cita = fuente.length ? ' · ' + fuente.join(' (').slice(0, -1) : '';
+      return control(nombre + cita, v.valor ?? r.y + r.BL, limites[v.id],
+        v.id.startsWith('v') ? 'm/s' : v.id === 'espejo' ? 'm' : '', v.ok, ['vmin', 'talud'].includes(v.id), 2,
+        v.id === 'espejo' ? '≤ ' + num(e.Hdiseno) + ' m' : criterio.replace(/^.*?([≤≥<])/, '$1'));
+    }),
+    adicionales: `${tablaTrazabilidad(items)}
+  ${seccionValidacion('CAN')}
+  <h2>Alcance y limitaciones</h2>
+  <div>Cálculo de flujo uniforme en tramo prismático. No incluye curvas de remanso, transiciones, caídas, obras de toma ni socavación, que requieren su propio análisis. Los valores de n, velocidades admisibles y bordo libre deben ajustarse al material real y a la norma o términos de referencia aplicables. Esta memoria es referencial y no reemplaza la revisión y firma de un ingeniero civil habilitado.</div>
+  <div>Referencias: Chow, V. T. (1959) <i>Open-Channel Hydraulics</i>; U.S. Bureau of Reclamation (1963) <i>Linings for Irrigation Canals</i>.</div>`,
+    secciones: `<div>Lámina: CR-01</div>
 
-  <h2>1. Datos de diseño</h2>
+  <h2>Datos de entrada</h2>
   <table>
     ${fila('Sección', NOMBRES_SECCION[r.seccion])}
     ${fila('Criterio de diseño', r.criterio)}
@@ -108,7 +120,7 @@ function memoriaHtml(r, meta = {}) {
     ? esc(suelo.fuente) : esc(r.revestimiento.fuente)}
   ${r.revestimiento.estado === 'SELECCIONADO'
     ? 'Valor adoptado: verificar con ficha técnica del fabricante o especificación del proyecto.' : ''}</p>
-  <h2>2. Método y ecuaciones</h2>
+  <h2>Método y ecuaciones</h2>
   <div>${esc(relacion)}</div>
   <div>Flujo uniforme con la ecuación de Manning; el tirante normal se obtiene por bisección:</div>
   <div class="eq">Q = (1/n) · A · R<sup>2/3</sup> · S<sup>1/2</sup> &nbsp;&nbsp; ${formulas} &nbsp;&nbsp; R = A/P</div>
@@ -116,7 +128,7 @@ function memoriaHtml(r, meta = {}) {
   <div>${circular ? 'Altura total H = D. Bordo libre BL = D − y.'
     : `Bordo libre: ${blTexto} Altura total H = y + BL redondeada hacia arriba a 5 cm.`}</div>
 
-  <h2>3. Resultados</h2>
+  <h2>Resultados</h2>
   <table>
     ${fila('Tirante normal y', num(r.y), 'm')}
     ${fila('Tirante crítico yc', r.yc == null ? '—' : num(r.yc), r.yc == null ? '' : 'm')}
@@ -143,19 +155,8 @@ function memoriaHtml(r, meta = {}) {
     ${fila('Excavación por metro lineal (sección teórica)', num(r.excavacionPorM), 'm³/m')}
     ${fila(`Excavación en ${num(e.longitud, 0)} m`, num(r.excavacionTotal, 2), 'm³')}
   </table>
-
-  <h2>4. Verificaciones</h2>
-  <table>${ver}</table>
-  <div style="margin-top:4px;font-size:9pt">Los límites de velocidad y de Froude son criterios de práctica usuales; contrástelos con los términos de referencia del proyecto.</div>
-
-  ${tablaTrazabilidad(items)}
-  ${seccionValidacion('CAN')}
-  <h2>7. Alcance y limitaciones</h2>
-  <div>Cálculo de flujo uniforme en tramo prismático. No incluye curvas de remanso, transiciones, caídas, obras de toma ni socavación, que requieren su propio análisis. Los valores de n, velocidades admisibles y bordo libre deben ajustarse al material real y a la norma o términos de referencia aplicables. Esta memoria es referencial y no reemplaza la revisión y firma de un ingeniero civil habilitado.</div>
-  <div>Referencias: Chow, V. T. (1959) <i>Open-Channel Hydraulics</i>; U.S. Bureau of Reclamation (1963) <i>Linings for Irrigation Canals</i>.</div>
-  ${cuadroFirmas(meta)}
-  ${pie(codigo, meta)}
-  </body></html>`;
+  <div style="margin-top:4px;font-size:9pt">Los límites de velocidad y de Froude son criterios de práctica usuales; contrástelos con los términos de referencia del proyecto.</div>`,
+  });
 }
 
 module.exports = { memoriaHtml };

@@ -1,6 +1,6 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoMuro, estado, verificaciones } = require('./documentoMuro');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
+const { documentoMuro, estado } = require('./documentoMuro');
 const { armaduras, croquisArmado } = require('./croquisArmado');
 
 const metodo = [
@@ -45,17 +45,17 @@ function memoriaArmadoHtml(d, r, meta) {
           ['Presión mayorada en el talón', num(m.quTalon, 1), 'kPa']);
       }
       for (const [dato, valor, unidad] of filasElemento(e)) filas.push([nombre + ': ' + dato, valor, unidad]);
-      controles.push([nombre + ' · Flexión', 'Mu ≤ φMn, εt ≥ 0,005', estado(e.cumpleFlexion)],
-        [nombre + ' · Cortante', 'Vu ≤ φVc', estado(e.cumpleCortante)]);
+      const resistencia = e.AsRequerido > 0 ? momentoNominal({ b: 1000, d: e.d, fc: d.fc, fy: d.fy }, e.AsRequerido) : null;
+      controles.push([nombre + ' · Flexión', num(e.Mu, 2) + ' kN·m/m',
+        resistencia ? 'φMn = ' + num(resistencia.phiMn, 2) + ' kN·m/m, εt = ' + num(resistencia.et, 5) + ' ≥ 0.005'
+          : e.Mu === 0 ? 'Sin demanda' : 'Sin armado viable', estado(e.cumpleFlexion)],
+        control(nombre + ' · C.11.2.1.1 · Cortante', e.Vu, e.phiVc, 'kN/m', e.cumpleCortante));
     }
     filas.push([nombre + (e.cara ? ' · cara ' + e.cara : ''), rotulo, 'mm']);
-    controles.push([nombre + ' · Separación libre', '≥ ' + Math.max(db, 25) + ' mm', estado(e.cumpleSeparacion)]);
+    controles.push(control(nombre + ' · C.7.6.1 · Separación libre', e.separacion == null ? null : e.separacion - db,
+      Math.max(db, 25), 'mm', e.cumpleSeparacion, true, 0));
   }
-  // La base utiliza la tabla de Bishop para todo resultado sin bloque estático.
-  const columnas = ['Comprobación', 'Límite', 'Estado'];
-  return documentoMuro('armado', d, r, meta, metodo, filas)
-    .replace(tablaVial(verificaciones(d, r), columnas), tablaVial(controles, columnas))
-    .replace('<h2>3. Resultados</h2>', `<h2>3. Resultados</h2><figure>${croquisArmado(d, r)}</figure>`);
+  return documentoMuro('armado', d, r, meta, metodo, filas, controles, `<figure>${croquisArmado(d, r)}</figure>`);
 }
 
 module.exports = { memoriaArmadoHtml, filasElemento };

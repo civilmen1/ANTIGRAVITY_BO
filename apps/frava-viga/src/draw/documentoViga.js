@@ -1,4 +1,4 @@
-const { esc, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoHtml, principales, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -27,7 +27,7 @@ function valorEntrada(k, valor) {
   return typeof valor === 'number' ? Number(valor.toPrecision(9)) : valor;
 }
 
-function documentoViga({ tipo, metodo, filas, verificaciones, columnas }) {
+function documentoViga({ tipo, metodo, filas, verificaciones, columnas, criterio }) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ejemplo = inicial[tipo] || inicialV2[tipo];
   const ecuaciones = inicialV2[tipo] ? [norma + '.', ...metodo] : [
@@ -37,26 +37,22 @@ function documentoViga({ tipo, metodo, filas, verificaciones, columnas }) {
   ];
   function html(d, r, datos) {
     const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
-    const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FV-');
-    const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
-      .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Viga v');
-    const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Viga v').replace('<h2>8.', '<h2>6.');
     const entradas = Object.entries(d).map(([k, valor]) => {
       const [nombre, unidad] = campos[columnas && k === 'wD' ? 'wDSinPeso' : k];
       const origen = JSON.stringify(valor) === JSON.stringify(ejemplo[k]) ? fuentes[k] || 'FRAVA Viga · ejemplo' : 'Usuario';
       return [nombre, valorEntrada(k, valor), unidad, origen];
     });
-    return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-      <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} .alternativas{font-size:8pt} .alternativas :is(th,td){padding:3px 2px}</style></head><body>${encabezado}
-      <h2>1. Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
-      <h2>2. Método y ecuaciones</h2>${ecuaciones.map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
-      <h2>3. Resultados</h2>${tablaVial(filas(r, d), columnas, columnas ? 'alternativas' : '')}
-      <h2>4. Verificaciones</h2>${tablaVial(verificaciones(d, r), columnas ? ['Estado', 'Filas'] : ['Comprobación', 'Límite', 'Estado'])}
-      ${columnas ? '' : `<p class="${r.cumple ? 'ok' : 'no'}">Veredicto global · ${estado(r.cumple)}</p>`}
-      <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-      ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Viga v' + expo.version + '</footer>')}</body></html>`;
+    const resultados = filas(r, d), pruebas = verificaciones(d, r);
+    return documentoHtml({ app: 'Viga', prefijo: 'FV', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    controles: columnas ? [] : pruebas, comparativa: columnas ? 'Alternativas de diseño' : '',
+      resumen: columnas ? pruebas : principales(resultados),
+      detalle: columnas ? tablaVial(pruebas, ['Estado', 'Filas']) : '',
+    avisos: r.avisos, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
+      <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}
+      <h2>Resultados</h2>${tablaVial(resultados, columnas, columnas ? 'alternativas' : '')}` });
   }
-  return { tipo, titulo, filas, verificaciones, html };
+  return { tipo, titulo, filas, verificaciones, html, criterio };
 }
 
 module.exports = { documentoViga, estado, nombreSeccion };

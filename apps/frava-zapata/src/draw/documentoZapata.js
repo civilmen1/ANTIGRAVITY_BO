@@ -1,4 +1,5 @@
-const { esc, num, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { materiales } = require('../calc/armado');
+const { num, control, cuadroControles, documentoHtml, principales, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -9,10 +10,6 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
   tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
-  const codigo = codigoDocumento(tipo, d).replace(/^FC-/, 'FZ-');
-  const encabezado = cabecera({ titulo, subtitulo: grupo, codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Zapata v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Zapata v').replace('<h2>8.', '<h2>6.');
   const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
   const entradas = datosEntrada?.filas ?? Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
@@ -21,16 +18,12 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     else if (v === ejemplo[k]) origen = k === 'recubrimiento' ? 'NSR-10 C.7.7.1, pp. 108–109' : 'FRAVA Zapata · ejemplo';
     return [nombre, Number(num(v, 6)), unidad, origen];
   });
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} .eq{break-inside:avoid}</style></head><body>
-    ${encabezado}
-    <h2>1. Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
-    <h2>2. Método y ecuaciones</h2>${metodo.map(t => '<p class="eq">' + esc(t) + '</p>').join('')}
-    <h2>3. Resultados</h2>${croquis}${tablaVial(resultados)}
-    <h2>4. Verificaciones</h2>${tablaVial(verificaciones, ['Comprobación', 'Límite', 'Estado'])}
-    <p class="${r.cumple ? 'ok' : 'no'}">Veredicto global · ${estado(r.cumple)}</p>
-    <h2>5. Observaciones</h2><ul>${[...r.avisos, ...r.notas].map(m => '<li>' + esc(m) + '</li>').join('')}</ul>
-    ${firmas}${pie(codigo, meta).replace('</footer>', ' · FRAVA Zapata v' + expo.version + '</footer>')}</body></html>`;
+  return documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    controles: verificaciones, resumen: principales(resultados),
+    avisos: r.avisos, notas: r.notas,
+    secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
+    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}
+    <h2>Resultados</h2>${croquis}${tablaVial(resultados)}` });
 }
 
 const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 155 y 116. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';
@@ -51,11 +44,27 @@ function filasArmado(nombre, f) {
     [nombre + ': separación', num(f.separacion, 0), 'mm']];
 }
 
-function comprobarArmado(cortes, flexiones) {
+// En la pantalla estrecha, la referencia acompaña al límite.
+function cuadroZapata(filas) {
+  return cuadroControles(filas.map(([titulo, valor, limite, estado, uso]) => {
+    const [nombre, fuente] = titulo.split(' · ');
+    return [nombre, valor, fuente ? limite + ' · ' + fuente : limite, estado, uso];
+  }));
+}
+
+function comprobarArmado(cortes, flexiones, d, aislada = false) {
+  const { db } = materiales(d);
   return [
-    ...cortes.map(([nombre, c]) => [nombre, 'Vu ≤ ' + num(c.phiVc, 1) + ' kN · C.11', estado(c.cumple)]),
-    ...flexiones.map(([nombre, f]) => [nombre, 'Mu ≤ φMn · C.15.4', estado(f.cumple)]),
+    ...cortes.map(([nombre, c]) => control(nombre + ' · C.11', c.Vu, c.phiVc, 'kN', c.cumple, false, 1,
+      'Vu ≤ ' + num(c.phiVc, 1) + ' kN')),
+    ...flexiones.map(([nombre, f]) => {
+      const provisto = f.barras == null ? null : f.barras * Math.PI * db ** 2 / 4;
+      const fila = control(nombre + ' · C.15.4', provisto, f.As, 'mm²', f.cumple, true, 1,
+        aislada ? 'Mu ≤ φMn, discriminante ≥ 0' : 'Mu ≤ φMn');
+      if (provisto != null) fila[1] = 'As provisto ' + fila[1] + ' · requerido ' + num(f.As, 1) + ' mm²';
+      return fila;
+    }),
   ];
 }
 
-module.exports = { documentoZapata, estado, minimo, metodoArmado, filasCorte, filasArmado, comprobarArmado };
+module.exports = { cuadroZapata, documentoZapata, estado, minimo, metodoArmado, filasCorte, filasArmado, comprobarArmado };

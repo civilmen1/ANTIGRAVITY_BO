@@ -9,8 +9,8 @@ import { compartir } from '../../../frava-canal/src/data/compartir';
 import { useTema, crearEstilos, F } from '../../../frava-canal/src/ui/tema';
 import { nombres, reglas } from '../calc/resistenciaMedia';
 import { asentamientoRecomendado } from '../calc/tablas';
-import { catalogo, comparacion, estado, planilla, verificaciones } from '../draw/filas';
-import { documentoMezclas } from '../draw/documentoMezclas';
+import { catalogo, comparacion, estado, planilla } from '../draw/filas';
+import { documentoMezclas, verificaciones } from '../draw/documentoMezclas';
 import { clases, grupos, opcionales, calcularObra, entradaFormulario } from './datos';
 
 function Grupo({ grupo: [titulo, campos], form, set, acento, multiple }) {
@@ -55,8 +55,11 @@ function Comparativa({ caso }) {
       {linea(valores)}
     </View>)}
     <Titulo>Verificaciones</Titulo>
-    {verificaciones(caso).map(([t, limite, veredicto]) => <View key={t} style={s.control}>
-      <Text style={[s.texto, { flex: 1 }]}>{t} · {limite}</Text>
+    {verificaciones(caso).map(([t, calculado, limite, veredicto]) => <View key={t} style={s.control}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.texto}>{t.split(' · ')[0]} · {limite}</Text>
+        <Text style={s.texto}>Calculado {calculado}</Text>
+      </View>
       <Text style={[s.fuerte, { color: veredicto === 'Cumple' ? C.ok : C.mal }]}>{veredicto}</Text>
     </View>)}
     <Mensajes mensajes={r.avisos} />

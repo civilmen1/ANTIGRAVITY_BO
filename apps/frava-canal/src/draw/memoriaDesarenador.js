@@ -1,5 +1,5 @@
 const { vista3dDesarenador, fondoDesarenador, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, CSS_BASE, codigoDocumento, cabecera, tablaTrazabilidad, cuadroFirmas, pie } = require('./controlDocumento');
+const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 const METODOS_LONGITUD = {
   simple: 'Sedimentación simple', levin: 'Levin–Bestelli', eghiazaroff: 'Eghiazaroff', K: 'Coeficiente K',
@@ -56,11 +56,21 @@ function memoriaDesarenadorHtml(r, meta = {}) {
     ['Talud de llegada', num(r.entrada.llegada.z), 'H:1V'], ['Manning n de llegada', num(r.entrada.llegada.n, 4)],
     ['Pendiente de llegada', num(r.entrada.llegada.S, 5), 'm/m'],
   ] : [];
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${titulo}</title>
-    <style>${CSS_BASE} figure{text-align:center} svg{max-width:100%}</style></head><body>
-    ${cabecera({ titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta })}
-    ${r.ok ? `<h2>1. Datos</h2>${tabla(datos)}
-      <h2>2. Método y ecuaciones</h2><div class="eq">
+  return documentoHtml({ titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
+    css: `figure{text-align:center} svg{max-width:100%}`,
+    avisos: r.avisos,
+    valido: r.ok,
+    resumen: r.ok ? [13, 14, 24].map(i => resultadosDesarenador(r)[i]) : [],
+    controles: r.ok ? [control('Capacidad de la cámara b·h·L', r.capacidad, r.V, 'm³', r.volumenSuficiente, true, 3)] : [],
+    adicionales: r.ok ? `${tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) =>
+        ({ dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado })))}
+      <h2>Validación</h2>
+      <p>Referencia derivada del enunciado de Villón, cap. 6, pp. 118–119. El control usa w = 0.054 m/s
+      de Arkhangelski para comprobar las longitudes y el vertedero. El libro solo imprime el enunciado.</p>
+      <h2>Alcance</h2><p>Dimensionamiento hidráulico de una cámara rectangular de lavado intermitente y baja velocidad.
+      Los canales de descarga y el canal directo se representan esquemáticamente.</p>` : '',
+    secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla(datos)}
+      <h2>Método y ecuaciones</h2><div class="eq">
         <p>Camp, pp. 104–105: v = a√d en cm/s con d en mm. Caída, pp. 105–109: tabla 6.3 interpolada,
         Owens w = k√[d·(ρs − 1)] y Scotti–Foglieni w = 3.8√d + 8.3d con d en m.
         Caída adoptada: ${r.caida === 'promedio' ? 'promedio de los métodos disponibles' : 'Arkhangelski para el control'}.</p>
@@ -76,21 +86,10 @@ function memoriaDesarenadorHtml(r, meta = {}) {
         Q de lavado = 0.60·l²√[2g(H − l/2)] y se redondea hacia arriba a 0.05 m.
         La velocidad de lavado es Q de lavado/l². La altura máxima de muro es H + BL (USBR).</p>
       </div>
-      <h2>3. Resultados</h2>${tabla(resultadosDesarenador(r))}
+      <h2>Resultados</h2>${tabla(resultadosDesarenador(r))}
       <figure>${seccionDesarenador(r)}<figcaption>Sección transversal al inicio de la cámara</figcaption></figure>
-      ${figuraIsometrica(vista3dDesarenador(r))}
-      <h2>4. Verificaciones</h2>
-      <p>Capacidad de la cámara b·h·L ≥ V. ${r.volumenSuficiente ? 'Cumple.' : 'No cumple.'}</p>
-      ${r.avisos.length ? lista(r.avisos) : ''}
-      ${tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) =>
-        ({ dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado })))}
-      <h2>6. Validación</h2>
-      <p>Referencia derivada del enunciado de Villón, cap. 6, pp. 118–119. El control usa w = 0.054 m/s
-      de Arkhangelski para comprobar las longitudes y el vertedero. El libro solo imprime el enunciado.</p>
-      <h2>7. Alcance</h2><p>Dimensionamiento hidráulico de una cámara rectangular de lavado intermitente y baja velocidad.
-      Los canales de descarga y el canal directo se representan esquemáticamente.</p>
-      ${cuadroFirmas(meta)}` : `<h2>Errores</h2>${lista(r.errores)}`}
-    ${pie(codigo, meta)}</body></html>`;
+      ${figuraIsometrica(vista3dDesarenador(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+  });
 }
 
 module.exports = { memoriaDesarenadorHtml, resultadosDesarenador, seccionDesarenador, METODOS_LONGITUD };

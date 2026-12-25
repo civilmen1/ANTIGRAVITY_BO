@@ -1,5 +1,5 @@
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoViga, estado } = require('./documentoViga');
+const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { documentoViga } = require('./documentoViga');
 
 const tipos = { ninguno: 'Ninguno', minimo: 'Mínimos', calculo: 'Calculados' };
 const cortante = documentoViga({
@@ -19,7 +19,7 @@ const cortante = documentoViga({
     ['Resistencia de diseño φVn', num(r.phiVn, 1), 'kN'],
   ],
   verificaciones: (d, r) => [
-    ['Cortante máximo · C.11.4.7.9', 'Vs ≤ ' + num(r.VsMax, 1) + ' kN', estado(r.cumple)],
+    control('Cortante máximo · C.11.4.7.9', r.Vs, r.VsMax, 'kN', r.cumple, false, 1, 'Vs ≤ ' + num(r.VsMax, 1) + ' kN'),
   ],
 });
 

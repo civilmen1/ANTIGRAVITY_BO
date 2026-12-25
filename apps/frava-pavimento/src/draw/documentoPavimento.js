@@ -1,4 +1,4 @@
-const { num, esc, CSS_BASE, cabecera, cuadroFirmas, codigoDocumento, pie } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, num, control, documentoHtml, principales, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
 const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/datos');
@@ -45,27 +45,47 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   const losa = !!fuentes[tipo];
   const meta = { ...datos, proyecto: datos?.proyecto || 'Pavimentos', version: expo.version };
   const titulo = OBRAS.find(o => o.id === tipo).titulo;
-  const codigo = codigoDocumento(tipo, entrada).replace(/^FC-/, 'FP-');
-  const encabezado = cabecera({ titulo, subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'), codigo, meta })
-    .replace('colspan="3">FRAVA Canal v', 'colspan="3">FRAVA Pavimento v');
-  const firmas = cuadroFirmas(meta).replace('Cálculo: FRAVA Canal v', 'Cálculo: FRAVA Pavimento v');
-  const veredicto = r.cumple == null ? '' : r.cumple ? 'Cumple. ' : 'No cumple. ';
-  const mensajes = [...r.avisos, ...r.notas];
   const metodo = opciones.metodo || (losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
     : `AASHTO 1993 · Guía de diseño de estructuras de pavimento.
     Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`);
-  const cuerpo = `<h2>1. Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
-    <h2>2. Método y ecuaciones</h2><p>${metodo}</p>
-    ${ecuaciones.filter(Boolean).map(e => '<p class="eq">' + esc(e) + '</p>').join('')}
-    <h2>3. Resultados</h2>${tablaVial(filas)}${detalle}
-    <h2>4. Verificaciones</h2><p class="${r.cumple == null ? '' : r.cumple ? 'ok' : 'no'}">${veredicto}${esc(motivo)}</p>
-    <h2>5. Observaciones</h2>${mensajes.length
-      ? '<ul>' + mensajes.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'
-      : '<p>Sin observaciones.</p>'}${firmas.replace('<h2>8.', '<h2>6.')}`;
-  return `<!doctype html><html lang="es-BO"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>${CSS_BASE} td,.eq{overflow-wrap:anywhere} h3{break-after:avoid} svg.grafico{display:block;width:366px;max-width:100%;margin:auto;break-inside:avoid}</style></head>
-    <body>${encabezado}${cuerpo}
-    ${pie(codigo, meta).replace('</footer>', ' · FRAVA Pavimento v' + expo.version + '</footer>')}</body></html>`;
+  const controles = [];
+  switch (tipo) {
+    case 'flexible':
+      controles.push(control('Número estructural · DAP-03 p. 72–73', r.SNtotal, r.SN3, '', r.cumple, true, 3));
+      break;
+    case 'rigido':
+      controles.push(['Espesor requerido · DAP-04 p. 41', num(r.Dreq, 2) + ' cm', '12.70–35.56 cm', r.cumple ? 'Cumple' : 'No cumple']);
+      break;
+    case 'juntas':
+      controles.push(control('Longitud · MAR p. 39', entrada.L, r.longitudMaxima, 'm', r.cumpleLongitud),
+        control('Abertura · MAR p. 37', r.abertura, 1, 'mm', r.trabazon));
+      break;
+    case 'amarre':
+      controles.push(control('Separación · FHWA, MAR p. 35', r.separacion, 1.20, 'm', r.separacion <= 1.20),
+        control('Adherencia · MAR p. 34', r.adherencia, 2400, 'kPa', r.adherencia <= 2400, false, 0));
+      break;
+    case 'losa':
+      controles.push(control('Lado equivalente', 1.772 * entrada.a, r.l, 'm', 1.772 * entrada.a < r.l, false, 3, '< ' + num(r.l) + ' m'));
+      break;
+    case 'pasadores':
+      controles.push(control('Esfuerzo portante · ACI', r.esfuerzo, r.admisible, 'MPa', r.cumple));
+      break;
+    case 'pca':
+    case 'piso':
+      if (r.h == null) controles.push(['Espesor', 'Sin solución', 'Intervalo de la curva', 'No cumple']);
+      else if (tipo === 'pca') controles.push(control('Fatiga · PCA', r.fatiga, 100, '%', r.fatiga <= 100),
+        control('Erosión · PCA', r.erosion, 100, '%', r.erosion <= 100));
+      else controles.push(control('Relación máxima', r.relacionMaxima, 1, '', r.cumple, false, 3));
+      break;
+  }
+  return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
+    subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
+    resumen: principales(filas), controles, avisos: r.avisos, notas: r.notas,
+    css: 'svg.grafico{display:block;width:366px;max-width:100%;margin:auto}',
+    secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
+      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}
+      <h2>Resultados</h2>${tablaVial(filas)}${detalle}`,
+    detalle: '<p>' + esc(motivo) + '</p>' });
 }
 
 const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];

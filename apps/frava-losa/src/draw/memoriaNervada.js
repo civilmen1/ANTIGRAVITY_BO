@@ -1,6 +1,6 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { notasNervada } = require('../calc/notas');
-const { documentoLosa, estado, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
+const { controlLosa, documentoLosa, estado, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
 
 function resumenNervada(d, r, imprimir = false) {
   const g = r.geometria;
@@ -10,7 +10,8 @@ function resumenNervada(d, r, imprimir = false) {
     ['Separación máxima entre nervios', 's ≤ ', num(g.separacionMaxima, 0), g.cumpleSeparacion],
     ['Espesor mínimo de la loseta', 'hf ≥ ', num(g.losetaMinima, 1), g.cumpleLoseta],
   ];
-  const controles = limites.map(([nombre, signo, valor, ok]) => [nombre, signo + valor + ' mm (C.8.13)', ok]);
+  const controles = limites.map(([nombre, signo, valor, ok], i) => controlLosa(nombre + ' · C.8.13',
+    [d.bw, d.h, d.s, d.hf][i], [g.anchoMinimo, g.alturaMaxima, g.separacionMaxima, g.losetaMinima][i], 'mm', ok, signo.includes('≥'), 1, signo + valor + ' mm'));
   const filas = limites.map(([nombre, signo, valor, ok]) => imprimir ? [nombre, valor, 'mm'] :
     [nombre + ' · C.8.13', signo + valor + ' mm · ' + estado(ok)]);
   filas.push(['Separación máxima de viguetas de repartición', num(r.separacionRiostras, 0), 'mm'],
@@ -30,7 +31,7 @@ function resumenNervada(d, r, imprimir = false) {
     }
     if (f) controles.push(controlFlexion(nombre, f, 'kN·m'));
   }
-  cortanteYEspesor(r, filas, controles);
+  cortanteYEspesor(r, filas, controles, d);
   filas.push(['Acero de la loseta', num(r.loseta.As, 0), 'mm²/m'],
     ['Separación máxima del acero de la loseta', num(r.loseta.sMax, 0), 'mm']);
   return { filas, controles };
