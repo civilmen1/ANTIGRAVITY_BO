@@ -41,7 +41,7 @@ function memoriaRedHtml(r, meta = {}, entrada) {
     <h2>Método y ecuaciones</h2><p>Red ${r.tipo}. ${r.tipo === 'abierta' ? 'Acumulación desde los extremos y propagación de cargas desde el reservorio.'
       : 'Balance de caudales y corrección Hardy Cross q = −Σh/(1,85·Σ(h/Q)).'}</p>
     <p>Hazen–Williams con constante 0,2785 en SI. El signo del caudal y de la pérdida sigue el sentido Desde–Hasta.</p>
-    <h2>Resultados</h2><h3>Iteraciones y cierre</h3><p>${r.iteraciones} iteraciones · ${r.cierres.length} mallas.
+    <h2>Resultados</h2><h3>Iteraciones y cierre</h3><p>${r.iteraciones} iteraciones · ${r.cierres.length} ${r.cierres.length === 1 ? 'malla' : 'mallas'}.
     Tolerancias de 0,10 m y 0,10 l/s por malla. ${esc(r.citas.mallas)}.</p>${cierre}
     <h2>Nudos</h2>${nudos}<h2>Tramos</h2>${tramos}`,
     detalle: `<p>${r.ok ? 'Sin errores de verificación.' : 'Se encontraron incumplimientos.'}</p>`, adicionales: tablaTrazabilidad(traza),

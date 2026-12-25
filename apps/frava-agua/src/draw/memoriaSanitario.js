@@ -1,6 +1,6 @@
 const { ROTULO } = require('../calc/sanitario');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { documentoAgua, control, codigoDocumento, tablaTrazabilidad, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
+const { documentoAgua, nombreDato, control, codigoDocumento, tablaTrazabilidad, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
   require('./documentoAgua');
 
 const TITULO = 'Memoria · Alcantarillado sanitario';
@@ -34,11 +34,11 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
     ['Población', fmt(c.P, 0), 'hab', r.citas.caudales],
     ['Dotación futura', fmt(c.Dot, 3), 'l/hab·d', r.citas.caudales],
     ['Retorno C', fmt(c.C * 100), '%', r.citas.caudales],
-    ['Factor de punta M', fmt(c.M, 4), '', `${c.metodo ?? ''} · ${r.citas.caudales}`],
+    ['Factor de punta M', fmt(c.M, 4), '', `${nombreDato(c.metodo) ?? ''} · ${r.citas.caudales}`],
     ['Longitud de la red', fmt(c.L), 'm', r.citas.caudales],
     ['Infiltración unitaria', fmt(c.qinf, 5), 'l/(s·m)', r.citas.caudales],
     ['Conexiones erradas', fmt(c.CE * 100), '%', r.citas.caudales],
-    ['Modo de reparto', r.modo ?? '—', '', r.citas.reparto],
+    ['Modo de reparto', nombreDato(r.modo) ?? '—', '', r.citas.reparto],
     ['Caudal unitario doméstico', fmt(c.qu, decimalesQu), unidad, r.citas.reparto],
     ['Colectores', 'Manning n = 0,013', '', r.citas.hidraulica],
     ['Recubrimientos', '0,75 / 1,00', 'm', r.citas.cotas],

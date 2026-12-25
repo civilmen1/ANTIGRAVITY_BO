@@ -9,16 +9,27 @@ function controlesAduccion(r) {
   const material = MATERIALES[e.material];
   const interiores = r.puntos.filter(p => !p.extremo);
   const min = f => interiores.length ? formato(Math.min(...interiores.map(f))) + ' m' : 'Sin puntos interiores';
-  const llegada = r.puntos.at(-1).piezo - e.llegada - e.residual;
-  const margenes = r.puntos.filter((p, i) => p.extremo && r.puntos[i + 1]?.x === p.x).map(p => p.pDin);
+  // Cada cámara reinicia la piezométrica. Comparar cada recorrido hasta la descarga.
+  let inicio = e.inicial;
+  const cargas = [];
+  for (const [i, p] of r.puntos.entries()) {
+    const final = i === r.puntos.length - 1;
+    if (!final && !(p.extremo && r.puntos[i + 1].x === p.x)) continue;
+    const destino = final ? e.llegada + e.residual : p.tubo;
+    cargas.push([inicio - p.piezo, inicio - destino]);
+    inicio = destino;
+  }
   const pendiente = Math.min(...e.perfil.slice(1).map(([x, z], i) =>
     100 * Math.abs(z - e.perfil[i][1]) / (x - e.perfil[i][0])));
   const filas = r.verificaciones.map(v => [v.criterio + ' · ' + v.cita, v.ok ? 'Cumple' : 'Aviso']);
   const simple = (i, valor, limite, unidad, minimo, precision = 2) =>
     control(filas[i][0], valor, limite, unidad, filas[i][1], minimo, precision);
   const compuesta = (i, valor, limite) => [filas[i][0], valor, limite, filas[i][1]];
+  // El motor verifica el menor margen. Mostrar las cargas de ese recorrido.
+  const critica = cargas.reduce((a, b) => b[1] - b[0] < a[1] - a[0] ? b : a);
+  const destino = critica === cargas.at(-1) ? 'la llegada' : 'CRP ' + (cargas.indexOf(critica) + 1);
   const controles = [
-    simple(0, Math.min(llegada, ...margenes), 0, 'm', true),
+    control('Carga consumida hasta ' + destino + ' · ' + r.citas[e.metodo], critica[0], critica[1], 'm', filas[0][1]),
     ...(interiores.length ? [
       simple(1, Math.min(...interiores.map(p => p.pDin)), 2, 'm.c.a.', true),
       compuesta(2, min(p => p.pDin - p.D) + ' / ' + min(p => p.piezo - p.terreno), '≥ 2 m / ≥ 1 m'),

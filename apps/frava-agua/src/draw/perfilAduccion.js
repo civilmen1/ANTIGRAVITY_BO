@@ -1,7 +1,9 @@
 const { texto, linea } = require('./graficosPoblacion');
 
+const sinCeroNegativo = texto => texto.replace(/^-0([.,]0+)?$/, '0$1');
+
 const formatoBO = (valor, decimales = 2) => Number.isFinite(valor)
-  ? valor.toLocaleString('es-BO', { useGrouping: false, minimumFractionDigits: decimales, maximumFractionDigits: decimales }) : '—';
+  ? sinCeroNegativo(valor.toLocaleString('es-BO', { useGrouping: false, minimumFractionDigits: decimales, maximumFractionDigits: decimales })) : '—';
 
 function progresiva(x, decimales = 2) {
   const unidades = Math.round(Math.abs(x) * 10 ** decimales);
@@ -87,4 +89,4 @@ function svgPresionesAduccion(r) {
     + texto(MARGEN, 241, `Referencia estática (80 %): ${formatoBO(limite)} m.c.a.`, { color: '#6D4B91' }));
 }
 
-module.exports = { svgPerfilAduccion, svgPresionesAduccion, formatoBO, progresiva, marcas };
+module.exports = { svgPerfilAduccion, svgPresionesAduccion, formatoBO, sinCeroNegativo, progresiva, marcas };

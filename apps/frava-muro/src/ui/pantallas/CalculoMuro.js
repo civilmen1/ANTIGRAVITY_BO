@@ -34,7 +34,7 @@ function Resumen({ entrada, resultado: r }) {
 export default function CalculoMuro({ tipo, memoria, children, ...props }) {
   const talud = tipo === 'talud';
   const [d, cambiar] = useState(inicial[tipo]);
-  const [busqueda, guardar] = useState(null);
+  const [busqueda, guardar] = useState(() => talud ? calcular(tipo, d) : null);
   const vivo = useMemo(() => talud ? null : calcular(tipo, d), [tipo, d, talud]);
   const salida = talud ? busqueda : vivo;
   const datos = completar(tipo, d);

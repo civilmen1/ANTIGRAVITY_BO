@@ -1,3 +1,5 @@
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -19,11 +21,7 @@ import TablaPuntos from '../TablaPuntos';
 import Exportaciones from '../Exportaciones';
 import { leerTablaPuntos, aPerfil } from '../../calc/tablaPuntos';
 
-const INICIAL = {
-  filas: [], inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
-  material: 'pvc', metodo: 'hw', temperatura: '15', presionTrabajo: '90', recubrimiento: '0.6',
-  Dmm: '', D2mm: '', L1: '', e: '', E: '', c: '', vMax: '',
-};
+const INICIAL = VACIOS.aduccion;
 
 const DIAMETROS = DIAMETROS_PVC.map(([pulgadas, mm]) => [String(mm), `${pulgadas}″`]);
 const ETIQUETAS = {
@@ -59,8 +57,7 @@ function calcularFormulario(d, poblacion, perfil) {
 export default function Aduccion(props) {
   const { s } = useTema(estilos);
   const { acento, cabecera, poblacion } = props;
-  const [d, setD] = useState(INICIAL);
-  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
+  const { d, set, setD, controlEjemplo } = useEjemplo('aduccion', INICIAL, props.poblacion);
   const tabla = useMemo(() => leerTablaPuntos(d.filas), [d.filas]);
   const perfil = useMemo(() => aPerfil(tabla), [tabla]);
   const calcular = useCallback((datos) => calcularFormulario(datos, poblacion, perfil), [poblacion, perfil]);
@@ -95,6 +92,7 @@ export default function Aduccion(props) {
       { id: 'perfil', etiqueta: 'Perfil', generar: () => svgPerfilAduccion(r) },
       { id: 'presiones', etiqueta: 'Presiones', generar: () => svgPresionesAduccion(r) },
     ]} datos={<>
+      {controlEjemplo}
       <Titulo n="01">Perfil y caudal</Titulo>
       <TablaPuntos {...props} tipo="aduccion" filas={d.filas} onChange={set('filas')} tabla={tabla}
         errores={perfil.errores} />

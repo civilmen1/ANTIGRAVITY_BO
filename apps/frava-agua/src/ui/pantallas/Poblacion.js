@@ -1,8 +1,10 @@
+import { VACIOS, publicable } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useEffect } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
-import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { useTema, crearEstilos, F } from '../../../../frava-canal/src/ui/tema';
@@ -17,10 +19,7 @@ import {
 import { CAMPOS_CENSOS, calcularFormulario, dotacionInicial, valoresNumericos } from '../datosPoblacion';
 import { variablesPoblacion } from '../variablesDiseno';
 
-const INICIAL = {
-  Po: '', anioBase: '', P1: '', P2: '', t1: '', i: '', t: '', metodo: 'geometrico',
-  Do: '', d: '1.0', k1: String(K1[0]), k2: '', incendio: 'auto', densidad: '', duracionIncendio: '',
-};
+const INICIAL = VACIOS.poblacion;
 
 const ETIQUETAS = {
   Po: ['Población actual Po', 'hab'],
@@ -65,11 +64,11 @@ function TablaPeriodos() {
 export default function Poblacion(props) {
   const { s } = useTema(estilos);
   const { acento, cabecera, zonaInicial } = props;
-  const { d, r, set, setD } = useHerramienta({ ...INICIAL, zona: zonaInicial }, calcularFormulario);
+  const { d, r, set, setD, controlEjemplo } = useEjemplo('poblacion', { ...INICIAL, zona: zonaInicial }, props.poblacion, calcularFormulario);
   const { publicarPoblacion } = props;
   useEffect(() => {
-    if (r.ok) publicarPoblacion?.(r);
-  }, [r, publicarPoblacion]);
+    publicarPoblacion?.(publicable(d, r));
+  }, [d, r, publicarPoblacion]);
   const logistica = d.metodo === 'logistica';
   const DoInicial = dotacionInicial(d.zona, r.entrada.Po);
   const k2Ayuda = [
@@ -93,6 +92,7 @@ export default function Poblacion(props) {
       { id: 'proyeccion', etiqueta: 'Proyección', generar: () => svgProyeccion(r, acento) },
       { id: 'caudales', etiqueta: 'Caudales', generar: () => svgCaudales(r, acento) },
     ]} datos={<>
+      {controlEjemplo}
       <Titulo n="01">Población actual</Titulo>
       <DatosNumericos campos={['Po', 'anioBase', ...CAMPOS_CENSOS]} etiquetas={ETIQUETAS} d={d} set={set} />
       <Text style={s.nota}>Para la curva logística, P1 y P2 son censos posteriores a Po con intervalos iguales. Para calcular i, usa P1 y P2 y los años que los separan.</Text>

@@ -47,7 +47,6 @@ function datosLaminaCamara(r, meta = {}, id) {
   const escala = [40, 50].find((opcion) => opcion >= minimo) ?? elegirEscala(minimo);
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala, altoCorte);
-  for (const corte of vistas.slice(2)) corte.rotulos[0].valor += ` 1:${escala}`;
   const [planta, iso, longitudinal, transversal] = vistas;
   transversal.desplazamientoX = 0;
   for (const radio of [0.6, 0.3]) {
@@ -181,7 +180,7 @@ function datosLaminaCamara(r, meta = {}, id) {
   let filaAnterior = -Infinity;
   for (const { nivel, rotulo } of niveles) {
     const cota = y(nivel);
-    const fila = Math.max(cota, filaAnterior + 6);
+    const fila = Math.max(cota, salida ? y(salida.fondoA + salida.D) + 1 : pie, filaAnterior + 6);
     longitudinal.linea([[columna - 1.5, cota], [columna + 1.5, cota]], FINO);
     longitudinal.linea([[columna + 1.5, cota], [columna + 2, fila], [61, fila]], FINO);
     longitudinal.texto(48, fila + 2, rotulo, 1.8);
@@ -207,8 +206,12 @@ function datosLaminaCamara(r, meta = {}, id) {
 
 const htmlEstructura = (datos) => laminaA3Html(componerAgua(datos)).html.replace('FRAVA Canal v', 'FRAVA Agua v');
 const dxfEstructura = (datos) => dxfLaminaComun(componerAgua(datos)).dxf.replace('FRAVA Canal v', 'FRAVA Agua v');
-const laminaCamaraHtml = (...args) => htmlEstructura(datosLaminaCamara(...args));
-const dxfCamara = (...args) => dxfEstructura(datosLaminaCamara(...args));
+function presentarCamara(...args) {
+  const datos = datosLaminaCamara(...args);
+  return { ...datos, subtitulo: 'Cámara ' + datos.subtitulo };
+}
+const laminaCamaraHtml = (...args) => htmlEstructura(presentarCamara(...args));
+const dxfCamara = (...args) => dxfEstructura(presentarCamara(...args));
 
 module.exports = { CODIGO_CAMARA, elegirCamara, datosLaminaCamara, laminaCamaraHtml, dxfCamara,
   vistasEstructura, dibujarIsometria, htmlEstructura, dxfEstructura, seccionRayada };

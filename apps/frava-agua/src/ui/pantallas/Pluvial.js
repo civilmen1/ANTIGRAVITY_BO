@@ -1,3 +1,5 @@
+import { VACIOS } from '../ejemplos';
+import { useEjemplo } from '../useEjemplo';
 import React, { useMemo, useState } from 'react';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -17,11 +19,7 @@ import Exportaciones from '../Exportaciones';
 import TablaPuntos, { cambiarCelda } from '../TablaPuntos';
 import { BASE, EXTRAS, leerTablaPuntos, aPluvial } from '../../calc/tablaPuntos';
 
-const INICIAL = {
-  filas: [], estacion: 'paz-baja', f: '5', factorClimatico: '1', clima: '', referenciaClima: '',
-  c: '', m: '', nIDF: '', n: '0.013', yDmax: '0.85', metodo: 'FAA', L: '30', S: '0.02', mKerby: '0.1', aSCS: '2',
-  urbano: 'no', zona: 'residencial', area_ha: '', tablaC: SUPERFICIES[0].fuente, superficie: '', C: '0.60', justificacion150: '',
-};
+const INICIAL = VACIOS.pluvial;
 const ETIQUETAS = {
   yDmax: ['Tirante relativo máximo (0,50–0,90)'],
   f: ['Período de retorno', 'años'], factorClimatico: ['Factor de mayoración de la intensidad por cambio climático'],
@@ -41,7 +39,7 @@ const campoDiametro = (id) => `diametro-${id}`;
 function memoriaConTirante(r, meta, entrada) {
   const html = memoriaPluvialHtml(r, metaPluvial(meta), entrada);
   const filas = tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
-    dato: nombre, valor: fmt(valor, 2), fuente, estado,
+    dato: nombre, valor: fmt(valor, 2).replace(',', '.'), fuente, estado,
   }))).match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1];
   return html.replace(/(Trazabilidad de datos y criterios<\/h2>[\s\S]*?)(<\/tbody>)/,
     (_, tabla, cierre) => tabla + filas + cierre);
@@ -61,10 +59,9 @@ function entradaCalculo(d, red) {
 
 export default function Pluvial(props) {
   const { acento, cabecera } = props;
-  const [d, setD] = useState(INICIAL);
+  const { d, set, setD, controlEjemplo } = useEjemplo('pluvial', INICIAL, props.poblacion);
   const [hoja, setHoja] = useState(1);
   const [inicio, setInicio] = useState('');
-  const set = (campo) => (valor) => setD((previo) => ({ ...previo, [campo]: valor }));
   const tabla = useMemo(() => leerTablaPuntos(d.filas, { extras: EXTRAS.pluvial }), [d.filas]);
   const red = useMemo(() => aPluvial(tabla), [tabla]);
   const datosDiseno = useMemo(() => ({ ...d, ...Object.fromEntries(red.tramos.map(({ id }) =>
@@ -124,6 +121,7 @@ export default function Pluvial(props) {
       { id: 'perfil', etiqueta: 'Perfil', generar: () => r.ok
         ? vistaPerfilPluvial({ ...r, tramos: caminoColector(r, inicio) }) : '' },
     ]} datos={<>
+      {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Intensidad y período de retorno</Titulo>
       <Opciones opciones={[...IDF.map(({ id, nombre }) => [id, nombre]), ['propia', 'Ecuación propia']]}

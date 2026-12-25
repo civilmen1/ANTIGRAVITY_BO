@@ -5,8 +5,8 @@ const { calcularAduccion } = require('../src/calc/aduccion');
 const { calcularSanitario } = require('../src/calc/sanitario');
 const { calcularVertiente } = require('../src/calc/captacion');
 const { calcularSumidero } = require('../src/calc/sumideros');
-const { laminaAguaHtml, dxfAgua } = require('../src/draw/planosAgua');
-const { laminaCaptacionHtml, dxfCaptacion } = require('../src/draw/planosCaptacion');
+const { componerAgua, datosPlanoAgua, laminaAguaHtml, dxfAgua } = require('../src/draw/planosAgua');
+const { datosLaminaCaptacion, laminaCaptacionHtml, dxfCaptacion } = require('../src/draw/planosCaptacion');
 const { laminaSumideroHtml, dxfSumidero } = require('../src/draw/esquemasPluvial');
 const { laminaCamaraHtml, dxfCamara } = require('../src/draw/laminaCamara');
 const { laminaColectorHtml, dxfColector } = require('../src/draw/laminaColector');
@@ -66,6 +66,32 @@ test('La planta de red conserva los resultados por tramo en PDF y DXF', () => {
       for (const dato of [t.id, (1000 * t.D).toFixed(2), t.L.toFixed(2), t.Q.toFixed(3), t.v.toFixed(2)]) {
         assert.ok(plano.includes(dato), dato);
       }
+    }
+  }
+});
+
+test('Las dos flechas A-A conservan el lado de entrada al mirar hacia arriba de la planta', () => {
+  for (const datos of [
+    datosLaminaCaptacion(calcularVertiente(casoVertiente)),
+    ...casosObras.map(([, calcular, entrada]) => datosPlanoAgua(calcular(entrada))),
+  ]) {
+    const [planta, , corte] = componerAgua(datos).grupos;
+    const entrada = corte.rotulos.find(t => /^(Entrada |Afloramiento)/.test(t.valor));
+    // En el tanque y la CRP la planta solo indica el eje, con ingreso por la izquierda.
+    const fuente = planta.rotulos.find(t => t.valor === 'Afloramiento');
+    const ladoPlanta = fuente ? Math.sign(fuente.p[0] - planta.centro[0]) : -1;
+    const ladoCorte = Math.sign(entrada.p[0] - corte.centro[0]);
+    const letras = planta.rotulos.filter(t => t.valor === 'A');
+    assert.equal(letras.length, 2);
+    for (const { p: [x, y] } of letras) {
+      const flecha = planta.trazos.find(({ puntos: p }) => p.length === 5 &&
+        p[0][0] === x && p[1][0] === x && Math.abs(p[0][1] - y) < 10 &&
+        p[2][0] < x && p[4][0] > x);
+      assert.ok(flecha, datos.titulo);
+      const [cola, punta, ala] = flecha.puntos;
+      const sentido = Math.sign(punta[1] - ala[1]);
+      assert.equal(Math.sign(punta[1] - cola[1]), sentido);
+      assert.equal(ladoPlanta * sentido, ladoCorte, datos.titulo);
     }
   }
 });

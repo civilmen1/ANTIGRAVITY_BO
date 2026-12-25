@@ -1,11 +1,14 @@
 const { memoriaTomaHtml } = require('../../../frava-canal/src/draw/memoriaToma');
 const { ROTULO, AGUERO, ECUACION_REJA } = require('../calc/captacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { metadatos, documentoAgua, control, codigoDocumento, esc, fila, tablaTrazabilidad } = require('./documentoAgua');
+const { metadatos, documentoAgua, nombreDato, control, codigoDocumento, esc, fila, tablaTrazabilidad } = require('./documentoAgua');
 
 const TITULO_CAPTACION = 'Memoria · Captación de agua';
-const tabla = (datos) => `<table>${datos.map(([nombre, valor, unidad]) =>
-  fila(nombre, typeof valor === 'number' ? fmt(valor, 5) : valor, unidad)).join('')}</table>`;
+const tabla = datos => `<table>${datos.map(([nombre, valor, unidad]) => {
+  const cantidad = /^(Orificios|Barras|Espacios|Tr de)/.test(nombre);
+  const decimales = cantidad ? 0 : unidad === 'mm' ? 2 : unidad === 'm²' ? 5 : 3;
+  return fila(nombre, typeof valor === 'number' ? fmt(valor, decimales) : valor, unidad);
+}).join('')}</table>`;
 const lista = (notas) => `<ul>${notas.map((nota) => `<li>${esc(nota)}</li>`).join('')}</ul>`;
 
 function memoriaRio(r, meta, codigo) {
@@ -41,7 +44,7 @@ function memoriaCaptacionHtml(r, meta = {}) {
     controles: [control('Estiaje · Reg. 3.4', d.Qdis, d.QminFuente, 'L/s', d.Qdis <= d.QminFuente),
       control('Velocidad · ' + AGUERO, r.v, 0.60, 'm/s', r.v <= 0.60 ? 'Cumple' : 'Aviso')],
     secciones: `<h2>Datos de entrada</h2>
-    ${tabla([['Tipo', r.tipo], ['Q de diseño', d.Qdis, 'L/s'], ['Aforo de estiaje', d.QminFuente, 'L/s'],
+    ${tabla([['Tipo', nombreDato(r.tipo)], ['Q de diseño', d.Qdis, 'L/s'], ['Aforo de estiaje', d.QminFuente, 'L/s'],
       ['Q máximo de la fuente', d.QmaxFuente, 'L/s'], ['Diámetro de salida', d.Dc, 'mm'], ['Orificio de criba', d.dCriba, 'mm'],
       ['Borde libre', d.E, 'm'], ['Pendiente de rebose', d.Srebose, '%'], ['Manning del rebose', d.nRebose],
       ...(r.pantalla ? [['Diámetro de orificio de pantalla', d.dPantalla, 'mm']] : []),
