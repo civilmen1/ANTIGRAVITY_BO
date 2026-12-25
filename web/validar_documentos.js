@@ -19,9 +19,9 @@ const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
 const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
-const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1 };
-const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado)/;
-const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-unaDireccion)/;
+const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1 };
+const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado|vial-estructura-1)/;
+const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada))/;
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -87,6 +87,28 @@ const revisarLamina = ([acero, planilla]) => {
     const barras = [...iso.querySelectorAll('polyline,line,polygon,path,circle')].filter((x) => /#B52323/i.test(x.outerHTML)).length;
     if (acero && barras < 6) r.push(`la vista isométrica muestra ${barras} barras; debe verse el armado`);
   }
+  // Un texto cruzado por una línea no se lee. El achurado sí puede pasar por detrás.
+  const cruza = (q, [a, b], [c, d]) => {
+    let t0 = 0; let t1 = 1; // recorte de Liang-Barsky
+    for (const [p, v] of [[a - c, a - q[0]], [c - a, q[2] - a], [b - d, b - q[1]], [d - b, q[3] - b]]) {
+      if (p === 0) { if (v < 0) return false; } else { const u = v / p; if (p < 0) t0 = Math.max(t0, u); else t1 = Math.min(t1, u); }
+    }
+    return t0 < t1;
+  };
+  const segmentos = [...s.querySelectorAll('line,polyline')].filter((x) => !/#B9AC94/i.test(x.outerHTML)).flatMap((x) => {
+    const m = x.getScreenCTM(); const pts = x.tagName === 'line' ? [['x1', 'y1'], ['x2', 'y2']].map((n) => n.map((a) => x[a].baseVal.value)) : [...x.points].map((o) => [o.x, o.y]);
+    const w = pts.map(([u, v]) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f]);
+    return w.slice(1).map((o, i) => [w[i], o]);
+  });
+  const cruzados = [];
+  for (const t of s.querySelectorAll('text')) {
+    if (!t.textContent.trim()) continue;
+    const q = t.getBoundingClientRect(); const mx = Math.min(q.width, q.height) * 0.28;
+    const caja = [q.left + mx * 0.4, q.top + mx, q.right - mx * 0.4, q.bottom - mx];
+    if (segmentos.some(([a, c]) => cruza(caja, a, c))) cruzados.push(t.textContent.trim().slice(0, 24));
+  }
+  if (cruzados.length) r.push(`textos cruzados por líneas: ${cruzados.map((x) => `«${x}»`).join(', ')}`);
+  if (planilla && ![...s.querySelectorAll('text')].some((t) => /sin ganchos/i.test(t.textContent))) r.push('la planilla debe avisar que sus longitudes son «sin ganchos, empalmes ni anclajes»');
   if (planilla && !([...s.querySelectorAll('text')].some((t) => /PLANILLA DE ACEROS/.test(t.textContent)) && [...s.querySelectorAll('text')].some((t) => /^Total/.test(t.textContent.trim())))) r.push('falta la planilla de aceros con su total en la lámina');
   for (const c of s.querySelectorAll('text')) if (/\d,\d/.test(c.textContent)) r.push(`coma decimal en «${c.textContent.trim().slice(0, 40)}»`);
   return r;
