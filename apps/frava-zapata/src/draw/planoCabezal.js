@@ -25,7 +25,7 @@ function planoCabezal(d, r, { B, L, h, cx, cy }) {
         v.trazos.at(-1).radio = dp * k / 2;
       }
       v.texto(0, 66, r.pilotes + ' pilotes Ø' + dp.toFixed(2) + ' m', 2.7);
-      v.texto(0, -70, 'Reacción máxima ' + r.Rmax.toFixed(0) + ' kN', 2.5);
+      v.texto(0, 60, 'Reacción máxima ' + r.Rmax.toFixed(0) + ' kN', 2.5);
     },
     corte(v, k, base, rect) {
       for (const x of ejes) {

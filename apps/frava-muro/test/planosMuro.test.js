@@ -65,3 +65,16 @@ test('Un cálculo inválido no permite generar planos', () => {
   const salida = calcular('voladizo', { ...inicial.voladizo, B: 0 });
   for (const generar of [planoMuroHtml, planoMuroDxf]) assert.throws(() => generar('voladizo', salida), /Corrige/);
 });
+
+test('Los diagramas usan las presiones estáticas y la tabla no lleva escala', () => {
+  for (const tipo of ['voladizo', 'gravedad']) {
+    const caso = calcular(tipo, { ...inicial[tipo], q: 0 });
+    const html = planoMuroHtml(tipo, caso);
+    const diagrama = html.match(/<g data-vista="PRESIONES ESTÁTICAS">([\s\S]*?)<\/g>/)[1];
+    for (const clave of ['sigmaMin', 'sigmaMax']) {
+      assert.ok(diagrama.includes(caso.resultado.estatico[clave].toFixed(2)));
+    }
+    assert.doesNotMatch(html, /data-vista="ESTABILIDAD EXTERIOR"|Relleno · q =/);
+    assert.match(html, /stroke="#B9AC94" stroke-width="0.13"/);
+  }
+});

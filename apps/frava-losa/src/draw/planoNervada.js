@@ -39,6 +39,12 @@ function planoNervada({ d, r, diametro }, { seccion, circulo }) {
     }
   });
 
+  const mm = 1 / (1000 * corte.factor);
+  const nivel = (d.h - d.hf) * mm / 2;
+  corte.linea([[-1.5 * d.s * mm, nivel], [1.5 * d.s * mm, nivel]], 'S-CONC-RBAR', [3, 1]);
+  corte.trazos.at(-1).contorno = '#B52323';
+  corte.texto(d.s * mm / 2, nivel + 6, 'Malla esquemática');
+  if (n) corte.texto(-d.s * mm, -d.h * mm / 2 - 6, 'P1 · ' + n + ' Ø' + diametro);
   const rotulos = [];
   if (nervio.positivo) rotulos.push(n ? 'Nervio: ' + n + ' Ø' + diametro : 'Nervio: sin armado inferior viable');
   for (const [nombre, f] of [['interior', nervio.negativoInterior], ['exterior', nervio.negativoExterior]]) {

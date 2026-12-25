@@ -71,3 +71,19 @@ test('La T usa el centroide en cortante y conserva el perímetro real y las colu
   }
   assert.doesNotMatch(planoVigaHtml(ejemplo()), /Ancho de ala efectivo/);
 });
+
+test('Las dos salidas comparten la planilla y la jaula calculada', () => {
+  for (const a of [ejemplo(), ejemplo(3, { Mu: 40, diametro: 12 }, { Vu: 25, diametro: 12 })]) {
+    const html = planoVigaHtml(a, { proyecto: 'Vigas' }), dxf = planoVigaDxf(a, { proyecto: 'Vigas' });
+    const iso = html.match(/<g data-vista="VISTA ISOMÉTRICA">([\s\S]*?)<\/g>/)[1];
+    assert.equal(iso.match(/stroke="#B52323"/g).length, a.n1 + a.n2 + a.cantidad);
+    assert.deepEqual([...new Set([...html.matchAll(/font-size="([\d.]+)"/g)].map(m => +m[1]))].sort(), [2.5, 3.5, 5, 7]);
+    for (const salida of [html, dxf]) {
+      assert.ok(salida.includes('SIN NOMBRE DE PROYECTO'));
+      assert.ok(salida.includes('PLANILLA DE ACEROS'));
+      for (const fila of acerosVigaCsv(a).trim().split('\n').slice(1)) {
+        for (const valor of fila.split(',').filter(Boolean)) assert.ok(salida.includes(valor), valor);
+      }
+    }
+  }
+});

@@ -29,7 +29,7 @@ function dxfLamina(r, meta = {}) {
   return dxfLaminaComun(require('./planos').datosCanal(r, meta));
 }
 
-function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grupos: vistas }) {
+function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin, escala, grupos: vistas }) {
   const { vp, hoja, margen, msp, psp, handseed, centinelas } = plantilla.meta;
   const valores = {
     TITULO: titulo, SUBTITULO: subtitulo,
@@ -56,9 +56,29 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grup
   const emitirPapel = (tipo, capa, ...datos) => registros.push(
     grupos(0, tipo, 5, hex(handle++), 330, psp, 100, 'AcDbEntity', 67, 1, 8, capa, ...datos));
   const papel = dibujoDxf(emitirPapel, (mm) => mm);
+  if (complemento) {
+    for (const pts of complemento.lineas) papel.polilinea('C-ANNO-DIMS', pts.map(puntoPapel));
+    for (const { p, valor, h, alineacion } of complemento.textos) {
+      papel.texto('C-ANNO-TEXT', puntoPapel(p), valor, h, alineacion);
+    }
+  }
   const cuadro = cuadroRevisiones(cajetin.revisiones, hoja[0] - margen - 180, hoja[1] - margen - 34);
   for (const puntos of cuadro.lineas) papel.polilinea('C-ANNO-TTLB', puntos.map(puntoPapel));
-  for (const { p, valor } of cuadro.textos) papel.texto('C-ANNO-TEXT', puntoPapel(p), limpiar(valor), 2, 0);
+  for (const { p, valor } of cuadro.textos) papel.texto('C-ANNO-TEXT', puntoPapel(p), limpiar(valor), complemento ? 2.5 : 2, 0);
+  // Las anotaciones de la tabla acompañan al dibujo en el modelo, sin
+  // crear una ventana ni asignar una escala a la propia tabla.
+  for (const tabla of vistas.filter(v => v.tabla)) {
+    const iso = vistas.find(v => v.rotulos[0].valor === 'VISTA ISOMÉTRICA');
+    const limites = (j, campo) => {
+      const min = Math.min(...[iso, tabla].map(v => v.centro[j] - v[campo] / 2));
+      const max = Math.max(...[iso, tabla].map(v => v.centro[j] + v[campo] / 2));
+      return [(min + max) / 2, max - min];
+    };
+    const [x, ancho] = limites(0, 'ancho'), [y, alto] = limites(1, 'alto');
+    const conjunto = { ...iso, centro: [x, y], ancho, alto,
+      trazos: [...iso.trazos, ...tabla.trazos], rotulos: [...iso.rotulos, ...tabla.rotulos] };
+    vistas = vistas.filter(v => v !== tabla).map(v => v === iso ? conjunto : v);
+  }
   const nuevaVista = /^  0\nVIEWPORT\n[\s\S]*?(?=^  0\n)/gm;
   base = base.replace(nuevaVista, (registro) => {
     if (!registro.includes(centinelas.vh)) return registro;
@@ -124,6 +144,14 @@ function dxfLaminaComun({ titulo, subtitulo, filas, notas, cajetin, escala, grup
     const fila = filas[Math.round((249.2 - Number(separador[1])) / 6.2)];
     return fila ? registro : '';
   });
+  if (complemento) {
+    base = base.replace(/^  0\n(?:TEXT|ATTRIB|ATTDEF)\n[\s\S]*?(?=^  0\n)/gm, registro => {
+      const campo = registro.match(/  1\n([^\n]*)/)?.[1];
+      const altura = campo === 'FRAVA' ? 7 : campo === '__TITULO__' ? 5
+        : campo === 'NOTAS' || campo?.startsWith('CUADRO DE') ? 3.5 : 2.5;
+      return registro.replace(/ 40\n[^\n]+\n/, grupos(40, altura));
+    });
+  }
   let dxf = base.replace(centinelas.alturaEscala, typeof escala === 'object'
     ? Math.max(2, Math.min(2.6, 50 / valores.ESCALA.length)) : 4.0)
     .replace(/__([^\r\n]+?)__/g, (token, clave) => {

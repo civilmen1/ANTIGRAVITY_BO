@@ -90,7 +90,7 @@ function elevacion(caso, perfil, capa, cara, centro, ancho) {
   const escala = elegirEscala(Math.max(w/42, tramo/20));
   const det = grupo([centro,-57], escala/1000, 'DETALLE · CARA ' + cara.eje, 68);
   det.ancho = ancho;
-  det.texto(0,24,'Escala 1:' + escala);
+  det.texto(0,25,'Escala 1:' + escala);
   const u = w/(2*escala), z = tramo/(2*escala);
   for (const lado of [-u,u]) det.linea([[lado,1-z],[lado,7+z]], FINO);
   det.linea([[-u,4-z],[u,4+z]], FINO);

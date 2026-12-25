@@ -1,13 +1,13 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { escenaDatos, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { RAD } = require('../calc/empujes');
 const { inicial } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 const { estado } = require('./documentoMuro');
-const { datosArmado, dibujarArmado, circulosDxf, ACERO } = require('./planoArmado');
+const { plantaArmada, datosArmado, dibujarArmado, circulosDxf, ACERO } = require('./planoArmado');
 const { perfilTalud } = require('./planoTalud');
 const { version } = require('../../app.json').expo;
 
@@ -34,6 +34,90 @@ function geometriaMuro(tipo, d) {
   return { H, B, borde, piezas: [puntos.filter(([u, v], j) => !j || u !== puntos[j - 1][0] || v !== puntos[j - 1][1])] };
 }
 
+// Recorte de rectas de achurado por pares de intersecciones del polígono.
+function achurar(v, borde, sentido) {
+  const nivel = ([x, y]) => y - sentido * x;
+  const limites = borde.map(nivel);
+  for (let t = Math.min(...limites) + 2; t < Math.max(...limites); t += 5) {
+    const cortes = [];
+    borde.forEach((p, i) => {
+      const q = borde[(i + 1) % borde.length];
+      if ((nivel(p) > t) === (nivel(q) > t)) return;
+      const f = (t - nivel(p)) / (nivel(q) - nivel(p));
+      cortes.push(p.map((a, j) => a + f * (q[j] - a)));
+    });
+    cortes.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < cortes.length; i += 2) {
+      v.linea([cortes[i - 1], cortes[i]], 'C-CANL-HTCH');
+      v.trazos.at(-1).contorno = '#B9AC94';
+    }
+  }
+}
+
+function sueloMuro(v, p, d, piezas, terreno) {
+  const [a, b] = terreno.map(p);
+  const pie = piezas[0][1];
+  const trasdos = d.hiladas ? piezas.flatMap(c => [c[1], c[2]]) : piezas[0].slice(1, d.espesorZapata ? 5 : 3);
+  const base = p(pie);
+  achurar(v, [...trasdos.map(p), b, [b[0], base[1]]], 1);
+  const izq = p([0, 0]);
+  const inicio = [izq[0] - 5, izq[1]], fin = [b[0], base[1]];
+  v.linea([inicio, izq, base, fin], 'C-TOPO-EXST');
+  achurar(v, [inicio, izq, base, fin, [fin[0], base[1] - 5], [inicio[0], izq[1] - 5]], -1);
+  const x = (a[0] + b[0]) / 2;
+  v.texto(x, Math.max(a[1], b[1]) + 10, 'N.T. · Relleno' + (d.q ? ' · q = ' + fijo(d.q) + ' kPa' : ''));
+  if (d.q) for (let i = 1; i <= 5; i++) {
+    const u = a[0] + (b[0] - a[0]) * i / 6, z = a[1] + (b[1] - a[1]) * i / 6;
+    v.linea([[u, z + 6], [u, z], [u - .8, z + 2], [u, z], [u + .8, z + 2]], FINO);
+  }
+  v.texto(fin[0] - 6, base[1] - 11, 'Fundación');
+}
+
+function diagramas(d, r) {
+  const v = grupo([77, -54], .01, 'PRESIONES ESTÁTICAS', 70);
+  v.ancho = 108;
+  v.texto(0, 24, 'Sin escala · kPa');
+  const { sigmaMax, sigmaMin, e } = r.estatico;
+  const q0 = r.Ka * (d.q ?? 0), q1 = q0 + r.Ka * d.gamma * (r.Hv ?? d.H);
+  const ancho = 24 * q0 / q1;
+  const contacto = Math.min(1, 3 * (.5 - Math.abs(e) / d.B));
+  const x = f => e >= 0 ? 3 + f * 42 : 45 - f * 42;
+  const y = 11 - 26 * sigmaMin / sigmaMax;
+  v.linea([[-43, 12], [-43 + ancho, 12], [-19, -15], [-43, -15], [-43, 12]], FINO);
+  v.linea([[3,11],[45,11]], FINO);
+  v.linea([[x(0),11],[x(0),-15],[x(contacto),y],[x(contacto),11]], FINO);
+  for (let i = 1; i < 7; i++) {
+    const f = i / 7, z = 12 - 27 * f, u = x(contacto * f);
+    v.linea([[-43,z],[-43 + ancho + (24 - ancho) * f,z]], FINO);
+    v.linea([[u,11],[u,-15 + (y + 15) * f]], FINO);
+  }
+  v.texto(-30, 16, fijo(q0));
+  v.texto(-30, -21, fijo(q1));
+  v.texto(x(0), -21, fijo(sigmaMax));
+  v.texto(x(1), -21, fijo(sigmaMin));
+  v.texto(-30, -29, 'Empuje activo');
+  v.texto(24, -29, 'Contacto en la base');
+  return v;
+}
+
+function hiladas(d) {
+  const H = d.hiladas.reduce((s, c) => s + c.alto, 0);
+  const B = Math.max(...d.hiladas.map(c => c.ancho + (c.desfase ?? 0)));
+  const e = elegirEscala(1000 * Math.max(H / 46, B / 52));
+  const v = grupo([77, -54], e / 1000, 'HILADAS SIN GIRO', 70);
+  v.ancho = 110;
+  v.texto(0, 24, 'Escala 1:' + e + ' · Ancho × alto (m)');
+  let y = -6 - H / (2 * v.factor);
+  d.hiladas.forEach(({ ancho, alto, desfase = 0 }, i) => {
+    const x = -47 + desfase / v.factor, u = x + ancho / v.factor, z = y + alto / v.factor;
+    v.linea([[x,y],[u,y],[u,z],[x,z],[x,y]], FINO);
+    v.linea([[u, (y + z) / 2], [9, (y + z) / 2]], FINO);
+    v.texto(30, (y + z) / 2 - 1, 'H' + (i + 1) + ' · ' + fijo(ancho) + ' × ' + fijo(alto));
+    y = z;
+  });
+  return v;
+}
+
 function perfilMuro(tipo, d, r) {
   const { H, B, piezas, borde } = geometriaMuro(tipo, d);
   const gavion = tipo === 'gavion', armado = tipo === 'armado', voladizo = armado || tipo === 'voladizo';
@@ -45,6 +129,7 @@ function perfilMuro(tipo, d, r) {
     H, piezas, terreno, limites: [...piezas.flat(), ...terreno],
     ...datos,
     dibujar(v, p) {
+      sueloMuro(v, p, d, piezas, terreno);
       for (const pieza of piezas) {
         v.linea(pieza.map(p), 'C-CANL-HTCH', undefined, '#DDE3E7');
         v.linea(pieza.map(p), gavion ? 'C-WALL-GABN' : 'S-CONC');
@@ -62,18 +147,18 @@ function perfilMuro(tipo, d, r) {
       };
       for (const z of [y, h]) v.linea([[x - 9, z], [x, z]], FINO);
       dimension(v, [y, x - 8], [h, x - 8], fijo(H), true, -3);
-      horizontal(x, b, y, voladizo && !armado ? -18 : -8, fijo(B));
+      horizontal(x, b, y, voladizo ? -18 : -8, fijo(B));
       const corona = voladizo ? d.espesorCorona : d.corona;
-      if (!armado) horizontal(p([borde[0] - corona, H])[0], p(borde)[0], h, 7, fijo(corona));
+      horizontal(p([borde[0] - corona, H])[0], p(borde)[0], h, 7, fijo(corona));
       if (!voladizo) return;
       const [u, z] = p([d.puntera, d.espesorZapata]), w = p(borde)[0];
       dimension(v, [y, b + 7], [z, b + 7], fijo(d.espesorZapata), true, 4);
       for (const t of [y, z]) v.linea([[b, t], [b + 8, t]], FINO);
-      if (armado) return dibujarArmado(v, p, d, r);
       for (const [a, fin] of [[x, u], [u, w], [w, b]]) horizontal(a, fin, y, -7, '');
       v.texto(u - x >= 10 ? (x + u) / 2 : x - 10, y - 12, fijo(d.puntera));
       v.texto((u + w) / 2, y - 12, fijo(d.espesorBase));
       v.texto(b - w >= 10 ? (b + w) / 2 : b + 10, y - 12, fijo(r.talon));
+      if (armado) return dibujarArmado(v, p, d, r);
       // Resultante sobre el plano vertical del talón, paralela al relleno.
       const altura = r.estatico.Mv / (r.Ea * Math.cos((d.i ?? 0) * RAD));
       const punta = p([B, altura]), [px, py] = punta;
@@ -103,9 +188,9 @@ function datosEstabilidad(d, r, gavion, voladizo) {
 
 function cuadroEstabilidad(tipo, entrada, { estatico, sismo }) {
   const d = { ...inicial[tipo], ...entrada };
-  const v = grupo([77, -54], .01, 'ESTABILIDAD EXTERIOR', 70);
+  const v = grupo([198, tipo === 'gravedad' ? -24 : -45], .01, 'ESTABILIDAD EXTERIOR', 70);
   v.ancho = 104;
-  v.texto(0, 24, 'Sin escala');
+  v.tabla = true;
   const filas = [
     ['Comprobación', 'Estático', 'Sismo'],
     ['FS vuelco', fijo(estatico.FSv), fijo(sismo?.FSv)],
@@ -125,12 +210,13 @@ function cuadroEstabilidad(tipo, entrada, { estatico, sismo }) {
   return v;
 }
 
-function isometrica({ piezas, H, traza }) {
+function isometrica({ piezas, H, traza }, acero) {
   const alto = traza ? 178 : 102;
   const v = grupo([77, traza ? 0 : 38], .01, 'VISTA ISOMÉTRICA', alto);
   v.ancho = 104;
   v.texto(0, alto / 2 - 11, 'Sin escala');
   const caras = piezas.flatMap(pieza => extruir(pieza, 0, H * .75, { relleno: traza ? '#D8BE98' : '#CED9E1' }));
+  if (acero) return proyectarArmado(v, caras, acero);
   // En perfiles cóncavos la profundidad media de una tapa puede ocultar la
   // plataforma superior. Dibujar la tapa posterior antes de las caras laterales.
   if (traza) {
@@ -155,7 +241,7 @@ function isometrica({ piezas, H, traza }) {
 function seccion(perfil) {
   const xs = perfil.limites.map(p => p[0]), ys = perfil.limites.map(p => p[1]);
   const ancho = Math.max(...xs) - Math.min(...xs), alto = Math.max(...ys) - Math.min(...ys);
-  const escala = elegirEscala(1000 * Math.max(ancho / (perfil.armado ? 116 : 100), alto / 106));
+  const escala = elegirEscala(1000 * Math.max(ancho / 116, alto / 106));
   const v = grupo([-55, 0], escala / 1000, 'SECCIÓN', 178);
   v.ancho = 148;
   v.texto(0, 77, 'Escala 1:' + escala);
@@ -176,7 +262,7 @@ function figura(v, P) {
     const pts = puntos.map(p => P(...p).join(',')).join(' ');
     if (relleno) return `<polygon points="${pts}" fill="${relleno}"/>`;
     const corte = capa === 'S-CONC' || capa === 'C-WALL-GABN';
-    const grosor = corte ? .7 : capa === FALLA || capa === ACERO ? .35 : capa === ISO ? .13 : .18;
+    const grosor = corte ? .7 : capa === FALLA || capa === ACERO ? .35 : capa === ISO || capa === 'C-CANL-HTCH' ? .13 : .18;
     const color = capa === FALLA ? '#C02020' : capa === ACERO ? '#B52323' : contorno ?? '#0E1B26';
     return `<${corte ? 'polygon' : 'polyline'} points="${pts}" fill="none" stroke="${color}" stroke-width="${grosor}"/>`;
   });
@@ -187,22 +273,25 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
   if (!ok) throw new Error('Corrige los datos antes de generar la lámina.');
   const talud = tipo === 'talud' || tipo === 'circulo';
   const perfil = (talud ? perfilTalud : perfilMuro)(tipo, entrada, resultado);
-  const grupos = [seccion(perfil), isometrica(perfil)];
+  const corte = seccion(perfil);
+  const grupos = [corte, isometrica(perfil, corte.acero)];
+  if (tipo === 'gavion') grupos.push(hiladas(entrada));
+  if (tipo === 'voladizo' || tipo === 'gravedad') grupos.push(diagramas(entrada, resultado));
+  if (perfil.armado) grupos.push(plantaArmada(entrada, corte.acero));
   grupos[0].texto(0, -85, 'Veredicto global · ' + estado(resultado.cumple), 2.6);
   if (!talud) grupos.push(perfil.cuadro ?? cuadroEstabilidad(tipo, entrada, resultado));
   const obra = talud ? 'talud' : tipo;
   const titulo = OBRAS.find(o => o.id === obra).titulo.toUpperCase();
   const subtitulo = talud ? (tipo === 'circulo' ? 'Círculo indicado' : 'Círculo crítico')
     : perfil.armado ? 'Sección y armado' : 'Sección y estabilidad';
-  return {
+  return estructural({
     titulo, subtitulo, grupos, escala: 'S/E', arco: perfil.arco,
-    figura: P => grupos.map(v => figura(v, P)).join(''),
     filas: [['Veredicto global', estado(resultado.cumple), true], ...perfil.filas],
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).', ...perfil.notas],
     cajetin: { proyecto: meta.proyecto || 'Contención y taludes', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: { voladizo: 'MV-01', armado: 'MV-02', gravedad: 'MG-01', gavion: 'GA-01', talud: 'TA-01' }[obra],
       ...datosRevision({ ...meta, version }) },
-  };
+  }, figura);
 }
 
 function personalizar(texto) {
