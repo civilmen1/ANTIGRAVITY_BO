@@ -22,6 +22,9 @@ const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
 const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado|vial-estructura-1)/;
 const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada))/;
+// Herramientas que abrían vacías hasta la tarea 154: sus documentos tienen que abrirse y se revisan aunque no haya referencia.
+const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
+  'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0');
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -187,7 +190,10 @@ const revisarMemoria = (comparativa) => {
   const plano = [...copia.querySelectorAll('td,th,p,li,text,figcaption,h3,div')].filter((e) => !e.querySelector('td,p,li,text,div')).map((e) => e.textContent).join('\n');
   const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
   if (comas.length) r.push(`usa coma decimal en ${comas.length} valores: ${comas.slice(0, 5).join(' ')}`);
-  for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^trabazon$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
+  for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^(trabazon|pvc|hw|dw|harmon|babbit|auto|paz-baja|ladera|tirolesa)$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
+  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])];
+  if (largos.length) r.push(`números sin redondear: ${largos.slice(0, 4).join(' ')}`);
+  for (const tr of copia.querySelectorAll('tr')) if (/^(Orificios|Cámaras|Tramos|Unidades|Barras|Número de)/.test(texto(tr.children[0] || tr)) && /^\d+\.0+$/.test(texto(tr.children[1] || tr))) r.push(`«${texto(tr.children[0])}» es una cantidad y lleva decimales: ${texto(tr.children[1])}`);
   const codigo = document.querySelector('.meta')?.textContent.match(/F[A-Z]{1,2}-\S+?(?=\s|$)/)?.[0] || '';
   if (!/^F[A-Z]{1,2}-[A-Z0-9]+-[0-9A-F]{6}/.test(codigo)) r.push(`el código «${codigo}» no tiene la forma FX-TIPO-123ABC en mayúsculas`);
   for (const e of document.querySelectorAll('body *')) {
@@ -239,24 +245,25 @@ const revisarMemoria = (comparativa) => {
         const actual = memoria ? { numeros: await hoja.evaluate(numerosDe) } : { lamina: await hoja.evaluate(numerosLamina) };
         if (crear) { ref[id] = actual; continue; }
         const antes = ref[id];
-        if (!antes) falla(id, 'documento nuevo: no está en la referencia');
-        else if (memoria) {
+        if (!antes && !NUEVOS.includes(id)) falla(id, 'documento nuevo: no está en la referencia');
+        if (memoria && antes) {
           const quedan = [...actual.numeros]; const faltan = [];
           // La memoria de la estructura del cajón imprimía dos veces los mismos datos: ahí basta con que el número siga estando.
           if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.includes(n)));
           else for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
           if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
-        } else {
-          const faltan = (antes.lamina || []).filter((n) => !actual.lamina.includes(n));
+        } else if (!memoria) {
+          const faltan = (antes?.lamina || []).filter((n) => !actual.lamina.includes(n));
           if (faltan.length) falla(id, `la lámina ya no muestra ${faltan.length} valores: ${faltan.slice(0, 8).join(' ')}`);
           if (LAMINAS[app]) for (const m of [...await hoja.evaluate(revisarLamina, [CON_ACERO.test(id), CON_PLANILLA.test(id)]), ...await hoja.evaluate(revisarSvg)]) falla(id, m);
         }
-        if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) falla(id, m);
+        // El redondeo de las memorias anteriores se corrige con el desarrollo numérico; por ahora se exige en los documentos nuevos.
+        if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id)) falla(id, m);
         if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
       }
       await p.locator('[role=button]:visible').filter({ hasText: 'Inicio' }).first().click(); await p.waitForTimeout(200);
     }
-    if (!crear) for (const id of Object.keys(ref)) if (id.startsWith(`${app}-`) && !vistos.has(id)) falla(id, 'el documento ya no se puede abrir');
+    if (!crear) for (const id of new Set([...Object.keys(ref), ...NUEVOS])) if (id.startsWith(`${app}-`) && !vistos.has(id)) falla(id, 'el documento ya no se puede abrir');
     await p.context().close();
   }
   await nav.close(); servidor.close();
