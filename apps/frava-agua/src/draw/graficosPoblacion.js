@@ -7,7 +7,7 @@ const texto = (x, y, valor, { color = '#0E1B26', ancla = 'start', tamano = 11 } 
   `<text x="${x}" y="${y}" fill="${esc(color)}" font-size="${tamano}" text-anchor="${ancla}">${esc(valor)}</text>`;
 const linea = (x1, y1, x2, y2, color = '#C5D1CF') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${esc(color)}"/>`;
-const habitantes = (valor) => Number.isFinite(valor) ? Math.ceil(valor).toLocaleString('es-BO') : '—';
+const habitantes = (valor) => Number.isFinite(valor) ? String(Math.ceil(valor)) : '—';
 const abreviar = (valor) => num(valor, 'significativos');
 
 function svgProyeccion(r, acento = '#0E7C4A') {

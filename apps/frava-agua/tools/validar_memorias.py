@@ -76,7 +76,7 @@ def numero(texto):
     t = texto.replace(' ', '').replace(' ', '').replace(' ', '')
     if t in ('', '—', '-'):
         return None
-    t = t.replace('.', '').replace(',', '.')
+    # Punto decimal y miles sin separador: codex/ESTANDAR-ENTREGABLES.md, §1. Una coma hace fallar la lectura.
     try:
         return float(t)
     except ValueError:
