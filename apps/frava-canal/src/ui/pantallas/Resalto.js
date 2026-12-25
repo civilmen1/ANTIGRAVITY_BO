@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SECCIONES } from '../../calc/revestimientos';
 import { NOMBRES_SECCION } from '../../draw/seccion';
 import { svgResalto, memoriaResaltoHtml } from '../../draw/memoriaResalto';
@@ -11,7 +11,7 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularResaltoUI, camposResalto, INICIAL_RESALTO } from '../herramientas';
 import { Campo, Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 
 export const OPCIONES_SECCION = SECCIONES.map((tipo) => [tipo, NOMBRES_SECCION[tipo]]);
 export const CAMPOS_CANAL = {
@@ -41,6 +41,7 @@ export function DatosNumericos({ campos, etiquetas, d, set }) {
 }
 
 export function Resultados({ valores }) {
+  const { s } = useTema(estilos);
   return (
     <View style={s.grilla}>
       {valores.map(([etiqueta, valor, unidad]) => (
@@ -55,12 +56,14 @@ export function Resultados({ valores }) {
 }
 
 export function Mensajes({ mensajes, error }) {
+  const { C, s } = useTema(estilos);
   return mensajes.map((mensaje) => (
     <Text key={mensaje} style={[s.mensaje, { color: error ? C.mal : C.aviso }]}>{mensaje}</Text>
   ));
 }
 
 export default function Resalto(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_RESALTO, calcularResaltoUI);
   return (
@@ -101,13 +104,13 @@ export default function Resalto(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   grilla: { borderWidth: 1, borderColor: C.linea, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },
   celda: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, backgroundColor: C.blanco,
     borderBottomWidth: 1, borderColor: C.linea },
   etiqueta: { flexShrink: 1, fontFamily: F.texto, fontSize: 14, lineHeight: 20, color: C.gris },
   valor: { flexShrink: 1, marginLeft: 'auto', maxWidth: '55%', textAlign: 'right', fontFamily: F.monoB, fontSize: 15, color: C.tinta },
-  unidad: { width: 56, fontFamily: F.texto, fontSize: 13, color: C.gris },
+  unidad: { minWidth: 72, fontFamily: F.texto, fontSize: 13, color: C.gris },
   mensaje: { fontFamily: F.texto, fontSize: 14, lineHeight: 20, marginVertical: 4, padding: 12,
     backgroundColor: C.papel2, borderRadius: 8 },
-});
+}));

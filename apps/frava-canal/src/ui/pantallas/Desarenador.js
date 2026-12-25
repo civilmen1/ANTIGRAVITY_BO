@@ -9,7 +9,7 @@ import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const INICIAL = {
@@ -34,7 +34,6 @@ const ETIQUETAS = {
 const CRESTAS = [['2', 'Creager'], ['1.84', 'Cresta aguda']];
 const GRANOS = [['cuarzo', 'Cuarzo'], ['esferica', 'Arena esférica'], ['redondeada', 'Grano redondeado']];
 const METODOS = [['', 'Mayor de los cuatro'], ...Object.entries(METODOS_LONGITUD)];
-const estiloTexto = { fontFamily: F.texto, color: C.tinta, marginTop: 8 };
 
 function calcular(d) {
   const valores = (claves) => Object.fromEntries(claves.map((clave) => {
@@ -47,6 +46,8 @@ function calcular(d) {
 }
 
 export default function Desarenador(props) {
+  const { C } = useTema();
+  const estiloTexto = { fontFamily: F.texto, color: C.tinta, marginTop: 8 };
   const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (

@@ -2,22 +2,23 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, E, F } from '../../../../frava-canal/src/ui/tema';
 import { numero } from '../../../../frava-agua/src/calc/tablaPuntos';
 import Planilla from './Planilla';
 import { calcular, inicial, camposPca } from '../datos';
 import { reaccionPca, validarEjes } from '../../calc/pca';
 import { filasEjes, csvEjes, importarEjes, cargaKN, KN_T } from '../../draw/ejesPca';
-import { colores, nombres, porcentaje, curvaPca, seccionPca, tablaEjes, filasPca, memoriaPcaHtml } from '../../draw/memoriaPca';
+import { nombres, porcentaje, curvaPca, seccionPca, tablaEjes, filasPca, memoriaPcaHtml } from '../../draw/memoriaPca';
 import CalculoPavimento, { Cuadro } from './CalculoPavimento';
 
 const opcionesEje = [['simple', 'Simple'], ['tandem', 'Tándem'], ['tridem', 'Trídem']];
 const transitoInicial = { ...inicial.pca.transito, direccion: 0.5, carril: 1 };
 
 function Detalle({ e, r, seguirJuntas, acento }) {
+  const { C } = useTema();
   return <>
     {r.h != null && <>
-      {Object.entries(colores).map(([clave, color]) => <View key={clave} style={{ marginVertical: E.pequeno }}>
+      {Object.entries({ fatiga: C.agua, erosion: C.aviso }).map(([clave, color]) => <View key={clave} style={{ marginVertical: E.pequeno }}>
         <Text style={{ fontFamily: F.textoB, color }}>{nombres[clave]} · {porcentaje(r[clave])} % de 100 %</Text>
         <View style={{ backgroundColor: C.linea, height: 10 }}>
           <View style={{ backgroundColor: color, height: 10, width: Math.min(100, r[clave]) + '%' }} />
@@ -26,15 +27,16 @@ function Detalle({ e, r, seguirJuntas, acento }) {
       <Titulo>Daño por eje</Titulo>
       <Cuadro filas={tablaEjes(r)} />
       <Titulo>Sección a escala vertical</Titulo>
-      <SvgXml xml={seccionPca(e, r)} width="100%" height={180} />
+      <SvgXml style={papelDibujo} xml={seccionPca(e, r)} width="100%" height={180} />
     </>}
     <Titulo>Daño según el espesor</Titulo>
-    <SvgXml xml={curvaPca(r)} width="100%" height={220} />
+    <SvgXml style={papelDibujo} xml={curvaPca(r)} width="100%" height={220} />
     {r.h != null && <Boton texto="Seguir con las juntas" acento={acento} onPress={() => seguirJuntas(r.h, r.kDiseno)} />}
   </>;
 }
 
 export default function Pca(props) {
+  const { C } = useTema();
   const [d, cambiar] = useState({ ...inicial.pca, transito: transitoInicial });
   const [unidad, usarUnidad] = useState('kN');
   const { acento } = props;
@@ -74,7 +76,7 @@ export default function Pca(props) {
     {d.subbase && <Texto>Ingresa k de la subrasante.</Texto>}
     {campo('k')}
     {d.subbase && campo('espesor', 'subbase')}
-    <Text style={{ fontFamily: F.textoB }}>k de diseño · {k == null ? 'Fuera de tabla' : k.toFixed(2) + ' MN/m³'}</Text>
+    <Text style={{ fontFamily: F.textoB, color: C.tinta }}>k de diseño · {k == null ? 'Fuera de tabla' : k.toFixed(2) + ' MN/m³'}</Text>
     <Titulo>Tránsito</Titulo>
     <Opciones acento={acento} opciones={[[true, 'Camiones totales'], [false, 'TPDC']]} valor={directo}
       onChange={v => v !== directo && actualizar({ transito: v ? { camiones: Math.round(calculo.resultado?.camiones ?? 0) || '' } : transitoInicial })} />

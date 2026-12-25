@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { strFromU8 } from 'fflate';
@@ -7,7 +7,7 @@ import { compartir } from '../../../frava-canal/src/data/compartir';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { Boton, Campo } from '../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../frava-canal/src/ui/pantallas/Resalto';
-import { C, F } from '../../../frava-canal/src/ui/tema';
+import { useTema, crearEstilos, F } from '../../../frava-canal/src/ui/tema';
 import { EXTRAS, encabezadosTabla, esColumnaNumerica, filasTexto, ordenarColumnas, tablaCsv, tablaTsv } from '../calc/tablaPuntos';
 import { EJEMPLOS, plantillaCsv, plantillaXlsx } from '../calc/plantillas';
 import { leerXlsx } from '../calc/xlsx';
@@ -26,6 +26,7 @@ export function cambiarCelda(filas, fila, columna, valor) {
 
 export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = tabla.errores, avisos = tabla.avisos,
   acento, ocupado, pedirDescarga }) {
+  const { s } = useTema(estilos);
   const [previa, setPrevia] = useState(null);
   const [leyendo, setLeyendo] = useState(false);
   const extras = EXTRAS[tipo];
@@ -183,7 +184,7 @@ export default function TablaPuntos({ tipo, filas, onChange, tabla, errores = ta
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   fila: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.linea },
   encabezado: { backgroundColor: C.papel2 },
   cuerpo: { maxHeight: 280 },
@@ -194,4 +195,4 @@ const s = StyleSheet.create({
   acciones: { width: 106, paddingHorizontal: 4 },
   error: { borderColor: C.mal, borderWidth: 1 },
   botones: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 },
-});
+}));

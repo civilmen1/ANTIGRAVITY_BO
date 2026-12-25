@@ -11,7 +11,7 @@ import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const INICIAL = {
@@ -49,6 +49,7 @@ function calcularUI(d) {
 }
 
 function TablaSecciones({ secciones }) {
+  const { s } = useTema(estilos);
   return (
     <ScrollView horizontal>
       <View>
@@ -68,6 +69,7 @@ function TablaSecciones({ secciones }) {
 }
 
 export default function Transiciones(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL, calcularUI);
   const corte = () => {
@@ -120,9 +122,9 @@ export default function Transiciones(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginTop: 12, marginBottom: 4 },
   fila: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.linea },
   celda: { width: 68, padding: 6, textAlign: 'right', color: C.tinta, fontFamily: F.texto, fontSize: 12 },
   encabezado: { fontFamily: F.textoB },
-});
+}));

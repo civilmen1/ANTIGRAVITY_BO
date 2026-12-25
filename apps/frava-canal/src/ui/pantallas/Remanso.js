@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
 import { svgPlantaRemanso, laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
 import { vista3dRemanso } from '../../draw/vista3d';
@@ -10,7 +10,7 @@ import { cambiarUnidadPendiente } from '../formulario';
 import { calcularRemansoUI, camposRemanso, INICIAL_REMANSO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
-import { C, F } from '../tema';
+import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, OPCIONES_SECCION, Resultados, useHerramienta } from './Resalto';
 
 const SECCIONES = OPCIONES_SECCION.filter(([tipo]) => tipo !== 'parabolica');
@@ -26,6 +26,7 @@ const ETIQUETAS = {
 };
 
 function TablaTramos({ filas }) {
+  const { s } = useTema(estilos);
   return (
     <ScrollView horizontal><View style={s.tabla}>
       <View style={s.fila}>
@@ -48,6 +49,7 @@ function calcular(d) {
 }
 
 export default function Remanso(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_REMANSO, calcular);
   const campos = camposRemanso(d);
@@ -95,10 +97,10 @@ export default function Remanso(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   etiqueta: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 4 },
   tabla: { backgroundColor: C.blanco, width: 416, borderWidth: 1, borderColor: C.linea },
   fila: { flexDirection: 'row', borderBottomWidth: 1, borderColor: C.linea },
   cabecera: { flex: 1, padding: 6, fontFamily: F.textoB, color: C.tinta },
   celda: { flex: 1, padding: 6, fontFamily: F.mono, color: C.tinta, fontSize: 12 },
-});
+}));

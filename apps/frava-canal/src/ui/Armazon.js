@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { leer, guardar } from '../data/almacen';
 import { registrar, vaciarCola } from '../data/leads';
@@ -9,13 +8,14 @@ import { DEPARTAMENTOS, regionDe } from '../data/region';
 import Registro from './Registro';
 import Revision from './Revision';
 import { nuevaRevision, normalizarEstado } from './revisiones';
-import { C, F } from './tema';
+import { useTema, crearEstilos, ProveedorTema, F } from './tema';
 import { crearMenu } from './menu';
 import Inicio, { Barra, ElegirDepto, FUENTES } from './Inicio';
 
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 
 function Pantalla({ nombre, descripcion, proyecto, prefijo, obras, trazos, version, pantallas, conectar }) {
+  const { C, s } = useTema(estilos);
   const { abrir, estadoInicial, recientes, volver } = crearMenu(obras);
   const archivo = clave => prefijo + clave + '.json';
   const [listo, setListo] = useState(false);
@@ -118,7 +118,6 @@ function Pantalla({ nombre, descripcion, proyecto, prefijo, obras, trazos, versi
 
   return (
     <SafeAreaView style={s.raiz} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
       {!listo ? <View style={s.centro}><ActivityIndicator color={C.tinta} /></View> : !depto ? (
         <ElegirDepto nombre={nombre} descripcion={descripcion} onElegir={seleccionarDepto} />
       ) : <>
@@ -150,14 +149,19 @@ function Pantalla({ nombre, descripcion, proyecto, prefijo, obras, trazos, versi
 }
 
 export default function Armazon(props) {
+  return <ProveedorTema><Contenido {...props} /></ProveedorTema>;
+}
+
+function Contenido(props) {
+  const { C, s } = useTema(estilos);
   const [fuentes] = useFonts(FUENTES);
   if (!fuentes) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
   return <SafeAreaProvider><Pantalla {...props} /></SafeAreaProvider>;
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   raiz: { flex: 1, backgroundColor: C.papel },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.papel },
   oculta: { display: 'none' },
   texto: { fontFamily: F.textoB, color: C.tinta, fontSize: 14 },
-});
+}));

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, E, F, R } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F, R } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { alternativas } from '../../draw/memoriaAlternativas';
 import { compararSecciones, inicialV2, resistencias, hormigon } from '../datos';
@@ -11,6 +11,7 @@ const inicio = { ...inicialV2.alternativas, hormigones: resistencias, anchos: [3
   conLosa: false, hf: 120, alaLibre: 3000 };
 
 function Casilla({ texto, activa, cambiar }) {
+  const { C } = useTema();
   return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: activa }} aria-checked={activa} onPress={cambiar}
     style={{ minHeight: 44, padding: E.medio, backgroundColor: activa ? C.aguaClara : C.blanco, borderRadius: R.pequeno }}>
     <Text style={{ color: activa ? C.agua : C.tinta, fontFamily: F.textoB }}>{activa ? '☑' : '☐'} {texto}</Text>
@@ -24,14 +25,15 @@ function Seleccion({ opciones, valores, cambiar, etiqueta = String }) {
   </View>;
 }
 
-function tarjetas(d, r) {
+function Tarjetas({ d, r }) {
+  const { C } = useTema();
   return <>
     <Texto>{alternativas.verificaciones(d, r).map(([etiqueta, n]) => etiqueta + ' · ' + n).join('   ')}</Texto>
     {alternativas.filas(r, d).map(([hg, sec, bw, h, armado, mu, phiMn, flecha, volumen, acero, estado], i) => {
       const fila = r.filas[i];
       return <View key={hg + sec} style={{ marginTop: E.medio, padding: E.medio, gap: E.minimo,
         backgroundColor: C.blanco, borderRadius: R.medio }}>
-        <Text style={{ fontFamily: F.textoB }}>{hg} · Sección {sec}</Text>
+        <Text style={{ fontFamily: F.textoB, color: C.tinta }}>{hg} · Sección {sec}</Text>
         <Text style={{ color: fila.estado === 'cumple' ? C.ok : C.mal, fontFamily: F.textoB }}>
           {fila.estado === 'no admisible' ? "No admisible como hormigón estructural (f'c < 17 MPa, C.1.1.1)" : estado}
         </Text>
@@ -47,7 +49,7 @@ function tarjetas(d, r) {
 }
 
 export default function Alternativas(props) {
-  return <PantallaVigaV2 {...props} memoria={alternativas} inicio={inicio} resolver={compararSecciones} tarjetas={tarjetas}>
+  return <PantallaVigaV2 {...props} memoria={alternativas} inicio={inicio} resolver={compararSecciones} tarjetas={(d, r) => <Tarjetas d={d} r={r} />}>
     {({ d, set, setD, inputs, acento }) => <>
       <Apoyo {...{ d, setD, acento }} />
       <Titulo>Luz hasta 15 m y cargas</Titulo>

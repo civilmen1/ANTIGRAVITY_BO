@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { leer, guardar } from '../frava-canal/src/data/almacen';
 import { configurarLeads, registrar, vaciarCola } from '../frava-canal/src/data/leads';
@@ -10,7 +9,7 @@ import Inicio, { Barra, ElegirDepto, FUENTES } from '../frava-canal/src/ui/Inici
 import Registro from '../frava-canal/src/ui/Registro';
 import Revision from '../frava-canal/src/ui/Revision';
 import { nuevaRevision, normalizarEstado } from '../frava-canal/src/ui/revisiones';
-import { C, F } from '../frava-canal/src/ui/tema';
+import { useTema, crearEstilos, ProveedorTema, F } from '../frava-canal/src/ui/tema';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
 import Mezclas from './src/ui/Mezclas';
@@ -21,6 +20,7 @@ const fecha = () => new Date().toLocaleDateString('es-BO');
 const archivo = clave => 'mezclas-' + clave + '.json';
 
 function ProyectoMezclas() {
+  const { C, s } = useTema(estilos);
   const [sesion, actualizar] = useState(null);
   const [tipo, navegar] = useState(estadoInicial);
   const [form, editar] = useState(inicial);
@@ -103,14 +103,18 @@ function ProyectoMezclas() {
 }
 
 export default function App() {
+  return <ProveedorTema><Contenido /></ProveedorTema>;
+}
+
+function Contenido() {
+  const { s } = useTema(estilos);
   const [listo] = useFonts(FUENTES);
   return <SafeAreaProvider><SafeAreaView style={s.raiz}>
-    <StatusBar style="dark" />
     {listo ? <ProyectoMezclas /> : <ActivityIndicator />}
   </SafeAreaView></SafeAreaProvider>;
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   raiz: { flex: 1, backgroundColor: C.papel },
   marca: { fontFamily: F.textoB, fontSize: 14, color: C.tinta },
-});
+}));

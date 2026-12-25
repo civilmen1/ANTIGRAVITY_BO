@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { filasMuro, verificaciones, estado } from '../../draw/documentoMuro';
@@ -14,6 +14,7 @@ import { calcular, inicial, campos, completar, conSismo } from '../datos';
 import { OBRAS } from '../menu';
 
 function Resumen({ entrada, resultado: r }) {
+  const { C } = useTema();
   return <>
     <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
     <Resultados valores={r.estatico ? filasMuro(r) : filasTalud(entrada, r)} />

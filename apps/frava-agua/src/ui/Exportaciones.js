@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { compartir } from '../../../frava-canal/src/data/compartir';
 import { escribirTexto } from '../../../frava-canal/src/data/almacen';
 import { Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
-import { C, F } from '../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../frava-canal/src/ui/tema';
 import { escribirBytes } from '../data/archivos';
 import { exportarAgua } from '../draw/exportaciones';
 
@@ -45,6 +45,7 @@ const FORMATOS = {
 };
 
 export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDescarga, prepararMeta, publicarPoblacion }) {
+  const { C } = useTema();
   useEffect(() => {
     if (tipo !== 'red' || !publicarPoblacion || !r.ok) return undefined;
     redesPorSesion.set(publicarPoblacion, { r, tabla });

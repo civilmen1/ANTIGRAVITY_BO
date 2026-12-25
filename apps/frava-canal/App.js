@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
+import { View, Text, Pressable, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { useFonts } from 'expo-font';
 import { BotonOptimizar } from './src/ui/optimizar';
@@ -16,7 +15,7 @@ import { REGIONES, regionDe } from './src/data/region';
 import { leer, guardar } from './src/data/almacen';
 import { registrar, vaciarCola } from './src/data/leads';
 import { APP_VERSION, ENLACE_DESCARGA } from './src/config';
-import { C, F } from './src/ui/tema';
+import { useTema, crearEstilos, ProveedorTema, F } from './src/ui/tema';
 import { Campo, Opciones, Boton, Titulo, Interruptor } from './src/ui/piezas';
 import Registro from './src/ui/Registro';
 import Revision from './src/ui/Revision';
@@ -81,6 +80,7 @@ function observacionesCanal(resultado) {
 const calcularCanalUI = (datos) => observacionesCanal(calcularCanal(entradaMotor(datos)));
 
 function Pantalla() {
+  const { C, s } = useTema(estilos);
   const [herramienta, setHerramienta] = useState(estadoInicial);
   const [visitadas, setVisitadas] = useState([]);
   const [ultimas, setUltimas] = useState([]);
@@ -144,7 +144,6 @@ function Pantalla() {
 
   if (!listo) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
   if (!depto) return <SafeAreaView style={s.raiz}>
-    <StatusBar style="dark" />
     <ElegirDepto nombre="Canal" descripcion="Calcula el flujo y dimensiona canales de riego y obras de arte."
       onElegir={(dep) => { guardar('depto.json', dep); setDepto(dep); }} />
   </SafeAreaView>;
@@ -371,7 +370,6 @@ function Pantalla() {
 
   return (
     <SafeAreaView style={s.raiz} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
       {obraActual ? (
         <Barra titulo={obraActual.titulo} onInicio={() => setHerramienta(volver(herramienta))} />
       ) : (
@@ -410,12 +408,17 @@ function Pantalla() {
 }
 
 export default function App() {
+  return <ProveedorTema><Contenido /></ProveedorTema>;
+}
+
+function Contenido() {
+  const { C, s } = useTema(estilos);
   const [fuentes] = useFonts(FUENTES);
   if (!fuentes) return <View style={s.centro}><ActivityIndicator color={C.tinta} /></View>;
   return <SafeAreaProvider><Pantalla /></SafeAreaProvider>;
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   raiz: { flex: 1, backgroundColor: C.papel },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.papel },
   oculta: { display: 'none' },
@@ -426,11 +429,11 @@ const s = StyleSheet.create({
   usar: { fontFamily: F.textoB, color: C.tinta, textDecorationLine: 'underline' },
   etq: { fontFamily: F.textoB, fontSize: 14, lineHeight: 20, color: C.tinta, marginBottom: 4 },
   ver: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  verMarca: { fontFamily: F.textoB, fontSize: 12, color: C.blanco, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
+  verMarca: { fontFamily: F.textoB, fontSize: 12, color: C.sobreAcento, paddingHorizontal: 6, paddingVertical: 2, marginRight: 8, overflow: 'hidden' },
   verTxt: { fontFamily: F.texto, fontSize: 14, color: C.tinta, flex: 1 },
   computo: { fontFamily: F.texto, fontSize: 14, color: C.tinta, marginTop: 6 },
   mono: { fontFamily: F.monoB },
   aviso: { fontFamily: F.textoB, fontSize: 14, color: C.mal, marginTop: 8 },
   compartir: { fontFamily: F.textoB, fontSize: 15, color: C.tinta, textDecorationLine: 'underline', marginTop: 4 },
   pie: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: 28, lineHeight: 17 },
-});
+}));

@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, crearEstilos, F } from '../../../../frava-canal/src/ui/tema';
 import {
   CITAS, DURACION_INCENDIO, INCREMENTO_DOTACION, K1, NOMBRES_METODOS, PERIODOS_DISENO, ZONAS,
   indiceDesdeCensos,
@@ -43,6 +43,7 @@ const ETIQUETAS = {
 const MODOS_INCENDIO = [['auto', 'Automático'], ['si', 'Sí'], ['no', 'No']];
 
 function TablaPeriodos() {
+  const { s } = useTema(estilos);
   return (
     <>
       <Text style={s.nota}>{CITAS.periodos}</Text>
@@ -62,6 +63,7 @@ function TablaPeriodos() {
 }
 
 export default function Poblacion(props) {
+  const { s } = useTema(estilos);
   const { acento, cabecera, zonaInicial } = props;
   const { d, r, set, setD } = useHerramienta({ ...INICIAL, zona: zonaInicial }, calcularFormulario);
   const { publicarPoblacion } = props;
@@ -147,10 +149,10 @@ export default function Poblacion(props) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   nota: { color: C.gris, fontFamily: F.texto, fontSize: 12, marginVertical: 4 },
   fila: { flexDirection: 'row', gap: 8, paddingVertical: 6, borderBottomWidth: 1, borderColor: C.linea },
   componente: { flex: 1, color: C.tinta, fontFamily: F.texto },
   periodo: { minWidth: 76, textAlign: 'right', color: C.tinta, fontFamily: F.mono, fontSize: 12 },
   encabezado: { color: C.tinta, fontFamily: F.textoB, marginTop: 4 },
-});
+}));

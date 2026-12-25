@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, ScrollView, Pressable, StyleSheet, Linking, KeyboardAvoidingView, Platform } from 'react-native';
-import { C, F } from './tema';
+import { Modal, View, Text, ScrollView, Pressable, Linking, KeyboardAvoidingView, Platform } from 'react-native';
+import { useTema, crearEstilos, F } from './tema';
 import { Campo, Opciones, Boton } from './piezas';
 import { PRIVACIDAD_URL } from '../config';
 
@@ -14,6 +14,7 @@ export const celularValido = (t) => /^[67]\d{7}$/.test(String(t).replace(/\D/g, 
 const correoValido = (t) => !t || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.trim());
 
 export default function Registro({ visible, depto, acento, onCerrar, onListo }) {
+  const { C, s } = useTema(estilos);
   const [p, setP] = useState({ nombre: '', telefono: '', email: '', rol: 'ingeniero', municipio: '', proyecto: '' });
   const [acepta, setAcepta] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +74,7 @@ export default function Registro({ visible, depto, acento, onCerrar, onListo }) 
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   scroll: { maxWidth: 640, width: '100%', alignSelf: 'center', padding: 16, paddingTop: 40, paddingBottom: 40 },
   cab: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titulo: { flex: 1, fontFamily: F.textoB, fontSize: 22, color: C.tinta, letterSpacing: -0.8 },
@@ -82,8 +83,8 @@ const s = StyleSheet.create({
   etq: { fontFamily: F.textoB, fontSize: 12, color: C.tinta, marginBottom: 8 },
   check: { flexDirection: 'row', alignItems: 'flex-start', marginVertical: 10 },
   caja: { width: 24, height: 24, borderWidth: 1, borderColor: C.agua, borderRadius: 8, marginRight: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blanco },
-  tic: { color: C.blanco, fontFamily: F.textoB, fontSize: 14 },
+  tic: { color: C.sobreAcento, fontFamily: F.textoB, fontSize: 14 },
   checkTxt: { flex: 1, fontFamily: F.texto, fontSize: 13, color: C.tinta, lineHeight: 18 },
   link: { color: C.agua, textDecorationLine: 'underline', fontFamily: F.textoB },
   error: { fontFamily: F.textoB, color: C.mal, marginBottom: 10 },
-});
+}));

@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { OBRAS } from './menu';
 import IconoObra from './iconos';
-import { C, E, F, R } from './tema';
+import { useTema, crearEstilos, E, F, R } from './tema';
 import { DEPARTAMENTOS, REGIONES } from '../data/region';
 
 export const FUENTES = {
@@ -13,6 +13,7 @@ export const FUENTES = {
 };
 
 function Marca({ nombre }) {
+  const { s } = useTema(estilos);
   return <View style={s.marca}>
     <View style={s.franja} />
     <Text style={s.logo}>FRAVA</Text>
@@ -21,6 +22,7 @@ function Marca({ nombre }) {
 }
 
 export function ElegirDepto({ nombre, descripcion, onElegir }) {
+  const { s } = useTema(estilos);
   return <ScrollView contentContainerStyle={s.portada}>
     <Marca nombre={nombre} />
     <Text style={s.descripcion}>{descripcion}</Text>
@@ -39,6 +41,7 @@ export function ElegirDepto({ nombre, descripcion, onElegir }) {
 }
 
 export function Barra({ titulo, onInicio }) {
+  const { s } = useTema(estilos);
   return <View style={s.barra}>
     <View style={s.interior}>
       <Pressable accessibilityRole="button" style={s.volver} onPress={onInicio}>
@@ -50,6 +53,7 @@ export function Barra({ titulo, onInicio }) {
 }
 
 export default function Inicio({ version, proyecto, depto, ultimas, onAbrir, onCambiarDepto, obras = OBRAS, marca = 'Canal', trazos }) {
+  const { C, s, oscuro, cambiar } = useTema(estilos);
   const grupos = [...new Set(obras.map(({ grupo }) => grupo))];
   const { width } = useWindowDimensions();
   const amplia = width >= 900;
@@ -83,6 +87,11 @@ export default function Inicio({ version, proyecto, depto, ultimas, onAbrir, onC
           style={s.departamento} onPress={onCambiarDepto}>
           <Text style={[s.titulo, s.deptoTxt]}>{depto} ▾</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" onPress={cambiar}
+          accessibilityLabel={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          style={({ pressed, hovered, focused }) => [s.departamento, s.tema, (pressed || hovered || focused) && s.presionada]}>
+          <Text style={s.simbolo}>{oscuro ? '☀︎' : '☾'}</Text>
+        </Pressable>
       </View>
       <Text style={s.proyecto}>Proyecto · {proyecto}</Text>
       {ultimas.length > 0 && (
@@ -104,7 +113,7 @@ export default function Inicio({ version, proyecto, depto, ultimas, onAbrir, onC
 
 const centrado = { width: '100%', maxWidth: 1160, alignSelf: 'center', paddingHorizontal: E.grande };
 const fila = { flexDirection: 'row', alignItems: 'center', gap: E.pequeno };
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   portada: { ...centrado, maxWidth: 560, paddingVertical: 32, gap: 12 },
   marca: { ...fila, flexWrap: 'wrap' },
   franja: { width: 20, height: 4, backgroundColor: C.naranja },
@@ -127,6 +136,8 @@ const s = StyleSheet.create({
   version: { fontFamily: F.texto, fontSize: 12, color: C.gris },
   departamento: { minHeight: 44, justifyContent: 'center', borderRadius: R.pequeno, paddingHorizontal: 12,
     backgroundColor: C.blanco, borderWidth: 1, borderColor: C.linea },
+  tema: { width: 44, paddingHorizontal: 0, alignItems: 'center' },
+  simbolo: { fontSize: 24, color: C.agua },
   deptoTxt: { fontFamily: F.textoB, fontSize: 14, color: C.agua },
   proyecto: { fontFamily: F.texto, fontSize: 15, color: C.gris, marginTop: 12 },
   grupo: { marginTop: 24 },
@@ -140,4 +151,4 @@ const s = StyleSheet.create({
   icono: { alignSelf: 'flex-start' },
   titulo: { fontFamily: F.textoB, fontSize: 16, lineHeight: 20, color: C.tinta },
   pie: { fontFamily: F.texto, fontSize: 12, color: C.gris, marginTop: 24 },
-});
+}));

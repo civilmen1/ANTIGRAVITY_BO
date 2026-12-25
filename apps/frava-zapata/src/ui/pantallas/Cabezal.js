@@ -1,3 +1,4 @@
+import { papelDibujo } from '../../../../frava-canal/src/ui/tema';
 import React from 'react';
 import { SvgXml } from 'react-native-svg';
 import { Texto, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -27,7 +28,7 @@ function formularioCabezal(inputs, datos, set) {
 function planta(d, r) {
   return <>
     <Titulo>Planta · B horizontal y L vertical</Titulo>
-    <SvgXml xml={plantaCabezal(d, r)} width="100%" height={200} />
+    <SvgXml style={papelDibujo} xml={plantaCabezal(d, r)} width="100%" height={200} />
     <Texto>Los círculos indican pilotes y el rectángulo central, la columna.</Texto>
   </>;
 }

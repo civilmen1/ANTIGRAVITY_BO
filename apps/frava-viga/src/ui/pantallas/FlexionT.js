@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { Texto, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { norma } from '../../calc/observaciones';
 import { estado } from '../../draw/documentoViga';
@@ -25,6 +25,7 @@ export function Apoyo({ d, setD, acento }) {
 }
 
 export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, ...props }) {
+  const { C } = useTema();
   const { tipo, titulo, filas, verificaciones, html } = memoria;
   const { d, set, setD, r } = useHerramienta(inicio, resolver);
   const { entrada, resultado, ok, errores, avisos, notas } = r;

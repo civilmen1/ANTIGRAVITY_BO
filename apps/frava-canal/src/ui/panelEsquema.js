@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, PanResponder, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { cajaSvg, encuadrar, limitar } from '../draw/encuadre';
 import { ELEVACION_ISO, GIRO_Z_GRADOS } from '../draw/vista3d';
 import Distribucion from './Distribucion';
 import { Opciones } from './piezas';
-import { C, F } from './tema';
+import { useTema, crearEstilos, papelDibujo, F } from './tema';
 
 const INICIAL = { giro: GIRO_Z_GRADOS, elevacion: ELEVACION_ISO, zoom: 1, dx: 0, dy: 0 };
 const AVISO = 'Datos no válidos · esquema del último cálculo correcto';
@@ -27,6 +27,7 @@ function muestraToques({ nativeEvent: { touches } }) {
 }
 
 function Control({ texto, etiqueta = texto, onPress, selected }) {
+  const { s } = useTema(estilos);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={etiqueta}
       accessibilityState={{ selected }} aria-pressed={selected} onPress={onPress} style={s.control}>
@@ -36,6 +37,7 @@ function Control({ texto, etiqueta = texto, onPress, selected }) {
 }
 
 function Figura({ vista, alto, avisoInicial }) {
+  const { s } = useTema(estilos);
   const es3d = vista.id === '3d';
   const [camara, setCamara] = useState(INICIAL);
   const [modo, setModo] = useState(null);
@@ -165,6 +167,7 @@ function Figura({ vista, alto, avisoInicial }) {
 }
 
 export function PanelDiseno({ acento, vistas, valido, cabecera, datos, avisoInicial = 'Completa los datos de entrada para ver el esquema.', children }) {
+  const { s } = useTema(estilos);
   const { height } = useWindowDimensions();
   const [teclado, setTeclado] = useState(() => Keyboard.isVisible());
   const [seleccion, setSeleccion] = useState('3d');
@@ -200,9 +203,9 @@ export function PanelDiseno({ acento, vistas, valido, cabecera, datos, avisoInic
   </Distribucion>;
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   panel: { padding: 12, marginBottom: 12, borderWidth: 1, borderRadius: 16, borderColor: C.linea, backgroundColor: C.blanco },
-  figura: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  figura: { ...papelDibujo, alignItems: 'center', justifyContent: 'center' },
   recorte: { overflow: 'hidden' },
   pie: { color: C.gris, fontFamily: F.texto, fontSize: 12, lineHeight: 16, marginVertical: 8 },
   aviso: { color: C.gris, fontFamily: F.texto, fontSize: 14, lineHeight: 20, padding: 4 },
@@ -210,4 +213,4 @@ const s = StyleSheet.create({
   control: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: C.fuerte, borderRadius: 8, paddingHorizontal: 8 },
   textoControl: { color: C.agua, fontFamily: F.textoB, fontSize: 16 },
-});
+}));

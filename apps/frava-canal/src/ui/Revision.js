@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Boton, Campo } from './piezas';
-import { C, F } from './tema';
+import { useTema, crearEstilos, F } from './tema';
 
 export default function Revision({ estado, acento, onNuevaRevision }) {
+  const { s } = useTema(estilos);
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
@@ -39,11 +40,11 @@ export default function Revision({ estado, acento, onNuevaRevision }) {
   );
 }
 
-const s = StyleSheet.create({
+const estilos = crearEstilos((C) => ({
   bloque: { borderBottomWidth: 1, borderColor: C.linea, marginTop: 8 },
   cabecera: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
   titulo: { fontFamily: F.textoB, fontSize: 14, color: C.agua },
   detalle: { fontFamily: F.texto, fontSize: 14, color: C.gris },
   historial: { gap: 6, marginBottom: 12 },
   error: { fontFamily: F.textoB, color: C.mal, marginBottom: 10 },
-});
+}));

@@ -4,13 +4,14 @@ import { Text, View } from 'react-native';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { estado } from '../../draw/documentoLosa';
 import { norma } from '../../calc/notas';
 import { calcular, inicial, campos } from '../datos';
 import { OBRAS } from '../menu';
 
 export default function CalculoLosa({ tipo, memoria, resumen, children, Alternativas, PlanoTramo, ...props }) {
+  const { C } = useTema();
   const { d, set, setD, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
@@ -25,7 +26,7 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={r.errores} error />
     {r.ok && <>
-      <Text style={{ fontFamily: F.textoB }}>Veredicto global · {estado(datos.controles.every(([, , ok]) => ok))}</Text>
+      <Text style={{ fontFamily: F.textoB, color: C.tinta }}>Veredicto global · {estado(datos.controles.every(([, , ok]) => ok))}</Text>
       <Resultados valores={datos.filas} />
       {Alternativas && <Alternativas filas={datos.alternativas} />}
       <Titulo>Verificaciones</Titulo>

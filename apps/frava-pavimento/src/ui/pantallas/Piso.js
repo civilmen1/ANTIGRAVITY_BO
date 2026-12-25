@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { C, E } from '../../../../frava-canal/src/ui/tema';
+import { useTema, papelDibujo, E } from '../../../../frava-canal/src/ui/tema';
 import { tipos, posiciones, clases, modos, juntas } from '../../opcionesPiso';
 import { inicial } from '../datos';
 import { camposPiso, filasPiso, tablasPiso, memoriaPisoHtml } from '../../draw/memoriaPiso';
@@ -19,6 +19,7 @@ function campos(datos, claves, editar) {
 }
 
 function Carga({ c, i, acento, reemplazar, quitar }) {
+  const { C } = useTema();
   const editar = cambios => reemplazar({ ...c, ...cambios });
   const { tipo, apoyos = 1, ubicacion = 'interior' } = c;
   const puntual = tipo === 'puntual';
@@ -55,9 +56,9 @@ function Detalle({ e, r }) {
   return <>
     {r.cargas && <>
       <Titulo>Planta por carga</Titulo>
-      <SvgXml xml={plantaPiso(r.cargas)} width="100%" height={altoPlanta(r.cargas)} />
+      <SvgXml style={papelDibujo} xml={plantaPiso(r.cargas)} width="100%" height={altoPlanta(r.cargas)} />
       <Titulo>Sección esquemática</Titulo>
-      <SvgXml xml={seccionPiso(e, r)} width="100%" height={r.h * 0.21 + 72} />
+      <SvgXml style={papelDibujo} xml={seccionPiso(e, r)} width="100%" height={r.h * 0.21 + 72} />
       <Titulo>Flexión por carga</Titulo>
       <Cuadro filas={flexion} />
       {punzon.length > 1 && <>
@@ -67,7 +68,7 @@ function Detalle({ e, r }) {
     </>}
     <Titulo>Relación según el espesor</Titulo>
     <Texto>El límite es 1. Se omiten los espesores con geometría no válida.</Texto>
-    <SvgXml xml={curvaPiso(r)} width="100%" height={210} />
+    <SvgXml style={papelDibujo} xml={curvaPiso(r)} width="100%" height={210} />
   </>;
 }
 

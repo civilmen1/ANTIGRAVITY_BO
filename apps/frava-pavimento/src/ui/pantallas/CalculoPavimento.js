@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { Texto, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { C, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { calcular, campos, inicial, camposLosa, fuentes, origenLosa } from '../datos';
 import { OBRAS } from '../menu';
 
@@ -70,11 +70,12 @@ export function Alternativa({ d, cambiar, claves, acento }) {
   </>;
 }
 
-export function Cuadro({ filas, ancho = 112 }) {
+export function Cuadro({ filas, ancho = 140 }) {
+  const { C } = useTema();
   return <ScrollView horizontal style={{ marginBottom: E.medio }}>
     <View>{filas.map((fila, i) => (
       <View key={i} style={{ flexDirection: 'row', backgroundColor: i ? C.blanco : C.tinta }}>
-        {fila.map((valor, j) => <Text key={j} style={{ width: j ? ancho : 126, fontFamily: F.textoB,
+        {fila.map((valor, j) => <Text key={j} style={{ width: j ? ancho : 144, fontFamily: F.textoB,
           color: i ? C.tinta : C.papel, padding: E.pequeno, borderBottomWidth: 1, borderColor: C.linea }}>
           {valor}
         </Text>)}
@@ -121,6 +122,7 @@ export function Drenaje({ flexible }) {
 }
 
 export default function CalculoPavimento({ children, tipo, calculo, filas, memoria, detalle, ...props }) {
+  const { C } = useTema();
   const { entrada, resultado, ok, errores, avisos, notas } = calculo;
   const { comunicarRigido } = props;
   useEffect(() => {
