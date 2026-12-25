@@ -295,7 +295,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         segmentos = [(a, b) for _, a, b in segmentos_dibujo(
             e for e in perfil if e.dxftype() == "LWPOLYLINE"
         )]
-        for cota in ("Fondo E1", "Cresta E2", "X cresta", "y_arriba", "H canal", "BL"):
+        for cota in ("Fondo E1", "Cresta E2", "X cresta", "y arriba", "H canal", "BL"):
             assert any(e.dxf.text.startswith(f"{cota} = ") for e in rotulos), cota
         for rotulo in rotulos:
             # Los contornos incluyen la alineación, la altura y el giro del texto DXF.
@@ -409,7 +409,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         perfil = next(vista for titulo, vista in por_vista.items() if titulo.startswith("CORTE A"))
         assert sum(e.dxftype() == "TEXT" and e.dxf.text == "Corona de muro" for e in perfil) == 1
         cotas = [e.dxf.text for e in perfil if e.dxftype() == "TEXT" and e.dxf.layer == "C-ANNO-DIMS"]
-        for prefijo in ("L_III =", "0.8·y₂ =", "h3 =", "h4 ="):
+        for prefijo in ("LIII =", "0.8·y₂ =", "h3 =", "h4 ="):
             assert any(cota.startswith(prefijo) for cota in cotas), prefijo
     hay_junta = bool(modelo.query('*[layer=="C-CANL-JNTA"]'))
     assert hay_junta == (caso in {"A", "C", "F", "I"})
