@@ -107,9 +107,10 @@ ACEPTADA solo si las pruebas pasan (CODIGO_DE_SALIDA=0) y no queda ninguna corre
   env -u OPENAI_API_KEY -u GH_TOKEN -u GITHUB_TOKEN \
     claude -p --permission-mode dontAsk --max-turns 60 --allowedTools "Read,Grep,Glob,Write,Edit" \
       -- "$PROMPT_CLAUDE" \
-      > "$CICLO/claude_ronda_${ronda}.txt" || echo "::warning::Claude terminó con error en la ronda $ronda"
+      > "$CICLO/claude_ronda_${ronda}.txt" || {
+        echo "::warning::Claude terminó con error en la ronda $ronda"; tail -n 15 "$CICLO/claude_ronda_${ronda}.txt"; }
   revertir "$PRE_CLAUDE" Claude permitido "^${REVISION//./\\.}\$"
-  veredicto="$(head -1 "$REVISION" 2>/dev/null | sed -n 's/^VEREDICTO: *\([A-Z]*\).*/\1/p')"
+  veredicto="$(head -1 "$REVISION" 2>/dev/null | sed -n 's/^VEREDICTO: *\([A-Z]*\).*/\1/p' || true)"
   veredicto="${veredicto:-SIN-REVISION}"
   git add -- "$REVISION" 2>/dev/null || true
   git commit -q -m "claude: revisión de la tarea $NUM, ronda $ronda: $veredicto" || true
