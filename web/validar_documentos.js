@@ -19,7 +19,7 @@ const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
 const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
-const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1 };
+const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
 const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado|vial-estructura-1)/;
 const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada))/;
 const fallas = new Set();
