@@ -46,3 +46,14 @@ test('Los datos de la lámina se validan sin alterar la memoria', () => {
     assert.deepEqual(OBRAS.find(o => o.id === tipo).entregables, ['Memoria', 'Plano', 'DXF', 'Aceros']);
   }
 });
+
+test('La sección de tres módulos comparte las barras con la perspectiva sin cuantificar la malla', () => {
+  const modelo = armadoTramo(calcular('nervada', inicial.nervada), 4.8, 0);
+  const { grupos: [, corte, iso], complemento } = datosPlanoLosa(modelo);
+  const barras = corte.trazos.filter(t => t.radio);
+  assert.equal(barras.length, 3 * modelo.r.nervio.positivo.barras);
+  assert.ok(iso.trazos.filter(t => t.capa === 'S-CONC-RBAR').length > barras.length);
+  assert.ok(corte.rotulos.some(t => t.valor === 'Malla esquemática'));
+  assert.deepEqual(complemento.textos.filter(t => /^P\d/.test(t.valor)).map(t => t.valor), ['P1 · Nervio inferior']);
+  assert.equal(complemento.textos.at(-1).valor, acerosLosaCsv(modelo).trim().split(',').at(-1));
+});

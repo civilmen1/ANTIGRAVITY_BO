@@ -41,20 +41,57 @@ function cuadroRevisiones(revisiones, x, base) {
   return { lineas, textos };
 }
 
-function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala }) {
+// Coordenadas de papel compartidas por SVG y espacio de presentación DXF.
+function estructural(datos, dibujar, csv) {
+  const textos = [], lineas = [
+    [[16, 32], [280, 32]], [[16, 235], [404, 235]],
+  ];
+  const texto = (x, y, valor, alineacion = 0, h = 2.5) => textos.push({ p: [x, y], valor, alineacion, h });
+  if (!datos.cajetin.elaborado?.trim()) lineas.push([[271, 283], [326, 283]]);
+  if (csv) {
+    const filas = csv.trim().split(/\r?\n/).slice(1).map(f => f.split(','));
+    let y = 42 + datos.filas.length * 6.2;
+    texto(292, y, 'PLANILLA DE ACEROS', 0, 3.5);
+    filas.unshift(['Posición', 'Ø (mm)', 'Cant.', 'L (m)', 'Peso (kg)']);
+    filas.forEach((fila, i) => {
+      y += 6;
+      if (i && fila[0] !== 'Total') fila[0] = 'P' + i + ' · ' + fila[0];
+      fila.forEach((valor, j) => {
+        if (valor) texto([292, 349, 364, 382, 404][j], y, valor, j ? 2 : 0);
+      });
+      lineas.push([[290, y + 2], [406, y + 2]]);
+    });
+  }
+  for (const v of datos.grupos) {
+    v.rotulos.forEach((t, i) => { t.h = i ? 2.5 : 3.5; });
+    const [cx, cy] = v.rotulos[0].p;
+    const x = ORIGEN_VISTAS[0] + cx, y = ORIGEN_VISTAS[1] - cy + 1.7;
+    const mitad = Math.min(v.ancho / 2 - 4, 54);
+    lineas.push([[x - mitad, y], [x + mitad, y]]);
+  }
+  const figura = P => datos.grupos.map(v => {
+    const svg = dibujar(v, P);
+    return v.tabla ? svg : `<g data-vista="${esc(v.rotulos[0].valor)}">${svg}</g>`;
+  }).join('');
+  return { ...datos, figura, complemento: { textos, lineas } };
+}
+
+function laminaA3Html({ complemento, titulo, subtitulo, figura, filas, notas, cajetin, escala }) {
   const W = 420, Hh = 297, m = 10;
   const zona = ZONA;
+  const alturaTexto = normal => complemento ? 2.5 : normal;
+  const alturaCuadro = complemento ? 3.5 : 3;
   const P = (x, y) => [ORIGEN_VISTAS[0] + x, ORIGEN_VISTAS[1] - y];
 
   const tabla = filas.slice(0, 14).map(([a, v, destacado], i) => {
     const yy = m + 26 + i * 6.2;
-    const [h, valor] = alturasFila([a, v, destacado]);
+    const [h, valor] = complemento ? [2.5, 2.5] : alturasFila([a, v, destacado]);
     return `<text x="${W - m - 118}" y="${yy}" font-size="${h}"${destacado ? ' font-weight="700"' : ''}>${esc(a)}</text><text x="${W - m - 6}" y="${yy}" font-size="${valor}" text-anchor="end" font-weight="700">${esc(v)}</text><line x1="${W - m - 120}" y1="${yy + 1.8}" x2="${W - m - 4}" y2="${yy + 1.8}" stroke="${TINTA}" stroke-width="0.35"/>`;
   }).join('');
 
   const lineas = lineasNotas(notas);
   const notasSvg = lineas.map((t, i) =>
-    `<text x="${m + 6}" y="${Hh - m - 40 + i * PASO_NOTAS}" font-size="${ALTURA_NOTAS}">${esc(t)}</text>`).join('');
+    `<text x="${m + 6}" y="${Hh - m - 40 + i * PASO_NOTAS}" font-size="${alturaTexto(ALTURA_NOTAS)}">${esc(t)}</text>`).join('');
 
   const fecha = cajetin.fecha || new Date().toLocaleDateString('es-BO');
   const cx = W - m - 180, cy = Hh - m - 34;
@@ -62,38 +99,43 @@ function laminaA3Html({ titulo, subtitulo, figura, filas, notas, cajetin, escala
   const revisionesSvg = cuadro.lineas.map((puntos) =>
     `<polyline points="${puntos.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${TINTA}" stroke-width="0.35"/>`).join('')
     + cuadro.textos.map(({ p: [x, y], valor }) =>
-      `<text x="${x}" y="${y}" font-size="2">${esc(valor)}</text>`).join('');
+      `<text x="${x}" y="${y}" font-size="${alturaTexto(2)}">${esc(valor)}</text>`).join('');
   const bloque = `
     <rect x="${cx}" y="${cy}" width="180" height="34" fill="#fff" stroke="${TINTA}" stroke-width="0.35"/>
     <rect x="${cx}" y="${cy}" width="38" height="34" fill="${TINTA}"/>
-    <text x="${cx + 19}" y="${cy + 16}" font-size="8" fill="${PAPEL}" text-anchor="middle" font-weight="900">FRAVA</text>
-    <text x="${cx + 19}" y="${cy + 23}" font-size="2.3" fill="${PAPEL}" text-anchor="middle">HOJA ${cajetin.hoja} DE ${cajetin.hojas}</text>
-    <text x="${cx + 19}" y="${cy + 30}" font-size="2" fill="${PAPEL}" text-anchor="middle">FRAVA Canal v${esc(cajetin.version)}</text>
+    <text x="${cx + 19}" y="${cy + 16}" font-size="${complemento ? 7 : 8}" fill="${PAPEL}" text-anchor="middle" font-weight="900">FRAVA</text>
+    <text x="${cx + 19}" y="${cy + 23}" font-size="${alturaTexto(2.3)}" fill="${PAPEL}" text-anchor="middle">HOJA ${cajetin.hoja} DE ${cajetin.hojas}</text>
+    <text x="${cx + 19}" y="${cy + 30}" font-size="${alturaTexto(2)}" fill="${PAPEL}" text-anchor="middle">FRAVA Canal v${esc(cajetin.version)}</text>
     <line x1="${cx + 38}" y1="${cy + 17}" x2="${cx + 180}" y2="${cy + 17}" stroke="${TINTA}" stroke-width="0.35"/>
     <line x1="${cx + 100}" y1="${cy + 17}" x2="${cx + 100}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.35"/>
     <line x1="${cx + 140}" y1="${cy + 17}" x2="${cx + 140}" y2="${cy + 34}" stroke="${TINTA}" stroke-width="0.35"/>
-    <text x="${cx + 41}" y="${cy + 6}" font-size="2.2">PROYECTO</text>
-    <text x="${cx + 41}" y="${cy + 11.5}" font-size="3.4" font-weight="700">${esc((cajetin.proyecto || '').toUpperCase().slice(0, 60))}</text>
-    <text x="${cx + 41}" y="${cy + 15.5}" font-size="2.4">${esc(cajetin.contenido)}</text>
-    <text x="${cx + 41}" y="${cy + 21.5}" font-size="2.2">ELABORADO</text>
-    <text x="${cx + 41}" y="${cy + 28}" font-size="2.8">${esc((cajetin.elaborado || '').slice(0, 34))}</text>
-    <text x="${cx + 103}" y="${cy + 21.5}" font-size="2.2">ESCALA</text>
-    <text x="${cx + 103}" y="${cy + 29}" font-size="${typeof escala === 'object' ? Math.max(2, Math.min(2.6, 55 / textoEscala(escala).length)) : 4.2}" font-weight="700">${esc(textoEscala(escala))}</text>
-    <text x="${cx + 143}" y="${cy + 21.5}" font-size="2.2">LÁMINA · FECHA</text>
-    <text x="${cx + 143}" y="${cy + 26.5}" font-size="3.6" font-weight="700">${esc(cajetin.lamina)} · REV. ${cajetin.revision}</text>
-    <text x="${cx + 143}" y="${cy + 31.5}" font-size="2.4">${esc(fecha)}</text>`;
+    <text x="${cx + 41}" y="${cy + 6}" font-size="${alturaTexto(2.2)}">PROYECTO</text>
+    <text x="${cx + 41}" y="${cy + 11.5}" font-size="${alturaTexto(3.4)}" font-weight="700">${esc((cajetin.proyecto || '').toUpperCase().slice(0, 60))}</text>
+    <text x="${cx + 41}" y="${cy + 15.5}" font-size="${alturaTexto(2.4)}">${esc(cajetin.contenido)}</text>
+    <text x="${cx + 41}" y="${cy + 21.5}" font-size="${alturaTexto(2.2)}">ELABORADO</text>
+    <text x="${cx + 41}" y="${cy + 28}" font-size="${alturaTexto(2.8)}">${esc((cajetin.elaborado || '').slice(0, 34))}</text>
+    <text x="${cx + 103}" y="${cy + 21.5}" font-size="${alturaTexto(2.2)}">ESCALA</text>
+    <text x="${cx + 103}" y="${cy + 29}" font-size="${complemento ? 2.5 : typeof escala === 'object' ? Math.max(2, Math.min(2.6, 55 / textoEscala(escala).length)) : 4.2}" font-weight="700">${esc(textoEscala(escala))}</text>
+    <text x="${cx + 143}" y="${cy + 21.5}" font-size="${alturaTexto(2.2)}">LÁMINA · FECHA</text>
+    <text x="${cx + 143}" y="${cy + 26.5}" font-size="${alturaTexto(3.6)}" font-weight="700">${esc(cajetin.lamina)} · REV. ${cajetin.revision}</text>
+    <text x="${cx + 143}" y="${cy + 31.5}" font-size="${alturaTexto(2.4)}">${esc(fecha)}</text>`;
 
+  const extra = !complemento ? '' : complemento.lineas.map(([[x, y], [u, z]]) =>
+      `<line x1="${x}" y1="${y}" x2="${u}" y2="${z}" stroke="${TINTA}" stroke-width=".18"/>`).join('')
+      + complemento.textos.map(({ p: [x, y], valor, alineacion, h }) =>
+        `<text x="${x}" y="${y}" font-size="${h}" text-anchor="${alineacion ? 'end' : 'start'}">${esc(valor)}</text>`).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}" font-family="Liberation Sans, Arial, sans-serif">
     <rect x="${m}" y="${m}" width="${W - 2 * m}" height="${Hh - 2 * m}" fill="none" stroke="${TINTA}" stroke-width="0.7"/>
-    <text x="${zona.x}" y="${m + 12}" font-size="3.5">${esc(titulo)}</text>
-    <text x="${zona.x}" y="${m + 18}" font-size="2.8">${esc(subtitulo)}</text>
-    <text x="${W - m - 118}" y="${m + 16}" font-size="3" font-weight="700">CUADRO DE DATOS HIDRÁULICOS</text>
+    <text x="${zona.x}" y="${m + 12}" font-size="${complemento ? 5 : 3.5}">${esc(titulo)}</text>
+    <text x="${zona.x}" y="${m + 18}" font-size="${alturaTexto(2.8)}">${esc(subtitulo)}</text>
+    <text x="${W - m - 118}" y="${m + 16}" font-size="${alturaCuadro}" font-weight="700">CUADRO DE DATOS HIDRÁULICOS</text>
     ${tabla}
     ${figura(P)}
-    <text x="${m + 6}" y="${Hh - m - 46}" font-size="3" font-weight="700">NOTAS</text>
+    <text x="${m + 6}" y="${Hh - m - 46}" font-size="${alturaCuadro}" font-weight="700">NOTAS</text>
     ${notasSvg}
     ${bloque}
     ${revisionesSvg}
+    ${extra}
   </svg>`;
   return {
     escala,
@@ -113,4 +155,4 @@ function lineasNotas(notas) {
   });
 }
 
-module.exports = { laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };
+module.exports = { estructural, laminaA3Html, ESCALAS, ZONA, elegirEscala, textoEscala, lineasNotas, ORIGEN_VISTAS, PASO_NOTAS, ALTURA_NOTAS, alturasFila, cuadroRevisiones };

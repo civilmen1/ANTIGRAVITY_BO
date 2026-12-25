@@ -71,7 +71,7 @@ function perfil(c, r, rect) {
 
 function planta(c, r, centros, B, D, rect) {
   const escala = elegirEscala(1000 * Math.max(B / 42, D / 42)), k = 1000 / escala;
-  const v = grupo([29, 45], 1 / k, c.grupo ? 'PLANTA DEL GRUPO' : 'SECCIÓN DEL PILOTE', 88);
+  const v = grupo([62, 45], 1 / k, c.grupo ? 'PLANTA DEL GRUPO' : 'SECCIÓN DEL PILOTE', 88);
   v.ancho = 68;
   v.texto(0, 33, 'Escala 1:' + escala);
   const X = B * k / 2, Y = D * k / 2, a = c.d * k / 2;
@@ -123,9 +123,11 @@ function grafico(c, r) {
 }
 
 function isometrica(c, centros, B, D, rect, proyectar) {
-  const v = grupo([97, 45], .01, 'VISTA ISOMÉTRICA', 88);
-  v.ancho = 66;
-  v.texto(0, 33, 'Sin escala');
+  const v = grupo([196, -46], .01, 'VISTA ISOMÉTRICA', 104);
+  v.ancho = 116;
+  v.texto(0, 41, 'Sin escala');
+  v.texto(36, -5, 'L = ' + metros(c.L));
+  v.linea([[23, -4], [12, -4]], COTA);
   // Corte abierto del suelo para que se vea el fuste completo.
   const margen = Math.max(c.d, c.L / 10);
   const X = B / 2 + margen, Y = D / 2 + margen;
@@ -142,7 +144,7 @@ function isometrica(c, centros, B, D, rect, proyectar) {
     const lados = carasPilote(x, y, c.d, c.L, c.cabeza, c.seccion === 'circular');
     caras.push(...lados, cara(lados.map(f => f.puntos3d[0])));
   }
-  return proyectar(v, caras, 64, 70, 29);
+  return proyectar(v, caras, 112, 88, 37);
 }
 
 function planoPilote(d, r, { rect, proyectar }) {

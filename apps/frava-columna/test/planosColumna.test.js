@@ -80,3 +80,14 @@ test('Espiral continua con paso no divisible y anclaje en ambos extremos', () =>
   assert.ok(datosPlanoColumna(espiral).filas.some(([k, v]) => k === etiqueta && v === '0.8'));
   assert.match(acerosCsv(espiral), /Longitudinal,20,8,3\.07,60\.6\nEspiral,10,1,69\.85,43\.1\nTotal,,,,103\.6/);
 });
+
+test('La isométrica proyecta los estribos y las barras de la sección sin duplicar las esquinas', () => {
+  for (const modelo of [caso, circular]) {
+    const [seccion, , iso] = datosPlanoColumna(modelo).grupos;
+    const acero = v => v.trazos.filter(t => t.capa === 'S-CONC-RBAR');
+    const longitudinales = acero(iso).filter(t => t.puntos.length === 2);
+    assert.equal(longitudinales.length, acero(seccion).length - 1);
+    const estribos = Math.floor(modelo.altura * 1000 / modelo.separacionEstribos) + 1;
+    assert.equal(acero(iso).length, longitudinales.length + estribos);
+  }
+});

@@ -1424,9 +1424,31 @@ function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion, geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
+module.exports = { proyectarArmado, seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion, geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, ELEVACION_ISO, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,
   perfilCimacio, perfilCrestaAncha, perfilLateral, perfilesPozaIII, posicionesBloquesPoza, estacionesParshall,
 };
+
+// Proyecta el acero en el mismo encuadre que las caras. Las líneas van
+// al frente para leer la jaula a través de la envolvente de hormigón.
+function proyectarArmado(v, caras, barras, { ancho = v.ancho, alto = v.alto - 16, cima = v.alto / 2 - 14 } = {}) {
+  const lineas = barras.map(puntos3d => ({ puntos3d, orden: 10, parte: 'acero' }));
+  const escena = escenaDatos(caras, { ancho, alto, margen: 3, lineas });
+  for (const { puntos, relleno, parte } of escena.poligonos) {
+    const pts = puntos.map(([x, y]) => [x - ancho / 2, cima - y]);
+    if (parte === 'acero') {
+      v.linea(pts, 'S-CONC-RBAR');
+      v.trazos.at(-1).contorno = '#B52323';
+    } else {
+      // Componer el hormigón al 45 % sobre papel blanco también en DXF,
+      // donde el trazado de transparencia depende del equipo de impresión.
+      const fondo = barras.length ? relleno.replace(/[a-f0-9]{2}/gi, canal =>
+        Math.round(.45 * parseInt(canal, 16) + .55 * 255).toString(16)) : relleno;
+      v.linea(pts, 'C-ANNO-ISOM', undefined, fondo);
+      v.linea([...pts, pts[0]], 'C-ANNO-ISOM');
+    }
+  }
+  return v;
+}

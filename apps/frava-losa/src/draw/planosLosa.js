@@ -1,7 +1,7 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { circulosDxf } = require('../../../frava-muro/src/draw/planoArmado');
 const { planoUnaDireccion } = require('./planoUnaDireccion');
@@ -27,7 +27,7 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
   v.linea(rectangulo(x, y), CONC);
 
   // Coordenadas locales: u recorre el borde de reparto y z sigue la barra.
-  for (const { posicion, vertical, bordes, longitud, s } of barras) {
+  for (const [i, { posicion, vertical, bordes, longitud, s }] of barras.entries()) {
     const a = vertical ? x : y, b = vertical ? y : x;
     const punto = (u, z) => vertical ? [u, z] : [z, u];
     for (const lado of bordes) {
@@ -45,7 +45,7 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
       // Dejar libre la franja del rótulo superior cuando pasa la guía de la barra inferior.
       v.linea([punto(u, inicio), punto(u, inicio + signo * 4.5)], COTA);
       if (!lado) v.linea([punto(u, inicio + 11), punto(u, etiqueta - 1.5)], COTA);
-      v.texto(...punto(0, etiqueta), posicion + ': Ø' + diametro + ' c/' + s + ' mm', 2.2, vertical ? 0 : 90);
+      v.texto(...punto(0, etiqueta), `P${i + 1} · ` + posicion + ': Ø' + diametro + ' c/' + s + ' mm', 2.2, vertical ? 0 : 90);
     }
   }
   for (const signo of [-1, 1]) {
@@ -80,30 +80,69 @@ function seccion({ d: { la, h, recubrimiento = 20 }, extension, diametro }) {
   return v;
 }
 
-function isometrica(perfil, profundidad) {
-  const v = grupo([87, 42], .01, 'VISTA ISOMÉTRICA', 94);
-  v.ancho = 84;
-  v.texto(0, 36, 'Sin escala');
+function isometrica(perfil, profundidad, modelo, corte) {
+  const panel = modelo.r.armado;
+  const v = grupo(panel ? [87, 42] : [69, 42], .01, 'VISTA ISOMÉTRICA', 98);
+  v.ancho = panel ? 94 : 126;
+  v.texto(0, 38, 'Sin escala');
   const caras = extruir(perfil, 0, profundidad, { relleno: '#CED4D9' });
   // En el perfil cóncavo los nervios pueden ocultar la loseta al ordenar por profundidad media.
   if (perfil.length > 4) {
     const cima = Math.max(...perfil.map(([, z]) => z));
     for (const cara of caras) if (cara.puntos3d.every(([, , z]) => z === cima)) cara.orden = 1;
   }
-  const { poligonos } = escenaDatos(caras, { ancho: 82, alto: 74, margen: 3 });
-  for (const { puntos, relleno } of poligonos) {
-    const vertices = puntos.map(([x, y]) => [x - 41, 32 - y]);
-    v.linea(vertices, ISO, undefined, relleno);
-    v.linea([...vertices, vertices[0]], ISO);
+  const { d, r, barras, diametro } = modelo;
+  const acero = [];
+  const eje = (d.h / 2 - (d.recubrimiento ?? 20) - diametro / 2) / 1000;
+  if (r.nervio) {
+    v.texto(0, 32, 'Tres módulos · Malla esquemática');
+    for (const { puntos: [[x, y]] } of corte.trazos.filter(t => t.radio)) {
+      const u = (x - corte.centro[0]) * corte.factor, z = (y - corte.centro[1]) * corte.factor;
+      acero.push([[0, u, z], [profundidad, u, z]]);
+    }
+    // Solo se conoce As y la separación máxima, sin diámetro adoptado.
+    const z = (d.h - d.hf) / 2000, a = 1.5 * d.s / 1000;
+    const n = Math.ceil(profundidad * 1000 / r.loseta.sMax);
+    for (let i = 0; i < n; i++) {
+      const x = profundidad * (i + .5) / n;
+      acero.push([[x, -a, z], [x, a, z]]);
+    }
+  } else if (panel) {
+    for (const { vertical, bordes, cantidad, s, longitud } of barras) {
+      const n = cantidad / bordes.length;
+      const fondo = eje - (vertical ? 0 : diametro / 1000);
+      for (const lado of bordes) {
+        const signo = lado === 'S' || lado === 'O' ? -1 : 1;
+        const inicio = signo * (vertical ? d.la : d.lb) / 2;
+        for (let i = 0; i < n; i++) {
+          const u = (i - (n - 1) / 2) * s / 1000;
+          acero.push([inicio, inicio - signo * longitud].map(t =>
+            [d.lb / 2 + (vertical ? u : t), vertical ? t : u, lado ? fondo : -fondo]));
+        }
+      }
+    }
+  } else if (r.franjas) {
+    for (const { trazos, cantidad, superior, s } of barras) {
+      const n = cantidad / (trazos?.length ?? 1);
+      for (let i = 0; i < n; i++) {
+        const u = (i - (n - 1) / 2) * s / 1000;
+        if (trazos) {
+          for (const [a, b] of trazos) acero.push([a, b].map(y => [profundidad / 2 + u, y - d.ln / 2, superior ? eje : -eje]));
+        } else {
+          const z = (d.tramo === 'voladizo' ? 1 : -1) * (eje - diametro / 1000);
+          acero.push([[0, u, z], [profundidad, u, z]]);
+        }
+      }
+    }
   }
-  return v;
+  return proyectarArmado(v, caras, acero, r.nervio ? { alto: 74, cima: 28 } : {});
 }
 
 function seccionTramo(largo, h) {
-  const escala = elegirEscala(Math.max(largo * 1000 / 130, h / 32));
-  const v = grupo([-44, -39], escala / 1000, 'SECCIÓN', 100);
-  v.ancho = 170;
-  v.texto(0, 39, 'Escala 1:' + escala);
+  const escala = elegirEscala(Math.max(largo * 1000 / 226, h / 36));
+  const v = grupo([0, -50], escala / 1000, 'SECCIÓN', 86);
+  v.ancho = 266;
+  v.texto(0, 33, 'Escala 1:' + escala);
   return { v, k: 1000 / escala };
 }
 
@@ -113,11 +152,11 @@ function circulo(v, x, y, diametro) {
 }
 
 function plantaTramo({ d: { ln, s }, ancho, nervios, barras }) {
-  const escala = elegirEscala(Math.max(ln * 1000 / 126, ancho * 1000 / 42));
+  const escala = elegirEscala(Math.max(ln * 1000 / 105, ancho * 1000 / 60));
   const k = 1000 / escala, x = ln * k / 2, y = ancho * k / 2;
-  const v = grupo([-44, 51], 1 / k, 'PLANTA', 76);
-  v.ancho = 170;
-  v.texto(0, 28, 'Escala 1:' + escala);
+  const v = grupo([-64, 42], 1 / k, 'PLANTA', 98);
+  v.ancho = 136;
+  v.texto(0, 38, 'Escala 1:' + escala);
   v.linea(rectangulo(x, y), CONC);
   for (const lado of [-1, 1]) {
     v.linea([[lado * x, -y - 1], [lado * x, -y - 7]], COTA);
@@ -125,13 +164,15 @@ function plantaTramo({ d: { ln, s }, ancho, nervios, barras }) {
   }
   if (!nervios) {
     // Una barra representativa de cada familia y su dirección de reparto.
-    for (const { trazos, superior } of barras) {
+    for (const [i, { trazos, superior }] of barras.entries()) {
       if (!trazos) {
         barra(v, [[0, -y], [0, y]], false);
+        v.texto(4, y - 5, 'P' + (i + 1));
         continue;
       }
       const z = (superior ? 1 : -1) * y / 3;
       for (const [a, b] of trazos) barra(v, [[a * k - x, z], [b * k - x, z]], superior);
+      v.texto(trazos[0][0] * k - x + 4, z + 2, 'P' + (i + 1));
     }
   }
   for (let i = 0; i < nervios; i++) {
@@ -148,18 +189,22 @@ function datosTramo(modelo) {
   const dibujar = r.tipoVigueta ? planoVigueta : r.nervio ? planoNervada : planoUnaDireccion;
   const { titulo, subtitulo, perfil, profundidad, corte, rotulos, notas } =
     dibujar(modelo, { seccion: seccionTramo, circulo, rectangulo, barra });
-  const detalle = grupo([87, -48], .01, 'ARMADO', 82);
-  detalle.ancho = 84;
-  detalle.texto(0, 31, 'Sin escala');
-  detalle.texto(0, -37, r.cumple ? 'Cumple' : 'No cumple', 2.8);
-  rotulos.forEach((t, i) => detalle.texto(0, 24 - i * 10, t));
-  if (!r.tipoVigueta) detalle.texto(0, -30, 'Recubrimiento ' + (d.recubrimiento ?? 20) + ' mm');
+  const detalle = grupo([198, -60], .01, 'ARMADO', 72);
+  detalle.ancho = 114;
+  detalle.tabla = true;
+  detalle.texto(0, -32, r.cumple ? 'Cumple' : 'No cumple', 2.8);
+  rotulos.forEach((t, i) => {
+    const y = 23 - i * 8;
+    detalle.texto(0, y, t);
+    detalle.linea([[-52, y - 2], [52, y - 2]], COTA);
+  });
+  if (!r.tipoVigueta) detalle.texto(0, -25, 'Recubrimiento ' + (d.recubrimiento ?? 20) + ' mm');
   const filas = cargasTramo(r);
   if (r.tipoVigueta) filas.push(['Momento Mu', r.Mu.toFixed(2), 'kN·m/m'], ['Cortante Vu', r.Vu.toFixed(1), 'kN']);
   else cortanteYEspesor(r, filas, []);
   return {
     titulo, subtitulo, notas,
-    grupos: [plantaTramo(modelo), corte, isometrica(perfil, profundidad), detalle],
+    grupos: [plantaTramo(modelo), corte, isometrica(perfil, profundidad, modelo, corte), detalle],
     filas: [['Tramo', d.tramo], ...(nervios ? [['Nervios', String(nervios)]] : []),
       ...(d.tramo === 'simple' ? [] : [['Extensión superior', extension.toFixed(2) + ' m']]),
       ...filas.map(([nombre, valor, unidad]) => [nombre, valor + ' ' + unidad])],
@@ -170,7 +215,7 @@ function datosPanel(modelo) {
   const { d, r, barras } = modelo;
   return {
     titulo: 'LOSA EN DOS DIRECCIONES', subtitulo: 'Armado del panel sobre vigas o muros',
-    grupos: [planta(modelo), seccion(modelo), isometrica(rectangulo(d.la / 2, d.h / 2000), d.lb)],
+    grupos: [planta(modelo), seccion(modelo), isometrica(rectangulo(d.la / 2, d.h / 2000), d.lb, modelo)],
     filas: [['Caso de bordes', String(d.caso)], ['Carga mayorada qu', r.qu.toFixed(2) + ' kN/m²', true],
       ...barras.map(b => ['M · ' + b.posicion, b.M.toFixed(2) + ' kN·m/m']),
       ['Acero mínimo', r.AsMin.toFixed(2) + ' mm²/m'], ['Espesor mínimo', r.hMinimo.toFixed(2) + ' mm']],
@@ -180,33 +225,34 @@ function datosPanel(modelo) {
   };
 }
 
+function figura(v, P) {
+  // El render común conoce las cotas y los rótulos. Asignar los grosores estructurales en papel.
+  const anchos = { [CONC]: .70, [ACERO]: .35, [ISO]: .13 };
+  const dibujo = v.trazos.filter(t => t.capa !== COTA).map(({ puntos, capa, relleno, trazo, contorno, radio }) => {
+    if (radio) {
+      const [x, y] = P(...puntos[0]);
+      return `<circle cx="${x}" cy="${y}" r="${radio}" fill="#B52323"/>`;
+    }
+    const pts = puntos.map(p => P(...p).join(',')).join(' ');
+    if (relleno) return `<polygon points="${pts}" fill="${relleno}"/>`;
+    const tipo = capa === CONC && [4, 8, 16].includes(puntos.length) ? 'polygon' : 'polyline';
+    const patron = trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : '';
+    return `<${tipo} points="${pts}" fill="none" stroke="${contorno ?? '#0E1B26'}" stroke-width="${capa === CONC && puntos.length === 8 ? .18 : anchos[capa]}"${patron}/>`;
+  }).join('');
+  return dibujo + render({ ...v, trazos: v.trazos.filter(t => t.capa === COTA) }, P);
+}
+
 function datosPlanoLosa(modelo, meta = {}) {
   const { d, r } = modelo;
   const { titulo, subtitulo, grupos, filas, notas } = r.armado ? datosPanel(modelo) : datosTramo(modelo);
-  return {
+  return estructural({
     titulo, subtitulo, escala: 'S/E', grupos,
-    figura: P => grupos.map(v => {
-      // El render común conoce las cotas y los rótulos. Asignar los grosores estructurales en papel.
-      const anchos = { [CONC]: .70, [ACERO]: .35, [ISO]: .13 };
-      const dibujo = v.trazos.filter(t => t.capa !== COTA).map(({ puntos, capa, relleno, trazo, contorno, radio }) => {
-        if (radio) {
-          const [x, y] = P(...puntos[0]);
-          return `<circle cx="${x}" cy="${y}" r="${radio}" fill="#B52323"/>`;
-        }
-        const pts = puntos.map(p => P(...p).join(',')).join(' ');
-        if (relleno) return `<polygon points="${pts}" fill="${relleno}"/>`;
-        const tipo = capa === CONC && [4, 8, 16].includes(puntos.length) ? 'polygon' : 'polyline';
-        const patron = trazo ? ` stroke-dasharray="${trazo.join(' ')}"` : '';
-        return `<${tipo} points="${pts}" fill="none" stroke="${contorno ?? '#0E1B26'}" stroke-width="${capa === CONC && puntos.length === 8 ? .18 : anchos[capa]}"${patron}/>`;
-      }).join('');
-      return dibujo + render({ ...v, trazos: v.trazos.filter(t => t.capa === COTA) }, P);
-    }).join(''),
     filas: [["Hormigón f'c / acero fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'], ...filas,
       ['Verificación global', r.cumple ? 'Cumple' : 'No cumple'], ['Norma', 'ACI 318-08, según NSR-10 Título C']],
     notas: ['Cotas en metros salvo indicación. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).', ...notas],
     cajetin: { proyecto: meta.proyecto || 'Losas', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'LO-01', ...datosRevision({ ...meta, version }) },
-  };
+  }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
 }
 
 function personalizar(texto) {

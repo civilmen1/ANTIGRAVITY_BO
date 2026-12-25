@@ -1,7 +1,7 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { armadoZapata } = require('./acerosZapata');
 const { planoCombinada } = require('./planoCombinada');
@@ -23,7 +23,7 @@ function plantaZapata({ barras, db }, obra) {
   const { ancho: B, fondo: L, columnas } = obra;
   const escala = elegirEscala(Math.max(B * 1000 / 104, L * 1000 / (obra.franjas ? 80 : obra.planta ? 104 : 114)));
   const k = 500 / escala, x = B * k, y = L * k;
-  const v = grupo([-61, 0], escala / 1000, 'PLANTA', 178);
+  const v = grupo([-61, obra.franjas ? -9 : 0], escala / 1000, 'PLANTA', 178);
   v.ancho = 136;
   v.texto(0, 78, 'Escala 1:' + escala);
   v.linea(rect(x, -y, y), CONC);
@@ -33,7 +33,15 @@ function plantaZapata({ barras, db }, obra) {
     for (const p of posiciones(barra, escala)) {
       v.linea(i ? [[p, -a], [p, a]] : [[-a, p], [a, p]], ACERO);
     }
-    v.texto(0, -76 - 7 * i, `Barras en ${barra.eje}: ${barra.cantidad} Ø${db} c/${barra.separacion.toFixed(0)} mm`, 2.7);
+    const pos = posiciones(barra, escala)[0];
+    if (i) {
+      v.linea([[pos, a], [pos, a + 5]], COTA);
+      v.texto(pos, a + 7, 'P2');
+    } else {
+      v.linea([[-a, pos], [-a - 6, pos]], COTA);
+      v.texto(-a - 9, pos - 1, 'P1');
+    }
+    v.texto(0, -y - 18 - 6 * i, `P${i + 1} · Barras en ${barra.eje}: ${barra.cantidad} Ø${db} c/${barra.separacion.toFixed(0)} mm`, 2.7);
   }
   for (const col of columnas) v.linea(rect(col.cx * k, -col.cy * k, col.cy * k, col.x * 2 * k), CONC);
   v.linea([[-x - 6, 0], [x + 6, 0]], COTA, [5, 1, 1, 1]);
@@ -50,11 +58,11 @@ function plantaZapata({ barras, db }, obra) {
 
 function corteZapata({ h, Df, rec, db, barras }, obra) {
   const { ancho: B, arranque, columnas, profundidad = 0, empotramiento = 0 } = obra;
-  const escala = elegirEscala(Math.max(B * 1000 / 84, (arranque + profundidad) * 1000 / 52));
+  const escala = elegirEscala(Math.max(B * 1000 / 140, (arranque + profundidad) * 1000 / 52));
   const k = 1000 / escala, x = B * k / 2;
   const base = -4 - (arranque - profundidad) * k / 2, cima = base + h * k;
-  const v = grupo([70, -45], 1 / k, 'CORTE A-A', 88);
-  v.ancho = 118;
+  const v = grupo([171, obra.franjas ? -63 : -55], 1 / k, 'CORTE A-A', 88);
+  v.ancho = 174;
   v.texto(0, 33, 'Escala 1:' + escala);
   const losa = rect(x, base, cima);
   v.linea(losa, 'C-CANL-HTCH', undefined, gris);
@@ -88,15 +96,15 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
   dimension(v, [base, -x - 7], [cima, -x - 7], h.toFixed(2), true, -3);
   for (const z of [apoyo, apoyo + rec / escala]) v.linea([[x + 1, z], [x + 8, z]], COTA);
   dimension(v, [apoyo, x + 7], [apoyo + rec / escala, x + 7], '', true);
-  v.linea([[x + 7, apoyo], [x + 7, -37], [19, -37]], COTA);
-  v.texto(0, -38, 'Recubrimiento ' + rec + ' mm');
+  v.linea([[x + 7, apoyo], [x + 7, apoyo - 7], [profundidad ? x + 10 : x, apoyo - 7]], COTA);
+  v.texto(profundidad ? x + 16 : x - 16, apoyo - (profundidad ? 11 : 8), 'Recubrimiento ' + rec + ' mm');
   return v;
 }
 
-function isometricaZapata({ h }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [] }) {
-  const v = grupo([70, 46], .01, 'VISTA ISOMÉTRICA', 86);
-  v.ancho = 118;
-  v.texto(0, 32, 'Sin escala');
+function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [], franjas, empotramiento = 0 }) {
+  const v = grupo([62, 7], .01, 'VISTA ISOMÉTRICA', 156);
+  v.ancho = 116;
+  v.texto(0, 67, 'Sin escala');
   const caras = [
     ...extruir(rect(L / 2, 0, h), -B / 2, B / 2, { relleno: gris }),
     // La profundidad media de una losa larga puede ocultar la columna del fondo.
@@ -104,17 +112,22 @@ function isometricaZapata({ h }, { ancho: B, fondo: L, columnas, arranque, caras
       .map(cara => ({ ...cara, orden: 1 })),
     ...pilotes.map(cara => ({ ...cara, orden: -1 })),
   ];
-  return proyectar(v, caras, 112, 70, 29);
+  const acero = [];
+  const inferior = (empotramiento + rec + db / 2) / 1000;
+  barras.forEach((barra, i) => {
+    const a = barra.longitud / 2;
+    const transversal = i >= (franjas ? 2 : 1);
+    const centro = franjas?.[i - 2]?.centro ?? 0;
+    const z = transversal ? inferior + db / 1000 : i ? h - inferior : inferior;
+    for (const u of posiciones(barra, 1000)) {
+      acero.push(transversal ? [[centro + u, -a, z], [centro + u, a, z]] : [[-a, u, z], [a, u, z]]);
+    }
+  });
+  return proyectarArmado(v, caras, acero);
 }
 
 function proyectar(v, caras, ancho, alto, cima) {
-  const { poligonos } = escenaDatos(caras, { ancho, alto, margen: 2 });
-  for (const { puntos, relleno } of poligonos) {
-    const vertices = puntos.map(([x, y]) => [x - ancho / 2, cima - y]);
-    v.linea(vertices, ISO, undefined, relleno);
-    v.linea([...vertices, vertices[0]], ISO);
-  }
-  return v;
+  return proyectarArmado(v, caras, [], { ancho, alto, cima });
 }
 
 function figuraZapata(v, P) {
@@ -153,7 +166,7 @@ function datosPlanoZapata(caso, meta = {}) {
     };
   const grupos = [plantaZapata(armado, obra), corteZapata(armado, obra), isometricaZapata(armado, obra)];
   if (obra.planta) grupos[0].texto(0, 72, 'Veredicto global · ' + estado(r.cumple), 2.7);
-  return componer({ ...obra, grupos, subtitulo: 'Planta y corte de armado',
+  return componer({ ...obra, csv: require('./acerosZapata').acerosZapataCsv(caso), grupos, subtitulo: 'Planta y corte de armado',
     filas: [
       ["Hormigón f'c", (d.fc ?? 21) + ' MPa'], ['Acero fy', (d.fy ?? 420) + ' MPa'],
       ...obra.filas,
@@ -165,14 +178,13 @@ function datosPlanoZapata(caso, meta = {}) {
 
 function componer(obra, meta) {
   const { titulo, subtitulo, grupos, filas } = obra;
-  return {
+  return estructural({
     titulo, subtitulo, grupos, filas, escala: 'S/E',
-    figura: P => grupos.map(v => figuraZapata(v, P)).join(''),
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       ...obra.notas],
     cajetin: { proyecto: meta.proyecto || 'Cimentaciones', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: obra.lamina, ...datosRevision({ ...meta, version }) },
-  };
+  }, figuraZapata, obra.csv);
 }
 
 function personalizar(texto) {

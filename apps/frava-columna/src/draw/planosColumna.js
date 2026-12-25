@@ -1,7 +1,7 @@
-const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { estructural, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { escenaDatos, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { completar, inicial } = require('../ui/datos');
 const { dimensionesColumna } = require('../calc/seccion');
@@ -36,7 +36,7 @@ function seccion(caso) {
       barra((x - d) * Math.sin(angulo), (x - d) * Math.cos(angulo));
     }
     dimension(v, [-x, -y - 5], [x, -y - 5], 'D = ' + (b / 1000).toFixed(2), false, -4);
-    if (espiral) v.texto(0, 37, 'Anclaje de la espiral: 1,5 vueltas adicionales en cada extremo (C.7.10.4.4)', 2);
+    if (espiral) v.texto(0, 37, '1,5 vueltas adicionales por extremo (C.7.10.4.4)', 2);
     v.texto(0, y + 4, 'Recubrimiento ' + recubrimiento + ' mm');
   } else {
     for (const [a, z, capa] of [[x, y, CONC], [x - rec, y - rec, ACERO]]) {
@@ -55,20 +55,21 @@ function seccion(caso) {
     dimension(v, [-x, y + 4], [-x + rec, y + 4], '');
     v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
   }
-  v.texto(0, -45, cantidad + ' Ø' + diametro);
+  v.texto(0, -y - 15, 'P1 · ' + cantidad + ' Ø' + diametro);
   const transversal = espiral ? `Espiral Ø${estribo} paso `
     : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
-  v.texto(0, -51, transversal + caso.separacionEstribos + ' mm');
+  v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm');
   return v;
 }
 
-function isometrica({ datos, altura, tipo }, escena) {
+function isometrica(caso, escena, corte) {
+  const { datos, altura, tipo } = caso;
   const { b, h, circular } = tipo === 'madera' ? { b: datos.diametro, circular: !!datos.diametro }
     : escena ? {} : dimensionesColumna(datos);
-  const v = grupo([-78, -55], .01, 'VISTA ISOMÉTRICA', 72);
+  const v = grupo(corte ? [193, -56] : [-78, -55], .01, 'VISTA ISOMÉTRICA', corte ? 86 : 72);
   v.ancho = 100;
-  v.texto(0, 26, 'Sin escala');
-  v.texto(27, -6, 'H = ' + altura.toFixed(2) + ' m');
+  v.texto(0, v.alto / 2 - 11, 'Sin escala');
+  if (!corte) v.texto(33, -6, 'H = ' + altura.toFixed(2) + ' m');
   const material = { relleno: tipo === 'madera' ? '#DAAC75' : '#CED4D9' };
   let caras = escena;
   if (!caras && circular) {
@@ -82,14 +83,83 @@ function isometrica({ datos, altura, tipo }, escena) {
       ...cara, puntos3d: cara.puntos3d.map(([z, x, y]) => [x, y, z]),
     }));
   } else if (!caras) {
-    caras = extruir([[0, 0], [h / 1000, 0], [h / 1000, altura], [0, altura]], 0, b / 1000, material);
+    const x = b / 2000, y = h / 2000;
+    caras = extruir([[-y, 0], [y, 0], [y, altura], [-y, altura]], -x, x, material);
   }
-  const { poligonos } = escenaDatos(caras, { ancho: 66, alto: 58, margen: 2 });
-  for (const { puntos, relleno } of poligonos) {
-    const vertices = puntos.map(([x, y]) => [x - 43, 23 - y]);
-    v.linea(vertices, ISO, undefined, relleno);
-    v.linea([...vertices, vertices[0]], ISO);
+  if (!corte) return proyectarArmado(v, caras, []);
+  const { estribo, recubrimiento, espiral, piezas } = despiece(caso);
+  const e = (recubrimiento + estribo / 2) / 1000;
+  const x = b / 2000 - e, y = h / 2000 - e;
+  const barras = corte.trazos.filter(t => t.capa === ACERO).slice(1).map(({ puntos: [a, b] }) => {
+    const centro = a.map((u, i) => ((u + b[i]) / 2 - corte.centro[i]) * corte.factor);
+    return [[...centro, 0], [...centro, altura]];
+  });
+  const paso = caso.separacionEstribos / 1000;
+  const anillo = (i, z) => [x * Math.cos(i * Math.PI / 12), x * Math.sin(i * Math.PI / 12), z];
+  if (espiral) {
+    const n = Math.ceil(24 * altura / paso);
+    for (let i = 0; i < n; i += 24) {
+      barras.push(Array.from({ length: Math.min(24, n - i) + 1 }, (_, j) => {
+        const z = Math.min(altura, (i + j) * paso / 24);
+        return anillo(z * 24 / paso, z);
+      }));
+    }
+  } else for (let i = 0; i < piezas; i++) {
+    const z = altura / 2 + (i - (piezas - 1) / 2) * paso;
+    barras.push(circular ? Array.from({ length: 25 }, (_, j) => anillo(j, z))
+      : [[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[-x,-y,z]]);
   }
+  proyectarArmado(v, caras, barras);
+  const local = p => p.map((u, i) => u - v.centro[i]);
+  const limites = v.trazos.filter(t => t.relleno).flatMap(t => t.puntos.map(local));
+  const extremos = limites.map(p => p[1]);
+  const derecha = Math.max(...limites.map(p => p[0]));
+  const cota = Math.min(43, Math.max(31, derecha + 6));
+  dimension(v, [Math.min(...extremos), cota], [Math.max(...extremos), cota], 'H = ' + altura.toFixed(2) + ' m', true, 4);
+  const acero = v.trazos.filter(t => t.capa === ACERO);
+  for (const [id, nivel] of [['P1', 9], ['P2', -13]]) {
+    const candidatos = acero.filter(t => (t.puntos.length === 2) === (id === 'P1'));
+    const puntos = candidatos.flatMap(t => {
+      const [a, b] = t.puntos.map(local);
+      if (id === 'P2') return t.puntos.map(local);
+      return [[a[0], Math.max(Math.min(a[1], b[1]), Math.min(nivel, Math.max(a[1], b[1])))]];
+    });
+    if (!puntos.length) continue;
+    const distancia = ([x, y]) => Math.hypot(x + 30, y - nivel);
+    const destino = puntos.reduce((a, b) => distancia(a) < distancia(b) ? a : b);
+    const x = Math.max(-45, destino[0] - 23);
+    v.linea([[x + 3, destino[1]], destino], FINO);
+    v.texto(x, destino[1] - 1, id);
+  }
+  return v;
+}
+
+function elevacionArmada(caso, corte) {
+  const { b } = dimensionesColumna(caso.datos);
+  const { recubrimiento, diametro, estribo, espiral, piezas } = despiece(caso);
+  const paso = caso.separacionEstribos;
+  const largo = Math.min(caso.altura * 1000, 4 * paso);
+  const escala = elegirEscala(Math.max(b / 60, largo / 48));
+  const v = grupo([-78, -55], escala / 1000, 'DETALLE TRANSVERSAL', 72);
+  v.ancho = 104;
+  v.texto(0, 25, 'Escala 1:' + escala + ' · Tramo representativo');
+  const x = b / (2 * escala), y = largo / (2 * escala), a = x - recubrimiento / escala;
+  v.linea([[-x,-y-5],[x,-y-5],[x,y-5],[-x,y-5]], CONC);
+  const linea = pts => {
+    v.linea(pts, ACERO);
+    v.trazos.at(-1).contorno = '#B52323';
+  };
+  const u = a - (estribo + diametro / 2) / escala;
+  const ejes = corte.trazos.filter(t => t.capa === ACERO).slice(1).map(({ puntos: [a, b] }) =>
+    ((a[0] + b[0]) / 2 - corte.centro[0]) * corte.factor * 1000 / escala);
+  for (const lado of new Set(ejes)) linea([[lado, -y - 5], [lado, y - 5]]);
+  const n = espiral ? Math.floor(largo / paso) : Math.min(piezas, 5);
+  for (let i = 0; i < n; i++) {
+    const z = (i - (n - (espiral ? 0 : 1)) / 2) * paso / escala - 5;
+    linea([[-a, z], [a, z + (espiral ? paso / (2 * escala) : 0)]]);
+  }
+  v.texto(-u - 5, -6, 'P1');
+  v.texto(a + 5, -3, 'P2');
   return v;
 }
 
@@ -106,14 +176,14 @@ function interaccion(r, carga) {
   const X = m => -54 + 118 * m / maxM;
   const Y = p => -48 + 108 * (p - minP) / (maxP - minP);
   v.texto(-53, 66, 'φPn (kN)');
-  v.texto(53, -61, 'φMn (kN·m)');
+  v.texto(54, Y(0) + 4, 'φMn (kN·m)');
   v.linea([[X(0), -48], [X(0), 62]], FINO);
   v.linea([[X(0), Y(0)], [67, Y(0)]], FINO);
   for (let i = 0; i <= 4; i++) {
     const m = maxM * i / 4, p = maxP * i / 4;
     if (i) v.linea([[X(m), Y(0) - 1], [X(m), Y(0) + 1]], FINO);
-    v.linea([[X(m), -48], [X(m), -50]], FINO);
-    v.texto(X(m), -54, m.toFixed(1));
+
+    v.texto(X(m), Y(0) - 6, m.toFixed(1));
     v.linea([[-56, Y(p)], [-54, Y(p)]], FINO);
     v.texto(-65, Y(p) - 1, p.toFixed(0));
   }
@@ -162,12 +232,12 @@ function figura(v, P) {
     const pts = puntos.map(p => P(...p));
     const estructural = capa === 'S-STEL' || capa === 'S-WOOD';
     const ancho = capa === CONC || estructural ? .70 : capa === ISO ? .13 : .35;
-    const color = contorno ?? (capa === ACERO ? 'red' : '#0E1B26');
-    if ((capa === CONC || capa === ACERO || estructural) && pts.length === 2) {
+    const color = contorno ?? (capa === ACERO ? '#B52323' : '#0E1B26');
+    if (!contorno && (capa === CONC || capa === ACERO || estructural) && pts.length === 2) {
       const [[x, y], [fin]] = pts;
       return `<circle cx="${(x + fin) / 2}" cy="${y}" r="${(fin - x) / 2}" fill="none" stroke="${color}" stroke-width="${ancho}"/>`;
     }
-    const tag = relleno || capa === CONC || capa === ACERO || estructural || (capa === 'S-STEL-BRAC' && pts.length === 4) ? 'polygon' : 'polyline';
+    const tag = relleno || capa === CONC || (capa === ACERO && !contorno) || estructural || (capa === 'S-STEL-BRAC' && pts.length === 4) ? 'polygon' : 'polyline';
     return `<${tag} points="${pts.join(' ')}" fill="${relleno ?? 'none'}" stroke="${color}" stroke-width="${ancho}"/>`;
   }).join('');
   return dibujo + render({ ...v, trazos: finos }, P);
@@ -195,7 +265,8 @@ function planoHormigon(caso) {
     filas.push(['Pu', d.Pu + ' kN'], ['Mux', (d.Mux ?? 0) + ' kN·m'], ['Muy', (d.Muy ?? 0) + ' kN·m'],
       ['Pu/φPn', ver.resultado.relacion.toFixed(3), true]);
   }
-  const grupos = [seccion(caso), interaccion(r, carga), isometrica(caso)];
+  const corte = seccion(caso);
+  const grupos = [corte, interaccion(r, carga), isometrica(caso, null, corte), elevacionArmada(caso, corte)];
   const subtitulo = 'Armado y diagrama de interacción';
   return {
     titulo: d.seccion === 'circular' ? 'COLUMNA CIRCULAR' : 'COLUMNA RECTANGULAR', subtitulo, grupos, filas,
@@ -208,11 +279,11 @@ function planoHormigon(caso) {
 
 function datosPlanoColumna(caso, meta = {}) {
   const plano = esAxial(caso.tipo) ? planoAxial(caso, isometrica) : planoHormigon(caso);
-  return {
-    ...plano, escala: 'S/E', figura: P => plano.grupos.map(v => figura(v, P)).join(''),
+  return estructural({
+    ...plano, escala: 'S/E',
     cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: plano.subtitulo,
       elaborado: meta.usuario, fecha: meta.fecha, lamina: 'CO-01', ...datosRevision({ ...meta, version }) },
-  };
+  }, figura, esAxial(caso.tipo) ? null : require('./acerosColumna').acerosCsv(caso));
 }
 
 function rotular(texto) {
@@ -231,6 +302,7 @@ function planoColumnaDxf(...args) {
   const { dxf } = dxfLaminaComun(datosPlanoColumna(...args));
   return rotular(dxf).replace(/^  0\nLWPOLYLINE\n[\s\S]*?(?=^  0\n)/gm, registro => {
     if (!/  8\nS-(?:CONC(?:-RBAR)?|WOOD|STEL(?:-BRAC)?)\n/.test(registro)) return registro;
+    if (registro.includes('S-CONC-RBAR\n420\n')) return registro;
     if (!registro.includes(' 90\n2\n')) return registro.replace(' 70\n0\n', ' 70\n1\n');
     if (registro.includes('S-STEL-BRAC')) return registro;
     const [[, inicio, y], [, fin]] = registro.matchAll(/ 10\n([^\n]+)\n 20\n([^\n]+)\n/g);

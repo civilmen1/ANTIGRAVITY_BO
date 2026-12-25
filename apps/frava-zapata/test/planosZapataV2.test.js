@@ -55,3 +55,15 @@ test('Las dos obras ofrecen los cuatro entregables y evitan exportar con flexió
     }
   }
 });
+
+test('La isométrica conserva todas las familias y cantidades de la planilla', () => {
+  for (const tipo of ['verificar', 'combinada', 'cabezal']) {
+    const caso = calcular(tipo, inicial[tipo]);
+    const [planta, , iso] = datosPlanoZapata(caso).grupos;
+    const filas = acerosZapataCsv(caso).trim().split('\n').slice(1, -1);
+    const cantidad = filas.reduce((s, fila) => s + Number(fila.split(',')[2]), 0);
+    assert.equal(acero(iso).length, cantidad);
+    assert.ok(acero(iso).every(t => t.contorno === '#B52323'));
+    filas.forEach((_, i) => assert.ok(planta.rotulos.some(t => t.valor === 'P' + (i + 1))));
+  }
+});
