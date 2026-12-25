@@ -76,6 +76,12 @@ const medir = (ancho) => {
     const dx = Math.min(x.right, y.right) - Math.max(x.left, y.left); const dy = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (dx > 3 && dy > 3) r.push(`«${p}» se encima con «${q}»`);
   }
+  // Una palabra sola nunca se parte en dos renglones.
+  for (const [e, b, t] of textos) {
+    if (e.childElementCount || /[\s\-\/·]/.test(e.textContent.trim())) continue;
+    const rango = document.createRange(); rango.selectNodeContents(e);
+    if (new Set([...rango.getClientRects()].map((c) => Math.round(c.top))).size > 1) r.push(`«${t}» se parte en dos renglones`);
+  }
   for (const e of document.querySelectorAll('[role=button],[role=switch],button,input:not([type=checkbox]),textarea')) {
     if (!visible(e)) continue;
     const caj = e.matches('input,textarea') ? e.parentElement : e; const b = caja(caj);
@@ -136,6 +142,18 @@ const menuDe = (a) => require(path.join(__dirname, '..', 'apps', `frava-${a}`, '
           if (await p.evaluate(brillo) !== otro) falla(en, `el botón de tema no cambia a ${otro}`);
           await p.reload({ waitUntil: 'load' }); await boton(obras[0]).waitFor(); await p.waitForTimeout(400);
           if (await p.evaluate(brillo) !== otro) falla(en, 'el tema elegido no se conserva al volver a abrir');
+          await p.locator('[role=button][aria-label*="modo"]:visible').first().click(); await p.waitForTimeout(500);
+          // Cambiar el tema no borra lo escrito en una herramienta abierta.
+          const conDatos = obras.find((o) => ref[app][o.id].entradas.length);
+          const campo = p.locator('input:not([type=checkbox]):visible').first();
+          await boton(conDatos).click(); await p.waitForTimeout(500);
+          const original = await campo.inputValue(); await campo.fill('7.25');
+          const inicio = p.locator('[role=button]:visible').filter({ hasText: 'Inicio' }).first();
+          await inicio.click(); await p.waitForTimeout(250);
+          await p.locator('[role=button][aria-label*="modo"]:visible').first().click(); await p.waitForTimeout(500);
+          await boton(conDatos).click(); await p.waitForTimeout(500);
+          if (await campo.inputValue() !== '7.25') falla(en, 'al cambiar el tema se pierde lo escrito en la herramienta');
+          await campo.fill(original); await inicio.click(); await p.waitForTimeout(250);
           await p.locator('[role=button][aria-label*="modo"]:visible').first().click(); await p.waitForTimeout(500);
         }
       }
