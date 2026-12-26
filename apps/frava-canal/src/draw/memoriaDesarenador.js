@@ -1,3 +1,4 @@
+const { desarrolloDesarenador } = require('./desarrolloObras');
 const { vista3dDesarenador, fondoDesarenador, figuraIsometrica } = require('./vista3d');
 const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
@@ -5,7 +6,7 @@ const METODOS_LONGITUD = {
   simple: 'Sedimentación simple', levin: 'Levin–Bestelli', eghiazaroff: 'Eghiazaroff', K: 'Coeficiente K',
 };
 
-function resultadosDesarenador(r) {
+function resultadosDesarenador(r, memoria = false) {
   const { caidas, longitudes, vertedero } = r;
   return [
     ['Velocidad horizontal v', num(r.v, 4), 'm/s'],
@@ -26,7 +27,7 @@ function resultadosDesarenador(r) {
     ['Longitud total Lₜₒₜ', num(r.LT), 'm'], ['Caída del fondo ΔZ', num(r.deltaZ), 'm'],
     ['Profundidad frente a compuerta H', num(r.H), 'm'],
     ['Altura de cresta h꜀', num(r.hc), 'm'], ['Caudal de lavado', num(r.Qlavado), 'm³/s'],
-    ['Lado de compuerta l', num(r.l, 2), 'm'], ['Carga al centro de la compuerta', num(r.cargaLavado), 'm'],
+    ['Lado de compuerta l', num(r.l, memoria ? 3 : 2), 'm'], ['Carga al centro de la compuerta', num(r.cargaLavado), 'm'],
     ['Velocidad de lavado', num(r.vs), 'm/s'], ['Bordo libre BL', num(r.BL), 'm'],
     ['Altura de muro frente a compuerta', num(r.alturaMuro), 'm'],
   ];
@@ -54,16 +55,16 @@ function memoriaDesarenadorHtml(r, meta = {}) {
     ['Densidad del grano ρs', num(r.entrada.rhoS), 'g/cm³'], ['Tipo de grano', r.entrada.grano],
     ['Profundidad inicial h', num(r.h), 'm'], ['Ancho de fondo de llegada', num(r.entrada.llegada.b), 'm'],
     ['Talud de llegada', num(r.entrada.llegada.z), 'H:1V'], ['Manning n de llegada', num(r.entrada.llegada.n, 4)],
-    ['Pendiente de llegada', num(r.entrada.llegada.S, 5), 'm/m'],
+    ['Pendiente de llegada', num(r.entrada.llegada.S, 4), 'm/m'],
   ] : [];
   return documentoHtml({ titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos,
     valido: r.ok,
-    resumen: r.ok ? [13, 14, 24].map(i => resultadosDesarenador(r)[i]) : [],
+    resumen: r.ok ? [13, 14, 24].map(i => resultadosDesarenador(r, true)[i]) : [],
     controles: r.ok ? [control('Capacidad de la cámara b·h·L', r.capacidad, r.V, 'm³', r.volumenSuficiente, true, 3)] : [],
     adicionales: r.ok ? `${tablaTrazabilidad(r.coeficientes.map(({ nombre, valor, fuente, estado }) =>
-        ({ dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado })))}
+        ({ dato: nombre, valor: typeof valor === 'number' ? num(valor, 4) : valor, fuente, estado })))}
       <h2>Validación</h2>
       <p>Referencia derivada del enunciado de Villón, cap. 6, pp. 118–119. El control usa w = 0.054 m/s
       de Arkhangelski para comprobar las longitudes y el vertedero. El libro solo imprime el enunciado.</p>
@@ -86,7 +87,8 @@ function memoriaDesarenadorHtml(r, meta = {}) {
         Q de lavado = 0.60·l²√[2g(H − l/2)] y se redondea hacia arriba a 0.05 m.
         La velocidad de lavado es Q de lavado/l². La altura máxima de muro es H + BL (USBR).</p>
       </div>
-      <h2>Resultados</h2>${tabla(resultadosDesarenador(r))}
+      ${desarrolloDesarenador(r, METODOS_LONGITUD[r.adoptado])}
+      <h2>Resultados</h2>${tabla(resultadosDesarenador(r, true))}
       <figure>${seccionDesarenador(r)}<figcaption>Sección transversal al inicio de la cámara</figcaption></figure>
       ${figuraIsometrica(vista3dDesarenador(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });

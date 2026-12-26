@@ -1,3 +1,4 @@
+const { desarrolloTransicion } = require('./desarrolloTransicion');
 const {
   esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad,
 } = require('./controlDocumento');
@@ -27,12 +28,12 @@ function memoriaTransicionHtml(r, meta = {}) {
       ['Tirante trapezoidal yc', r.yc, 'm'], ['Espejo trapezoidal Tc', r.Tc, 'm'],
       ['Recta (22.5°)', r.recta.L, 'm'], ['Recta (12.5°)', r.recta.LHinds, 'm'],
       ['Alabeada antes del redondeo', r.alabeada.LsinRedondear, 'm'], ['Alabeada L', r.alabeada.L, 'm'],
-      ['Tirante rectangular yf', r.yf, 'm'], ['Velocidad rectangular Vf', r.Vf, 'm/s'],
+      ['Espejo rectangular Tf', r.Tf, 'm'], ['Tirante rectangular yf', r.yf, 'm'], ['Velocidad rectangular Vf', r.Vf, 'm/s'],
       ['Altura de muro máxima', r.muros[0].altura, 'm'], ['Progresiva del muro máximo', r.muros[0].x, 'm'],
     ];
-    const tabla = (filas) => filas.map(([nombre, valor, unidad]) => fila(nombre, num(valor, 'significativos'), unidad)).join('');
+    const tabla = (filas) => filas.map(([nombre, valor, unidad]) => fila(nombre, unidad === 'm' ? num(valor) : Number(valor.toFixed(4)), unidad)).join('');
     const trazabilidad = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
-      dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado,
+      dato: nombre, valor: typeof valor === 'number' ? Number(valor.toFixed(4)) : valor, fuente, estado,
     }));
     contenido = `
       <h2>Datos de entrada</h2><table>${tabla(datos)}
@@ -48,6 +49,7 @@ function memoriaTransicionHtml(r, meta = {}) {
       C = yc + C₁/Ac² − Δh para yf. En cada tramo C = y anterior + C₁/A anterior² + caída del fondo en el sentido del flujo.<br>
       F(y) = y + C₁/A² − C. D = 1 − 2 C₁T/A³. Se resuelve la rama subcrítica por Newton, con bisección de respaldo.<br>
       H muro = y + BL. El bordo libre se interpola entre los valores de los extremos.</div>
+      ${desarrolloTransicion(r)}
       <h2>Resultados</h2><table>${tabla(resultados)}${fila('Número de tramos', r.alabeada.N)}</table>
       <table class="secciones"><caption>Secciones en el sentido del flujo. x se mide desde el extremo rectangular.</caption>
       <thead><tr>${COLUMNAS_SECCIONES.map(([, rotulo]) => `<th>${rotulo}</th>`).join('')}</tr></thead>

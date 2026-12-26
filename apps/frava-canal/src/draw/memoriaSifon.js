@@ -1,8 +1,9 @@
+const { desarrolloSifon } = require('./desarrolloCruces');
 const { DECISIONES_SIFON } = require('../calc/sifon');
 const { vista3dSifon, figuraIsometrica } = require('./vista3d');
 const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
-function resultadosSifon(r) {
+function resultadosSifon(r, memoria = false) {
   const { laderas, cauce, fondo, cotaMinima, cotaMaxima } = r.recubrimiento;
   return [
     ['Diámetro D', r.D, 'm'], ['Velocidad del barril', r.v, 'm/s'], ['Espejo normal T', r.T, 'm'],
@@ -19,7 +20,7 @@ function resultadosSifon(r) {
     ['Recubrimiento en laderas', laderas, 'm'], ['Recubrimiento bajo el cauce', cauce, 'm'],
     ...r.muros.map(({ nombre, altura, BL }) => [`Altura · ${nombre}`, altura, 'm', BL]),
   ].map(([nombre, valor, unidad, BL]) => [BL == null ? nombre : `${nombre} (BL ${num(BL, 3)} m)`,
-    valor == null ? 'Sin dato' : num(valor, unidad === '%' ? 2 : 4), valor == null ? '' : unidad]);
+    valor == null ? 'Sin dato' : num(valor, unidad === '%' ? 2 : memoria && unidad === 'm' ? 3 : 4), valor == null ? '' : unidad]);
 }
 
 function seccionSifon(r) {
@@ -41,28 +42,34 @@ function memoriaSifonHtml(r, meta = {}) {
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos.slice(DECISIONES_SIFON.length),
     valido: r.ok,
-    resumen: r.ok ? [0, 1, 3].map(i => resultadosSifon(r)[i]) : [],
-    controles: r.ok ? [control('Pérdidas · Villón p. 152', r.hT, r.deltaZ, 'm', r.hT <= r.deltaZ ? 'Cumple' : 'Aviso', false, 4),
+    resumen: r.ok ? [0, 1, 3].map(i => resultadosSifon(r, true)[i]) : [],
+    controles: r.ok ? [
+      control('Fricción con margen · Villón p. 146', 1.25 * r.hf, r.deltaZ, 'm', 1.25 * r.hf < r.deltaZ ? 'Cumple' : 'Aviso', false, 3, '< ' + num(r.deltaZ) + ' m'),
+      ...['Entrada', 'Salida'].map(extremo => {
+        const valor = r['ahogamiento' + extremo];
+        return ['Ahogamiento · ' + extremo, num(valor, 2) + ' %', '10–50 %', valor >= 10 && valor <= 50 ? 'Cumple' : 'Aviso'];
+      }),
+      control('Pérdidas · Villón p. 152', r.hT, r.deltaZ, 'm', r.hT <= r.deltaZ ? 'Cumple' : 'Aviso', false, 3),
       ['Velocidad · Villón p. 136', num(r.v, 4) + ' m/s', '1.6–3 m/s', r.v >= 1.6 && r.v <= 3 ? 'Cumple' : 'Aviso']] : [],
     adicionales: r.ok ? `${tablaTrazabilidad([
       { dato: 'Ke', valor: num(e.Ke, 3), fuente: 'Villón, p. 140', estado: 'SELECCIONADO' },
       { dato: 'n del barril', valor: num(e.nBarril, 4), fuente: 'El libro no da valor', estado: 'SELECCIONADO' },
-      { dato: 'Diámetro', valor: num(r.D, 4), fuente: e.D == null ? 'Serie comercial, criterio de p. 145' : 'Dato de entrada', estado: 'SELECCIONADO' },
+      { dato: 'Diámetro', valor: num(r.D), fuente: e.D == null ? 'Serie comercial, criterio de p. 145' : 'Dato de entrada', estado: 'SELECCIONADO' },
     ])}
     <h2>Validación</h2><p>Ejemplo de p. 153 con referencias derivadas de las ecuaciones.</p>
     <h2>Alcance</h2><p>Dimensionamiento hidráulico. El espesor de tubo y muros corresponde al diseño estructural.</p>` : '',
     secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla([
       ['Caudal Q', num(e.Q), 'm³/s'], ['Solera b', num(e.b), 'm'], ['Talud Z', num(e.Z), 'H:1V'],
-      ['Pendiente S', num(e.S, 6), 'm/m'], ['Manning canal', num(e.n, 4)],
+      ['Pendiente S', num(e.S, 4), 'm/m'], ['Manning canal', num(e.n, 4)],
       ...[6, 5, 2, 1].map((i) => [`Cota Z${i}`, num(e[`Z${i}`]), 'm']),
       ['Longitud L', num(e.L), 'm'], ['Talud del barril', num(e.talud), 'H:1V'], ['Quiebres', e.quiebres],
-      ['Velocidad supuesta', num(e.vSupuesta), 'm/s'], ['Diámetro teórico', num(r.teorico, 4), 'm'],
-      ...[['cotaTerreno', 'Cota del terreno', 'm'], ['cotaCauce', 'Cota del cauce', 'm'],
+      ['Velocidad supuesta', num(e.vSupuesta), 'm/s'], ['Diámetro teórico', num(r.teorico), 'm'],
+      ...[['fondoBarril', 'Cota del fondo indicada', 'm'], ['cotaTerreno', 'Cota del terreno', 'm'], ['cotaCauce', 'Cota del cauce', 'm'],
         ['An', 'Área neta de rejilla', 'm²'], ['Ag', 'Área bruta de rejilla', 'm²']]
         .filter(([clave]) => e[clave] != null).map(([clave, nombre, unidad]) => [nombre, num(e[clave]), unidad]),
     ])}
     <h2>Método y ecuaciones</h2>
-    <p>Se fija y1 = yn por Manning. D se toma de la serie comercial más cercana a √(4Q/π·v supuesta), salvo diámetro indicado.
+    <p>Se fija y1 = yn por Manning. D se toma de la serie comercial más cercana a √(4Q/(π·v supuesta)), salvo diámetro indicado.
     Le = (T − D)/(2 tan 22.5°) y Li = 1.5 D. Se verifica 1.25 hf frente a ΔZ = Z6 − Z1.</p>
     <p>Con hv = v²/(2g) y H = Z + y + hv en superficie libre, se resuelve por bisección en la rama subcrítica.
     H2 = H1 + hts, H3 = H2 + hs, H4 = H3 + hf + hcodos, H5 = H4 + he y H6 = H5 + hte + h rejilla.</p>
@@ -70,9 +77,10 @@ function memoriaSifonHtml(r, meta = {}) {
     hts = 0.20·(hv2 − hv1), hte = 0.10·(hv5 − hv6). Los muros se calculan como y + BL según USBR.</p>
     <p>Las cotas de terreno y cauce se refieren a las secciones de control sobre el tramo bajo.
     El fondo admisible allí queda limitado por la cota superior menos el recubrimiento requerido y el diámetro.</p>
-    <h2>Resultados</h2>${tabla(resultadosSifon(r))}
-    <h3>Cargas por sección</h3><table><tr><th>Sección</th><th>Energía (m)</th><th>Cota piezométrica (m)</th></tr>
-    ${r.secciones.map(({ numero, H, piezometrica }) => `<tr><td>${numero}</td><td>${num(H, 4)}</td><td>${num(piezometrica, 4)}</td></tr>`).join('')}</table>
+    ${desarrolloSifon(r)}
+    <h2>Resultados</h2>${tabla(resultadosSifon(r, true))}
+    <h3>Cargas por sección</h3><table><tr><th>Sección</th><th>Energía (m)</th><th class="n">Cota piezométrica (m)</th></tr>
+    ${r.secciones.map(({ numero, H, piezometrica }) => `<tr><td>${numero}</td><td>${num(H)}</td><td class="n">${num(piezometrica)}</td></tr>`).join('')}</table>
     ${figuraIsometrica(vista3dSifon(r))}
     <h2>Decisiones sobre erratas y criterios</h2>${lista(DECISIONES_SIFON)}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });

@@ -1,3 +1,4 @@
+const { desarrolloAforo } = require('./desarrolloAforo');
 /* Memoria de aforo A4 (HTML para expo-print). */
 const { vista3dAforo, figuraIsometrica } = require('./vista3d');
 const { G, DATOS_MURO_USBR } = require('../calc/canal');
@@ -97,16 +98,16 @@ function esquema(r, estructura) {
 }
 
 function memoriaDisenoParshall(r) {
-  const valor = (n) => Number.isFinite(n) ? num(n, 'significativos') : '—';
+  const valor = (n, unidad = 'm') => num(n, unidad === 'm' ? 3 : 4);
   const datos = [
     ['Q', 'Caudal máximo Q', 'm³/s'], ['Qmin', 'Caudal mínimo Qmin', 'm³/s'],
     ['b', 'Ancho de fondo b', 'm'], ['z', 'Talud z'], ['S', 'Pendiente S', 'm/m'],
     ['n', 'Rugosidad de Manning n'], ['H', 'Altura del canal H', 'm'],
   ].filter(([clave]) => r.canal[clave] !== undefined)
-    .map(([clave, nombre, unidad]) => fila(nombre, valor(r.canal[clave]), unidad)).join('');
+    .map(([clave, nombre, unidad]) => fila(nombre, valor(r.canal[clave], unidad ?? ''), unidad)).join('');
   const encabezado = (columnas) => `<thead><tr>${columnas.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>`;
   return {
-    datos: datos + fila('Relación de diseño St', valor(r.recomendada.St)),
+    datos: datos + fila('Relación de diseño St', valor(r.recomendada.St, '')),
     metodo: `<ol>
       <li>Calcular yn con Manning para el canal trapezoidal (motor de canales).</li>
       <li>Filtrar las gargantas por caudal libre y revisar la altura útil de muro E − K (USBR, Fig. 8-9).</li>
@@ -130,12 +131,12 @@ function memoriaDisenoParshall(r) {
       <td>${esc(c === r.recomendada ? 'Recomendada' : c.motivo ?? 'Admitida')}</td></tr>`).join('')}</tbody></table>
     <table><caption>Regla Ha–Q</caption>
     ${encabezado(['Q (m³/s)', 'Ha (m)'])}
-    <tbody>${r.regla.map(({ Q, Ha }) => `<tr><td>${valor(Q)}</td><td>${valor(Ha)}</td></tr>`).join('')}</tbody></table>`,
+    <tbody>${r.regla.map(({ Q, Ha }) => `<tr><td>${valor(Q, 'm³/s')}</td><td>${valor(Ha)}</td></tr>`).join('')}</tbody></table>`,
   };
 }
 
 function memoriaLateralVillon(r) {
-  const valor = (n) => num(n, 'significativos');
+  const valor = (n) => num(n, 4);
   const formula = {
     teorica: 'Teórica, m = 0.434 + 0.21·h²/(h + a)²',
     bazin: 'Bazin, m = (0.405 + 0.003/h)·(1 + 0.55·h²/(h + a)²)',
@@ -151,12 +152,12 @@ function memoriaLateralVillon(r) {
     resultados: `<table><caption>Perfil cada 0.5 m desde el extremo ${r.perfilDesde}</caption>
       <thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th><th scope="col">Q (m³/s)</th></tr></thead>
       <tbody>${r.perfil.map(({ x, y, Q }) =>
-        `<tr><td>${valor(x)}</td><td>${valor(y)}</td><td>${valor(Q)}</td></tr>`).join('')}</tbody></table>
+        `<tr><td>${num(x)}</td><td>${num(y)}</td><td>${valor(Q)}</td></tr>`).join('')}</tbody></table>
       <h3>Comparación con dL = 0.5 m (tabla 5.2)</h3>
       ${c.error ? `<p>${esc(c.error)}</p>` : `<table>
         ${fila('Caudal vertido Qv', valor(c.Qv), 'm³/s')}
         ${fila(supercritico ? 'Caudal aguas abajo Q₁' : 'Caudal aguas arriba Q₀', valor(supercritico ? c.Q1 : c.Q0), 'm³/s')}
-        ${fila(supercritico ? 'Tirante aguas abajo y₁' : 'Tirante aguas arriba y₀', valor(supercritico ? c.y1 : c.y0), 'm')}
+        ${fila(supercritico ? 'Tirante aguas abajo y₁' : 'Tirante aguas arriba y₀', num(supercritico ? c.y1 : c.y0), 'm')}
       </table>`}
       ${supercritico ? `<h3>Procedimiento I con φ₀ (p. 86)</h3>
         <p>Comparación aproximada con lámina lineal. K₀ = h₀/h₁ y Qv_φ = m·√(2g)·L·φ₀·h₀^(3/2).
@@ -189,20 +190,20 @@ function memoriaAforoHtml(r, meta = {}) {
   const dimension = estructura ? estructura.datos.find(([clave]) => clave === r.variableResuelta) : undefined;
   const datos = estructura ? estructura.datos
     .filter(([clave]) => clave !== r.variableResuelta && r.entrada[clave] != null)
-    .map(([clave, nombre, unidad]) => fila(nombre, clave === 'forma' ? r.entrada[clave] : num(r.entrada[clave], 'significativos'), unidad)).join('') : '';
+    .map(([clave, nombre, unidad]) => fila(nombre, clave === 'forma' ? r.entrada[clave] : num(r.entrada[clave], clave === 'N' ? 0 : unidad === 'm' ? 3 : 4), unidad)).join('') : '';
   const derivados = estructura ? estructura.derivados
     .filter(([clave]) => Number.isFinite(r[clave]))
-    .map(([clave, nombre, unidad]) => fila(nombre, num(r[clave], 'significativos'), unidad)).join('') : '';
+    .map(([clave, nombre, unidad]) => fila(nombre, num(r[clave], unidad === 'm' ? 3 : 4), unidad)).join('') : '';
   const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) =>
-    ({ dato: nombre, valor: num(valor, 'significativos'), fuente, estado }));
+    ({ dato: nombre, valor: num(valor, 4), fuente, estado }));
   if (r.tipo === 'parshall' && r.ok) {
-    items.push({ dato: 'Límite de flujo libre', valor: num(r.limiteSumergencia, 'significativos'),
+    items.push({ dato: 'Límite de flujo libre', valor: num(r.limiteSumergencia, 4),
       fuente: 'Criterio de sumergencia del motor Parshall (src/calc/aforos.js)' });
   }
   const perfil = estructura && r.tipo === 'creager' ? `
     <table><caption>Perfil WES aguas abajo</caption><thead><tr><th scope="col">x (m)</th><th scope="col">y (m)</th></tr></thead>
     <tbody>${r.perfil.filter((_, i) => i % 4 === 0)
-      .map(({ x, y }) => `<tr><td>${num(x, 'significativos')}</td><td>${num(y, 'significativos')}</td></tr>`).join('')}</tbody></table>` : '';
+      .map(({ x, y }) => `<tr><td>${num(x)}</td><td>${num(y)}</td></tr>`).join('')}</tbody></table>` : '';
   const dimensiones = estructura && r.tipo === 'parshall' ? `
     <table><caption>Dimensiones del aforador Parshall (mm)</caption>
     ${Object.entries({ W: r.entrada.W, ...r.dimensiones }).map(([letra, valor]) =>
@@ -210,13 +211,14 @@ function memoriaAforoHtml(r, meta = {}) {
         valor == null ? '' : 'mm')).join('')}</table>
     <p>${esc(r.muros[0].fuente)} · ${esc(r.muros[0].estado)}</p>` : '';
   const contenido = estructura ? `
-    <h2>Datos de entrada</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 'significativos'), 'm³/s') : ''}</table>
+    <h2>Datos de entrada</h2><table>${datos}${diseno?.datos ?? ''}${dimension ? fila('Caudal solicitado Q', num(r.Qobjetivo, 4), 'm³/s') : ''}</table>
     <h2>Método y ecuaciones</h2><div class="eq">${estructura.ecuacion}</div>
     ${diseno?.metodo ?? villon?.metodo ?? ''}
     ${dimension ? '<p>La dimensión se obtiene por bisección.</p>' : ''}
-    ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 'significativos')} m/s²</p>` : ''}
+    ${r.tipo === 'orificio' || r.tipo === 'compuerta' ? `<p>g = ${num(G, 4)} m/s²</p>` : ''}
+    ${desarrolloAforo(r, estructura.nombre)}
     <h2>Resultados</h2>
-    <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]], 'significativos'), dimension[2]) : ''}${fila(villon ? 'Caudal vertido Qv' : 'Caudal Q', num(r.Q, 'significativos'), 'm³/s')}${derivados}</table>
+    <table>${dimension ? fila(dimension[1], num(r.entrada[dimension[0]]), dimension[2]) : ''}${fila(villon ? 'Caudal vertido Qv' : 'Caudal Q', num(r.Q, 4), 'm³/s')}${derivados}</table>
     ${diseno?.resultados ?? villon?.resultados ?? ''}
     ${perfil}
     ${dimensiones}
@@ -231,9 +233,9 @@ function memoriaAforoHtml(r, meta = {}) {
     figcaption{font-size:9pt;padding-bottom:4px}`,
     avisos: r.avisos,
     valido: r.ok,
-    resumen: r.ok ? [['Caudal', num(r.Q, 'significativos'), 'm³/s'], ...[...estructura.derivados, ...estructura.datos]
+    resumen: r.ok ? [['Caudal', num(r.Q, 4), 'm³/s'], ...[...estructura.derivados, ...estructura.datos]
       .filter(([k]) => Number.isFinite(r[k] ?? r.entrada[k])).slice(0, 3)
-      .map(([k, nombre, u]) => [nombre, num(r[k] ?? r.entrada[k], 'significativos'), u])] : [],
+      .map(([k, nombre, u]) => [nombre, num(r[k] ?? r.entrada[k], k === 'N' ? 0 : 3), u])] : [],
     controles: r.ok ? Number.isFinite(r.sumergencia) ? [control('Sumergencia · Parshall', r.sumergencia, r.limiteSumergencia, '', r.sumergencia <= r.limiteSumergencia ? 'Cumple' : 'Aviso', false, 4)] : [] : [],
     adicionales: r.ok ? `${tablaTrazabilidad(items)}
     ${seccionValidacion('AFO')}
