@@ -1,0 +1,42 @@
+const { mkdirSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { calcular: calcularDatos, inicial } = require('../src/ui/datos');
+const { memoriaVoladizoHtml } = require('../src/draw/memoriaVoladizo');
+const { memoriaGravedadHtml } = require('../src/draw/memoriaGravedad');
+const { memoriaGavionHtml } = require('../src/draw/memoriaGavion');
+const { memoriaTaludHtml } = require('../src/draw/memoriaTalud');
+
+const { memoriaArmadoHtml } = require('../src/draw/memoriaArmado');
+const { calcularArmado } = require('../src/calc/armado');
+const calcular = (tipo, datos) => calcularDatos(tipo, datos, tipo === 'armado' ? calcularArmado : undefined);
+
+const alto = { ...inicial.armado, H: 7.5, B: 5.2, puntera: 1.2 };
+const memorias = { armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
+const casos = {
+  'armado-base': inicial.armado,
+  'armado-inclinado': { ...inicial.armado, i: 15, B: 4.2 },
+  'armado-una-capa': { ...inicial.armado, espesorBase: 0.25, H: 3, B: 2.2, puntera: 0.5, espesorZapata: 0.35 },
+  'armado-pantalla-delgada': { ...alto, espesorBase: 0.3, espesorZapata: 0.7 },
+  'armado-zapata-delgada': { ...alto, espesorBase: 0.7, espesorZapata: 0.3 },
+  'armado-fy280': { ...inicial.armado, fy: 280 },
+  'voladizo-sismo': inicial.voladizo,
+  'gravedad-ciclopeo': inicial.gravedad,
+  'gavion-man4': inicial.gavion,
+  'gavion-sismo': { ...inicial.gavion, kh: 0.1, kv: 0.05, q: 0 },
+  'talud-estatico': inicial.talud,
+  'talud-sismo': { ...inicial.talud, kh: 0.1, ru: 0.2 },
+};
+
+if (require.main === module) {
+  const carpeta = join(__dirname, 'salida', 'memorias_muro');
+  mkdirSync(carpeta, { recursive: true });
+  for (const [id, datos] of Object.entries(casos)) {
+    const tipo = id.split('-')[0];
+    const { ok, errores, entrada, resultado } = calcular(tipo, datos);
+    if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
+    writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
+  }
+}
+
+module.exports = { casos, memorias, calcular };

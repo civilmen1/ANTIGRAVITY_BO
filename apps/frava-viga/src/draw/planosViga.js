@@ -1,0 +1,191 @@
+const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
+const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
+const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
+const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
+const { estado } = require('./documentoViga');
+const { version } = require('../../app.json').expo;
+
+const CONC = 'S-CONC', ACERO = 'S-CONC-RBAR', ISO = 'C-ANNO-ISOM', COTA = 'C-ANNO-DIMS';
+const mmAMetros = mm => (mm / 1000).toFixed(2);
+
+// Semiancho y semialto en mm de papel, con el centro en el origen de la vista.
+function contorno(v, x, y, capa) {
+  v.linea([[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]], capa);
+}
+
+// Perfil en mm centrado en la caja de la sección, común al corte y a la extrusión.
+function perfilViga({ forma, b, bf = b, h, hf }) {
+  const x = bf / 2, y = h / 2, izq = forma === 'L' ? -x : -b / 2, der = izq + b;
+  const puntos = [[izq, -y], [der, -y]];
+  if (der < x) puntos.push([der, y - hf], [x, y - hf]);
+  puntos.push([x, y], [-x, y]);
+  if (izq > -x) puntos.push([-x, y - hf], [izq, y - hf]);
+  return { puntos, izq, der, x, y };
+}
+
+function seccion({ d, rec, f, c, n1, n2 }, perfil) {
+  const ala = d.forma && d.forma !== 'rectangular';
+  const escala = elegirEscala(Math.max((d.bf ?? d.b) / 86, d.h / 60));
+  const v = grupo([-50, -35], escala / 1000, 'SECCIÓN', 114);
+  v.texto(0, 46, 'Escala 1:' + escala);
+  const x = perfil.x / escala, y = perfil.y / escala, r = rec / escala;
+  const izq = perfil.izq / escala, der = perfil.der / escala;
+  const borde = perfil.puntos.map(([a, b]) => [a / escala, b / escala]);
+  v.linea([...borde, borde[0]], CONC);
+  if (c.s) {
+    const a = izq + r, b = der - r, z = y - r;
+    v.linea([[a, -z], [b, -z], [b, z], [a, z], [a, -z]], ACERO);
+  }
+  const columna = i => izq + (d.cc + d.diametro / 2 + i * f.separacion) / escala;
+  for (let i = 0; i < n1; i++) v.linea([[columna(i), y - d.d / escala]], ACERO);
+  for (let i = 0; i < n2; i++) {
+    // Alternar las esquinas hacia el centro, siempre sobre una barra inferior.
+    const j = i % 2 ? n1 - 1 - Math.floor(i / 2) : i / 2;
+    v.linea([[columna(j), y - d.d2 / escala]], ACERO);
+  }
+  for (const a of [izq, der]) v.linea([[a, -y - 1], [a, -y - 7]], COTA);
+  for (const z of [-y, y]) v.linea([[(z < 0 ? der : x) + 1, z], [x + 7, z]], COTA);
+  dimension(v, [izq, -y - 6], [der, -y - 6], (ala ? 'bw = ' : '') + mmAMetros(d.b), false, -4);
+  dimension(v, [-y, x + 6], [y, x + 6], mmAMetros(d.h), true, 4);
+  if (ala) {
+    for (const a of [-x, x]) v.linea([[a, y + 1], [a, y + 7]], COTA);
+    dimension(v, [-x, y + 6], [x, y + 6], 'bf = ' + mmAMetros(d.bf), false, 4);
+    const base = y - d.hf / escala;
+    for (const z of [base, y]) v.linea([[-x - 1, z], [-x - 7, z]], COTA);
+    dimension(v, [base, -x - 6], [y, -x - 6], 'hf = ' + mmAMetros(d.hf), true, -4);
+  } else {
+    dimension(v, [-x, y + 5], [-x + r, y + 5], '');
+    v.texto(-x + r / 2, y + 9, 'Rec. ' + rec + ' mm');
+  }
+  const px = columna(0), py = y - d.d / escala;
+  v.linea([[px, py], [izq - 6, py - 2]], COTA);
+  v.texto(izq - 9, py - 3, 'P1');
+  if (c.s) {
+    v.linea([[izq + r, 0], [izq - 6, 2]], COTA);
+    v.texto(izq - 9, 1, 'P2');
+  }
+  const capas = n2 ? ` · ${n1} + ${n2} en dos capas` : '';
+  v.texto(0, -y - 16, 'P1 · ' + (n1 + n2) + ' Ø' + d.diametro + capas, 2.8);
+  const estribos = c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : 'Sin estribos por cálculo';
+  v.texto(0, -y - 22, (c.s ? 'P2 · ' : '') + estribos + (ala ? ` · Rec. ${rec} mm` : ''));
+  return v;
+}
+
+function alzado({ luz, d, n2, c, rec, cantidad }) {
+  const escala = elegirEscala(Math.max(luz * 1000 / 264, d.h / 32));
+  const v = grupo([0, 57], escala / 1000, 'ALZADO', 68);
+  v.ancho = 272;
+  v.texto(0, 23, 'Escala 1:' + escala);
+  const x = luz * 500 / escala, y = d.h / (2 * escala);
+  contorno(v, x, y, CONC);
+  for (const profundidad of n2 ? [d.d, d.d2] : [d.d]) {
+    const eje = y - profundidad / escala;
+    v.linea([[-x, eje], [x, eje]], ACERO);
+  }
+  const extremo = y - rec / escala;
+  for (let i = 0; i < cantidad; i++) {
+    const a = (i - (cantidad - 1) / 2) * c.s / escala;
+    v.linea([[a, -extremo], [a, extremo]], ACERO);
+  }
+  for (const a of [-x, x]) v.linea([[a, -y - 1], [a, -y - 8]], COTA);
+  dimension(v, [-x, -y - 7], [x, -y - 7], luz.toFixed(2), false, -5);
+  return v;
+}
+
+function isometrica({ luz, c, cantidad }, perfil, corte) {
+  const v = grupo([119, -35], .01, 'VISTA ISOMÉTRICA', 114);
+  // Reservar la esquina superior derecha para el total de la planilla.
+  v.rotulos[0].p[0] -= 40;
+  v.texto(-40, 46, 'Sin escala');
+  const caras = extruir(perfil.puntos.map(([x, y]) => [x / 1000, y / 1000]), 0, luz, {});
+  // En el perfil cóncavo el centro de una cara inferior puede quedar más
+  // cerca que el del ala. La cara superior y el extremo visible la ocultan.
+  for (const cara of caras) {
+    if (cara.puntos3d.every(([, , z]) => z === perfil.y / 1000)) cara.orden = 1;
+    if (cara.puntos3d.every(([x]) => x === 0)) cara.orden = 2;
+  }
+  v.ancho = 244;
+  const barras = [];
+  for (const t of corte.trazos.filter(t => t.capa === ACERO)) {
+    const perfilBarra = t.puntos.map(p => p.map((u, j) => (u - corte.centro[j]) * corte.factor));
+    if (perfilBarra.length === 1) barras.push([[0, ...perfilBarra[0]], [luz, ...perfilBarra[0]]]);
+    else for (let i = 0; i < cantidad; i++) {
+      const x = luz / 2 + (i - (cantidad - 1) / 2) * c.s / 1000;
+      barras.push(perfilBarra.map(p => [x, ...p]));
+    }
+  }
+  return proyectarArmado(v, caras, barras, { alto: 84, cima: 29 });
+}
+
+function figura(v, P, radio) {
+  const cotas = v.trazos.filter(t => t.capa === COTA);
+  const dibujo = v.trazos.filter(t => t.capa !== COTA).map(({ puntos, capa, relleno }) => {
+    const pts = puntos.map(p => P(...p));
+    if (puntos.length === 1) {
+      const [[x, y]] = pts;
+      return `<circle cx="${x}" cy="${y}" r="${radio / v.factor}" fill="#B52323"/>`;
+    }
+    const serie = pts.map(p => p.join(',')).join(' ');
+    if (relleno) return `<polygon points="${serie}" fill="${relleno}"/>`;
+    const ancho = capa === CONC ? .70 : capa === ACERO ? .35 : .13;
+    const color = capa === ACERO ? '#B52323' : '#0E1B26';
+    return `<polyline points="${serie}" fill="none" stroke="${color}" stroke-width="${ancho}"/>`;
+  }).join('');
+  return dibujo + render({ ...v, trazos: cotas }, P);
+}
+
+function datosPlanoViga(armado, meta = {}) {
+  const { d, f, c, Mu, Vu } = armado;
+  const perfil = perfilViga(d);
+  const corte = seccion(armado, perfil);
+  const grupos = [corte, alzado(armado), isometrica(armado, perfil, corte)];
+  const subtitulo = 'Sección, alzado y vista isométrica';
+  return componerLamina({
+    titulo: 'ARMADO DE VIGA', subtitulo, escala: 'S/E', grupos,
+    filas: [
+      ["f'c", d.fc + ' MPa'], ['fy', d.fy + ' MPa'],
+      ['Mu', Mu + ' kN·m'], ['φMn', f.phiMn.toFixed(2) + ' kN·m'],
+      ['Vu', Vu + ' kN'], ['φVn', c.phiVn.toFixed(2) + ' kN'],
+      ['Acero provisto', f.AsProvisto.toFixed(1) + ' mm²'],
+      f.ld == null ? ['Canto útil d', f.d.toFixed(1) + ' mm'] : ['Longitud de desarrollo', f.ld.toFixed(1) + ' mm'],
+      ['Flexión', estado(f.cumple)], ['Cortante', estado(c.cumple)],
+      ['Norma', 'ACI 318-08, según NSR-10 Título C'],
+    ],
+    notas: [
+      'Armado de la sección de momento y cortante máximos; el despiece a lo largo de la viga lo define el calculista.',
+      'El acero superior y los portaestribos no se calculan.',
+      ...(d.forma && d.forma !== 'rectangular' ? ['Ancho de ala efectivo según C.8.12.'] : []),
+      'Cotas en metros salvo indicación. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
+    ],
+    cajetin: { proyecto: (meta.proyecto?.trim() === 'Vigas' ? '' : meta.proyecto?.trim()) || 'Sin nombre de proyecto', contenido: subtitulo, elaborado: meta.usuario,
+      fecha: meta.fecha, lamina: 'V-01', ...datosRevision({ ...meta, version }) },
+  }, (v, P) => figura(v, P, d.diametro / 2000), require('./acerosViga').acerosVigaCsv(armado));
+}
+
+function personalizar(texto) {
+  return texto.replace('FRAVA Canal v', 'FRAVA Viga v')
+    .replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE DATOS DE DISEÑO')
+    .replace('>S/E<', '>Indicadas<').replace('\nS/E\n', '\nIndicadas\n');
+}
+
+function planoVigaHtml(armado, meta) {
+  return personalizar(laminaA3Html(datosPlanoViga(armado, meta)).html);
+}
+
+function planoVigaDxf(armado, meta) {
+  const { dxf } = dxfLaminaComun(datosPlanoViga(armado, meta));
+  // Conservar los identificadores y la transformación de la plantilla. Los trazos
+  // de un punto marcan centros de barras y los contornos repiten el primer vértice.
+  return personalizar(dxf).replace(/^  0\nLWPOLYLINE\n[\s\S]*?(?=^  0\n)/gm, entidad => {
+    if (!/  8\nS-CONC(-RBAR)?\n/.test(entidad)) return entidad;
+    if (entidad.includes(' 90\n1\n')) {
+      return entidad.replace('LWPOLYLINE', 'CIRCLE')
+        .replace('AcDbPolyline\n 90\n1\n 70\n0', 'AcDbCircle') + ' 30\n0\n 40\n' + armado.d.diametro / 2000 + '\n';
+    }
+    return entidad.replace(/ 90\n(5|7|9)\n 70\n0\n/, (_, n) => ' 90\n' + (n - 1) + '\n 70\n1\n')
+      .replace(/( 70\n1\n[\s\S]*) 10\n[^\n]+\n 20\n[^\n]+\n$/, '$1');
+  });
+}
+
+module.exports = { datosPlanoViga, planoVigaHtml, planoVigaDxf };

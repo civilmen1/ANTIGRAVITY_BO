@@ -1,0 +1,125 @@
+const { desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
+const { expo } = require('../../app.json');
+const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/datos');
+const { OBRAS } = require('../ui/menu');
+
+const desarrollos = { ...require('./desarrolloAashto'), ...require('./desarrolloLosa'),
+  ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
+// Los recuentos enteros (p. ej. W18) se conservan completos. Si el redondeo
+// cae justo en un entero se mantiene la cifra decimal de la medición.
+const formatoEntrada = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 6 });
+function dato(x) {
+  if (typeof x !== 'number' || Number.isInteger(x)) return x;
+  const texto = formatoEntrada.format(x);
+  return !texto.includes('.') && Math.abs(x) < 100000 ? texto + '.0' : texto;
+}
+
+function origen(tipo, clave, valor, ejemplo) {
+  if (fuentes[tipo]) return origenLosa(tipo, clave, valor);
+  if (valor !== ejemplo) return 'Usuario';
+  if (tipo === 'rigido') return 'DAP-04 p. 42–43';
+  if (tipo === 'flexible') {
+    if (clave === 'redondeo') return 'FRAVA · paso inicial';
+    return clave === 'subbaseMin' ? 'DAP-03 p. 77' : 'GUAY p. 1';
+  }
+  if (['crecimiento', 'anios', 'pavimento', 'tmda'].includes(clave)) return 'FRAVA · ejemplo';
+  return ['DS', 'DL'].includes(clave) ? 'TESA-9 p. 9-7' : 'TESA-9 p. 9-6';
+}
+
+function datosEntrada(tipo, entrada, origenes) {
+  const filas = [];
+  const ejemplo = inicial[tipo];
+  for (const [clave, valor] of Object.entries(entrada)) {
+    if (clave === 'vehiculos' || valor == null) continue;
+    const capa = typeof valor === 'object';
+    for (const [k, v] of Object.entries(capa ? valor : { [clave]: valor })) {
+      const [nombre, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
+      filas.push([(capa ? clave + ' · ' : '') + nombre, dato(v), unidad,
+        origenes?.[k] ?? origen(tipo, k, v, capa ? ejemplo[clave]?.[k] : ejemplo[k])]);
+    }
+  }
+  const flota = (entrada.vehiculos || []).flatMap(v => {
+    const modelo = ejemplo.vehiculos.find(m => m.nombre === v.nombre);
+    return [[v.nombre + ' · TMDA', dato(v.tmda), 'veh/día', origen(tipo, 'tmda', v.tmda, modelo?.tmda)],
+      ...v.ejes.map(({ tipo: eje, cargaT }, i) => {
+        const original = modelo?.ejes[i];
+        return [v.nombre + ' · ' + (i + 1) + ' · ' + eje, dato(cargaT), 't',
+          original?.tipo === eje && original.cargaT === cargaT ? 'TESA-9 Cuadro 9.2' : 'Usuario'];
+      })];
+  });
+  const columnas = ['Dato', 'Valor', 'Unidad', 'Origen'];
+  return (flota.length ? tablaVial(flota, columnas) : '') + '<h3>Datos generales</h3>' + tablaVial(filas, columnas);
+}
+
+function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, detalle = '', opciones = {}) {
+  const losa = !!fuentes[tipo];
+  const meta = { ...datos, proyecto: datos?.proyecto || 'Pavimentos', version: expo.version };
+  const titulo = OBRAS.find(o => o.id === tipo).titulo;
+  const metodo = opciones.metodo || (losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
+    : `AASHTO 1993 · Guía de diseño de estructuras de pavimento.
+    Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`);
+  const controles = [];
+  switch (tipo) {
+    case 'flexible':
+      controles.push(control('Número estructural · DAP-03 p. 72–73', r.SNtotal, r.SN3, '', r.cumple, true, 3));
+      break;
+    case 'rigido':
+      controles.push(['Espesor requerido · DAP-04 p. 41', num(r.Dreq, 2) + ' cm', '12.70–35.56 cm', r.cumple ? 'Cumple' : 'No cumple']);
+      break;
+    case 'juntas':
+      controles.push(control('Longitud · MAR p. 39', entrada.L, r.longitudMaxima, 'm', r.cumpleLongitud),
+        control('Abertura · MAR p. 37', r.abertura, 1, 'mm', r.trabazon));
+      break;
+    case 'amarre':
+      controles.push(deDetalle(control('Separación · FHWA, MAR p. 35', r.separacion, 1.20, 'm', r.separacion <= 1.20)),
+        control('Adherencia · MAR p. 34', r.adherencia, 2400, 'kPa', r.adherencia <= 2400, false, 0));
+      break;
+    case 'losa':
+      controles.push(deDetalle(control('Lado equivalente', 1.772 * entrada.a, r.l, 'm', 1.772 * entrada.a < r.l, false, 3, '< ' + num(r.l) + ' m')));
+      break;
+    case 'pasadores':
+      controles.push(control('Esfuerzo portante · ACI', r.esfuerzo, r.admisible, 'MPa', r.cumple));
+      break;
+    case 'pca':
+    case 'piso':
+      if (r.h == null) controles.push(['Espesor', 'Sin solución', 'Intervalo de la curva', 'No cumple']);
+      else if (tipo === 'pca') controles.push(control('Fatiga · PCA', r.fatiga, 100, '%', r.fatiga <= 100),
+        control('Erosión · PCA', r.erosion, 100, '%', r.erosion <= 100));
+      else controles.push(control('Relación máxima', r.relacionMaxima, 1, '', r.cumple, false, 3));
+      break;
+  }
+  const espesor = ['Espesor de losa', num(entrada.h), 'm'];
+  function seleccionar() {
+    switch (tipo) {
+      case 'flexible': return [...r.capas.map(({ D }, i) => [['Carpeta', 'Base', 'Subbase'][i], num(D, 1), 'cm']), filas[5]];
+      case 'rigido': return filas.slice(-3);
+      case 'transito': return [filas[1], filas[0]];
+      case 'pca': return [filas[2], filas[3], filas[4], filas[0]].filter(Boolean);
+      case 'piso': return r.h == null ? [filas[0], ['Cargas', entrada.cargas.length]] : filas.slice(0, 4);
+      case 'losa': return [espesor, filas[0], filas[1]];
+      case 'juntas': return [espesor, filas[2], filas[4]];
+      case 'amarre': return [espesor, filas[1], filas[3], filas[6]];
+      case 'pasadores': return [espesor, ['Diámetro de tabla', num(r.diametroTabla, 1), 'mm'],
+        ['Longitud de tabla', num(r.longitudTabla, 2), 'm'], ['Pasadores', r.pasadores]];
+    }
+  }
+  const pasos = [];
+  desarrollos[tipo](pasos, entrada, r, opciones.factores);
+  const datosResumen = seleccionar();
+  return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
+    subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
+    resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
+    css: 'svg.grafico{display:block;width:366px;max-width:100%;margin:auto}',
+    secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
+      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos)}
+      <h2>Resultados</h2>${tablaVial(filas)}${detalle}`,
+    detalle: '<p>' + esc(motivo) + '</p>' });
+}
+
+const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
+const ecuacionRadio = 'MAR pp. 13–15 y 21. Para el radio de rigidez se usan E en kPa y k en kN/m³.';
+
+const svg = (alto, contenido) => `<svg class="grafico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
+
+module.exports = { dato, svg, documentoPavimento, radio, ecuacionRadio };

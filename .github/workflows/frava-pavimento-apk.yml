@@ -1,0 +1,77 @@
+name: FRAVA Pavimento - APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    # Solo se publica lo ya revisado e integrado.
+    branches:
+      - cl_lfg/exciting-allen-0yl9w5
+    paths:
+      - 'apps/frava-pavimento/**'
+      - 'apps/frava-canal/src/**'
+      - '.github/workflows/frava-pavimento-apk.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frava-pavimento
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/frava-pavimento/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # Caché de Gradle: el plugin que a veces no se puede descargar del portal queda guardado entre compilaciones.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-frava-pavimento-${{ hashFiles('apps/frava-pavimento/package-lock.json') }}
+          restore-keys: |
+            gradle-frava-pavimento-
+            gradle-
+
+      # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
+      # El lector de Excel compartido toma fflate de FRAVA Agua.
+      - name: Dependencias de FRAVA Agua
+        working-directory: apps/frava-agua
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Dependencias
+        run: npm ci
+
+      # Las pruebas leen los casos de tools/validar_*.py, que importan estas librerías.
+      - name: Librerías de Python de las pruebas
+        run: python3 -m pip install --break-system-packages ezdxf lxml
+
+      - name: Pruebas del motor de cálculo
+        run: npm test
+
+      - name: Generar proyecto nativo
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Compilar APK (release, firmado con clave de depuración)
+        # El portal de plugins de Gradle falla a veces al resolver un plugin: se reintenta hasta tres veces.
+        run: |
+          cd android
+          for intento in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Intento $intento fallido; se reintenta en 30 s."
+            sleep 30
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frava-pavimento-apk
+          path: apps/frava-pavimento/android/app/build/outputs/apk/release/app-release.apk

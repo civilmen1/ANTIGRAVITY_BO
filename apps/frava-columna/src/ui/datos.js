@@ -1,0 +1,66 @@
+const { inicialAxial, calcularAxial } = require('./datosAxiales');
+const { factorAxial, cuantiaMaxima } = require('../calc/observaciones');
+const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
+const { calcularDiagrama } = require('../calc/diagrama');
+const { verificarColumna } = require('../calc/verificar');
+const { calcularEsbeltez } = require('../calc/esbeltez');
+const { calcularTransversal } = require('../calc/transversal');
+
+const seccion = { seccion: 'rectangular', D: 500, barras: 8, b: 400, h: 400, fc: 25, fy: 420, refuerzoTransversal: 'estribos',
+  barrasX: 3, barrasY: 3, diametro: 20, recubrimiento: 40, estribo: 10, cuantiaMax: 0.04 };
+const inicial = {
+  ...inicialAxial,
+  diagrama: seccion,
+  verificar: { ...seccion, Pu: 900, Mux: 150, Muy: 0 },
+  transversal: { seccion: 'rectangular', b: 400, h: 500, D: 500, refuerzoTransversal: 'estribos',
+    diametroLongitudinal: 20, diametroTransversal: 10, separacion: 300, fc: 25, fyt: 420, recubrimiento: 40 },
+  esbeltez: { seccion: 'rectangular', D: 300, b: 300, h: 300, fc: 25, lu: 4500, k: 1, Pu: 500, M2: 40, M1: 40, betaDns: 0.6, cargaTransversal: false },
+};
+const editable = { ayuda: 'parámetro de norma, editable' };
+const campos = {
+  seccion: ['Sección'], D: ['Diámetro D', 'mm'], barras: ['Número de barras'],
+  diametroLongitudinal: ['Diámetro longitudinal', 'mm'], diametroTransversal: ['Diámetro transversal', 'mm'],
+  separacion: ['Separación de estribos', 'mm'], paso: ['Paso de la espiral', 'mm'], fyt: ['Acero transversal fyt', 'MPa'],
+  b: ['Ancho b', 'mm'], h: ['Altura h', 'mm'], fc: ["Hormigón f'c", 'MPa'], fy: ['Acero fy', 'MPa'],
+  refuerzoTransversal: ['Refuerzo transversal'], barrasX: ['Barras por cara X'], barrasY: ['Barras por cara Y'],
+  diametro: ['Diámetro longitudinal', 'mm'], recubrimiento: ['Recubrimiento', 'mm'], estribo: ['Diámetro transversal', 'mm'],
+  factorPnMax: [factorAxial, '', editable], cuantiaMax: [cuantiaMaxima, 'fracción', editable],
+  Pu: ['Carga axial Pu', 'kN'], Mux: ['Momento Mux', 'kN·m'], Muy: ['Momento Muy', 'kN·m'],
+  lu: ['Longitud libre lu', 'mm'], k: ['Factor de longitud efectiva k'], betaDns: ['Fracción sostenida βdns'],
+  M1: ['Momento menor M1', 'kN·m', { teclado: 'numbers-and-punctuation', ayuda: 'Negativo en doble curvatura.' }],
+  M2: ['Momento mayor M2', 'kN·m'], cargaTransversal: ['Carga transversal entre apoyos'],
+};
+
+function completar(d) {
+  if (d.cuantiaMax === undefined) return d;
+  return { factorPnMax: d.refuerzoTransversal === 'espiral' ? 0.8 : 0.75, ...d };
+}
+
+const motores = { diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
+function calcular(tipo, datos) {
+  if (Object.hasOwn(inicialAxial, tipo)) return calcularAxial(tipo, datos);
+  const { seccion, refuerzoTransversal, cargaTransversal, ...numeros } = completar(datos);
+  const circular = seccion === 'circular';
+  for (const k of circular ? ['b', 'h', 'barrasX', 'barrasY'] : ['D', 'barras']) delete numeros[k];
+  if (tipo === 'transversal' && refuerzoTransversal === 'estribos') {
+    for (const k of ['fc', 'fyt', 'recubrimiento']) delete numeros[k];
+  }
+  const entrada = valoresNumericos(numeros, Object.keys(numeros));
+  // Un campo borrado no debe activar un valor por defecto del motor.
+  for (const k in entrada) if (entrada[k] == null) entrada[k] = NaN;
+  if (circular || tipo === 'transversal') entrada.seccion = seccion;
+  if (tipo === 'esbeltez') entrada.cargaTransversal = cargaTransversal;
+  else entrada.refuerzoTransversal = refuerzoTransversal;
+  if (tipo === 'diagrama' || tipo === 'verificar') {
+    entrada.armado = {};
+    for (const k of ['barras', 'barrasX', 'barrasY', 'diametro', 'recubrimiento', 'estribo']) {
+      if (k in entrada) entrada.armado[k] = entrada[k];
+      delete entrada[k];
+    }
+  }
+  const salida = motores[tipo](entrada);
+  if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
+  return { entrada, ...salida };
+}
+
+module.exports = { inicial, campos, completar, calcular };

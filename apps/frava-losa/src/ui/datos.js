@@ -1,0 +1,63 @@
+const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
+const { calcularPanel } = require('../calc/panel');
+const { calcularDirecto } = require('../calc/directo');
+const { calcularUnaDireccion } = require('../calc/unaDireccion');
+const { calcularNervada } = require('../calc/nervada');
+
+const { calcularVigueta } = require('../calc/vigueta');
+const { series } = require('../calc/catalogoSobopret');
+
+const motores = { vigueta: calcularVigueta, panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
+const tramoInicial = { tramo: 'simple', vanos: 3, apoyoExterior: 'viga', fc: 21, fy: 420, recubrimiento: 20,
+  cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 };
+
+const inicial = {
+  vigueta: { paso: 500, h: 200, ln: 4.5, apoyo: 100, fc: 21, cargaMuerta: 1.5, cargaViva: 2,
+    factorMuerta: 1.2, factorViva: 1.6 },
+  unaDireccion: { ...tramoInicial, ln: 3.6, h: 180, diametro: 10 },
+  nervada: { ...tramoInicial, ln: 4, h: 250, hf: 50, bw: 100, s: 600, diametro: 12,
+    aligeramiento: 'permanente', pesoAligeramiento: 0.6 },
+  panel: { la: 4, lb: 5, caso: 2, h: 150, fc: 25, fy: 420, recubrimiento: 20, diametro: 10,
+    cargaMuerta: 1.5, cargaViva: 3, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 },
+  directo: { qu: 12, l1: 6, l2: 5, ln: 5.5, vano: 'extremo', bordeExterior: 'sinVigaDeBorde', betaT: 0 },
+};
+
+const campos = {
+  paso: ['Paso', 'mm'], apoyo: ['Entrega en cada apoyo', 'mm'], serie: ['Serie solicitada'],
+  tramo: ['Tipo de tramo'], vanos: ['Número de vanos'], apoyoExterior: ['Apoyo exterior'],
+  hf: ['Espesor de la loseta hf', 'mm'], bw: ['Ancho del nervio bw', 'mm'], s: ['Separación entre ejes s', 'mm'],
+  aligeramiento: ['Aligeramiento'], pesoAligeramiento: ['Peso del aligeramiento', 'kN/m²'],
+  la: ['Luz libre corta la', 'm'], lb: ['Luz libre larga lb', 'm'], caso: ['Caso de bordes'],
+  h: ['Espesor h', 'mm'], fc: ["Resistencia del hormigón f’c", 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
+  recubrimiento: ['Recubrimiento', 'mm'], diametro: ['Diámetro de barra', 'mm'],
+  cargaMuerta: ['Carga muerta adicional', 'kN/m²'], cargaViva: ['Carga viva', 'kN/m²'],
+  pesoHormigon: ['Peso del hormigón · dato editable', 'kN/m³'], factorMuerta: ['Factor de carga muerta'],
+  factorViva: ['Factor de carga viva'], qu: ['Carga mayorada qu', 'kN/m²'],
+  l1: ['Luz entre ejes l1', 'm'], l2: ['Luz transversal l2', 'm'], ln: ['Luz libre ln', 'm'],
+  vano: ['Tipo de vano'], bordeExterior: ['Borde exterior'], betaT: ['Rigidez torsional βt'],
+};
+
+const opciones = {
+  serie: Object.fromEntries(series.map(s => [s, s])),
+  tramo: { simple: 'Simple', extremo: 'Extremo', interior: 'Interior', voladizo: 'Voladizo' },
+  apoyoExterior: { libre: 'Libre', viga: 'Viga', columna: 'Columna' },
+  aligeramiento: { permanente: 'Permanente', removible: 'Removible' },
+  vano: { interior: 'Interior', extremo: 'Extremo' },
+  bordeExterior: { noRestringido: 'No restringido', sinVigaDeBorde: 'Sin viga de borde',
+    conVigaDeBorde: 'Con viga de borde', restringido: 'Totalmente restringido' },
+};
+
+function calcular(tipo, datos) {
+  const claves = Object.keys(datos).filter(k => !opciones[k]);
+  const entrada = { ...datos, ...valoresNumericos(datos, claves) };
+  // Un campo borrado debe dar error aunque tenga un valor por defecto en el motor.
+  for (const k of claves) if (entrada[k] == null) entrada[k] = NaN;
+  if (entrada.tramo !== 'extremo') delete entrada.apoyoExterior;
+  if (!['extremo', 'interior'].includes(entrada.tramo)) delete entrada.vanos;
+  if (tipo === 'vigueta' && !entrada.serie) delete entrada.serie;
+  const salida = motores[tipo](entrada);
+  if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
+  return { entrada, ...salida };
+}
+
+module.exports = { inicial, campos, opciones, calcular };

@@ -1,0 +1,124 @@
+const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
+const { esquemaBordes } = require('./memoriaPanel');
+
+// La memoria solo exporta el esquema. Sus cuatro trazos siguen el orden N, E, S, O.
+function bordesContinuos(caso) {
+  const trazos = [...esquemaBordes(caso).matchAll(/<path\b[^>]*stroke-width="(6|1\.5)"/g)];
+  if (trazos.length !== 4) throw new Error('No se reconocen los bordes del esquema de la memoria.');
+  return [...'NESO'].filter((_, i) => trazos[i][1] === '6');
+}
+
+function errorPlano(calculo, extension) {
+  if (!calculo.ok) return calculo.errores.join(' ');
+  if (!Number.isFinite(extension) || extension <= 0 || extension > calculo.entrada.la / 2) {
+    return 'Indique una extensión superior mayor que cero y no mayor que la mitad de la luz corta.';
+  }
+  if (Object.values(calculo.resultado.armado).some(f => f && !f.s)) {
+    return 'No hay una separación viable para todas las barras del panel.';
+  }
+}
+
+const piezas = (reparto, s) => Math.floor(reparto * 1000 / s + 1e-9) + 1;
+
+function armadoLosa(calculo, extension) {
+  const error = errorPlano(calculo, extension);
+  if (error) throw new Error(error);
+  const { entrada: d, resultado: r } = calculo;
+  const { la, lb, diametro = 10 } = d;
+  const continuos = bordesContinuos(d.caso);
+  const barras = [];
+  function agregar(posicion, clave, bordes, longitud) {
+    if (!bordes.length) return;
+    const { s, M } = r.armado[clave];
+    const vertical = clave.startsWith('a');
+    const reparto = vertical ? lb : la;
+    const cantidad = bordes.length * piezas(reparto, s);
+    barras.push({ posicion, vertical, bordes, longitud, cantidad, s, M });
+  }
+  agregar('Inferior corta', 'aPos', [null], la);
+  agregar('Inferior larga', 'bPos', [null], lb);
+  for (const [nombre, eje, lados] of [['corta', 'a', ['N', 'S']], ['larga', 'b', ['E', 'O']]]) {
+    agregar('Superior ' + nombre + ' continua', eje + 'Neg', lados.filter(b => continuos.includes(b)), extension);
+    agregar('Superior ' + nombre + ' discontinua', eje + 'NegDiscontinuo', lados.filter(b => !continuos.includes(b)), extension);
+  }
+  return { d, r, diametro, extension, continuos, barras };
+}
+
+function errorDatosTramo(calculo, ancho) {
+  if (!calculo.ok) return calculo.errores.join(' ');
+  if (!Number.isFinite(ancho) || ancho <= 0) return 'Indique un ancho positivo.';
+}
+
+function modeloMaterialesVigueta(calculo, ancho) {
+  const error = errorDatosTramo(calculo, ancho);
+  if (error) throw new Error(error);
+  const { entrada: d, resultado: r } = calculo;
+  return { d, r, ancho, nervios: Math.ceil(ancho * 1000 / d.paso - 1e-9) };
+}
+
+function errorTramo(calculo, ancho, extension) {
+  const error = errorDatosTramo(calculo, ancho);
+  if (error) return error;
+  const { entrada: d, resultado: r } = calculo;
+  if (r.tipoVigueta) {
+    if (!r.serie) return 'No se genera la lámina porque ninguna serie cumple y no se eligió una manualmente.';
+    return;
+  }
+  if (!Number.isFinite(extension) || extension < 0 || (d.tramo !== 'simple' && !extension)) {
+    return 'Indique una extensión positiva para las barras superiores. En tramo simple puede ser cero.';
+  }
+  if (['interior', 'extremo'].includes(d.tramo) && extension > d.ln) return 'La extensión supera la luz.';
+  if (r.nervio && !Math.round(ancho * 1000 / d.s)) return 'El ancho no alcanza para un nervio.';
+  if (r.franjas && (!r.temperatura.s || Object.values(r.franjas).some(f => f && !f.s))) {
+    return 'No hay una separación viable para todas las barras.';
+  }
+}
+
+function armadoTramo(calculo, ancho, extension) {
+  const error = errorTramo(calculo, ancho, extension);
+  if (error) throw new Error(error);
+  const { entrada: d, resultado: r } = calculo;
+  const { ln, tramo, diametro = 10 } = d;
+  const barras = [];
+  const modelo = { d, r, ancho, extension, diametro, barras };
+  if (r.tipoVigueta) {
+    const { nervios } = modeloMaterialesVigueta(calculo, ancho);
+    return { ...modelo, nervios, d: { ...d, s: d.paso, tramo: 'simple' } };
+  }
+  if (r.nervio) {
+    const nervios = Math.round(ancho * 1000 / d.s);
+    const n = r.nervio.positivo?.barras;
+    if (n) barras.push({ posicion: 'Nervio inferior', cantidad: nervios * n, longitud: ln });
+    return { ...modelo, nervios };
+  }
+
+  const { positivo, negativoInterior, negativoExterior } = r.franjas;
+  function longitudinal(posicion, { s }, longitud, trazos, superior) {
+    barras.push({ posicion, s, longitud, trazos, superior, cantidad: trazos.length * piezas(ancho, s) });
+  }
+  if (positivo) longitudinal('Inferior', positivo, ln, [[0, ln]], false);
+  if (negativoInterior) {
+    const vuelo = tramo === 'voladizo';
+    const trazos = vuelo ? [[0, ln]] : [[ln - extension, ln]];
+    if (tramo === 'interior') trazos.push([0, extension]);
+    longitudinal('Superior interior', negativoInterior, vuelo ? ln + extension : extension, trazos, true);
+  }
+  if (negativoExterior) longitudinal('Superior exterior', negativoExterior, extension, [[0, extension]], true);
+  const { s } = r.temperatura;
+  barras.push({ posicion: 'Temperatura', s, longitud: ancho, cantidad: piezas(ln, s) });
+  return modelo;
+}
+
+function acerosLosaCsv({ barras, diametro }) {
+  const kgMetro = areaBarra(diametro) * 7850 / 1e6;
+  const filas = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
+  let total = 0;
+  for (const { posicion, cantidad, longitud } of barras) {
+    const peso = cantidad * longitud * kgMetro;
+    total += peso;
+    filas.push([posicion, diametro, cantidad, longitud.toFixed(2), peso.toFixed(1)].join(','));
+  }
+  return [...filas, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
+}
+
+module.exports = { modeloMaterialesVigueta, errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };
