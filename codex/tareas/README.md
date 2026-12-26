@@ -168,6 +168,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 157 | Desarrollo numérico: cifras y el resto de zapatas y vigas | codex | apps/frava-canal/src/draw/controlDocumento.js, apps/frava-{zapata,viga}/src/draw, test | ACEPTADA · integrada (1 ronda) |
 | 158 | Desarrollo numérico en muros y losas | codex | apps/frava-{canal,muro,losa,viga,zapata}/src/draw, test; muro/src/calc/talud.js | ACEPTADA · integrada (1 ronda) |
 | 159 | Desarrollo numérico en columnas; láminas de acero y madera | codex | apps/frava-columna/src/draw, apps/frava-{canal,zapata,viga,losa,muro}/src/draw | ACEPTADA · integrada (1 ronda) |
+| 160 | Desarrollo numérico en pavimentos y obras viales | codex | apps/frava-{pavimento,vial,columna}/src/draw, vial/src/calc/cajonEstructura.js | EN CURSO |
 
 ## Ciclo automático
 
