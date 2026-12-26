@@ -46,7 +46,7 @@ function cortes(xc, yc, R, H, L) {
   return der - izq > 1e-6 ? [izq, der] : null;
 }
 
-function evaluarCirculo(t, xc, yc, R) {
+function evaluarCirculo(t, xc, yc, R, detalle) {
   const { H, L, profundidadMax, gamma, c, tf, ru, kh, dovelas, tabla } = t;
   if (yc <= H || yc - R < -profundidadMax - 1e-9 || !positivo(R)) return null;
   const extremos = cortes(xc, yc, R, H, L);
@@ -61,7 +61,9 @@ function evaluarCirculo(t, xc, yc, R) {
     const sa = (x - xc) / R, ca = Math.sqrt(1 - sa * sa);
     const W = gamma * b * h, u = ru * gamma * h, yg = base + h / 2;
     // GEO5-Y p41, Fellenius. COR-024 p11, término sísmico de Bishop.
-    motor += W * sa + kh * W * (yc - yg) / R;
+    const termino = W * sa + kh * W * (yc - yg) / R;
+    motor += termino;
+    if (detalle) detalle.push({ numero: k + 1, x, b, h, W, alfa: Math.asin(sa) / RAD, u, yg, motor: termino });
     resistente += c * b / ca + (W * ca - u * b / ca) * tf;
     tabla[3 * k] = ca;
     tabla[3 * k + 1] = sa * tf;
@@ -80,6 +82,13 @@ function evaluarCirculo(t, xc, yc, R) {
     }
     const nuevo = suma / motor;
     if (Math.abs(nuevo - FS) < 1e-6) {
+      if (detalle) {
+        for (const [k, fila] of detalle.entries()) {
+          fila.ma = tabla[3 * k] + tabla[3 * k + 1] / FS;
+          fila.resistente = tabla[3 * k + 2] / fila.ma;
+        }
+        return { dovelas: detalle, motor, resistente: suma, resistenteFellenius: resistente, FSprevio: FS };
+      }
       return { FS: nuevo, FSfellenius: kh > 0 ? null : fel, cumple: nuevo >= t.fsMinimo };
     }
     FS = nuevo;
@@ -136,4 +145,8 @@ function calcularTalud(datos) {
   }, 'talud');
 }
 
-module.exports = { calcularCirculo, calcularTalud };
+function detalleDovelas(datos, { xc, yc, R }) {
+  return evaluarCirculo(prepararTalud(datos), xc, yc, R, []);
+}
+
+module.exports = { detalleDovelas, calcularCirculo, calcularTalud };

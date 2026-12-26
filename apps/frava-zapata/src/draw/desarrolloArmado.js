@@ -1,10 +1,5 @@
-const { desarrolloHtml } = require('../../../frava-canal/src/draw/controlDocumento');
-
-function desarrollo(filas) {
-  const pasos = filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
-    ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
-  return desarrolloHtml(pasos);
-}
+// Muro es la carpeta compartida que Metro resuelve desde Zapata y Losa.
+const { desarrollo, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
 
 function pasosCantos(filas, h, rec, db, dx, dy, canto, emp = 0, nombres = ['dx', 'dy']) {
   const base = h * 1000 - emp - rec;
@@ -14,12 +9,6 @@ function pasosCantos(filas, h, rec, db, dx, dy, canto, emp = 0, nombres = ['dx',
     filas.push(['Cantos útiles', nombre, 'Geometría', `${nombre} = ${emp ? 'H' : 'h·1000 − rec'} − ${termino}`,
       `${emp ? base : h + '·1000 − ' + rec} − ${termino.replace('db', db)}`, valor, 'mm']);
   }
-}
-
-function pasosCorte(filas, grupo, corte, ancho, di, fc) {
-  filas.push(
-    [grupo, 'Resistencia', 'C.11-3', 'φVc = 0.75·0.17·√f′c·(b·1000)·di/1000',
-      `0.75·0.17·√${fc}·(${ancho}·1000)·${di}/1000`, corte.phiVc, 'kN']);
 }
 
 function pasosPunzon(filas, punzon, { bo, phiVc }, cx, cy, canto, fc, alfa = 40) {

@@ -46,11 +46,7 @@ function fuerzaAlas(filas, grupo, fc, bf, bw, hf) {
   return Cf;
 }
 
-function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
-  const { forma, Mu, diametro: db = 16, fc = 21, fy = 420, recubrimiento = 40, estribo = 10, barras } = datos;
-  const { d, AsReq, AsMin, AsProvisto, a, c, et } = r;
-  if (forma && !r.barras) return;
-  const acero = 'Acero de tracción';
+function pasosDemanda(filas, acero, { Mu, d, fc, fy, AsReq, b, bf = b, hf = 0, forma }, unidad = 'mm²') {
   if (AsReq != null) {
     // El bloque requerido puede quedar en otra zona que el provisto.
     const alma = forma && AsReq * fy > 0.85 * fc * bf * (hf + 1e-9);
@@ -65,8 +61,36 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
         `${d}² − 4·${fy}·${demanda}/(1.7·${fc}·${ancho})`, disc, 'mm²'],
       [acero, 'Acero por análisis', 'C.10.2', alma ? 'As,an = Cf/fy + 2·D/(d + √Δ)' : 'As,an = 2·D/(d + √Δ)',
         (alma ? `${Cf}/${fy} + ` : '') +
-        `2·${demanda}/(${d} + √(${disc}))`, AsReq, 'mm²']);
+        `2·${demanda}/(${d} + √(${disc}))`, AsReq, unidad]);
   }
+}
+
+function pasosResistencia(filas, bloque, r, { b, bf = b, hf, d1 = r.d, forma, fc, fy }, unidad = 'kN·m') {
+  const { d, AsProvisto, a, c, et } = r;
+  const beta = fc <= 28 ? '0.85' : `máx(0.65; 0.85 − 0.05·(${fc} − 28)/7)`;
+  const alma = forma && !r.enAla;
+  const Cf = alma ? fuerzaAlas(filas, bloque, fc, bf, b, hf) : 0;
+  const T = AsProvisto * fy;
+  filas.push([bloque, 'Tracción', 'C.10.2', 'T = As,p·fy', `${AsProvisto}·${fy}`, T, 'N'],
+    [bloque, forma && bf !== b ? (alma ? 'Bloque en el alma' : 'Bloque en el ala') : 'Bloque comprimido', 'C.10.2.7',
+      alma ? 'a = (T − Cf)/(0.85·f′c·bw)' : 'a = T/(0.85·f′c·b)',
+      alma ? `(${T} − ${Cf})/(0.85·${fc}·${b})` : `${T}/(0.85·${fc}·${bf})`, a, 'mm'],
+    [bloque, 'Eje neutro', 'C.10.2.7', 'c = a/β1', `${a}/${beta}`, c, 'mm'],
+    [bloque, 'Deformación', 'C.10.3.5', forma ? 'εt = 0.003·(dt − c)/c' : 'εt = 0.003·(d − c)/c',
+      `0.003·(${d1} − ${c})/${c}`, et, ''],
+    [bloque, 'Factor de reducción', 'C.9.3.2', 'φ = 0.65 + 0.25·máx(0; mín(1; (εt − εy)/(0.005 − εy)))',
+      `0.65 + 0.25·máx(0; mín(1; (${et} − ${fy}/${Es})/(0.005 − ${fy}/${Es})))`, r.phi, ''],
+    [bloque, 'Momento resistente', 'C.10.2', alma ? 'φMn = φ·[Cf·(d − hf/2) + (T − Cf)·(d − a/2)]/10^6' : 'φMn = φ·As,p·fy·(d − a/2)/10^6',
+      alma ? `${r.phi}·[${Cf}·(${d} − ${hf}/2) + (${T} − ${Cf})·(${d} − ${a}/2)]/10^6` :
+      `${r.phi}·${AsProvisto}·${fy}·(${d} − ${a}/2)/10^6`, r.phiMn, unidad]);
+}
+
+function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
+  const { forma, Mu, diametro: db = 16, fc = 21, fy = 420, recubrimiento = 40, estribo = 10, barras } = datos;
+  const { d, AsReq, AsMin, AsProvisto } = r;
+  if (forma && !r.barras) return;
+  const acero = 'Acero de tracción';
+  pasosDemanda(filas, acero, { Mu, d, fc, fy, AsReq, b, bf, hf, forma });
   filas.push([acero, 'Acero mínimo', 'C.10-3', 'As,mín = máx(0.25·√f′c; 1.4)·b·d/fy',
     `máx(0.25·√${fc}; 1.4)·${b}·${d}/${fy}`, AsMin, 'mm²']);
   if (forma && AsReq != null) {
@@ -81,25 +105,11 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
   }
   if (r.barras != null) {
     const bloque = 'Resistencia a flexión', detalle = 'Fisuración y anclaje';
-    const beta = fc <= 28 ? '0.85' : `máx(0.65; 0.85 − 0.05·(${fc} − 28)/7)`;
     const fs = `(2·${fy}/3)`;
     const [n1, n2] = forma ? r.barras : [r.barras, 0];
     filas.push([acero, 'Acero provisto', 'C.10.2', 'As,p = n·π·db²/4', `${n1 + n2}·π·${db}²/4`, AsProvisto, 'mm²']);
-    const alma = forma && !r.enAla;
-    const Cf = alma ? fuerzaAlas(filas, bloque, fc, bf, b, hf) : 0;
-    const T = AsProvisto * fy;
-    filas.push([bloque, 'Tracción', 'C.10.2', 'T = As,p·fy', `${AsProvisto}·${fy}`, T, 'N'],
-      [bloque, forma && bf !== b ? (alma ? 'Bloque en el alma' : 'Bloque en el ala') : 'Bloque comprimido', 'C.10.2.7',
-        alma ? 'a = (T − Cf)/(0.85·f′c·bw)' : 'a = T/(0.85·f′c·b)',
-        alma ? `(${T} − ${Cf})/(0.85·${fc}·${b})` : `${T}/(0.85·${fc}·${bf})`, a, 'mm'],
-      [bloque, 'Eje neutro', 'C.10.2.7', 'c = a/β1', `${a}/${beta}`, c, 'mm'],
-      [bloque, 'Deformación', 'C.10.3.5', forma ? 'εt = 0.003·(dt − c)/c' : 'εt = 0.003·(d − c)/c',
-        `0.003·(${d1} − ${c})/${c}`, et, ''],
-      [bloque, 'Factor de reducción', 'C.9.3.2', 'φ = 0.65 + 0.25·máx(0; mín(1; (εt − εy)/(0.005 − εy)))',
-        `0.65 + 0.25·máx(0; mín(1; (${et} − ${fy}/${Es})/(0.005 − ${fy}/${Es})))`, r.phi, ''],
-      [bloque, 'Momento resistente', 'C.10.2', alma ? 'φMn = φ·[Cf·(d − hf/2) + (T − Cf)·(d − a/2)]/10^6' : 'φMn = φ·As,p·fy·(d − a/2)/10^6',
-        alma ? `${r.phi}·[${Cf}·(${d} − ${hf}/2) + (${T} − ${Cf})·(${d} − ${a}/2)]/10^6` :
-        `${r.phi}·${AsProvisto}·${fy}·(${d} − ${a}/2)/10^6`, r.phiMn, 'kN·m'],
+    pasosResistencia(filas, bloque, r, { b, bf, hf, d1, forma, fc, fy });
+    filas.push(
       [detalle, 'Separación', 'C.10.6.4', forma ? 's = (bw − 2·cc − db)/(n1 − 1)' : 's = (b − 2·cc − db)/(n − 1)',
         `(${b} − 2·(${recubrimiento} + ${estribo}) − ${db})/(${n1} − 1)`, r.separacion, 'mm'],
       [detalle, 'Máxima por fisuración', 'C.10-4', 'smáx = mín(380·280/fs − 2.5·cc; 300·280/fs)',
@@ -117,8 +127,12 @@ function pasosFlecha(datos, r, filas, { bw, bf, hf }) {
   const As = cantidad * areaBarra(diametro), A = n * As, fr = 0.62 * Math.sqrt(fc);
   const voladizo = apoyo === 'voladizo', divisor = voladizo ? 2 : 8;
   let grupo = 'Sección bruta';
-  const paso = (nombre, cita, formula, cuenta, valor, unidad = 'mm') =>
-    filas.push([grupo, nombre, cita, formula, cuenta, valor, unidad]);
+  const paso = (nombre, cita, formula, cuenta, valor, unidad = 'mm') => {
+    if (unidad === 'mm⁴') {
+      const [simbolo, expresion] = formula.split(' = ');
+      filas.push([grupo, nombre, cita, `${simbolo} = [${expresion}]/10^6`, `[${cuenta}]/10^6`, valor / 1e6, '10⁶ mm⁴']);
+    } else filas.push([grupo, nombre, cita, formula, cuenta, valor, unidad]);
+  };
   paso('Módulo elástico', 'C.8.5.1', 'Ec = 4700·√f′c', `4700·√${fc}`, Ec, 'MPa');
   paso('Relación modular', 'C.8.5.2', 'n = Es/Ec', `${Es}/${Ec}`, n, '');
   paso('Módulo de rotura', 'C.9-10', 'fr = 0.62·√f′c', `0.62·√${fc}`, fr, 'MPa');
@@ -135,7 +149,7 @@ function pasosFlecha(datos, r, filas, { bw, bf, hf }) {
     paso('Fibra traccionada', 'C.9-9', 'yt = h/2', `${h}/2`, yt);
     paso('Inercia bruta', 'Geometría', 'Ig = b·h³/12', `${bw}·${h}³/12`, Ig, 'mm⁴');
   }
-  paso('Momento de fisuración', 'C.9-9', 'Mcr = fr·Ig/yt/10^6', `${fr}·${Ig}/${yt}/10^6`, Mcr, 'kN·m');
+  paso('Momento de fisuración', 'C.9-9', 'Mcr = fr·Ig/yt', `${fr}·${Ig / 1e6}/${yt}`, Mcr, 'kN·m');
   grupo = 'Sección agrietada';
   const fuente = 'McCormac §2.3';
   paso('Acero de tracción', 'Geometría', 'As = nb·π·db²/4', `${cantidad}·π·${diametro}²/4`, As, 'mm²');
@@ -163,10 +177,11 @@ function pasosFlecha(datos, r, filas, { bw, bf, hf }) {
     paso('Momento de servicio', 'Estática', `Ma = w·L²/${divisor}`, `${w}·${L}²/${divisor}`, Ma, 'kN·m');
     const k = Math.min(1, (Mcr / Ma) ** 3);
     paso('Factor de Branson', 'C.9-8', 'k = mín(1; (Mcr/Ma)³)', `mín(1; (${Mcr}/${Ma})³)`, k, '');
-    paso('Inercia efectiva', 'C.9-8', 'Ie = mín(Ig; k·Ig + (1 − k)·Icr)', `mín(${Ig}; ${k}·${Ig} + (1 − ${k})·${Icr})`, Ie, 'mm⁴');
+    paso('Inercia efectiva', 'C.9-8', 'Ie = mín(Ig; k·Ig + (1 − k)·Icr)',
+      `mín(${Ig / 1e6}; ${k}·${Ig / 1e6} + (1 − ${k})·${Icr / 1e6})`, Ie / 1e6, '10⁶ mm⁴');
     paso('Flecha inmediata', voladizo ? 'Voladizo' : 'Apoyo simple',
-      voladizo ? 'δ = w·(L·1000)^4/(8·Ec·Ie)' : 'δ = 5·w·(L·1000)^4/(384·Ec·Ie)',
-      `${voladizo ? '' : '5·'}${w}·(${L}·1000)^4/(${voladizo ? 8 : 384}·${Ec}·${Ie})`, delta);
+      voladizo ? 'δ = w·(L·1000)^4/(8·Ec·Ie·10^6)' : 'δ = 5·w·(L·1000)^4/(384·Ec·Ie·10^6)',
+      `${voladizo ? '' : '5·'}${w}·(${L}·1000)^4/(${voladizo ? 8 : 384}·${Ec}·${Ie / 1e6}·10^6)`, delta);
   }
   grupo = 'Flechas y límites';
   paso('Carga viva', 'Servicio', 'δL = δDL − δD', `${r.flechaDL} − ${r.flechaD}`, r.flechaViva);
@@ -178,4 +193,4 @@ function pasosFlecha(datos, r, filas, { bw, bf, hf }) {
   paso('Altura de referencia', 'C.9.5(a)', 'hmín = L·1000/K·(0.4 + fy/700)', `${L}·1000/${voladizo ? 8 : 16}·(0.4 + ${fy}/700)`, r.hMinimo);
 }
 
-module.exports = { pasosSeccion, pasosFlexion, pasosFlecha };
+module.exports = { pasosDemanda, pasosResistencia, pasosSeccion, pasosFlexion, pasosFlecha };

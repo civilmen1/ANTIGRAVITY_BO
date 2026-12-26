@@ -20,7 +20,7 @@ test('El menú ofrece materiales y la selección automática omite la serie', ()
   assert.deepEqual(alternativas.filter(a => a[6]).map(a => a.slice(0, 2)), [[710, 170]]);
   const html = memoriaViguetaHtml(entrada, resultado);
   assert.match(html, /Momento de tabla VT50<\/td><td>—/);
-  assert.ok(html.indexOf('4. Alternativas') < html.indexOf('5. Verificaciones'));
+  assert.match(html, /3\. Desarrollo numérico[\s\S]*4\. Resultados[\s\S]*5\. Alternativas[\s\S]*6\. Verificaciones/);
   assert.doesNotMatch(html, /NaN|undefined|null/);
 });
 
