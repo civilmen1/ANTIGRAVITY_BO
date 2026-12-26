@@ -1,3 +1,5 @@
+const { desarrolloColumna } = require('./desarrolloColumna');
+const { desarrolloAxial } = require('./desarrolloAxial');
 const { esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
@@ -24,22 +26,16 @@ function datosEntrada(tipo, d) {
   return '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']) + croquis;
 }
 
-const metodoRectangular = [
-  'Sección rectangular con armado perimetral simétrico. Flexión principal en h. n₁ y n₂ son las cantidades de barras por cara en X e Y, respectivamente, incluidas las esquinas. Ag = b·h, Ast = (2·n₁ + 2·n₂ − 4)·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1, p. 160).',
-  "C.10.2, pp. 149–150. Sin tracción del hormigón. β1 = máx(0.65, 0.85 − 0.05·máx(0, f'c − 28)/7), a = mín(β1·c, h), Cc = 0.85·f'c·a·b. Es = 200000 MPa (C.8.5.2, p. 124). fsi = Es·0.003·(c − di)/c limitado a ±fy.",
-  'Pn = (Cc + Σfsi·Asi)/1000 en kN. Mn = [Cc·(h − a)/2 + Σfsi·Asi·(h/2 − di)]/10⁶ en kN·m. En tracción pura Pn = −fy·Ast/1000 y Mn = 0.',
-  'C.9.3.2 y C.10.3, pp. 135–136 y 151–152. εt = 0.003·(dt − c)/c. Hasta el balance εty = fy/Es se usa φc = 0.65 con estribos o 0.75 con espiral. φ aumenta linealmente hasta 0.90 en εt = 0.005 y luego permanece constante.',
-  `C.10.3.6, pp. 152–153. Po = [0.85·f'c·(Ag − Ast) + fy·Ast]/1000 en kN. φPn,máx = α·φc·Po. α = ${factorAxial}.`,
-];
-
 function metodoSeccion(d) {
-  if (d.seccion !== 'circular') return metodoRectangular;
+  const circular = d.seccion === 'circular';
   return [
-    'Sección circular con barras equidistantes. C.10.9.2, p. 160. Mínimo 4 barras con estribos y 6 con espiral. Ag = π·D²/4, Ast = barras·π·diámetro²/4, ρ = Ast/Ag (C.10.9.1).',
-    "C.10.2, pp. 149–150. Sin tracción del hormigón. β1 = máx(0.65, 0.85 − 0.05·máx(0, f'c − 28)/7). El bloque de compresiones es un segmento circular de altura a = mín(β1·c, D).",
-    "R = D/2, θ = arccos(1 − a/R), A = R²·(θ − sen θ·cos θ). Cc = 0.85·f'c·A y su brazo z = 2·R³·sen³ θ/(3·A).",
-    'Es = 200000 MPa (C.8.5.2, p. 124). fsi = Es·0.003·(c − di)/c limitado a ±fy. Pn = (Cc + Σfsi·Asi)/1000 en kN. Mn = [Cc·z + Σfsi·Asi·(R − di)]/10⁶ en kN·m.',
-    ...metodoRectangular.slice(3),
+    circular
+      ? 'Sección circular con barras equidistantes. C.10.9.1 y C.10.9.2, p. 160. Mínimo 4 barras con estribos y 6 con espiral. El bloque es un segmento circular. Se toma h = D y se numeran las barras desde la fibra más comprimida.'
+      : 'Sección rectangular con armado perimetral simétrico (C.10.9.1, p. 160). nx y ny incluyen las esquinas. Para el eje Y se intercambian b y h, y las cantidades de barras por cara.',
+    'C.10.2, pp. 149–150. Se desprecia la tracción del hormigón. El acero tiene Es = 200000 MPa (C.8.5.2, p. 124) y esfuerzo limitado a ±fy. El índice i parte de cero y nb indica las barras de la capa.',
+    'Se suman las fuerzas en kN y sus momentos respecto al centro de la sección. En tracción pura Pn = −fy·Ast/1000 y Mn = 0.',
+    'C.9.3.2 y C.10.3, pp. 135–136 y 151–152. Hasta el balance se usa φc = 0.65 con estribos o 0.75 con espiral. Luego φ aumenta linealmente hasta 0.90 en εt = 0.005 (5 ‰) y permanece constante.',
+    `C.10.3.6, pp. 152–153. φPo = φc·Po. φPn,máx = α·φc·Po. α = ${factorAxial}.`,
   ];
 }
 
@@ -69,14 +65,16 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
   } else if (tipo === 'madera') {
     datosResumen.push(['Carga admisible', num(r.Nadm, 1), 'kN']);
   } else {
-    datosResumen.push(['Resistencia φPn', num(r.phiPn, 1), 'kN'], ['Peso total', num(r.pesoTotal, 1), 'kg']);
+    if (r.phiPn != null) datosResumen.push(['Resistencia φPn', num(r.phiPn, 1), 'kN']);
+    datosResumen.push(['Peso total', num(r.pesoTotal, 1), 'kg']);
   }
-  return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+  return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo: tipo === 'acero-armada' ? 'acero' : tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
-    css: 'svg{display:block;width:100%;max-width:540px;margin:auto}',
+    css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
     <h2>Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodoHtml(metodo)}
+    ${d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r)}
     <h2>Resultados</h2>${tablaVial(filas)}${detalle}` });
 }
 

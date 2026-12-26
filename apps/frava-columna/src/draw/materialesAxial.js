@@ -49,9 +49,9 @@ function despieceAxial(caso) {
   return { r, madera, nombre, cantidad, caras: reparto(caso, r) };
 }
 
-function materialesCsv(caso) {
+function filasMateriales(caso, piezas) {
   const { datos: d, altura } = caso;
-  const { r, madera, nombre, cantidad, caras } = despieceAxial(caso);
+  const { r, madera, nombre, cantidad, caras } = piezas;
   let total = r.peso == null ? null : r.peso * altura;
   const filas = [['Posicion', 'Cantidad', 'Unidad', 'Longitud_m', 'Peso_kg'],
     [nombre, cantidad, 'ud', altura, total?.toFixed(2)]];
@@ -64,7 +64,11 @@ function materialesCsv(caso) {
       ['Placa extrema cara ' + eje, 4, 'ud', w / 1000, '']);
   }
   filas.push(['Total', '', '', '', total?.toFixed(2)]);
-  return filas.map(f => f.join(',')).join('\n') + '\n';
+  return filas;
 }
 
-module.exports = { esAxial, errorAxial, despieceAxial, materialesCsv };
+function materialesCsv(caso) {
+  return filasMateriales(caso, despieceAxial(caso)).map(f => f.join(',')).join('\n') + '\n';
+}
+
+module.exports = { esAxial, errorAxial, despieceAxial, filasMateriales, materialesCsv };

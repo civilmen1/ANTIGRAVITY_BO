@@ -1,3 +1,4 @@
+const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { pasosDemanda, pasosResistencia } = require('../../../frava-viga/src/draw/desarrolloViga');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
@@ -7,10 +8,8 @@ const { franjas } = require('../calc/notas');
 
 function directo(filas, d, r) {
   const { l1, l2, ln, vano, bordeExterior } = d;
-  const paso = grupoPasos(filas, 'Luces y franjas', { ...d, ...r, descuento: l1 - ln, le: r.lnEfectiva, bc: r.anchoFranjaColumna });
+  const paso = grupoPasos(filas, 'Luces y franjas', { ...d, ...r, le: r.lnEfectiva, bc: r.anchoFranjaColumna });
   paso('Relación de luces', 'C.13.6.1.2', 'm = l2/l1', l2 / l1);
-  paso('Descuento entre ejes y caras', 'Geometría', 'descuento = l1 − ln', l1 - ln, 'm');
-  paso('Luz libre', 'Geometría', 'ln = l1 − descuento', ln, 'm');
   paso('Luz efectiva', 'C.13.6.2', 'le = máx(ln; 0.65·l1)', r.lnEfectiva, 'm');
   paso('Momento estático', 'C.13-4', 'Mo = qu·l2·le²/8', r.Mo, 'kN·m');
   paso('Franja de columna', 'C.13.2.1', 'bc = mín(l1; l2)/2', r.anchoFranjaColumna, 'm');
@@ -170,12 +169,8 @@ function desarrolloLosa(tipo, d, r, zonas) {
   p('Carga mayorada', 'C.9-2', 'qu = D + L', r.qu, 'kN/m²');
   if (!ficha) {
     p('Canto útil', 'Geometría', (r.armado ? 'dA' : 'd') + ' = h − rec − db/2', r.dA ?? r.d, 'mm');
-    p('Espesor total', 'Geometría', r.armado ? 'h = dA + rec + db/2' : 'h = d + rec + db/2', h, 'mm');
-    if (r.nervio) {
-      p('Ancho del nervio', 'Geometría', 'bw = s − libre', bw, 'mm');
-      p('Paso entre nervios', 'Geometría', 's = bw + libre', s, 'mm');
-      p('Espesor de loseta', 'Geometría', 'hf = h − resalto', hf, 'mm');
-    } else {
+    if (!r.nervio) {
+      p('Área de una barra', 'Geometría', 'Ab = π·db²/4', areaBarra(d.diametro), 'mm²');
       pasoMinimo(filas, 'Cargas y sección', h, fy, r.AsMin);
       p('Separación máxima', r.armado ? 'C.13.3' : 'C.7.6.5', r.armado ? 'sm = mín(2·h; 450)' : 'sm = mín(3·h; 450)', r.sMax, 'mm');
     }

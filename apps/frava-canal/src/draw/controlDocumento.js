@@ -222,6 +222,9 @@ function desarrolloHtml(pasos) {
   if (!pasos?.length) return '';
   const formato = maximumSignificantDigits => new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits });
   const resultado = formato(5), operando = formato(6), ampliado = formato(9);
+  // Las inercias en millones de mm⁴ conservan resolución de 1 mm⁴.
+  const acotarInercia = (texto, unidad) => unidad === '10⁶ mm⁴' && /\.\d{7,}$/.test(texto)
+    ? String(Number(Number(texto).toFixed(6))) : texto;
   let grupo, filas = '';
   for (const paso of pasos) {
     const { concepto, cita, formula, sustitucion, valor, unidad } = paso;
@@ -232,12 +235,12 @@ function desarrolloHtml(pasos) {
     // Solo se amplía el tramo entero si el redondeo cambia el número de barras o el espaciamiento.
     const decimal = paso.entero && paso.entero(x => Number(operando.format(x))) !== valor ? ampliado : operando;
     const cuenta = sustitucion.replace(/\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, n => {
-      const texto = decimal.format(Number(n));
+      const texto = acotarInercia(decimal.format(Number(n)), unidad);
       // En operandos muy pequeños basta la precisión del resultado, salvo al discretizar.
       return !paso.entero && /\.\d{7,}$/.test(texto) ? resultado.format(Number(n)) : texto;
     })
       .replace(/\+ -/g, '− ').replace(/− -/g, '+ ').replaceAll('-', '−');
-    const impreso = resultado.format(valor).replace('-', '−');
+    const impreso = acotarInercia(resultado.format(valor), unidad).replace('-', '−');
     filas += `<tr data-paso>
       <td><span class="concepto">${esc(concepto)}</span> <small class="cita">${esc(cita)}</small></td>
       <td><span class="formula">${esc(formula)}</span><br>= <span class="sustitucion">${esc(cuenta)}</span></td>

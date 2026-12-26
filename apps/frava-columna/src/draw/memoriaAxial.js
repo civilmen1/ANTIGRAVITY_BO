@@ -5,7 +5,8 @@ const { croquisAxial, elevacionCelosia } = require('./croquisAxial');
 const { camposAxiales, formas, inicialAxial, ejemplos } = require('../ui/datosAxiales');
 const { grupos } = require('../calc/madera');
 
-const fmt = (v, dec = 1) => num(v, dec).replace('.', ',');
+const mayuscula = texto => texto.charAt(0).toUpperCase() + texto.slice(1);
+const fmt = (v, dec = 1) => num(v, dec);
 
 function esfuerzos(grupo) {
   const { fm, ft, fc, perpendicular, fv, Emin, Eprom } = grupos[grupo];
@@ -22,9 +23,9 @@ function filasAxiales(r) {
     ['Esbeltez X', fmt(r.esbeltezX)], ['Esbeltez Y', fmt(r.esbeltezY)],
     ['Peso por metro', fmt(r.peso), 'kg/m'], ['Peso total', fmt(r.pesoTotal), 'kg'],
   ];
-  if (madera) return filas.concat([['Clase', r.clase], ['λ crítica', fmt(r.esbeltezCritica)],
+  if (madera) return filas.filter(f => f[1] !== '—').concat([['Clase', mayuscula(r.clase)], ['λ crítica', fmt(r.esbeltezCritica)],
     ['Esfuerzo admisible fc', fmt(r.fcAdmisible, 2), 'MPa']]);
-  filas.push(['Ix', fmt(r.Ix, 0), 'mm⁴'], ['Iy', fmt(r.Iy, 0), 'mm⁴'],
+  filas.push(['Ix', fmt(r.Ix / 1e6, 4), '10⁶ mm⁴'], ['Iy', fmt(r.Iy / 1e6, 4), '10⁶ mm⁴'],
     ['Esbeltez modificada X', fmt(r.esbeltezModificadaX)], ['Esbeltez modificada Y', fmt(r.esbeltezModificadaY)],
     ['Fe', fmt(r.Fe), 'MPa'], ['Fcr', fmt(r.Fcr), 'MPa']);
   if (r.FeTorsion != null) filas.push(['Fe torsional', fmt(r.FeTorsion), 'MPa']);
@@ -32,9 +33,8 @@ function filasAxiales(r) {
     const cara = 'Cara ' + c.eje.toUpperCase() + ' · ';
     filas.push([cara + 'paso', fmt(c.paso), 'mm'], [cara + 'longitud de barra', fmt(c.longitud), 'mm'],
       [cara + 'placa extrema mín.', fmt(c.placaExtrema), 'mm'], [cara + 'placa intermedia mín.', fmt(c.placaIntermedia), 'mm']);
-    if (c.relacion != null) filas.push([cara + 'fuerza / capacidad', fmt(c.relacion, 3)]);
   }
-  return filas;
+  return filas.filter(f => f[1] !== '—');
 }
 
 function controlesAxiales(d, r, paraMemoria = false) {
@@ -67,25 +67,26 @@ function memoriaAxialHtml(d, r, meta) {
     ...(d.forma ? ejemplos[d.forma] : inicialAxial.madera) };
   const datos = Object.entries(d).map(([k, v]) => {
     const [nombre, unidad = ''] = camposAxiales[k];
-    const valor = typeof v === 'boolean' ? (v ? 'Sí' : 'No') : formas[v] || String(v).replaceAll('-', ' ');
+    const valor = typeof v === 'boolean' ? (v ? 'Sí' : 'No') : formas[v] || mayuscula(String(v).replaceAll('-', ' '));
     return [k === 'ancho' && d.altura ? 'Distancia entre dorsos' : nombre, valor, unidad,
       ejemplo[k] === v ? 'Por defecto · ejemplo FRAVA Columna' : 'Ingresado'];
   });
   const entrada = '<h3>Datos generales</h3>' + tablaVial(datos, ['Dato', 'Valor', 'Unidad', 'Origen'])
     + '<figure style="max-width:320px;margin:auto">' + croquisAxial(d) + '</figure>';
   const metodo = d.forma ? [
-    'Peso longitudinal = A × 0,00785 kg/m con A en mm². Peso total = peso longitudinal × L/1000.',
+    d.celosia && 'La memoria usa el paso teórico del ángulo ingresado. En la lámina se divide la luz entre placas en un número entero de tramos redondeado hacia arriba y se ajustan el paso y el ángulo.',
+    'Las inercias se expresan en millones de mm⁴. El peso longitudinal considera una densidad de 7850 kg/m³.',
     'Tabla B4.1a, pp. 64–65. Se compara la relación ancho/espesor de cada pared con λr. Si la supera se omite la resistencia.',
-    'E.3 y E.4, pp. 82–85. E = 200 000 MPa. r = √(I/A), λ = KL/r, Fe = π²E/λ². Se usa el menor Fe.',
-    d.Kz && 'I soldada, E4-4. Fe,t = [π²ECw/(Kz L)² + GJ]/(Ix + Iy), G = 77 200 MPa.',
-    'Para Fy/Fe ≤ 2,25 se usa Fcr = Fy·0,658^(Fy/Fe). En otro caso Fcr = 0,877 Fe. φPn = 0,90 Fcr A/1000 en kN.',
+    'E.3 y E.4, pp. 82–85. E = 200000 MPa. r = √(I/A), λ = KL/r, Fe = π²E/λ². Se usa el menor Fe.',
+    d.Kz && 'I soldada, E4-4. Fe,t = [π²ECw/(Kz L)² + GJ]/(Ix + Iy), G = 77200 MPa.',
+    'Para Fy/Fe ≤ 2.25 se usa Fcr = Fy·0.658^(Fy/Fe). En otro caso Fcr = 0.877 Fe. φPn = 0.90 Fcr A/1000 en kN.',
     'E.6, pp. 86–91. El cortante de celosía es el 2 % de φPn repartido entre dos caras paralelas.',
-    d.celosia && 'E6-1 y E6-2. Con q = paso/ri, para apriete normal λm = √(λ² + q²). Con soldadura o pretensado se conserva λ hasta q = 40 y luego λm = √(λ² + (0,86q)²). Se exige q ≤ 0,75 λm máxima.',
+    d.celosia && 'E6-1 y E6-2. Con q = paso/ri, para apriete normal λm = √(λ² + q²). Con soldadura o pretensado se conserva λ hasta q = 40 y luego λm = √(λ² + (0.86q)²). Se exige q ≤ 0.75 λm máxima.',
     d.celosia && 'E.6.2 g, h. Longitud de barra = distancia entre líneas/sen θ. En doble se toma el 70 % para pandeo y se reparte la fuerza entre dos diagonales. Radio = espesor/√12.',
   ] : [
-    esfuerzos(d.grupo), 'ONUDI, tabla 2, p. 46 (ININVI NTE 101, 1988). De kgf/cm² a MPa se multiplica por 0,0980665.',
-    'Hoyos, UAGRM. λ = máx(Kx Lx/rx, Ky Ly/ry), r = lado/√12 o D/4. λc = 2,22√(Emín/fc‖).',
-    'Hasta λ = 34,64 se usa fc = fc‖. Luego hasta λc, fc = fc‖[1 − (λ/λc)⁴/3]. Para columna larga, fc = π²Emín/(3λ²).',
+    esfuerzos(d.grupo), 'ONUDI, tabla 2, p. 46 (ININVI NTE 101, 1988). De kgf/cm² a MPa se multiplica por 0.0980665.',
+    'Hoyos, UAGRM. λ = máx(Kx Lx/rx, Ky Ly/ry), r = lado/√12 o D/4. λc = 2.22√(Emín/fc‖).',
+    'Hasta λ = 34.64 se usa fc = fc‖. Luego hasta λc, fc = fc‖[1 − (λ/λc)⁴/3]. Para columna larga, fc = π²Emín/(3λ²).',
     'Nadm = fc A/1000 en kN. Para apoyo sobre madera se verifica 1000 N/área de apoyo ≤ fc⊥.',
     r.pesoTotal == null && 'El peso total requiere densidad y longitud física de la pieza.',
   ];
