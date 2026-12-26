@@ -1104,7 +1104,7 @@ function cimacio(r) {
   corte.texto([finEnergia / 2, P + He], `Energía He = ${metros(He)}`);
   corte.linea(COTA, [[antes, P], [0, P]]);
   cotaVertical(corte, antes, P, h, 'h', -7);
-  cotaVertical(corte, 0, P - Hd, Hd, 'Hd', -8);
+  cotaVertical(corte, 0, P - Hd, Hd, 'Hd', -23);
   cotaVertical(corte, despues, 0, P, 'P', 9, 0, 5);
 
   const elevacion = vista('ELEVACIÓN AGUAS ABAJO');
@@ -2495,7 +2495,7 @@ function plantaCaidaVillon(r, { segmentos, control, fin, inicioUmbral, dados }) 
   }
   for (const x of [0, fin]) planta.linea(OBRA, [[x, -b / 2], [x, b / 2]]);
   planta.cota([control, -b / 2], [control, b / 2], `b = ${metros(b, 3)}`,
-    { dx: 4, rotuloY: -16, rotuloX: -13 });
+    { dx: 4, giro: 90, rotuloY: 0, rotuloX: 3 });
   for (const [a, bFin, nombre] of [[0, Ld, 'Ld'], [Ld, Lt, 'Lj']]) {
     planta.cota([a, -b / 2], [bFin, -b / 2], `${nombre} = ${metros(bFin - a)}`,
       { dy: -7, rotuloY: -4 });

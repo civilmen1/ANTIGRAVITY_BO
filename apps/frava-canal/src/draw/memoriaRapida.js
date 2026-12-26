@@ -1,3 +1,4 @@
+const { desarrolloRapida } = require('./desarrolloRapida');
 // Memoria hidráulica A4 (HTML para expo-print).
 const { vista3dRapida, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
@@ -88,7 +89,7 @@ const ECUACIONES_POZA = {
 function filas(datos, campos, prefijo = '') {
   return campos.filter(([clave]) => datos[clave] != null).map(([clave, nombre, unidad]) => {
     const valor = datos[clave];
-    return fila(prefijo + nombre, typeof valor === 'number' ? num(valor, 'significativos') : valor, unidad);
+    return fila(prefijo + nombre, typeof valor === 'number' ? num(valor, clave === 'cantidad' ? 0 : unidad === 'm' ? 3 : 4) : valor, unidad);
   }).join('');
 }
 
@@ -107,7 +108,7 @@ function tablaPerfil(perfil) {
 function tablaNumerica(titulo, datos, columnas) {
   const encabezados = columnas.map(([, etiqueta]) => `<th scope="col">${etiqueta}</th>`).join('');
   const cuerpo = datos.map((f) => `<tr>${columnas.map(([clave]) =>
-    `<td class="n">${num(f[clave], ['Sf', 'y1', 'y2'].includes(clave) ? 4 : 3)}</td>`).join('')}</tr>`).join('');
+    `<td class="n">${num(f[clave], clave === 'Sf' ? 4 : 3)}</td>`).join('')}</tr>`).join('');
   return `<table class="perfil"><caption>${titulo}</caption>
     <thead><tr>${encabezados}</tr></thead><tbody>${cuerpo}</tbody></table>`;
 }
@@ -213,7 +214,7 @@ function memoriaRapidaHtml(r, meta = {}) {
   const codigo = meta.codigo || codigoDocumento('RAP', { tipo: r.tipo, ...r.entrada });
   const mensajes = (r.ok ? r.avisos : r.errores).map((mensaje) => `<li>${esc(mensaje)}</li>`).join('');
   const trazabilidad = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
-    dato: nombre, valor: typeof valor === 'number' ? num(valor, 'significativos') : valor, fuente, estado,
+    dato: nombre, valor: typeof valor === 'number' ? num(valor, 4) : valor, fuente, estado,
   }));
   const contenido = r.ok ? `
     <h2>Datos de entrada</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas])}</table>
@@ -222,6 +223,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}
     ${trapezoidal ? '<br>La poza y el colchón tienen sección rectangular de ancho b.' : ''}
     ${r.poza ? `<br>${ECUACIONES_POZA[r.poza.tipo]}` : ''}</div>
+    ${desarrolloRapida(r)}
     <h2>Resultados</h2><table>${filas(r, [...SALIDAS, ...modelo.salidas])}</table>
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
     ${r.tipo === 'caida' ? tablaTransiciones(r) + tablaObstaculos(r.obstaculos) : ''}

@@ -1,3 +1,4 @@
+const { desarrolloToma } = require('./desarrolloToma');
 /* Memoria A4 de obras de toma (HTML para expo-print). */
 const { vista3dToma, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
@@ -83,17 +84,21 @@ const ESTRUCTURAS = {
   },
 };
 
-const formato = (v) => num(v, 'significativos');
-const valorTabla = (v) => typeof v === 'string' ? esc(v) : formato(v);
+const formato = (v, u) => {
+  if (v && Math.abs(v) < 0.001 && u !== 'm') return num(v, Math.max(4, 2 - Math.floor(Math.log10(Math.abs(v)))));
+  return num(v, u === 'm' ? 3 : u === '°' ? 2 : 4);
+};
+const valorTabla = (v, titulo) => typeof v === 'string' ? esc(v)
+  : titulo === 'Pasada' ? num(v, 0) : formato(v, titulo.endsWith('(m)') ? 'm' : '');
 
 function filas(objeto, campos) {
   return campos.filter(([clave]) => Number.isFinite(objeto[clave]))
-    .map(([clave, etiqueta, unidad]) => fila(etiqueta, formato(objeto[clave]), unidad)).join('');
+    .map(([clave, etiqueta, unidad]) => fila(etiqueta, ['nPorMetro','nRanurasPorMetro','barrotes'].includes(clave) || (clave === 'n' && objeto.barrotes != null) ? num(objeto[clave], 0) : formato(objeto[clave], unidad), unidad)).join('');
 }
 
 function tabla(caption, encabezados, datos) {
   const titulos = encabezados.map((titulo) => `<th scope="col">${esc(titulo)}</th>`).join('');
-  const cuerpo = datos.map((row) => `<tr>${row.map((valor) => `<td>${valorTabla(valor)}</td>`).join('')}</tr>`).join('');
+  const cuerpo = datos.map((row) => `<tr>${row.map((valor, i) => `<td>${valorTabla(valor, encabezados[i])}</td>`).join('')}</tr>`).join('');
   return `<table><caption>${esc(caption)}</caption><thead><tr>${titulos}</tr></thead><tbody>${cuerpo}</tbody></table>`;
 }
 
@@ -185,6 +190,7 @@ function contenido(r, estructura) {
   return `<h2>Datos de entrada</h2><table>${datos}</table>
     <h2>Método y ecuaciones</h2><div class="eq">${metodo.map((texto) => `<p>${esc(texto)}</p>`).join('')}</div>
     ${r.tipo === 'tirolesa' || r.azud ? `<p>g = ${formato(G)} m/s²</p>` : ''}
+    ${desarrolloToma(r)}
     <h2>Resultados</h2>${resultados}
     ${mostrarEsquema ? `<figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
       role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
@@ -208,7 +214,7 @@ function memoriaTomaHtml(r, meta = {}, opciones = {}) {
   const estructura = r.ok && ESTRUCTURAS[r.tipo];
   const clima = r.cambioClimatico;
   const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
-    dato: nombre, valor: formato(valor), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
+    dato: nombre, valor: Number(formato(valor)), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
   }));
   return documentoHtml({ titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
       codigo, meta: { ...meta, proyecto: meta.proyecto || 'Captación de agua' },
@@ -219,7 +225,7 @@ function memoriaTomaHtml(r, meta = {}, opciones = {}) {
     caption{text-align:left;font-weight:700;margin-top:8px}`,
     avisos: r.avisos,
     valido: r.ok,
-    resumen: r.ok ? estructura.resultados.filter(([k]) => Number.isFinite(r[k])).slice(-4).map(([k, nombre, u]) => [nombre, formato(r[k]), u]) : [],
+    resumen: r.ok ? estructura.resultados.filter(([k]) => Number.isFinite(r[k])).slice(-4).map(([k, nombre, u]) => [nombre, ['n','barrotes'].includes(k) ? num(r[k], 0) : formato(r[k], u), u]) : [],
     controles: r.ok ? opciones.controles ?? controlesToma(r) : [],
     adicionales: r.ok ? `${tablaTrazabilidad(items)}
       ${seccionValidacion('TOM')}

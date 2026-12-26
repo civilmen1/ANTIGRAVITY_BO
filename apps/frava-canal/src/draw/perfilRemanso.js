@@ -1,3 +1,4 @@
+const { desarrolloRemanso } = require('./desarrolloFlujo');
 /* Perfil longitudinal SVG y memoria A4 para expo-print. */
 const { vista3dRemanso, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
@@ -62,7 +63,7 @@ function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
 
 const COLUMNAS = [
   ['y', 'm'], ['A', 'm²'], ['P', 'm'], ['R', 'm'], ['V', 'm/s'],
-  ['E', 'm'], ['Sf', 'm/m'], ['dx', 'm'], ['x', 'm'],
+  ['E', 'm'], ['Sf', '‰'], ['dx', 'm'], ['x', 'm'],
 ];
 
 function memoriaRemansoHtml(r, meta = {}) {
@@ -83,7 +84,7 @@ function memoriaRemansoHtml(r, meta = {}) {
     avisos: aviso ? [aviso] : [],
     resumen: [['Longitud', num(L), 'm'], ['Tirante crítico', num(yc), 'm'], ['Tirante final', num(filas.at(-1)?.y), 'm']],
     adicionales: `${tablaTrazabilidad([
-    { dato: 'Rugosidad n de Manning', valor: num(e.n, 5), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
+    { dato: 'Rugosidad n de Manning', valor: num(e.n, 4), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
     ...dimensiones.filter(([k]) => k === 'z').map(([k, dato]) => ({
       dato, valor: num(e.dims[k]), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
     })),
@@ -96,8 +97,8 @@ function memoriaRemansoHtml(r, meta = {}) {
   ${fila('Sección', NOMBRES_SECCION[e.seccion])}
   ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, num(e.dims[k]), unidad)).join('')}
   ${fila('Caudal Q', num(e.Q), 'm³/s')}
-  ${fila('Rugosidad n de Manning', num(e.n, 5))}
-  ${fila('Pendiente S₀', num(e.S0, 6), 'm/m')}
+  ${fila('Rugosidad n de Manning', num(e.n, 4))}
+  ${fila('Pendiente S₀', num(e.S0, 4), 'm/m')}
   ${fila('Tirante inicial y₁', num(e.y1), 'm')}
   ${directo ? fila('Tirante final y₂', num(e.y2), 'm') : fila('Paso Δx', num(e.dx), 'm')}
   ${fila('Tramos solicitados', e.tramos)}
@@ -106,14 +107,16 @@ function memoriaRemansoHtml(r, meta = {}) {
   <p>${metodo}. Δx es positivo aguas abajo y negativo aguas arriba.</p>
   <p class="eq">V = Q/A · R = A/P<br>E = y + V²/(2g) · Sf = (V·n)²/R<sup>4/3</sup><br>${ecuacion}${directo ? ' · S̄f = (Sf₁ + Sf₂)/2' : ''}</p>
   <p>Referencias de cálculo. Máximo Villón Béjar, <i>Hidráulica de canales</i>. Ven Te Chow, <i>Open-Channel Hydraulics</i> (1959), cap. 10.</p>
+  ${desarrolloRemanso(r)}
   <h2>Resultados</h2>
   <h3>Perfil calculado</h3>
   <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${num(yn)} m` : '—'} · yc = ${num(yc)} m · L = ${num(L)} m</p>
   <figure>${svgPerfil(r)}</figure>
   ${figuraIsometrica(vista3dRemanso(r))}
   <h3>Tabla de tramos</h3>
+  <p>Sf expresa la pendiente en milésimas para distinguir valores que se redondean a cero en m/m.</p>
   <table class="tramos"><thead><tr><th scope="col">Tramo</th>${COLUMNAS.map(([k, u]) => `<th scope="col">${k}<br>(${u})</th>`).join('')}</tr></thead>
-  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${num(f[k], k === 'Sf' ? 7 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+  <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${k === 'Sf' ? num(1000 * f.Sf, 4) : num(f[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
   });
 }
 

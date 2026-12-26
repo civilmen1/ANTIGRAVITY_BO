@@ -44,7 +44,7 @@ const memorias = [
   })],
 ];
 const secciones = [
-  'Datos', 'Método y ecuaciones', 'Resultados', 'Verificaciones', 'Observaciones',
+  'Datos', 'Método y ecuaciones', 'Desarrollo numérico', 'Resultados', 'Verificaciones', 'Observaciones',
   'Trazabilidad de datos y criterios', 'Validación del método',
   'Alcance y limitaciones', 'Control del documento',
 ];

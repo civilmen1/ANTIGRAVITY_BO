@@ -65,3 +65,11 @@ for (const archivo of ['pavimento', 'pavimento_v2', 'pca', 'piso', 'planos_pavim
     for (const k of ['amarre', 'pasadores']) if (c[k]) verificar(k + ' · ' + c.id, k, c[k]);
   }
 }
+
+test('Piso · Eh y B en miles de millones de N·mm', () => {
+  const [, datos] = Object.entries(ejemplos).find(([id]) => id.startsWith('piso-'));
+  const { entrada, resultado } = calcular('piso', datos);
+  const pasos = revisar('pavimento-piso-0', memorias.piso(entrada, resultado));
+  const rigideces = pasos.filter(([, formula]) => /^(Eh|B) = /.test(formula));
+  assert.deepEqual(rigideces.map(p => p[4]), ['10⁹ N·mm', '10⁹ N·mm']);
+});

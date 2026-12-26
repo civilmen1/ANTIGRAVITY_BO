@@ -87,7 +87,7 @@ function comprobarSvg(svg) {
 }
 
 function comprobarMemoria(html) {
-  assert.match(html, /<h2>3\. Resultados[^]*Figura: vista isométrica esquemática \(no a escala para construcción\)/);
+  assert.match(html, /<h2>2\. Método y ecuaciones[^]*3\. Desarrollo numérico[^]*4\. Resultados[^]*Figura: vista isométrica esquemática \(no a escala para construcción\)/);
   assert.doesNotMatch(html, /NaN|undefined|null/);
 }
 

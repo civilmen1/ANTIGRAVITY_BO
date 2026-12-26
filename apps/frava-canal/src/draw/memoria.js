@@ -1,3 +1,4 @@
+const { desarrolloCanal } = require('./desarrolloFlujo');
 /* Memoria de cálculo A4 (HTML para expo-print). */
 const { vista3dCanal, figuraIsometrica } = require('./vista3d');
 const { REVESTIMIENTOS, SUELOS } = require('../calc/revestimientos');
@@ -48,9 +49,9 @@ function memoriaHtml(r, meta = {}) {
       estado: e.n === referencia.n ? (referencia.estadoN ?? referencia.estado) : 'SELECCIONADO' },
     { dato: 'Velocidad máxima vMax', valor: num(rev.vMax, 2), unidad: 'm/s',
       fuente: referencia.fuenteVMax ?? referencia.fuente, estado: referencia.estado },
-    { dato: 'Velocidad mínima vMin', valor: num(rev.vMin, 1), unidad: 'm/s',
+    { dato: 'Velocidad mínima vMin', valor: num(rev.vMin, 2), unidad: 'm/s',
       fuente: 'Criterio de práctica usual (evita sedimentación)', estado: 'SELECCIONADO' },
-    { dato: 'Bordo libre adoptado', valor: num(r.BL, 2), unidad: 'm',
+    { dato: 'Bordo libre adoptado', valor: num(r.BL), unidad: 'm',
       fuente: circular ? 'BL = D − y' : blTexto, estado: 'DERIVADO' },
   ];
   if (!circular && !parabolica && r.seccion !== 'rectangular') {
@@ -74,15 +75,15 @@ function memoriaHtml(r, meta = {}) {
     subtitulo: `Canal de riego ${nombreCanal(r.seccion)} · flujo uniforme`, codigo, meta,
     css: `.fig{height:230px;border:1px solid #C5D1CF;margin-top:6px}`,
     avisos: r.avisos,
-    resumen: [['Tirante', num(r.y), 'm'], ['Altura total', num(r.H, 2), 'm'], ['Velocidad', num(r.V), 'm/s'], ['Bordo libre', num(r.BL, 2), 'm']],
+    resumen: [['Tirante', num(r.y), 'm'], ['Altura total', num(r.H), 'm'], ['Velocidad', num(r.V), 'm/s'], ['Bordo libre', num(r.BL), 'm']],
     controles: r.verificaciones.map(v => {
-      const limites = { vmax: rev.vMax, vmin: rev.vMin, fr: 0.8, llenado: 0.75, talud: suelo?.zMin, espejo: e.Hdiseno };
+      const limites = { vmax: rev.vMax, vmin: rev.vMin, fr: 0.8, llenado: 0.75, talud: suelo?.zMin, espejo: r.Hdiseno };
       const [criterio, ...fuente] = v.texto.split(' (');
       const nombre = { vmax: 'Velocidad máxima', vmin: 'Velocidad mínima' }[v.id] || criterio.split(/ [≤≥<]/)[0];
       const cita = fuente.length ? ' · ' + fuente.join(' (').slice(0, -1) : '';
       return control(nombre + cita, v.valor ?? r.y + r.BL, limites[v.id],
         v.id.startsWith('v') ? 'm/s' : v.id === 'espejo' ? 'm' : '', v.ok, ['vmin', 'talud'].includes(v.id), 2,
-        v.id === 'espejo' ? '≤ ' + num(e.Hdiseno) + ' m' : criterio.replace(/^.*?([≤≥<])/, '$1'));
+        v.id === 'espejo' ? '≤ ' + num(r.Hdiseno) + ' m' : criterio.replace(/^.*?([≤≥<])/, '$1'));
     }),
     adicionales: `${tablaTrazabilidad(items)}
   ${seccionValidacion('CAN')}
@@ -96,7 +97,9 @@ function memoriaHtml(r, meta = {}) {
     ${fila('Sección', NOMBRES_SECCION[r.seccion])}
     ${fila('Criterio de diseño', r.criterio)}
     ${fila('Caudal de diseño Q', num(e.Q), 'm³/s')}
-    ${fila('Pendiente longitudinal S', num(e.S, 5), 'm/m')}
+    ${fila('Pendiente longitudinal S', num(e.S, 4), 'm/m')}
+    ${r.Tdiseno != null ? fila('Espejo de diseño', num(r.Tdiseno), 'm') : ''}
+    ${r.Hdiseno != null ? fila('Altura de diseño', num(r.Hdiseno), 'm') : ''}
     ${fila('Material', r.revestimiento.nombre)}
     ${fila('n de Manning utilizado', num(e.n))}
     ${fila('Velocidad máxima adoptada', num(r.revestimiento.vMax, 2), 'm/s')}
@@ -106,13 +109,13 @@ function memoriaHtml(r, meta = {}) {
       + fila('Fuente de los valores de referencia del suelo', suelo.fuente)
       + fila(`Talud mínimo recomendado (${suelo.estadoTalud}) · ${suelo.fuenteTalud}`, num(suelo.zMin, 2)) : ''}
     ${fila('Talud z (H:V)', circular || parabolica || r.seccion === 'rectangular' ? '—' : num(e.z, 2))}
-    ${circular ? fila('Diámetro D', num(r.diametro, 2), 'm')
-      : parabolica ? fila('Parámetro p', num(r.p, 2), 'm')
-        : fila('Ancho de fondo b', r.b > 0 ? num(r.b, 2) : '—', r.b > 0 ? 'm' : '')}
+    ${circular ? fila('Diámetro D', num(r.diametro), 'm')
+      : parabolica ? fila('Parámetro p', num(r.p), 'm')
+        : fila('Ancho de fondo b', r.b > 0 ? num(r.b) : '—', r.b > 0 ? 'm' : '')}
     ${esTierra ? fila('Espesor de revestimiento e', 'sin revestimiento')
       : e.revestimiento === 'geomembrana' ? fila('Espesor de geomembrana', num(e.espesor * 1000, 1), 'mm')
         : fila('Espesor de revestimiento e', num(e.espesor * 100, 1), 'cm')}
-    ${fila('Longitud del tramo (para cómputos)', num(e.longitud, 1), 'm')}
+    ${fila('Longitud del tramo (para cómputos)', num(e.longitud), 'm')}
   </table>
 
   <p>Valores de referencia del material (n = ${num(r.revestimiento.n)}, vMax = ${num(r.revestimiento.vMax, 2)} m/s).
@@ -128,6 +131,7 @@ function memoriaHtml(r, meta = {}) {
   <div>${circular ? 'Altura total H = D. Bordo libre BL = D − y.'
     : `Bordo libre: ${blTexto} Altura total H = y + BL redondeada hacia arriba a 5 cm.`}</div>
 
+  ${desarrolloCanal(r)}
   <h2>Resultados</h2>
   <table>
     ${fila('Tirante normal y', num(r.y), 'm')}
@@ -139,9 +143,9 @@ function memoriaHtml(r, meta = {}) {
     ${fila('Velocidad media V', num(r.V), 'm/s')}
     ${fila('Número de Froude', num(r.Fr, 2), r.regimen)}
     ${fila('Energía específica E', num(r.E), 'm')}
-    ${fila('Bordo libre adoptado BL', num(r.BL, 2), 'm')}
-    ${fila('Altura total del canal H', num(r.H, 2), 'm')}
-    ${circular ? '' : fila('Ancho en coronación', num(r.Tcorona, 2), 'm')}
+    ${fila('Bordo libre adoptado BL', num(r.BL), 'm')}
+    ${fila('Altura total del canal H', num(r.H), 'm')}
+    ${circular ? '' : fila('Ancho en coronación', num(r.Tcorona), 'm')}
   </table>
   <div class="fig">${svgSeccion(r, { ancho: 520, alto: 230 })}</div>
 
@@ -151,9 +155,9 @@ function memoriaHtml(r, meta = {}) {
   ${parabolica ? '<div>Excavación aproximada por el área exterior (2/3)·T′·(H + e), con T′ = 2√(2(p + e)(H + e)). Para la geomembrana se toma e = 0 en la excavación.</div>' : ''}
   <table>
     ${esTierra ? '' : fila('Revestimiento por metro lineal', num(r.cantidadRevestimientoPorM), `${r.unidadRevestimiento}/m`)
-      + fila(`Revestimiento en ${num(e.longitud, 0)} m`, num(r.cantidadRevestimiento, 2), r.unidadRevestimiento)}
+      + fila(`Revestimiento en ${num(e.longitud, 1)} m`, num(r.cantidadRevestimiento, 2), r.unidadRevestimiento)}
     ${fila('Excavación por metro lineal (sección teórica)', num(r.excavacionPorM), 'm³/m')}
-    ${fila(`Excavación en ${num(e.longitud, 0)} m`, num(r.excavacionTotal, 2), 'm³')}
+    ${fila(`Excavación en ${num(e.longitud, 1)} m`, num(r.excavacionTotal, 2), 'm³')}
   </table>
   <div style="margin-top:4px;font-size:9pt">Los límites de velocidad y de Froude son criterios de práctica usuales; contrástelos con los términos de referencia del proyecto.</div>`,
   });

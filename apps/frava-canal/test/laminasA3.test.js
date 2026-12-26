@@ -8,7 +8,7 @@ const { laminaHtml } = require('../src/draw/seccion');
 const { dxfLamina } = require('../src/draw/dxfLamina');
 const { calcularResalto } = require('../src/calc/resalto');
 const { calcularRemansoUI, INICIAL_REMANSO } = require('../src/ui/herramientas');
-const { calcularRapida, calcularEscalonada } = require('../src/calc/rapidas');
+const { calcularRapida, calcularEscalonada, calcularCaidaVertical } = require('../src/calc/rapidas');
 const { calcularToma } = require('../src/calc/tomas');
 const { calcularTransicion } = require('../src/calc/transiciones');
 const { calcularDesarenador } = require('../src/calc/desarenador');
@@ -22,6 +22,7 @@ const rapida = calcularRapida({ Q: 4.46, b: 2.5, n: 0.015, S0: 0.27, y0: 0.69,
   dx: 0.7164, longitud: 22 * 0.7164, cotaInicio: 300, dn: 1 });
 
 const casos = [
+  ['Rapida', calcularCaidaVertical({ Q: 0.5, b: 0.5798, dz: 0.8, canal: { b: 0.5, z: 1, n: 0.025, S: 0.001 }, obstaculos: true })],
   ['Canal', calcularCanal(A)],
   ['Resalto', calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, y1: .4 })],
   ['Remanso', calcularRemansoUI(INICIAL_REMANSO)],
@@ -60,7 +61,7 @@ function comprobarCotas(svg, titulo, textos) {
     assert.ok(textos.has(linea.id), titulo + ' · cota sin texto ' + linea.id);
     const { valor, ancla, centro } = textos.get(linea.id);
     const nombre = titulo + ' · ' + valor;
-    if (/^(LIII|0\.8·y₂|h3|h4) =/.test(valor)) {
+    if (valor === "b = 0.580 m" || /^(Hd|LIII|0\.8·y₂|h3|h4) =/.test(valor)) {
       assert.ok(linea.distancia(ancla) < 5, nombre + ' fuera de su línea');
     }
     for (const otra of lineas) {
