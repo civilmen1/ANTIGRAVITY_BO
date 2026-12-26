@@ -57,3 +57,10 @@ test('La sección de tres módulos comparte las barras con la perspectiva sin cu
   assert.deepEqual(complemento.textos.filter(t => /^P\d/.test(t.valor)).map(t => t.valor), ['P1 · Nervio inferior']);
   assert.equal(complemento.textos.at(-1).valor, acerosLosaCsv(modelo).trim().split(',').at(-1));
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoLosaHtml(armadoTramo(maciza({ tramo: 'interior' }), 4.8, 1), meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    '6d6fe3578f0cf03313cb7a586ab741c18cde5fa48c52b6cccafab61bef1dc431');
+});

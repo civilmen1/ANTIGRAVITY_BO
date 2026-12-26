@@ -78,3 +78,10 @@ test('Los diagramas usan las presiones estáticas y la tabla no lleva escala', (
     assert.match(html, /stroke="#B9AC94" stroke-width="0.13"/);
   }
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoMuroHtml('voladizo', calcular('voladizo', inicial.voladizo), meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    '3bd6ddddf1b3c7ef700bd2474f395ddd7fb3ec3eaa8b7c2031a1bdb0ce6fda99');
+});

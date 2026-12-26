@@ -95,3 +95,10 @@ test('Las dos flechas A-A conservan el lado de entrada al mirar hacia arriba de 
     }
   }
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = laminaSumideroHtml(calcularSumidero({}), meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    'd1ee6d76596f9b3f14a390f49fc9f186849f8b1c9d1e599027e8c2af8d8fd097');
+});

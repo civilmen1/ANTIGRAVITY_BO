@@ -76,3 +76,10 @@ test('Armadura de ambas caras con recubrimientos distintos y cierre nativo del h
   const dxf = planoVialDxf(modelo, 'seccion');
   assert.equal(dxf.match(/S-CONC\n100\nAcDbPolyline\n 90\n4\n 70\n1\n/g).length, 4);
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoVialHtml(modelo, 'seccion', meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    '0204f5cbc06f55a625b10c6a12f6596a0244abcb71f75754a8a741ab4b2e56b6');
+});

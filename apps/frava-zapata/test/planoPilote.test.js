@@ -35,3 +35,10 @@ test('La longitud fraccionaria se señala sin añadir vértices a la curva del m
   assert.equal(trazo.puntos.length, caso.resultado.curva.length);
   assert.ok(curva.rotulos.some(t => t.valor.includes('Punto elegido · 12.25 m')));
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoZapataHtml({ entrada: BASE, ...calcularPilote(BASE) }, meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    '8ddb1b036e2e9530b1f2d97e7b45a99ac5347fea8d5262162d49b332ed4d9b2a');
+});

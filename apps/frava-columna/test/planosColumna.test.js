@@ -91,3 +91,10 @@ test('La isométrica proyecta los estribos y las barras de la sección sin dupli
     assert.equal(acero(iso).length, longitudinales.length + estribos);
   }
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoColumnaHtml(caso, meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    'cb2c20df2d8f57e7043926d827cd191b8eed0390979a0cb56382639561a6c7d5');
+});

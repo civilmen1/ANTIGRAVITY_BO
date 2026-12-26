@@ -36,6 +36,8 @@ CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
     "C-ROAD-PAVE": (7, 70),
     "C-ROAD-BASE": (7, 35),
     "C-ROAD-SUBB": (7, 35),
+    "C-ROAD-JOIN": (7, 35),
+    "C-ROAD-RBAR": (1, 35),
     "C-CANL-JNTA": (7, 13),
     "C-CANL-REVS": (7, 35),
     "C-CANL-SECT": (7, 70),
@@ -43,8 +45,8 @@ CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
     "C-CANL-AGUA": (5, 18),
     "C-TOPO-EXST": (32, 18),
     "C-WALL-GABN": (7, 70),
-    "C-TOPO-SLIP": (1, 35),
-    "C-ANNO-DIMS": (1, 18),
+    "C-TOPO-SLIP": (7, 35),
+    "C-ANNO-DIMS": (7, 18),
     "C-ANNO-GRAF": (7, 35),
     "C-ANNO-MURO": (7, 35),
     "C-ANNO-TEXT": (7, 18),
@@ -55,7 +57,7 @@ CAPAS = {  # nombre NCS: (color ACI, centésimas de mm)
 
 N_FILAS = 14
 # Paleta de src/ui/tema.js en true color. Los rellenos de material usan ACI por entidad.
-COLORES = {"S-CONC-RBAR": "#B52323", "C-STRM-INVT": "#0B6AA8",
+COLORES = {"S-CONC-RBAR": "#B52323", "C-ROAD-RBAR": "#B52323", "C-STRM-INVT": "#0B6AA8",
            "C-TOPO-EXST": "#A8571B", "C-CANL-AGUA": "#0B6AA8"}
 
 
@@ -75,8 +77,8 @@ def construir():
     doc.appids.new("FRAVA")
     for n, (c, peso) in CAPAS.items():
         capa = doc.layers.add(n, color=c, lineweight=peso)
-        if n not in {"C-CANL-HTCH", "VIEWPORTS"}:
-            capa.dxf.true_color = int(COLORES.get(n, "#0E1B26")[1:], 16)
+        if n in COLORES:
+            capa.dxf.true_color = int(COLORES[n][1:], 16)
     if "DASHED" not in doc.linetypes:
         doc.linetypes.new("DASHED", dxfattribs={"description": "Discontinuo", "pattern": [9, 6, -3]})
     doc.layers.get("VIEWPORTS").dxf.plot = 0
@@ -160,6 +162,7 @@ def main():
     seed = doc.header["$HANDSEED"]
     salida = Path(__file__).resolve().parents[1] / "src" / "draw" / "plantillaLamina.js"
     meta = {
+        "capasTinta": [n for n, (aci, _) in CAPAS.items() if aci == 7],
         "vp": VP, "hoja": HOJA, "margen": MARGEN, "msp": msp_handle, "psp": doc.active_layout().block_record_handle, "handseed": seed,
         "centinelas": {"vh": repr(VH_CENTINELA), "vcx": repr(VCX_CENTINELA), "vcy": repr(VCY_CENTINELA), "alturaEscala": repr(ALTURA_ESCALA_CENTINELA)},
     }

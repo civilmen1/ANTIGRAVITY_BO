@@ -6,6 +6,64 @@ const grupos = (...pares) => pares.map((valor, i) =>
 const xy = ([x, y], codigo = 10) => [codigo, x, codigo + 10, y];
 const xyz = (p, codigo = 10) => [...xy(p, codigo), codigo + 20, 0];
 
+const capasTinta = new Set(plantilla.meta.capasTinta);
+const tinta = 0x0e1b26;
+const rgb = color => parseInt(color.slice(1), 16);
+
+function luminancia(color) {
+  const [r, g, b] = [16, 8, 0].map(bits => {
+    const c = ((color >> bits) & 255) / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+function dentro(x, y, puntos) {
+  let interior = false;
+  let [a, b] = puntos.at(-1);
+  for (const [u, v] of puntos) {
+    if ((b > y) !== (v > y) && x < a + (u - a) * (y - b) / (v - b)) interior = !interior;
+    a = u;
+    b = v;
+  }
+  return interior;
+}
+
+// Solo cuentan los sólidos ya dibujados en esta vista. Un hueco deja ver el anterior.
+function fondoVista() {
+  const fondos = [];
+  function agregar(puntos, hueco, color) {
+    const xs = puntos.map(p => p[0]), ys = puntos.map(p => p[1]);
+    fondos.push({ puntos, hueco, claro: luminancia(color) > .18,
+      xmin: Math.min(...xs), xmax: Math.max(...xs), ymin: Math.min(...ys), ymax: Math.max(...ys) });
+  }
+  function claro(x, y) {
+    for (let i = fondos.length - 1; i >= 0; i--) {
+      const f = fondos[i];
+      if (x < f.xmin || x > f.xmax || y < f.ymin || y > f.ymax) continue;
+      if (dentro(x, y, f.puntos) && !(f.hueco && dentro(x, y, f.hueco))) return f.claro;
+    }
+    return false;
+  }
+  function colorLinea(capa, puntos, contorno) {
+    const color = contorno ? rgb(contorno) : tinta;
+    if (contorno && luminancia(color) >= .09) return [420, color];
+    if (!contorno && !capasTinta.has(capa)) return [];
+    // En el borde de un relleno basta con distinguir la línea por un lado.
+    let interiores = 0;
+    for (let i = 1; i < puntos.length; i++) {
+      const [a, b] = puntos[i - 1], [u, v] = puntos[i];
+      const x = (a + u) / 2, y = (b + v) / 2;
+      const dx = (v - b) * 1e-5, dy = (a - u) * 1e-5;
+      if (claro(x + dx, y + dy) && claro(x - dx, y - dy)) interiores++;
+    }
+    if (interiores > (puntos.length - 1) / 2) return [420, color];
+    // Una tinta sobre una capa de material no debe heredar el color del material.
+    return capasTinta.has(capa) ? [] : [62, 7];
+  }
+  return { agregar, claro, colorLinea };
+}
+
 function dibujoDxf(emitir, mm, anchoTexto = 1) {
   const polilinea = (capa, puntos, cerrada = false, atributos = [], medida) => emitir('LWPOLYLINE', capa,
     ...atributos, 100, 'AcDbPolyline', 90, puntos.length, 70, Number(cerrada), ...puntos.flatMap((p) => xy(p)),
@@ -18,7 +76,7 @@ function dibujoDxf(emitir, mm, anchoTexto = 1) {
       ...xyz([0, 0]), 210, 0, 220, 0, 230, 1, 2, 'SOLID', 70, 1, 71, 0, 91, hueco ? 2 : 1,
       ...lazo(puntos, true), ...(hueco ? lazo(hueco, false) : []), 75, 0, 76, 1, 98, 0);
   };
-  const texto = (capa, p, valor, h, alineacion = 1, giro = 0, negrita = false) => emitir('TEXT', capa,
+  const texto = (capa, p, valor, h, alineacion = 1, giro = 0, negrita = false, atributos = []) => emitir('TEXT', capa, ...atributos,
     100, 'AcDbText', ...xyz(p), 40, mm(h), ...(anchoTexto === 1 ? [] : [41, anchoTexto]), 1, valor, 50, giro, 7, negrita ? 'LiberationSans-Bold' : 'FRAVA',
     72, alineacion, ...xyz(p, 11), 100, 'AcDbText');
 
@@ -87,24 +145,36 @@ function dxfLaminaComun({ complemento, titulo, subtitulo, filas, notas, cajetin,
       const centroModelo = posicion + anchoModelo / 2;
       const modelo = ([px, py]) => [centroModelo + (px - x) * factor, (py - y) * factor];
       posicion += anchoModelo * 1.2;
-      const emitir = (tipo, capa, ...datos) => registros.push(
-        grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', 8, capa, ...datos));
+      const emitir = (tipo, capa, ...datos) => {
+        // Mantener juntas la capa y la subclase que leen los conversores de contornos.
+        const color = datos[0] === 420 && capasTinta.has(capa) ? datos.splice(0, 2) : [];
+        registros.push(grupos(0, tipo, 5, hex(handle++), 330, msp, 100, 'AcDbEntity', ...color, 8, capa, ...datos));
+      };
       const { hatch, polilinea, texto } = dibujoDxf(emitir, (mm) => mm * factor, complemento ? .75 : 1);
+      const fondo = fondoVista();
       for (const { puntos, capa, trazo, relleno, color, contorno, hueco, linetype, medida } of trazos) {
         if (relleno) {
           const material = capa === 'C-CANL-REVS' || capa === 'C-CANL-JNTA';
           const capaRelleno = material && capa !== 'C-CANL-JNTA' ? 'C-CANL-HTCH' : capa;
           const fill = color ?? (material ? '#CED4D9' : '#D8EAF6');
-          hatch(capaRelleno, puntos.map(modelo), 151, hueco?.map(modelo), parseInt(fill.slice(1), 16));
+          hatch(capaRelleno, puntos.map(modelo), 151, hueco?.map(modelo), rgb(fill));
+          fondo.agregar(puntos, hueco, rgb(fill));
           continue;
         }
         polilinea(capa, puntos.map(modelo), false, [
           ...(trazo ? [6, linetype ?? 'DASHED'] : []),
-          ...(contorno ? [420, parseInt(contorno.slice(1), 16)] : []),
+          ...fondo.colorLinea(capa, puntos, contorno),
         ], medida);
       }
       for (const { p, valor, h, capa, alineacion, giro, negrita } of rotulos) {
-        texto(capa, modelo(p), limpiar(valor), h, alineacion, giro, negrita);
+        // TEXT se inserta en la línea base. Consultar el fondo en el centro del rótulo.
+        const rad = (giro ?? 0) * Math.PI / 180;
+        const dx = (1 - (alineacion ?? 1)) * limpiar(valor).length * h * .36 * (complemento ? .75 : 1);
+        const dy = h * .36;
+        const claro = fondo.claro(p[0] + dx * Math.cos(rad) - dy * Math.sin(rad),
+          p[1] + dx * Math.sin(rad) + dy * Math.cos(rad));
+        texto(capa, modelo(p), limpiar(valor), h, alineacion, giro, negrita,
+          claro && capasTinta.has(capa) ? [420, tinta] : []);
       }
       return registro.replace(/  5\n[^\n]+\n/, grupos(5, hex(handle++)))
         .replace(grupos(10, papelX(vp.cx).toFixed(1)), grupos(10, papelX(origenX + x)))

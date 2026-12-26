@@ -87,3 +87,10 @@ test('Las dos salidas comparten la planilla y la jaula calculada', () => {
     }
   }
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = planoVigaHtml(ejemplo(), meta);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    'cf49d3fdeed749f135f0ee676e12e18c12be2cc7f9cd28690d918c6ae1ee34eb');
+});

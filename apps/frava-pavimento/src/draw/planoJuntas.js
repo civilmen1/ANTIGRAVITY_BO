@@ -59,10 +59,7 @@ function planoJuntasHtml(...args) {
 }
 
 function planoJuntasDxf(...args) {
-  // Reutilizar las dos capas de 0,35 mm de la sección y los handles de sus segmentos.
   return dxfPavimento(datosPlanoJuntas(...args))
-    .replace('  2\nC-ROAD-BASE\n', '  2\n' + JOIN + '\n')
-    .replace('  2\nC-ROAD-SUBB\n', '  2\n' + RBAR + '\n')
     .replace(/^  0\nLWPOLYLINE\n([\s\S]*?)(?=^  0\n)/gm, (registro, cuerpo) => {
       if (!cuerpo.includes('  8\n' + JOIN + '\n') && !cuerpo.includes('  8\n' + RBAR + '\n')) return registro;
       return '  0\nLINE\n' + cuerpo.replace('AcDbPolyline\n 90\n2\n 70\n0\n', 'AcDbLine\n')
