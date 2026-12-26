@@ -9,6 +9,7 @@ import Aduccion from './src/ui/pantallas/Aduccion';
 import Poblacion from './src/ui/pantallas/Poblacion';
 import Tanque from './src/ui/pantallas/Tanque';
 import RompePresion from './src/ui/pantallas/RompePresion';
+import CamarasPurga from './src/ui/pantallas/CamarasPurga';
 import Red from './src/ui/pantallas/Red';
 import Captacion from './src/ui/pantallas/Captacion';
 import Pluvial from './src/ui/pantallas/Pluvial';
@@ -17,7 +18,7 @@ import Sanitario from './src/ui/pantallas/Sanitario';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { captacion: Captacion, poblacion: Poblacion, aduccion: Aduccion, tanque: Tanque, rompePresion: RompePresion, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
+const PANTALLAS = { captacion: Captacion, poblacion: Poblacion, aduccion: Aduccion, tanque: Tanque, rompePresion: RompePresion, camarasPurga: CamarasPurga, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
 
 export default function App() {
   const [poblacion, setPoblacion] = useState(null);

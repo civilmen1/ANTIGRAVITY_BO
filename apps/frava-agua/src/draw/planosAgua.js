@@ -2,9 +2,11 @@ const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-c
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { formatoBO: fmt } = require('./perfilAduccion');
+const { escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { contornoAgua, proyeccionAgua } = require('./vista3dAgua');
 
 const TEXTOS = {
+  camarasPurga: { titulo: 'Cámaras de purga', codigo: 'CP-01' },
   tanque: { titulo: 'Tanque de almacenamiento', codigo: 'TA-01' },
   rompePresion: { titulo: 'Cámara rompe-presión', codigo: 'CRP-01' },
 };
@@ -33,6 +35,24 @@ function grupo(centro, factor, titulo, alto) {
   });
   texto(0, alto / 2 - 4, titulo, 3.1);
   return { centro, ancho: ANCHO, alto, factor, trazos, rotulos, linea, texto };
+}
+
+function vistasEstructura(escala, altoCorte = 74) {
+  return [
+    grupo([-66, 41], escala / 1000, 'PLANTA', 112),
+    grupo([62, 41], escala / 1000, '3D sin escala', 112),
+    grupo([-66, -52], escala / 1000, 'CORTE A-A', altoCorte),
+    grupo([62, -52], escala / 1000, 'CORTE B-B', altoCorte),
+  ];
+}
+
+function dibujarIsometria(vista, caras) {
+  const { poligonos } = escenaDatos(caras, { ancho: 112, alto: 88, margen: 4 });
+  for (const { puntos, relleno } of poligonos) {
+    const vertices = puntos.map(([x, y]) => [x - 56, 40 - y]);
+    vista.linea(vertices, AGUA, undefined, relleno);
+    vista.linea([...vertices, vertices[0]], AGUA);
+  }
 }
 
 function dimension(v, a, b, valor, vertical = false, separacion = 2) {
@@ -169,6 +189,7 @@ function escalaObra(r) {
 }
 
 function datosPlanoAgua(r, meta = {}) {
+  if (r.obra === 'camarasPurga' && r.ok) return require('./planoPurga').planoPurga(r, meta);
   if (!r.ok) throw new RangeError('Corrige las entradas antes de generar el plano.');
   const { titulo, codigo } = TEXTOS[r.obra];
   const escala = escalaObra(r);
@@ -217,6 +238,10 @@ function datosPlanoAgua(r, meta = {}) {
 }
 
 function vistaOrtogonalAgua(r, tipo) {
+  if (r.obra === 'camarasPurga' && r.ok) {
+    const v = datosPlanoAgua(r).grupos[tipo === 'planta' ? 0 : 2];
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 114">' + render(v, (x, y) => [63 + x - v.centro[0], 57 - y + v.centro[1]]) + '</svg>';
+  }
   if (!r.ok) return '';
   const factor = escalaObra(r) / 1000;
   const alto = tipo === 'planta' ? ALTO_PLANTA : ALTO_CORTE;
@@ -296,4 +321,4 @@ function dxfAgua(r, meta) {
   });
 }
 
-module.exports = { seccionRayada, componerAgua, grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };
+module.exports = { vistasEstructura, dibujarIsometria, seccionRayada, componerAgua, grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };

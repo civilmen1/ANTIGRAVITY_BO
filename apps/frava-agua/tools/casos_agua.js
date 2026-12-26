@@ -37,6 +37,12 @@ const casosAduccionTabla = Object.fromEntries(Object.entries(casos).map(([nombre
   return [nombre, { ...entrada, perfil: adaptar('aduccion', filas, aPerfil) }];
 }));
 
+const { calcularCamarasPurga } = require('../src/calc/camarasPurga');
+const casosPurga = [
+  ['purga_lodos', calcularCamarasPurga, { tipo: 'lodos', D: .1524, De: .16, recubrimiento: 1.12, presionEstatica: 35, L1: 500, dz1: 30, L2: 400, dz2: 24 }],
+  ['purga_aire', calcularCamarasPurga, { tipo: 'aire', D: .1524, De: .16, recubrimiento: 1.12, presionEstatica: 35 }],
+];
+
 const casosObras = [
   ['tanque_circular', calcularTanque, { Qmaxd: 16.66186, Dentrada: 0.1524, Dsalida: 0.1524 }],
   ['tanque_rectangular', calcularTanque, { Qmaxd: 8, forma: 'rectangular', relacion: 1.5,
@@ -112,7 +118,7 @@ if (require.main === module) {
       tipo: 'aduccion', caso, codigo: codigoHoja(numero), escalaH, escalaV, dxf: dxfAduccion(r, meta, numero),
     }));
   });
-  for (const [caso, calcular, entrada] of casosObras) {
+  for (const [caso, calcular, entrada] of [...casosObras, ...casosPurga]) {
     const r = calcular(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     const { escala, cajetin } = datosPlanoAgua(r, meta);
@@ -163,5 +169,5 @@ if (require.main === module) {
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casos, casosObras, casosRed, casosColector, casoPluvial, casoVertiente,
+module.exports = { casosPurga, casos, casosObras, casosRed, casosColector, casoPluvial, casoVertiente,
   casosAduccionTabla, casoRedTabla, casosColectorTabla, casoPluvialTabla, ESTE, NORTE };
