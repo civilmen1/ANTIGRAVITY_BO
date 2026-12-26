@@ -1,5 +1,20 @@
 const { cara, escena, escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 
+const DIVISIONES = 24;
+function circulo(radio, proyectar) {
+  return Array.from({ length: DIVISIONES }, (_, i) => {
+    const a = 2 * Math.PI * i / DIVISIONES;
+    return proyectar(radio * Math.cos(a), radio * Math.sin(a));
+  });
+}
+
+function unir(a, b, material, parte) {
+  return a.map((p, i) => {
+    const siguiente = (i + 1) % a.length;
+    return { ...cara([p, a[siguiente], b[siguiente], b[i]], material), parte };
+  });
+}
+
 function contornoAgua(r) {
   if (!r.D) return [[0, 0], [r.L, 0], [r.L, r.B], [0, r.B]];
   return Array.from({ length: 48 }, (_, i) => {
@@ -9,6 +24,7 @@ function contornoAgua(r) {
 }
 
 function escenaObra(r, opciones, generar) {
+  if (r.obra === 'camarasPurga') return generar(require('./modeloPurga').modeloPurga(r), opciones);
   const borde = contornoAgua(r);
   const nivel = (z) => borde.map(([x, y]) => [x, y, z]);
   const inferior = nivel(0), superior = nivel(r.alturaTotal);
@@ -47,4 +63,4 @@ function proyeccionAgua(r) {
   return escenaObra(r, { ancho: 120, alto: 84, margen: 9 }, escenaDatos).poligonos;
 }
 
-module.exports = { contornoAgua, vista3dAgua, proyeccionAgua };
+module.exports = { circulo, unir, contornoAgua, vista3dAgua, proyeccionAgua };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { apertura, VACIOS, estadoEjemplo, publicable } = require('../src/ui/ejemplos');
+const { apertura, VACIOS, DATOS, estadoEjemplo, publicable } = require('../src/ui/ejemplos');
 const { calcularFormulario, valoresNumericos } = require('../src/ui/datosPoblacion');
 const { leerTablaPuntos, EXTRAS, aRed, aPerfil, aSanitario, aPluvial } = require('../src/calc/tablaPuntos');
 
@@ -9,6 +9,7 @@ const motores = {
   captacion: d => require('../src/calc/captacion').calcularVertiente(d),
   tanque: d => require('../src/calc/tanque').calcularTanque({ ...d, incendio: d.incendio === 'si' }),
   rompePresion: d => require('../src/calc/rompePresion').calcularRompePresion(d),
+  camarasPurga: d => require('../src/ui/conexionAduccion').conectarPurgas(d),
   sumidero: d => require('../src/calc/sumideros').calcularSumidero(d),
   aduccion: (d, tabla) => require('../src/calc/aduccion').calcularAduccion({ ...d, perfil: aPerfil(tabla) }),
   red: (d, tabla) => require('../src/calc/red').calcularRed({ ...d, ...aRed(tabla) }),
@@ -45,3 +46,24 @@ test('Población retira los caudales al vaciar o volver al ejemplo', () => {
   assert.equal(publicar(VACIOS.poblacion), null);
   assert.equal(publicar(apertura('poblacion')), null);
 });
+
+for (const [tipo, calcular] of Object.entries(motores)) {
+  test(tipo + ' vacía todos los campos sin cambiar el cálculo', () => {
+    const vacio = { ...VACIOS[tipo] };
+    if (tipo === 'poblacion') vacio.zona = 'valles';
+    const limpio = estadoEjemplo(tipo, apertura(tipo), vacio, true).siguiente;
+    for (const k of Object.keys(DATOS[tipo])) assert.notEqual(VACIOS[tipo][k], undefined, k);
+    if (tipo === 'poblacion') assert.equal(limpio.zona, 'valles');
+    const anterior = { ...vacio };
+    const faltaban = tipo === 'captacion' ? ['Qdis','QminFuente','QmaxFuente']
+      : tipo === 'camarasPurga' ? Object.keys(DATOS[tipo]) : [];
+    for (const k of faltaban) {
+      assert.equal(limpio[k], '');
+      delete anterior[k];
+    }
+    const numeros = Object.keys(limpio).filter(k => typeof limpio[k] === 'string' && Number.isFinite(Number(limpio[k])));
+    const tabla = limpio.filas && leerTablaPuntos(limpio.filas, { extras: EXTRAS[tipo] });
+    const resultado = d => calcular({ ...d, ...valoresNumericos(d, numeros) }, tabla);
+    assert.deepEqual(resultado(limpio), resultado(anterior));
+  });
+}

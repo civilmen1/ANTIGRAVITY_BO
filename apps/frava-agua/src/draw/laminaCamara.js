@@ -1,9 +1,8 @@
 const { elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
-const { escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { ROTULO } = require('../calc/sanitario');
-const { componerAgua, seccionRayada, grupo, dimension, render } = require('./planosAgua');
+const { componerAgua, seccionRayada, vistasEstructura, dibujarIsometria, dimension, render } = require('./planosAgua');
 const { geometriaCamara } = require('./vista3dCamara');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { PROYECTO_SANITARIO } = require('./documentoAgua');
@@ -16,24 +15,6 @@ const metros = (v) => `${fmt(v, 3)} m`;
 function elegirCamara(r, id) {
   return r.camaras.find((c) => c.id === id) ??
     r.camaras.reduce((elegida, c) => (!elegida || c.profundidad > elegida.profundidad ? c : elegida), undefined);
-}
-
-function vistasEstructura(escala, altoCorte = 74) {
-  return [
-    grupo([-66, 41], escala / 1000, 'PLANTA', 112),
-    grupo([62, 41], escala / 1000, '3D sin escala', 112),
-    grupo([-66, -52], escala / 1000, 'CORTE A-A', altoCorte),
-    grupo([62, -52], escala / 1000, 'CORTE B-B', altoCorte),
-  ];
-}
-
-function dibujarIsometria(vista, caras) {
-  const { poligonos } = escenaDatos(caras, { ancho: 112, alto: 88, margen: 4 });
-  for (const { puntos, relleno } of poligonos) {
-    const vertices = puntos.map(([x, y]) => [x - 56, 40 - y]);
-    vista.linea(vertices, TUBO, undefined, relleno);
-    vista.linea([...vertices, vertices[0]], TUBO);
-  }
 }
 
 function datosLaminaCamara(r, meta = {}, id) {
