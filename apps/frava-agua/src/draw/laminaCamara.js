@@ -49,6 +49,7 @@ function datosLaminaCamara(r, meta = {}, id) {
   const vistas = vistasEstructura(escala, altoCorte);
   const [planta, iso, longitudinal, transversal] = vistas;
   transversal.desplazamientoX = 0;
+  transversal.separacionRegla = 6;
   for (const radio of [0.6, 0.3]) {
     planta.linea(Array.from({ length: 49 }, (_, i) => {
       const a = i * Math.PI / 24;

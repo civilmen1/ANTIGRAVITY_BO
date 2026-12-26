@@ -5,7 +5,7 @@ function memoriaRompePresionHtml(r, meta = {}) {
   const c = r.citas;
   return memoriaObraAgua(r, meta, [
     ['Retención y geometría', [
-      'V = (Q/1000)·(60·t); S = V/H; L = S/B; L₁ = 2L/3; L₂ = L/3.',
+      'V = (Q/1000)·(60·t); Superficie de retención Sr = V/H. L = máx(1.80; Sr/B). L₁ = 2L/3. L₂ = L/3.',
       'Con ancho automático B = L₂. Revancha de 0,20 m por analogía con tanques (NB 689, p. 68).',
     ], [
       ['Volumen', fmt(r.volumen, 3), 'm³', c.camara],

@@ -1,3 +1,4 @@
+const { desarrolloPoblacion } = require('./desarrolloObras');
 const { CITAS, METODOS, NOMBRES_METODOS, RANGOS_METODOS, ZONAS } = require('../calc/poblacion');
 const { CAUDALES, habitantes } = require('./graficosPoblacion');
 const { esc, num, fila, documentoAgua, nombreDato, codigoDocumento, tablaTrazabilidad, observaciones } = require('./documentoAgua');
@@ -16,29 +17,6 @@ function resultadosPoblacion(r) {
     ...CAUDALES.map(([clave, etiqueta]) => [etiqueta, formato(r[clave]), 'l/s']),
     ['Volumen de incendio Vi', formato(r.Vi), 'm³'],
   ];
-}
-
-function ecuacion(r) {
-  const { Po, t, i, metodo, censos } = r.entrada;
-  const indice = formato(i);
-  const base = habitantes(Po);
-  if (metodo === 'logistica') {
-    const { P1, P2, t1 } = censos;
-    const L = habitantes(r.proyeccion.L);
-    const m = num(r.proyeccion.m, 6);
-    const a = num(r.proyeccion.a, 6);
-    return `L = [2·${base}·${habitantes(P1)}·${habitantes(P2)} − ${habitantes(P1)}²·(${base} + ${habitantes(P2)})] / (${base}·${habitantes(P2)} − ${habitantes(P1)}²) = ${L} hab.
-      m = (L − Po)/Po = ${m}.
-      a = ln[Po·(L − P1)/(P1·(L − Po))]/${formato(t1)} = ${a} año⁻¹.
-      Pf = L/(1 + m·e^(a·t)) = L/(1 + ${m}·e^(${a}·${t})) = ${habitantes(r.Pf)} hab.`;
-  }
-  const expresiones = {
-    aritmetico: ['Po·(1 + i·t/100)', `${base}·(1 + ${indice}·${t}/100)`],
-    geometrico: ['Po·(1 + i/100)^t', `${base}·(1 + ${indice}/100)^${t}`],
-    exponencial: ['Po·e^(i·t/100)', `${base}·e^(${indice}·${t}/100)`],
-  };
-  const [formula, valores] = expresiones[metodo];
-  return `Pf = ${formula} = ${valores} = ${habitantes(r.Pf)} hab.`;
 }
 
 function tablaMetodos(elegido) {
@@ -76,19 +54,14 @@ function memoriaPoblacionHtml(r, meta = {}) {
       ['Zona', ZONAS[e.zona]], ['Dotación inicial Do', formato(e.Do), 'l/hab·d'], ['Incremento anual d', formato(e.d), '%'],
       ['Coeficiente k1', formato(e.k1)], ['Coeficiente k2', formato(r.k2), r.k2Interpolado ? INTERPOLACION_K2 : 'Ingresado'],
     ])}
-    <h2>Método y ecuaciones</h2><h3>Proyección</h3><p>${esc(CITAS.proyeccion)}</p><p class="eq">${esc(ecuacion(r))}</p>
+    <h2>Método y ecuaciones</h2><h3>Proyección</h3><p>${esc(CITAS.proyeccion)}</p>
     <p>${esc(CITAS.metodos)}</p>${tablaMetodos(e.metodo)}
+    ${desarrolloPoblacion(r)}
     <h2>Resultados</h2><h3>Dotación y caudales</h3>
     <p>Rango normativo de Do para Pf y ${esc(ZONAS[e.zona])}: ${r.rangoDotacion.join('–')} l/hab·d. ${esc(CITAS.dotacion)}.</p>
-    ${tabla([
-      [`Df = ${formato(e.Do)}·(1 + ${formato(e.d)}/100)^${e.t}`, formato(r.Df), 'l/hab·d'],
-      [`Qmd = Pf sin redondear × ${formato(r.Df)}/86 400`, formato(r.Qmd), 'l/s'],
-      [`Qmáx.d = ${formato(e.k1)}·${formato(r.Qmd)}`, formato(r.Qmaxd), 'l/s'],
-      [`Qmáx.h = ${formato(r.k2)}·${formato(r.Qmaxd)}`, formato(r.Qmaxh), 'l/s'],
-    ])}
     <h3>Incendio</h3>
     <p>Modo ${esc(nombreDato(e.incendio ?? 'auto'))}. ${r.consideraIncendio
-      ? `Densidad: ${formato(e.densidad)} hab/ha. Qi = ${formato(r.Qi)} l/s. Vi = 3,6·${formato(r.Qi)}·${r.duracionIncendio} = ${formato(r.Vi)} m³.`
+      ? `Densidad: ${formato(e.densidad)} hab/ha. Qi = ${formato(r.Qi)} l/s. Duración ${r.duracionIncendio} h. Vi = ${formato(r.Vi)} m³.`
       : 'El cálculo omite la demanda de incendio.'} ${esc(CITAS.volumenIncendio)}.</p>
     <h2>Caudales por componente</h2>
     ${tabla(r.componentes.map(({ obra, criterio, caudal, fuente }) => [

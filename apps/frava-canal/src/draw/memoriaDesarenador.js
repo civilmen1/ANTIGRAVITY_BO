@@ -59,7 +59,7 @@ function memoriaDesarenadorHtml(r, meta = {}) {
   ] : [];
   return documentoHtml({ titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
-    avisos: r.avisos,
+    avisos: r.avisos.map(a => a.replace('método ' + r.adoptado, 'método ' + METODOS_LONGITUD[r.adoptado])),
     valido: r.ok,
     resumen: r.ok ? [13, 14, 24].map(i => resultadosDesarenador(r, true)[i]) : [],
     controles: r.ok ? [control('Capacidad de la cámara b·h·L', r.capacidad, r.V, 'm³', r.volumenSuficiente, true, 3)] : [],
