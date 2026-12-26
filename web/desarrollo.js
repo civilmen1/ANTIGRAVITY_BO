@@ -36,7 +36,7 @@ function circulares(pasos) {
 // pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones;
 // entradas: números de «Datos de entrada», que se verifican tal cual y no necesitan un paso.
 function revisarDesarrollo(id, pasos, calculados, entradas = []) {
-  const r = circulares(pasos);
+  const r = [];
   if (pasos.length < (MINIMOS[id] ?? 0)) r.push(`el desarrollo numérico tiene ${pasos.length} pasos; se piden al menos ${MINIMOS[id]}`);
   for (const [concepto, formula, sustitucion, valor] of pasos) {
     if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
@@ -59,7 +59,7 @@ function revisarDesarrollo(id, pasos, calculados, entradas = []) {
   return r;
 }
 
-module.exports = { revisarDesarrollo, evaluar, MINIMOS };
+module.exports = { revisarDesarrollo, circulares, evaluar, MINIMOS };
 
 if (require.main === module) {
   const assert = require('node:assert/strict');
@@ -77,7 +77,7 @@ if (require.main === module) {
   assert.equal(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014017', '']], []).length, 0);
   assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
   assert.equal(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['bw', '9.0 mm']], [9]).length, 0);
-  assert.match(revisarDesarrollo('x', [['Canto', 'd = h − rec', '10 − 2', '8', 'mm'], ['Espesor', 'h = d + rec', '8 + 2', '10', 'mm']], [])[0], /una con otra/);
+  assert.match(circulares([['Canto', 'd = h − rec', '10 − 2', '8', 'mm'], ['Espesor', 'h = d + rec', '8 + 2', '10', 'mm']])[0], /una con otra/);
   es('acos(0.5)', 1.0472); es('log10(100)', 2);
   console.log('desarrollo.js: evaluador correcto');
 }

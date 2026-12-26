@@ -8,7 +8,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { revisarDesarrollo, MINIMOS } = require('./desarrollo');
+const { revisarDesarrollo, circulares, MINIMOS } = require('./desarrollo');
 
 const SITIO = path.join(__dirname, 'sitio');
 const REF = path.join(__dirname, 'referencia_documentos.json');
@@ -280,7 +280,7 @@ const revisarMemoria = (comparativa) => {
           if (id in MINIMOS || pasos.length) {
             const k = titulos.findIndex((x) => /Desarrollo numérico$/.test(x));
             if (k < 1 || !/Método y ecuaciones$/.test(titulos[k - 1])) falla(id, 'falta «Desarrollo numérico» después de «Método y ecuaciones»');
-            for (const m of revisarDesarrollo(id, pasos, calculados, entradas)) falla(id, m);
+            for (const m of [...circulares(pasos), ...revisarDesarrollo(id, pasos, calculados, entradas)]) falla(id, m);
           }
         }
         if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
