@@ -167,3 +167,10 @@ test('el cajetín DXF guarda hoja, revisión y versión como atributos', () => {
     }
   }
 });
+
+test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+  const meta = { fecha: '04/12/2026' };
+  const html = laminaHtml(calcularCanal(casos.A), meta).html;
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
+    '72686059c081c5cb38ed04773151ec2af0253d113316a926d57a0f699ef8517d');
+});
