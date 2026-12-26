@@ -39,6 +39,12 @@ Contrato verificado por `tools/validar_memorias_*.py` (tareas 086 y 090):
 10. **Verificaciones** en tabla `Comprobación | Calculado | Límite | Estado | Uso`. Calculado y límite van en la misma magnitud y con unidad.
 11. Punto decimal y miles sin separador en todo el documento, también en gráficos y observaciones.
 
+### Desarrollo numérico
+
+Después de «Método y ecuaciones» va «Desarrollo numérico»: cada resultado con su ecuación, la sustitución con números y el
+valor con unidad, en el orden del cálculo y por la rama que usó el programa. Todo valor de «Verificaciones» sale de un paso o es un
+dato de entrada. Lo que se obtiene por iteración se comprueba reemplazándolo en su ecuación. Lo revisa `web/desarrollo.js`.
+
 ## 3. Láminas (PDF y DXF iguales)
 
 Reglas de las tareas 034 y 035 y de la skill `mejora-planos-dxf`:
