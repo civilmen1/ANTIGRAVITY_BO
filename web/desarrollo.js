@@ -4,16 +4,17 @@
 const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-flexion-0': 9, 'viga-cortante-0': 7,
   'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25,
   'muro-gravedad-0': 12, 'muro-gavion-0': 18, 'muro-voladizo-0': 24, 'muro-armado-0': 25, 'muro-talud-0': 5,
-  'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8 };
+  'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8,
+  'columna-diagrama-0': 25, 'columna-verificar-0': 25, 'columna-esbeltez-0': 9, 'columna-transversal-0': 1, 'columna-acero-armada-0': 25, 'columna-madera-0': 8 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
     .replace(/⌈/g, 'ceil(').replace(/⌊/g, 'floor(').replace(/[⌉⌋]/g, ')').replace(/²/g, '**2').replace(/³/g, '**3').replace(/\^/g, '**')
     .replace(/√(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/√\(/g, 'sqrt(').replace(/máx?\(/g, 'max(').replace(/mín?\(/g, 'min(')
     .replace(/\|([^|]+)\|/g, 'abs($1)').replace(/π/g, 'PI');
-  const resto = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|PI)\b/g, '');
+  const resto = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|asin|acos|log10|log|exp|PI)\b/g, '');
   if (!s || /[^\d.+\-*/(),]/.test(resto)) return { error: `no se puede calcular «${texto}»` };
-  s = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|PI)\b/g, 'Math.$1');
+  s = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|asin|acos|log10|log|exp|PI)\b/g, 'Math.$1');
   try { const v = Function(`"use strict";return (${s})`)(); return Number.isFinite(v) ? { v } : { error: `«${texto}» no da un número` }; } catch { return { error: `no se puede calcular «${texto}»` }; }
 }
 
@@ -25,9 +26,17 @@ const cerca = (v, impreso) => {
 // Cifras significativas de un número escrito con decimales; un entero se escribe completo.
 const cifras = (n) => n.includes('.') ? n.replace(/[^\d]/g, '').replace(/^0+/, '').length : 0;
 
-// pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones.
-function revisarDesarrollo(id, pasos, calculados) {
-  const r = [];
+// «a = b − c» seguida de «b = a + c» no calcula nada: solo devuelve un dato.
+const nombres = (t) => new Set(t.match(/[\p{L}′][\p{L}\d′,]*/gu) || []);
+function circulares(pasos) {
+  const p = pasos.map(([concepto, f]) => { const i = f.indexOf('='); return { concepto, sale: f.slice(0, i).trim(), usa: nombres(f.slice(i + 1)) }; });
+  return p.flatMap((b, j) => p.slice(Math.max(0, j - 12), j).filter((a) => b.usa.has(a.sale) && a.usa.has(b.sale)).map((a) => `«${a.concepto}» y «${b.concepto}» se calculan una con otra: es un dato, no una cuenta`));
+}
+
+// pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones;
+// entradas: números de «Datos de entrada», que se verifican tal cual y no necesitan un paso.
+function revisarDesarrollo(id, pasos, calculados, entradas = []) {
+  const r = circulares(pasos);
   if (pasos.length < (MINIMOS[id] ?? 0)) r.push(`el desarrollo numérico tiene ${pasos.length} pasos; se piden al menos ${MINIMOS[id]}`);
   for (const [concepto, formula, sustitucion, valor] of pasos) {
     if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
@@ -45,7 +54,7 @@ function revisarDesarrollo(id, pasos, calculados) {
   }
   if (id in MINIMOS) for (const [nombre, texto] of calculados) {
     const n = texto.match(/-?\d+(\.\d+)?/)?.[0];
-    if (n && !pasos.some((p) => cerca(Number(p[3].replace('−', '-')), n))) r.push(`«${nombre}» usa ${n} y ese valor no sale en el desarrollo`);
+    if (n && !entradas.includes(Number(n)) && !pasos.some((p) => cerca(Number(p[3].replace('−', '-')), n))) r.push(`«${nombre}» usa ${n} y ese valor no sale en el desarrollo`);
   }
   return r;
 }
@@ -67,5 +76,8 @@ if (require.main === module) {
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3.0000001', '6.0', 'kN']], [])[0], /6 cifras/);
   assert.equal(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014017', '']], []).length, 0);
   assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
+  assert.equal(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['bw', '9.0 mm']], [9]).length, 0);
+  assert.match(revisarDesarrollo('x', [['Canto', 'd = h − rec', '10 − 2', '8', 'mm'], ['Espesor', 'h = d + rec', '8 + 2', '10', 'mm']], [])[0], /una con otra/);
+  es('acos(0.5)', 1.0472); es('log10(100)', 2);
   console.log('desarrollo.js: evaluador correcto');
 }

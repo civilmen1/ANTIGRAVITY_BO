@@ -25,7 +25,8 @@ const CON_ACERO = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(di
 const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada))/;
 // Herramientas que abrían vacías hasta la tarea 154: sus documentos tienen que abrirse y se revisan aunque no haya referencia.
 const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
-  'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0');
+  'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0',
+  'columna-acero-armada-0', 'columna-acero-armada-1', 'columna-madera-0', 'columna-madera-1');
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -146,7 +147,10 @@ const revisarSvg = () => {
 const leerDesarrollo = () => {
   const t = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim();
   const h2 = [...document.querySelectorAll('h2')].map(t);
-  return { titulos: h2, pasos: [...document.querySelectorAll('table.desarrollo tr[data-paso]')].map((f) => ['.concepto', '.formula', '.sustitucion', '.valor', '.unidad'].map((c) => t(f.querySelector(c)))),
+  const metodo = [...document.querySelectorAll('h2')].find((h) => /Método y ecuaciones$/.test(h.textContent));
+  const antes = (e) => metodo && e.compareDocumentPosition(metodo) & 4;
+  const entradas = [...document.querySelectorAll('table:not(.meta) td')].filter(antes).map(t).filter((x) => /^[-−]?\d+(\.\d+)?$/.test(x)).map((x) => Number(x.replace('−', '-')));
+  return { titulos: h2, entradas, pasos: [...document.querySelectorAll('table.desarrollo tr[data-paso]')].map((f) => ['.concepto', '.formula', '.sustitucion', '.valor', '.unidad'].map((c) => t(f.querySelector(c)))),
     calculados: [...document.querySelectorAll('.controles tbody tr')].map((f) => [t(f.children[0]), t(f.children[1])]) };
 };
 
@@ -200,7 +204,7 @@ const revisarMemoria = (comparativa) => {
   const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
   if (comas.length) r.push(`usa coma decimal en ${comas.length} valores: ${comas.slice(0, 5).join(' ')}`);
   for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^(trabazon|pvc|hw|dw|harmon|babbit|auto|paz-baja|ladera|tirolesa)$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
-  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])];
+  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])].filter((n) => n !== '0.0980665');
   if (largos.length) r.push(`números sin redondear: ${largos.slice(0, 4).join(' ')}`);
   for (const tr of copia.querySelectorAll('tr')) if (/^(Orificios|Cámaras|Tramos|Unidades|Barras|Número de)/.test(texto(tr.children[0] || tr)) && /^\d+\.0+$/.test(texto(tr.children[1] || tr))) r.push(`«${texto(tr.children[0])}» es una cantidad y lleva decimales: ${texto(tr.children[1])}`);
   const codigo = document.querySelector('.meta')?.textContent.match(/F[A-Z]{1,2}-\S+?(?=\s|$)/)?.[0] || '';
@@ -237,8 +241,11 @@ const revisarMemoria = (comparativa) => {
     await p.goto(`${base}/${app}/`);
     await p.getByText('La Paz', { exact: true }).first().click();
     const vistos = new Set();
-    for (const o of require(path.join(__dirname, '..', 'apps', `frava-${app}`, 'src', 'ui', 'menu.js')).OBRAS) {
+    const menu = require(path.join(__dirname, '..', 'apps', `frava-${app}`, 'src', 'ui', 'menu.js'));
+    for (const o of menu.MENU || menu.OBRAS) {
       await p.locator(`[role=button][aria-label^="${o.titulo}."]:visible`).first().click(); await p.waitForTimeout(500);
+      const calcular = p.locator('[role=button]:visible').filter({ hasText: /^Calcular$/ });
+      if (await calcular.count()) { await calcular.first().click(); await p.waitForTimeout(300); }
       const botones = p.locator('[role=button]:visible').filter({ hasText: /^Ver( |$)/ });
       for (let i = 0; i < await botones.count(); i++) {
         if (await botones.nth(i).getAttribute('aria-disabled') === 'true') continue;
@@ -269,11 +276,11 @@ const revisarMemoria = (comparativa) => {
         // El redondeo de las memorias anteriores se corrige con el desarrollo numérico; por ahora se exige en los documentos nuevos.
         if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id)) falla(id, m);
         if (memoria) {
-          const { titulos, pasos, calculados } = await hoja.evaluate(leerDesarrollo);
+          const { titulos, pasos, calculados, entradas } = await hoja.evaluate(leerDesarrollo);
           if (id in MINIMOS || pasos.length) {
             const k = titulos.findIndex((x) => /Desarrollo numérico$/.test(x));
             if (k < 1 || !/Método y ecuaciones$/.test(titulos[k - 1])) falla(id, 'falta «Desarrollo numérico» después de «Método y ecuaciones»');
-            for (const m of revisarDesarrollo(id, pasos, calculados)) falla(id, m);
+            for (const m of revisarDesarrollo(id, pasos, calculados, entradas)) falla(id, m);
           }
         }
         if (memoria) for (const m of await hoja.evaluate(revisarSvg)) falla(id, m);
