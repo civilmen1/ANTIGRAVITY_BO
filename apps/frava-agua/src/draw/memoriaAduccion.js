@@ -1,3 +1,4 @@
+const { desarrolloAduccion } = require('./desarrolloRed');
 const { MATERIALES, viscosidad } = require('../calc/tuberias');
 const { svgPerfilAduccion, formatoBO: formato, progresiva } = require('./perfilAduccion');
 const { esc, control, fila, documentoAgua, codigoDocumento, tablaTrazabilidad, tabla, seccionEntrada } = require('./documentoAgua');
@@ -83,18 +84,19 @@ function memoriaAduccionHtml(r, meta = {}, entrada) {
       ? 'Hazen-Williams: J = (Q/(0,2785·C·D^2,63))^(1/0,54); hf = J·L. 0,28 en el Reglamento, p. 148; 0,2785 constante SI.'
       : 'Darcy-Weisbach: hf = f·L·v²/(2g·D); Re = v·D/ν; f = 64/Re en régimen laminar, y Colebrook con semilla de Swamee-Jain en los demás casos.'}</p>
     <p>${esc(r.citas[e.metodo])}. Q en m³/s y D en m en las fórmulas. Se aplican pérdidas distribuidas (NB 689, 6.4.7.2, p. 48).</p>
+    ${desarrolloAduccion(r)}
     <h2>Resultados</h2><h3>Perfil y tramos</h3><figure style="height:240px">${svgPerfilAduccion(r)}</figure>
     ${tramos(r.tramos)}
     ${r.combinacion ? `<h3>Alternativa con dos diámetros</h3><p>L₁ + L₂ = L; hf₁ + hf₂ = H. ${esc(r.combinacion.cita)}.</p>${tramos(r.combinacion.tramos)}` : ''}
     <h3>Puntos del perfil</h3>
     ${puntos.length < r.puntos.length ? `<p>${puntos.length} puntos notables de ${r.puntos.length} evaluados.</p>` : ''}
-    ${tabla(['Progr. (m)', 'Terreno (m)', 'Tubo (m)', 'Piezo. (m)', 'Estática (m)', 'P. din. (m.c.a.)', 'P. est. (m.c.a.)'],
+    ${tabla(['Progr. (m)', 'Terreno (m)', 'Solera (m)', 'Piezo. (m)', 'Estática (m)', 'P. din. (m.c.a.)', 'P. est. (m.c.a.)'],
       puntos.map((p) => [progresiva(p.x), ...[p.terreno, p.tubo, p.piezo, p.estatica, p.pDin, p.pEst].map((v) => formato(v))]))}
     <h2>Cámaras y válvulas</h2><p>${esc(r.citas.camaras)}. ${esc(r.citas.valvulas)}.</p>
     ${accesorios.length ? tabla(['Accesorio', 'Progresiva (m)', 'Cota (m)', 'D (mm)'],
       accesorios.map(([tipo, p]) => [tipo, progresiva(p.x), formato(p.cota), p.D == null ? '—' : formato(p.D * 1000)])) : '<p>Sin accesorios en el perfil calculado.</p>'}
     <h2>Golpe de ariete</h2>
-    <p>a = √(K/ρ)/√(1 + K·D·c/(E·e)); Tr = 2L/a. ${esc(r.citas.celeridad)}.</p>
+    <p>a = √(K·9.80665/ρ)/√(1 + K·D·c/(E·e)). K y E en kgf/m². Tr = 2L/a. ${esc(r.citas.celeridad)}.</p>
     ${r.ariete.length ? `<p>e = ${formato(e.e * 1000)} mm · E = ${formato(e.E)} kgf/m² · c = ${formato(e.c)} · ρ = 1000 kg/m³.</p>
       ${tabla(['Desde (m)', 'Hasta (m)', 'a (m/s)', 'Tr (s)'], r.ariete.map((t) => [progresiva(t.desde), progresiva(t.hasta), formato(t.celeridad), formato(t.tiempoCritico)]))}
       <p>Celeridad equivalente: ${formato(r.celeridad)} m/s · Tr total: ${formato(r.tiempoCritico)} s.</p>`

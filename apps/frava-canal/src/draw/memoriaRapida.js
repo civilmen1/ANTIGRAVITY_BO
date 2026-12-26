@@ -237,7 +237,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     .perfil{font-size:8pt}
     .perfil th,.perfil td{padding:2px}
     caption{font-weight:700;text-align:left;margin-top:8px}`,
-    avisos: r.avisos,
+    avisos: r.avisos.map(a => a.replace('muroAire', 'El muro con aire')),
     valido: r.ok,
     controles: r.poza && r.entrada.dn != null ? [control('Tirante aguas abajo · ' + r.poza.tipo,
       r.entrada.dn, r.poza.tiranteRequerido, 'm', r.deltaZ > 0 ? 'Aviso' : 'Cumple', true, 3)] : [],

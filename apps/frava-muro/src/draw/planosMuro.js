@@ -262,7 +262,10 @@ function seccion(perfil) {
     v.rotulos = v.rotulos.filter(t => !/^FS( mínimo)? = /.test(t.valor));
     for (const fila of perfil.filas) {
       if (fila[0] === 'FS de Bishop') fila[1] = 'FS = ' + fila[1];
-      if (fila[0] === 'FS mínimo') fila[1] = 'FS mínimo = ' + fila[1];
+      if (fila[0] === 'FS mínimo') {
+        fila[0] = 'Criterio';
+        fila[1] = 'FS mínimo = ' + fila[1];
+      }
     }
     const { xc, yc, R } = perfil.arco;
     const [x, y] = p([xc, yc]);
@@ -347,7 +350,7 @@ function planoMuroDxf(...args) {
     const x = 404 - ORIGEN_VISTAS[0], y = ORIGEN_VISTAS[1] - 36;
     const rotulos = [];
     datos.filas.forEach(([nombre, valor, destacado], i) => {
-      if (i && nombre !== 'FS de Bishop' && nombre !== 'FS mínimo') return;
+      if (i && nombre !== 'FS de Bishop' && nombre !== 'Criterio') return;
       rotulos.push({ p: [x, y - i * 6.2], valor, capa: 'C-ANNO-TEXT', h: 2.5, alineacion: 2, negrita: true });
       datos.filas[i] = [nombre, '', destacado];
     });

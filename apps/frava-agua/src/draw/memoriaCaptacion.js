@@ -1,3 +1,4 @@
+const { desarrolloCaptacion } = require('./desarrolloObras');
 const { memoriaTomaHtml } = require('../../../frava-canal/src/draw/memoriaToma');
 const { ROTULO, AGUERO, ECUACION_REJA } = require('../calc/captacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
@@ -58,9 +59,10 @@ function memoriaCaptacionHtml(r, meta = {}) {
     <p>Canastilla Ø ≥ 2·Dc y longitud próxima a 6·Dc (${AGUERO}). Número de orificios = ⌈2·Ac/Aorificio⌉,
     por analogía con el filtro del Reg. 2.5.2 (2). Se verifica que el área abierta sea ≤ 50 % del área lateral.</p>
     ${r.pantalla ? `<p>Pantalla: Af = Qmáx/(0,8·0,60), n = ⌈Af/Aorificio⌉ + 1,
-    b = dPantalla·[12+n+3·(n−1)] (${AGUERO}).</p>` : ''}
+    b = dp·[12+n+3·(n−1)] (${AGUERO}).</p>` : ''}
     <p>Manning Q = A·RH^(2/3)·S^½/n para el rebose. Para sólidos Vs = c·t·Q/ρ (Reg. 2.5.5), con tiempo en
     segundos y caudal en m³/s.</p>
+    ${desarrolloCaptacion(r)}
     <h2>Resultados</h2>
     ${tabla([
       ['Velocidad de salida', r.v, 'm/s'], ['Altura de agua H', r.H, 'm'], ['Ht calculada', r.Ht, 'm'],

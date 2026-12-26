@@ -1,8 +1,16 @@
+const { desarrolloRed, verificaciones } = require('./desarrolloRed');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { esc, documentoAgua, control, codigoDocumento, tablaTrazabilidad, observaciones, tabla, seccionEntrada } =
   require('./documentoAgua');
 
 function memoriaRedHtml(r, meta = {}, entrada) {
+  const presiones = verificaciones(r.nudos.filter(n => !n.reservorio), n => [
+    control(n.id + ' · Presión · ' + r.citas.presion, n.presion, r.presionMin, 'm.c.a.', n.presion >= r.presionMin, true),
+    control(n.id + ' · Estática · ' + r.citas.presion, n.estatica, 70, 'm.c.a.', n.estatica <= 70)]);
+  const velocidades = verificaciones(r.tramos, t => [
+    control(t.id + ' · Velocidad máxima · ' + r.citas.velocidad, t.v, 2, 'm/s', t.v <= 2),
+    control(t.id + ' · Velocidad mínima · ' + r.citas.velocidad, t.v, 0.30, 'm/s', t.v >= 0.30 ? 'Cumple' : 'Aviso', true),
+  ]);
   const titulo = 'Memoria · Red de distribución';
   const codigo = codigoDocumento('RD', { nudos: r.nudos, tramos: r.tramos });
   const nudos = tabla(['Nudo', 'X (m)', 'Y (m)', 'Cota (m)', 'Demanda (l/s)', 'Piezométrica (m)', 'Presión (m.c.a.)', 'Estática (m.c.a.)', 'Verificación'],
@@ -29,18 +37,13 @@ function memoriaRedHtml(r, meta = {}, entrada) {
   return documentoAgua({ titulo, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     resumen: [['Demanda total', fmt(r.Qdemanda), 'L/s'], ['Nudos', r.nudos.length], ['Tramos', r.tramos.length]],
-    controles: [...r.nudos.filter(n => !n.reservorio).flatMap(n => [
-      control(n.id + ' · Presión · ' + r.citas.presion, n.presion, r.presionMin, 'm.c.a.', n.presion >= r.presionMin, true),
-      control(n.id + ' · Estática · ' + r.citas.presion, n.estatica, 70, 'm.c.a.', n.estatica <= 70)]),
-      ...r.tramos.flatMap(t => [
-        control(t.id + ' · Velocidad máxima · ' + r.citas.velocidad, t.v, 2, 'm/s', t.v <= 2),
-        control(t.id + ' · Velocidad mínima · ' + r.citas.velocidad, t.v, 0.30, 'm/s', t.v >= 0.30 ? 'Cumple' : 'Aviso', true),
-      ])],
+    controles: [...presiones.controles, ...velocidades.controles],
     notas: r.notas,
     secciones: `${seccionEntrada(entrada)}
     <h2>Método y ecuaciones</h2><p>Red ${r.tipo}. ${r.tipo === 'abierta' ? 'Acumulación desde los extremos y propagación de cargas desde el reservorio.'
       : 'Balance de caudales y corrección Hardy Cross q = −Σh/(1,85·Σ(h/Q)).'}</p>
     <p>Hazen–Williams con constante 0,2785 en SI. El signo del caudal y de la pérdida sigue el sentido Desde–Hasta.</p>
+    ${desarrolloRed(r, velocidades.incumplen, presiones.incumplen)}
     <h2>Resultados</h2><h3>Iteraciones y cierre</h3><p>${r.iteraciones} iteraciones · ${r.cierres.length} ${r.cierres.length === 1 ? 'malla' : 'mallas'}.
     Tolerancias de 0,10 m y 0,10 l/s por malla. ${esc(r.citas.mallas)}.</p>${cierre}
     <h2>Nudos</h2>${nudos}<h2>Tramos</h2>${tramos}`,

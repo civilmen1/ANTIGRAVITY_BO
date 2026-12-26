@@ -1,3 +1,4 @@
+const { desarrolloObraAgua } = require('./desarrolloObras');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { TEXTOS, formatoAlturaSalida } = require('./planosAgua');
 const { esc, fila, documentoAgua, nombreDato, control, deDetalle, metodoHtml, codigoDocumento, tablaTrazabilidad, tabla } =
@@ -66,7 +67,8 @@ function memoriaObraAgua(r, meta, secciones) {
     avisos: [...r.errores, ...r.avisos],
     secciones: `<h2>Datos de entrada</h2>${entradasObra(r)}
       <h2>Método y ecuaciones</h2>${metodoHtml(bloques.flatMap(b => b[1]))}
-      <h2>Resultados</h2>${contenido}`, adicionales: trazabilidad,
+      ${desarrolloObraAgua(r)}
+    <h2>Resultados</h2>${contenido}`, adicionales: trazabilidad,
     resumen: [['Volumen', fmt(r.volumen, 3), 'm³'], ['Altura de muros', fmt(r.alturaTotal), 'm']],
     controles: ['rebose', 'limpieza'].map(k => {
       const { D, Dmin } = tuberia[k];

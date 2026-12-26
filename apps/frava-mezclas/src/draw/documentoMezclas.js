@@ -1,3 +1,4 @@
+const { desarrolloMezclas } = require('./desarrollo');
 const { num, control, deDetalle, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
@@ -76,7 +77,9 @@ function documentoMezclas(casos, datos = {}) {
     css: `.comparacion tr>:nth-child(${3 + reglas.indexOf(regla)}){font-weight:bold;border-left:1px solid}`,
     avisos: mensajes, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${entradas(d, multiple)}
+    ${multiple ? tablaVial(casos.map(c => [c.entrada.fc, c.entrada.uso]), ['Resistencia (MPa)', 'Uso']) : ''}
     <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}
+    ${desarrolloMezclas(casos)}
     <h2>Resultados</h2><p>Regla elegida · ${nombres[regla]} · Materiales en kg/m³. Agua de diseño ${num(r.agua, 1)} kg/m³,
     aire ${num(r.aire, 1)} %, grava compactada ${num(r.volumenGrava)} m³/m³. a/c máxima ${num(r.acMaximo)}.</p>${resultados}` });
 }

@@ -7,6 +7,7 @@ const { formatoBO, progresiva } = require('./perfilAduccion');
 
 const { IZQUIERDA, DERECHA, TECHO, BASE, ALTO_COTAS, particionarPerfil, componerPerfil, paginasPerfil, cuadriculaPerfil, trazarCuadricula } = require('./perfilComun');
 
+const INICIO_CUADRICULA = TECHO + 10; // Franja para las progresivas bajo el encabezado.
 const GUITARRA = BASE + 1.5;
 const FILA = 5;
 const PIE = GUITARRA + 8 * FILA;
@@ -70,7 +71,7 @@ function dibujoHoja(r, hoja, total) {
     trazos.push({ puntos: puntos.map(aLocal), capa, contorno, trazo, linetype });
   const texto = (u, v, valor, { giro = 0, alineacion = 0, h = 2 } = {}) =>
     rotulos.push({ p: aLocal([u, v]), valor: String(valor), h, capa: TEXTO, giro, alineacion });
-  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, base: GUITARRA - 2, progresivasArriba: true, techo: TECHO + 4,
+  const cuadricula = cuadriculaPerfil({ desde, hasta, x, z, centroCotas, rango, base: GUITARRA - 2, progresivasArriba: true, techo: INICIO_CUADRICULA,
     paso: escalaV <= 250 ? 10 : 20 }, (u, v, valor, alineacion) => texto(u, v, valor, { alineacion }));
   for (const [valor, capa, color, trazo, tipo] of [
     [(p) => p.terreno, TERRENO, '#866342'],
@@ -92,10 +93,10 @@ function dibujoHoja(r, hoja, total) {
     if (v > u) {
       if (y >= TECHO && y <= BASE) estatica([[u, y], [v, y]]);
       if (y < TECHO + 2 || y > BASE) {
-        const borde = y < TECHO + 2 ? TECHO + 3 : BASE;
+        const borde = y < TECHO + 2 ? INICIO_CUADRICULA : BASE;
         const medio = (u + v) / 2;
         linea([[medio, borde], [medio, borde + (y < TECHO + 2 ? 1.5 : -1.5)]], AGUA, '#6D4B91');
-        texto(Math.min(medio, DERECHA - 22), borde + (y < TECHO + 2 ? 5 : -2),
+        texto(Math.min(medio, DERECHA - 22), borde + (y < TECHO + 2 ? 5 : -4),
           `estática = ${formatoBO(comienzo.estatica)} m`, { alineacion: 1 });
       }
     }
