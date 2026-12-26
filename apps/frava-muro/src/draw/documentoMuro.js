@@ -1,3 +1,5 @@
+const { desarrolloMuro } = require('./desarrolloMuro');
+const { desarrolloTalud } = require('./desarrolloTalud');
 const { num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
@@ -71,25 +73,26 @@ function verificaciones(d, r) {
   return filas;
 }
 
-function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r), controles = verificaciones(d, r), figura = '', resumen) {
+function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r), controles = verificaciones(d, r), figura = '', resumen, cuentas) {
   const meta = { ...datos, proyecto: datos?.proyecto || 'Contención y taludes', version: expo.version };
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ecuaciones = [...metodo];
   if (r.estatico) ecuaciones.push(
-    'Por metro de muro. Se verifica la estabilidad exterior, sin diseño de armadura. El estudio geotécnico aporta qadm. Se omiten el empuje pasivo y el peso del suelo sobre la puntera.',
+    'Por metro de muro. No se modela empuje hidrostático. Las sustituciones trigonométricas usan radianes. Se verifica la estabilidad exterior, sin diseño de armadura. El estudio geotécnico aporta qadm. Se omiten el empuje pasivo y el peso del suelo sobre la puntera.',
     'MAN-4 p. 6–7 y MI-CIC p. 3. FSv = Mr/Mv, e = B/2 − (Mr − Mv)/N. Si |e| ≤ B/6, σmax,min = (N/B)(1 ± 6|e|/B). Fuera del tercio central, σmax = 2N/[3(B/2 − |e|)] y σmin = 0.',
     r.sismo && 'Mononobe-Okabe (MI-DER p. 7–8). θ = atan(kh/(1−kv)), b = 90°−β, D = cos(δ+b+θ), Ψ = [1+√(sen(φ+δ) sen(φ−θ−i)/(D cos(i−b)))]². KAE = cos²(φ−θ−b)/(Ψ cos θ cos²b D).',
     r.sismo && 'COR-024 p. 8 y EST-017 p. 13. ΔE = max(0, γH²[(1−kv)KAE−Ka]/2) + max(0, (KAE−Ka)qH). Actúa a puntoSismo·H sobre el talón, con la inclinación estática. Se suma kh·W en el centro de gravedad. kv solo interviene en Mononobe-Okabe.');
   ecuaciones.push('Los límites de seguridad son criterio de proyecto. Referencia para los valores iniciales de FS y excentricidad cuando corresponda · ' +
     (tipo === 'gavion' ? 'MAN-4 p. 5–6 y A13-7 p. 18.' : 'COR-024 p. 10–11.'));
   return documentoHtml({ app: 'Muro', prefijo: 'FM', titulo, meta, tipo, entrada: d, subtitulo: grupo,
-    controles, resumen: resumen ?? (tipo === 'talud' ? [filas[0], filas.at(-1)] : [
+    controles, css: '.dovelas{font-size:8.25pt}.dovelas :is(td,th){padding:2px 1px;text-align:right;white-space:nowrap}', resumen: resumen ?? (tipo === 'talud' ? [filas[0], filas.at(-1)] : [
       ['FS al vuelco', num(r.estatico.FSv, 2)], ['FS al deslizamiento', num(r.estatico.FSd, 2)],
       ['Presión máxima', num(r.estatico.sigmaMax, 1), 'kPa'],
     ]),
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2>${datosEntrada(tipo, d)}
     <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}
+    ${cuentas ?? (tipo === 'talud' ? desarrolloTalud(d, r) : desarrolloMuro(d, r))}
     <h2>Resultados</h2>${figura}${tablaVial(filas)}` });
 }
 

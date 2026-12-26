@@ -95,7 +95,7 @@ const medir = (ancho) => {
   return r;
 };
 const brillo = () => { for (const e of [document.elementFromPoint(3, innerHeight / 2), document.body]) for (let p = e; p; p = p.parentElement) { const v = getComputedStyle(p).backgroundColor.match(/[\d.]+/g).map(Number); if (v.length < 4 || v[3] > 0.95) return (0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]) < 128 ? 'dark' : 'light'; } return 'light'; };
-const menuDe = (a) => require(path.join(__dirname, '..', 'apps', `frava-${a}`, 'src', 'ui', 'menu.js')).OBRAS;
+const menuDe = (a) => { const m = require(path.join(__dirname, '..', 'apps', `frava-${a}`, 'src', 'ui', 'menu.js')); return m.MENU || m.OBRAS; };
 
 (async () => {
   await new Promise((r) => servidor.listen(0, r));

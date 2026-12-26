@@ -1,3 +1,4 @@
+const { desarrolloLosa } = require('./desarrolloLosa');
 const { deDetalle, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
@@ -43,6 +44,7 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
     ${tablaVial(entrada, ['Dato', 'Valor', 'Unidad', 'Origen'])}${esquema}
     <h2>Método y ecuaciones</h2><p>${norma}.</p>
     ${metodoHtml(ecuaciones)}${tablas}
+    ${desarrolloLosa(tipo, d, r, zonas)}
     <h2>Resultados</h2>${tablaVial(filas)}
     ${resumen.alternativas ? '<h2>Alternativas</h2>' + resumen.alternativas : ''}` });
 }

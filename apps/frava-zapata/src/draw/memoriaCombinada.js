@@ -101,7 +101,9 @@ function desarrolloCombinada(datos, r) {
         `${i < 2 ? a1 : x2} ${signo} ${i < 2 ? c1x : c2x}/2 ${signo} ${dL}/1000`, x, 'm');
       const P = (x >= a1 ? P1 : 0) + (x >= x2 ? P2 : 0);
       const V = w * x + k * x ** 2 / 2 - P;
-      integrar('Corte a dL de la cara', 'V(x) = w0·x + k·x²/2 − ΣPi', `${w}·${x} + ${k}·${x}²/2 − ${P}`, V, 'kN');
+      // Integrar desde la presión media evita redondear w0 antes de restar las cargas puntuales.
+      integrar('Corte a dL de la cara', 'V(x) = R·x/L + k·x·(x − L)/2 − ΣPi',
+        `${R}·${x}/${L} + ${k}·${x}·(${x} − ${L})/2 − ${P}`, V, 'kN');
       fuerzas.push(Math.abs(V));
     }
     const x0 = 2 * P1 / (w + Math.sqrt(Math.max(0, w ** 2 + 2 * k * P1)));

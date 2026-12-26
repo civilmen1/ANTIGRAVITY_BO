@@ -27,6 +27,10 @@ for (const { id, tipo, datos } of lista) test('Desarrollo · ' + id, () => {
     if (r.barras && r.enAla === false) assert.match(html, /Bloque en el alma/);
     if (r.barras && !datos.barras) assert.match(html, /hallado por búsqueda/);
   } else if (tipo === 'flecha' || tipo === 'flechaT') {
+    const inercias = pasos.filter(p => p[0].startsWith('Inercia '));
+    assert.equal(inercias.length, 5);
+    assert.ok(inercias.every(p => p[4] === '10⁶ mm⁴'));
+    for (const p of inercias.slice(0, 2)) assert.match(p[2], /\/10\^6$/);
     for (const nombre of ['Inercia efectiva', 'Flecha inmediata', 'Momento de servicio']) {
       assert.equal(pasos.filter(p => p[0] === nombre).length, 3);
     }

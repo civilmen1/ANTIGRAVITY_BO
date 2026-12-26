@@ -95,3 +95,14 @@ test('la memoria conserva el historial completo en orden cronológico', () => {
   assert.equal([...inicial.matchAll(/Rev\. 0/g)].length, 2);
   assert.match(inicial, /<td>0<\/td><td>04\/12\/2026<\/td><td>Emisión inicial/);
 });
+
+test('El desarrollo conserva cinco cifras y el signo menos matemático para cualquier fuerza', () => {
+  const { desarrolloHtml } = require('../src/draw/controlDocumento');
+  const html = desarrolloHtml([-382.056, -0.057458, 0.057458].map(valor => ({
+    grupo: 'Cortante', concepto: 'Fuerza', formula: 'V = P/2', sustitucion: `${2 * valor}/2`, valor, unidad: 'kN',
+  })));
+  assert.match(html, /class="valor">−382.06</);
+  assert.match(html, /class="sustitucion">−0.114916\/2</);
+  assert.match(html, /class="valor">−0.057458</);
+  assert.match(html, /class="valor">0.057458</);
+});
