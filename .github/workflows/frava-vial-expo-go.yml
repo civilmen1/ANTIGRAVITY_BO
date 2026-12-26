@@ -49,6 +49,11 @@ jobs:
         if: steps.token.outputs.listo == 'si'
         run: npm ci
 
+      # Las pruebas leen los casos de tools/validar_*.py, que importan estas librerías.
+      - name: Librerías de Python de las pruebas
+        if: steps.token.outputs.listo == 'si'
+        run: python3 -m pip install --break-system-packages ezdxf lxml
+
       - name: Pruebas del motor de cálculo
         if: steps.token.outputs.listo == 'si'
         run: npm test
