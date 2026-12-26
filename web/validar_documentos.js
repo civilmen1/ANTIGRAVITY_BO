@@ -27,6 +27,8 @@ const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-
 const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
   'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0',
   'columna-acero-armada-0', 'columna-acero-armada-1', 'columna-madera-0', 'columna-madera-1');
+// La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
+const redondeado = (x, n) => Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length;
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -204,7 +206,7 @@ const revisarMemoria = (comparativa) => {
   const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
   if (comas.length) r.push(`usa coma decimal en ${comas.length} valores: ${comas.slice(0, 5).join(' ')}`);
   for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^(trabazon|pvc|hw|dw|harmon|babbit|auto|paz-baja|ladera|tirolesa)$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
-  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])].filter((n) => n !== '0.0980665');
+  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])].filter((n) => !['0.0980665', '0.00689476', '4.4482216', '0.45359237'].includes(n));
   if (largos.length) r.push(`números sin redondear: ${largos.slice(0, 4).join(' ')}`);
   for (const tr of copia.querySelectorAll('tr')) if (/^(Orificios|Cámaras|Tramos|Unidades|Barras|Número de)/.test(texto(tr.children[0] || tr)) && /^\d+\.0+$/.test(texto(tr.children[1] || tr))) r.push(`«${texto(tr.children[0])}» es una cantidad y lleva decimales: ${texto(tr.children[1])}`);
   const codigo = document.querySelector('.meta')?.textContent.match(/F[A-Z]{1,2}-\S+?(?=\s|$)/)?.[0] || '';
@@ -265,8 +267,8 @@ const revisarMemoria = (comparativa) => {
         if (memoria && antes) {
           const quedan = [...actual.numeros]; const faltan = [];
           // La memoria de la estructura del cajón imprimía dos veces los mismos datos: ahí basta con que el número siga estando.
-          if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.includes(n)));
-          else for (const n of antes.numeros || []) { const k = quedan.indexOf(n); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
+          if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.some((x) => x === n || /\.\d{5,}$/.test(n) && redondeado(x, n))));
+          else for (const n of antes.numeros || []) { let k = quedan.indexOf(n); if (k < 0 && /\.\d{5,}$/.test(n)) k = quedan.findIndex((x) => /\.\d/.test(x) && redondeado(x, n)); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
           if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
         } else if (!memoria) {
           const faltan = (antes?.lamina || []).filter((n) => !actual.lamina.includes(n));
@@ -274,7 +276,7 @@ const revisarMemoria = (comparativa) => {
           if (LAMINAS[app]) for (const m of [...await hoja.evaluate(revisarLamina, [CON_ACERO.test(id), CON_PLANILLA.test(id)]), ...await hoja.evaluate(revisarSvg)]) falla(id, m);
         }
         // El redondeo de las memorias anteriores se corrige con el desarrollo numérico; por ahora se exige en los documentos nuevos.
-        if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id)) falla(id, m);
+        if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id) || id in MINIMOS) falla(id, m);
         if (memoria) {
           const { titulos, pasos, calculados, entradas } = await hoja.evaluate(leerDesarrollo);
           if (id in MINIMOS || pasos.length) {
