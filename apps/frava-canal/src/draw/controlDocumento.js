@@ -218,6 +218,21 @@ function metodoHtml(textos) {
   }).join('');
 }
 
+// Cada resultado queda disponible por su símbolo para las filas siguientes.
+// Las apps que solo comparten Canal pueden construir directamente pasos de desarrolloHtml.
+function cuentaGrupo(pasos, grupo, datos, cita) {
+  return (concepto, formula, valor, unidad = '', fuente = cita, entero) => {
+    const [nombre, expresion] = formula.split(' = ');
+    const sustitucion = expresion.replace(/[\p{L}][\p{L}0-9]*/gu, simbolo => {
+      const x = datos[simbolo];
+      return typeof x !== 'number' ? simbolo : x < 0 ? '(' + x + ')' : String(x);
+    });
+    pasos.push({ grupo, concepto, formula, sustitucion, valor, unidad, cita: fuente, entero });
+    datos[nombre] = valor;
+    return valor;
+  };
+}
+
 function desarrolloHtml(pasos) {
   if (!pasos?.length) return '';
   const formato = maximumSignificantDigits => new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits });
@@ -286,5 +301,5 @@ function cuadroControles(filas) {
 
 module.exports = {
   esc, num, fila, datosRevision, codigoDocumento, tablaTrazabilidad, seccionValidacion,
-  documentoHtml, desarrolloHtml, control, metodoHtml, deDetalle, cuadroControles,
+  documentoHtml, desarrolloHtml, cuentaGrupo, control, metodoHtml, deDetalle, cuadroControles,
 };

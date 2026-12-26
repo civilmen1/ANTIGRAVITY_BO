@@ -197,10 +197,12 @@ function esfuerzo({ Vi, Mi, tramos }, x, corte) {
   return valor;
 }
 
-function envolvente(d, { piezas, fijos, moviles }) {
+function envolvente(d, { piezas, fijos, moviles }, detalle) {
   const grupos = {};
   // R2 Ap. A, DC, EV, EH y LS, con η en el extremo superior.
   const factores = [[0.9, 1.25], [0.9, 1.365], [1, 1.4175], [0, 1.75]];
+  const factorCaso = (j, v, servicio) => servicio
+    ? (j === 3 && v < 0 ? 0 : 1) : factores[j][v >= 0 ? 1 : 0];
   piezas.forEach(({ grupo, columna, L, t, vertical }, i) => {
     const g = grupos[grupo] ??= { h: t, MuPos: 0, MuNeg: 0, MsPos: 0, MsNeg: 0, Vu: 0 };
     const inicio = (vertical ? d.espesorLosaInferior : d.espesorMuro) / 2;
@@ -220,14 +222,27 @@ function envolvente(d, { piezas, fijos, moviles }) {
         let u = 1.75 * ll, s = ll;
         for (let j = 0; j < base.length; j++) {
           const v = signo * base[j];
-          u += v * factores[j][v >= 0 ? 1 : 0];
+          u += v * factorCaso(j, v, false);
           s += j === 3 ? Math.max(0, v) : v;
         }
-        if (corte) g.Vu = Math.max(g.Vu, u);
+        const cara = (signo === 1) === interior ? 'Pos' : 'Neg';
+        function registrar(clave, valor, servicio) {
+          if (detalle && valor > (detalle[grupo]?.[clave]?.suma ?? -Infinity)) {
+            const casos = {};
+            base.forEach((esf, j) => {
+              const esfuerzo = signo * esf;
+              const factor = factorCaso(j, esfuerzo, servicio);
+              casos[['DC', 'EV', 'EH', 'LS'][j]] = { esfuerzo, factor };
+            });
+            casos.LL = { esfuerzo: ll, factor: servicio ? 1 : 1.75 };
+            (detalle[grupo] ??= {})[clave] = { columna, x, signo, casos, suma: valor };
+          }
+          g[clave] = Math.max(g[clave], valor);
+        }
+        if (corte) registrar('Vu', u, false);
         else {
-          const cara = (signo === 1) === interior ? 'Pos' : 'Neg';
-          g['Mu' + cara] = Math.max(g['Mu' + cara], u);
-          g['Ms' + cara] = Math.max(g['Ms' + cara], s);
+          registrar('Mu' + cara, u, false);
+          registrar('Ms' + cara, s, true);
         }
       }
     }
@@ -301,10 +316,7 @@ function calcularCajonEstructura(datos) {
       if (!armadura.cumple) avisos.push(`${nombres[grupo]}, cara ${cara}. Ninguna barra cumple. Aumentar el espesor.`);
     }
   }
-  const { Bc } = cargas;
-  const W = marco.fijos[0].V + marco.fijos[1].V + d.gammaConcreto * d.espesorLosaInferior * Bc;
-  let qmax = W / Bc;
-  for (const { V, Mc } of marco.moviles) qmax = Math.max(qmax, (W + V) / Bc + 6 * Math.abs(Mc) / Bc ** 2);
+  const { W, qmax } = presionMarco(d, cargas, marco);
   if (!Number.isFinite(qmax)) return fuera;
   const presionSuelo = { W, qmax, cumple: d.qadm == null ? null : qmax <= d.qadm };
   if (presionSuelo.cumple === false) avisos.push(`La presión máxima de ${qmax.toFixed(2)} kPa supera los ${d.qadm} kPa admisibles.`);
@@ -319,4 +331,28 @@ function calcularCajonEstructura(datos) {
   return { ok: true, errores, avisos, notas, resultado };
 }
 
-module.exports = { calcularCajonEstructura, defecto, recubrimientos, nombres, cargasCajon, casosMarco };
+function presionMarco(d, cargas, marco) {
+  const { Bc } = cargas;
+  const W = marco.fijos[0].V + marco.fijos[1].V + d.gammaConcreto * d.espesorLosaInferior * Bc;
+  let qmax = W / Bc;
+  let V = 0, Mc = 0;
+  for (const carga of marco.moviles) {
+    const q = (W + carga.V) / Bc + 6 * Math.abs(carga.Mc) / Bc ** 2;
+    if (q > qmax) ({ V, Mc } = carga);
+    qmax = Math.max(qmax, q);
+  }
+  return { W, qmax, V, Mc };
+}
+
+// Esfuerzos orientados hacia el máximo buscado. Si no hay tracción en una
+// cara, se conserva el máximo algebraico antes de limitarlo a cero.
+function detalleEnvolvente(datos) {
+  const d = { ...defecto, ...datos };
+  const cargas = cargasCajon(d);
+  const marco = casosMarco(d, cargas);
+  const elementos = {};
+  envolvente(d, marco, elementos);
+  return { elementos, presionSuelo: presionMarco(d, cargas, marco) };
+}
+
+module.exports = { detalleEnvolvente, calcularCajonEstructura, defecto, recubrimientos, nombres, cargasCajon, casosMarco };
