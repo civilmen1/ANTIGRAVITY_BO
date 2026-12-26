@@ -15,14 +15,11 @@ function filasRigido(r) {
 
 function memoriaRigidoHtml(e, r, meta) {
   return documentoPavimento('rigido', e, r, meta, [
-    'DAP-04 p. 11 y 18. log W18 = Zr·So + 7.35·log(D+1) − 0.06 + log[(pi−pt)/3] / [1 + 1.624·10^7/(D+1)^8.46] + (4.22−0.32·pt)·log{Sc·Cd·(D^0.75−1.132)/[215.63·J·(D^0.75−18.42/(Ec/k)^0.25)]}. k en pci.',
-    e.fc != null && 'DAP-04 p. 31. Ec = 57000·√fc.',
-    r.kInf != null && (e.subbase
-      ? 'DAP-04 p. 24. x = ln DSB, y = ln ESB, z = ln Mr. ln k∞ = −2.807 + 0.1253x² + 1.062z + 0.1282xy − 0.4114x − 0.0581y − 0.1317xz. Máximo 1500 pci.'
-      : 'DAP-04 p. 23. k∞ = Mr/19.4.'),
-    r.kRf != null && 'DAP-04 p. 25–26. h = ln(profundidad de roca en pulgadas). ln krf = 5.303 + 0.071h·ln Mr + 1.366·ln k∞ − 0.9187h − 0.6837·ln Mr.',
-    r.kInf != null && 'DAP-04 p. 30. K = ' + (r.kRf == null ? 'k∞' : 'krf') + '. Para LS = 0, 1, 2 o 3 se usa k = K, 0.8545·K^0.8363, 0.8414·K^0.6391 o 0.6801·K^0.5335, respectivamente.',
-    'DAP-04 p. 41. D adoptado = 0.5·ceil(D requerido/0.5).',
+    'DAP-04 pp. 11 y 18. Se busca D por bisección entre 3 y 40 pulgadas y se contrasta la capacidad con el tránsito de diseño.',
+    e.Ec == null && 'DAP-04 p. 31. Se estima Ec a partir de la resistencia a compresión en psi.',
+    r.kInf != null && 'DAP-04 pp. 22–26. El apoyo con subbase se limita a 1500 pci. Solo se corrige por roca a menos de 10 pies.',
+    r.kInf != null && 'DAP-04 p. 30. Se aplica la pérdida de soporte a la reacción corregida por roca cuando corresponde.',
+    'DAP-04 p. 41. Se redondea hacia arriba a media pulgada y se verifica el intervalo de aplicación con el espesor requerido.',
   ], filasRigido(r), 'D requerido ' + (r.cumple ? 'dentro' : 'fuera') + ' del intervalo de 5–14 in (12.70–35.56 cm, DAP-04 p. 41).');
 }
 

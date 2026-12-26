@@ -14,11 +14,9 @@ function filasCuneta(r) {
 }
 
 function memoriaCunetaHtml(d, r, meta) {
-  const metodo = `<p>HEC-22, 4.ª ed., FHWA-HIF-24-006 (2024). Ec. 5.9, Sx = 1/(z₁ + z₂).
-    Ec. 5.2, Izzard, Qd = (0.376/n) Sx^(5/3) √SL T^(8/3).
-    y = T Sx, V = 2Qd/(Ty). Para Qmax se usa Tmax = h/Sx.</p>
-    <p>${r.Lmax == null ? 'Caudal directo.' : 'Método racional, Q = C i anchoTributario longitud / 3 600 000. Lmax = longitud · Qmax/Qd.'}
-    Qd = Q · fClima.</p>`;
+  const metodo = `<p>HEC-22, 4.ª ed., FHWA-HIF-24-006 (2024). Se usa la pendiente equivalente
+    de la sección triangular (Ec. 5.9) y la ecuación de Izzard en SI (Ec. 5.2). Para Froude, la profundidad hidráulica es y/2.</p>
+    <p>${r.Lmax == null ? 'Caudal directo.' : 'Método racional sin reducción de área. La longitud máxima corresponde al caudal a sección llena.'}</p>`;
   const motivo = r.cumple ? 'El tirante no supera la profundidad disponible.' : 'El tirante supera la profundidad disponible y la cuneta desborda.';
   return documentoVial({ titulo: TITULO_CUNETA, tipo: 'CUN', entrada: d, resultado: r,
     metodo, filas: filasCuneta(r), motivo }, meta);

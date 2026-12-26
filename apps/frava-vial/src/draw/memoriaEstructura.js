@@ -32,7 +32,7 @@ function filasEstructura(r) {
   return filas;
 }
 
-const metodo = `<p>La ABC remite el diseño a AASHTO LRFD, aquí en su 7.ª ed. (2014).
+const metodo = `<p>Los esfuerzos de cada caso provienen del marco y se orientan hacia el máximo buscado. La posición se mide desde el eje izquierdo o inferior. LL incluye el impacto. La separación se busca por diámetros crecientes y pasos descendentes de 25 mm hasta cumplir servicio.</p><p>La ABC remite el diseño a AASHTO LRFD, aquí en su 7.ª ed. (2014).
   Las ediciones posteriores renumeran los artículos (p. ej. 5.7.3.4 → 5.6.7); verificar contra la edición exigida por el contrato.</p>
   <p>R1 · Rodríguez Serquén, A. Puentes con AASHTO-LRFD 2014 (7th Ed.), Perú, 2016, pp. 14–15.
   Camión de 3.63, 14.52 y 14.52 t cada 4.27 m y tándem de dos ejes de 11.34 t cada 1.20 m.
@@ -83,7 +83,7 @@ function memoriaEstructuraHtml(d, r, meta) {
     La armadura longitudinal de distribución por cara corresponde a AsTemp.</p>
     ${tablaVial(acero, ['Grupo y cara', 'd', 'AsReq', 'AsMin', 'AsTemp', 'As', 'Barra', 'fss', 'sFisura'], 'armadura')}`;
   const controles = `<p>R1, p. 98. Cortante a dv = 0.72h desde la cara, Vu ≤ φVc = 0.90 · 0.166√f’c b dv (N).
-    R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s ≤ 122583 γe/(βs fss) − 2dc y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
+    R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s ≤ (1250000/10.19716) γe/(βs fss) − 2dc y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
     Suelo en Servicio I, qmax = máx((W + VLL)/Bc + 6|McLL|/Bc²) ≤ qadm del proyecto.</p>
     `;
   return documentoVial({ titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,

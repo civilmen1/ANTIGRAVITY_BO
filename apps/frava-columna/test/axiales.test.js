@@ -59,6 +59,7 @@ test('La altura física gobierna el volumen y el peso sin modificar las longitud
   const caso = { tipo: 'madera', altura: 4, datos: { ...inicial.madera, densidad: 800, areaApoyo: 20000 } };
   assert.match(materialesCsv(caso), /Volumen de madera,0.090000,m3,,\nTotal,,,,72.00/);
   const html = planoColumnaHtml(caso);
+  assert.match(html, /Volumen de madera · 0\.0900 m³/);
   for (const texto of ['H = 4.00 m', 'Apoyo · ONUDI', 'No cumple']) assert.ok(html.includes(texto));
   assert.doesNotMatch(html, /NaN|undefined/);
 });

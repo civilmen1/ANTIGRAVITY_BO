@@ -4,7 +4,7 @@ const { calcular, inicial } = require('../src/ui/datos');
 const { casos, memorias } = require('../tools/memorias_pavimento');
 const { OBRAS, abrir, volver } = require('../src/ui/menu');
 
-test('Las siete obras abren con memoria válida y conservan el historial', () => {
+test('Las nueve obras abren con memoria válida y conservan el historial', () => {
   for (const { id } of OBRAS) {
     assert.equal(volver(abrir('inicio', id)), 'inicio');
     const { entrada, resultado, ok } = calcular(id, inicial[id]);
@@ -12,7 +12,10 @@ test('Las siete obras abren con memoria válida y conservan el historial', () =>
     const html = memorias[id](entrada, resultado, { revision: 1, revisiones: [
       { rev: 0, motivo: 'Emisión' }, { rev: 1, motivo: 'Ajuste de prueba' },
     ] });
-    assert.match(html, /6\. Control del documento/);
+    assert.deepEqual([...html.matchAll(/<h2>(.*?)<\/h2>/g)].map(m => m[1]), [
+      '1. Datos de entrada', '2. Método y ecuaciones', '3. Desarrollo numérico',
+      '4. Resultados', '5. Verificaciones', '6. Observaciones', '7. Control del documento',
+    ]);
     assert.match(html, /Emisión.*Ajuste de prueba/s);
     assert.match(html, /Cálculo: FRAVA Pavimento v1\.1\.0/);
     assert.doesNotMatch(html, /FRAVA Canal|undefined|NaN/);

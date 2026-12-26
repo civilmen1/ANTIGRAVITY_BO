@@ -49,7 +49,7 @@ test('estructura TESA presenta fuentes, recubrimientos, armadura y falla por cor
   const r = calcularCajonEstructura(d).resultado;
   const html = memoriaEstructuraHtml(d, r);
   assert.deepEqual([...html.matchAll(/<h2>\d+\. (.*?)<\/h2>/g)].map(m => m[1]), [
-    'Datos de entrada', 'Método y ecuaciones', 'Cargas', 'Solicitaciones', 'Armadura',
+    'Datos de entrada', 'Método y ecuaciones', 'Desarrollo numérico', 'Resultados · Cargas', 'Solicitaciones', 'Armadura',
     'Verificaciones', 'Observaciones', 'Control del documento',
   ]);
   for (const cita of ['FV-EST-', 'AASHTO LRFD', 'Rodríguez', 'CulvertCalc', 'LTRC', 'TESA',

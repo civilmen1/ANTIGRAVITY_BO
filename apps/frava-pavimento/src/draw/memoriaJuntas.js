@@ -18,9 +18,9 @@ function filasJuntas(r) {
 function memoriaJuntasHtml(e, r, meta) {
   return documentoPavimento('juntas', e, r, meta, [
     ecuacionRadio,
-    'FHWA, MAR p. 39. Lmáx = mín(5·l, 4.50 m).',
-    'MAR p. 17 y p. 38. ΔL = c·L·(αt·10⁻⁶·ΔT+ε) en m, con c = 0.80 para base granular o 0.65 para estabilizada. L₁ = 0.001/[c·(αt·10⁻⁶·ΔT+ε)].',
-    'MAR p. 29. Tracción por fricción σ = L·γc·f/2.',
+    'FHWA, MAR p. 39. La separación transversal no debe superar cinco radios de rigidez ni 4.50 m.',
+    'MAR p. 17 y p. 38. La restricción es 0.80 para base granular y 0.65 para estabilizada. Se limita la abertura a 1 mm para conservar la trabazón.',
+    'MAR p. 29. La fricción moviliza media longitud de losa.',
   ], filasJuntas(r), (r.cumpleLongitud ? 'Cumple' : 'No cumple') + ' el límite de longitud de MAR p. 39. ' +
     (r.trabazon ? 'Se conserva' : 'Se pierde') + ' la trabazón de agregados según el límite de 1 mm de MAR p. 37.');
 }

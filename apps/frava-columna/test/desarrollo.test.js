@@ -26,6 +26,9 @@ for (const [id, [tipo, d]] of Object.entries(ejemplos)) test('Memoria · ' + id,
     assert.ok(pasos.some(([nombre,,,valor]) => nombre === 'Apoyo perpendicular' && valor === '4'));
   }
   if (id === 'circular-dos-momentos') assert.match(html, /aportes por capa/);
+  if (id === 'columna-esbelta') assert.match(html, /10⁶ mm⁴/);
+  if (tipo === 'verificar') assert.ok(html.split('Resultado</th>')[1]?.includes('Uso axial'));
+  assert.ok(!html.includes('máx(0 − fy'));
   if (id === 'columna-esbelta') assert.match(html, /<td>1\.09<\/td>/);
 });
 

@@ -18,9 +18,9 @@ function esbeltez(filas, d, r) {
   v.Mmin = r.M2min;
   if (v.M2 && !d.cargaTransversal) p('Curvatura', 'C.10-16', 'Cm = 0.6 + 0.4·M1/M2', r.Cm);
   v.Ec = p('Módulo del hormigón', 'C.8.5.1', 'Ec = 4700·√fc', 4700 * Math.sqrt(d.fc), 'MPa');
-  v.Ig = p('Inercia bruta', 'Geometría', circular ? 'Ig = π·D^4/64' : 'Ig = b·h³/12',
-    circular ? Math.PI * h ** 4 / 64 : d.b * h ** 3 / 12, 'mm⁴');
-  p('Rigidez efectiva', 'C.10-15', 'EI = 0.4·Ec·Ig/(1 + betaDns)/10^9', r.EI, 'kN·m²');
+  v.Ig = p('Inercia bruta', 'Geometría', circular ? 'Ig = π·D^4/64/10^6' : 'Ig = b·h³/12/10^6',
+    (circular ? Math.PI * h ** 4 / 64 : d.b * h ** 3 / 12) / 1e6, '10⁶ mm⁴');
+  p('Rigidez efectiva', 'C.10-15', 'EI = 0.4·Ec·Ig/(1 + betaDns)/1000', r.EI, 'kN·m²');
   p('Carga crítica', 'C.10-13', 'Pc = π²·EI/(k·lu/1000)²', r.Pc, 'kN');
   p(d.cargaTransversal || !v.M2 ? 'Amplificación con Cm = 1' : 'Amplificación', 'C.10-12',
     'δ = máx(1; Cm/(1 − Pu/(0.75·Pc)))', r.delta);
@@ -89,7 +89,7 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad) {
     const sobreEje = i * 4 === n || i * 4 === 3 * n;
     const di = datos.di = capa('Profundidad', 'Geometría', circular ? 'di = R − (R − d0)·cos(2·π·i/n)' : 'di = d0 + i·(h − 2·d0)/(n − 1)',
       circular ? (sobreEje ? h / 2 : h / 2 - (h / 2 - d0) * Math.cos(2 * Math.PI * i / n)) : d0 + i * (h - 2 * d0) / (n - 1), 'mm');
-    datos.fs = capa('Esfuerzo del acero', cita, 'fs = máx(0 − fy; mín(fy; 200000·0.003·(c − di)/c))',
+    datos.fs = capa('Esfuerzo del acero', cita, 'fs = máx(−fy; mín(fy; 200000·0.003·(c − di)/c))',
       Math.max(-fy, Math.min(fy, 600 * (c - di) / c)), 'MPa');
     const F = 'F' + k, M = 'M' + k;
     datos[F] = capa('Fuerza', cita, F + ' = fs·nb·Ab/1000', datos.fs * datos.nb * Ab / 1000, 'kN');
@@ -128,9 +128,9 @@ function flexocompresion(filas, tablas, d, r) {
   puntoEje(filas, tablas, v, s, 'X', r.Mu ?? d.Mux, r.phiPnx ?? r.phiPn);
   if (r.biaxial) {
     puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny);
-    p('Bresler con máximo axial', 'CR10.3.6–7', 'φPn = mín(φPmax; 1/(1/φPnx + 1/φPny − 1/(φc·Po)))', r.phiPn, 'kN');
+    grupoPasos(filas, 'Resultado', v)('Bresler con máximo axial', 'CR10.3.6–7', 'φPn = mín(φPmax; 1/(1/φPnx + 1/φPny − 1/(φc·Po)))', r.phiPn, 'kN');
   }
-  if (d.Pu) p('Uso axial', 'C.10.3.6', 'Uso = Pu/φPn', r.relacion);
+  if (d.Pu) grupoPasos(filas, 'Resultado', v)('Uso axial', 'C.10.3.6', 'Uso = Pu/φPn', r.relacion);
 }
 
 function desarrolloColumna(tipo, d, r) {

@@ -1,8 +1,19 @@
-const { deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
 const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
+
+const desarrollos = { ...require('./desarrolloAashto'), ...require('./desarrolloLosa'),
+  ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
+// Los recuentos enteros (p. ej. W18) se conservan completos. Si el redondeo
+// cae justo en un entero se mantiene la cifra decimal de la medición.
+const formatoEntrada = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 6 });
+function dato(x) {
+  if (typeof x !== 'number' || Number.isInteger(x)) return x;
+  const texto = formatoEntrada.format(x);
+  return !texto.includes('.') && Math.abs(x) < 100000 ? texto + '.0' : texto;
+}
 
 function origen(tipo, clave, valor, ejemplo) {
   if (fuentes[tipo]) return origenLosa(tipo, clave, valor);
@@ -20,20 +31,20 @@ function datosEntrada(tipo, entrada, origenes) {
   const filas = [];
   const ejemplo = inicial[tipo];
   for (const [clave, valor] of Object.entries(entrada)) {
-    if (clave === 'vehiculos') continue;
+    if (clave === 'vehiculos' || valor == null) continue;
     const capa = typeof valor === 'object';
     for (const [k, v] of Object.entries(capa ? valor : { [clave]: valor })) {
       const [nombre, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
-      filas.push([(capa ? clave + ' · ' : '') + nombre, v, unidad,
+      filas.push([(capa ? clave + ' · ' : '') + nombre, dato(v), unidad,
         origenes?.[k] ?? origen(tipo, k, v, capa ? ejemplo[clave]?.[k] : ejemplo[k])]);
     }
   }
   const flota = (entrada.vehiculos || []).flatMap(v => {
     const modelo = ejemplo.vehiculos.find(m => m.nombre === v.nombre);
-    return [[v.nombre + ' · TMDA', v.tmda, 'veh/día', origen(tipo, 'tmda', v.tmda, modelo?.tmda)],
+    return [[v.nombre + ' · TMDA', dato(v.tmda), 'veh/día', origen(tipo, 'tmda', v.tmda, modelo?.tmda)],
       ...v.ejes.map(({ tipo: eje, cargaT }, i) => {
         const original = modelo?.ejes[i];
-        return [v.nombre + ' · ' + (i + 1) + ' · ' + eje, cargaT, 't',
+        return [v.nombre + ' · ' + (i + 1) + ' · ' + eje, dato(cargaT), 't',
           original?.tipo === eje && original.cargaT === cargaT ? 'TESA-9 Cuadro 9.2' : 'Usuario'];
       })];
   });
@@ -93,20 +104,22 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
         ['Longitud de tabla', num(r.longitudTabla, 2), 'm'], ['Pasadores', r.pasadores]];
     }
   }
+  const pasos = [];
+  desarrollos[tipo](pasos, entrada, r, opciones.factores);
   const datosResumen = seleccionar();
   return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
     subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
     resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
     css: 'svg.grafico{display:block;width:366px;max-width:100%;margin:auto}',
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
-      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}
+      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos)}
       <h2>Resultados</h2>${tablaVial(filas)}${detalle}`,
     detalle: '<p>' + esc(motivo) + '</p>' });
 }
 
 const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
-const ecuacionRadio = 'MAR pp. 13–15 y 21. l = [E·h³ / (12·(1−ν²)·k)]^(1/4), con E en kPa y k en kN/m³.';
+const ecuacionRadio = 'MAR pp. 13–15 y 21. Para el radio de rigidez se usan E en kPa y k en kN/m³.';
 
 const svg = (alto, contenido) => `<svg class="grafico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
 
-module.exports = { svg, documentoPavimento, radio, ecuacionRadio };
+module.exports = { dato, svg, documentoPavimento, radio, ecuacionRadio };

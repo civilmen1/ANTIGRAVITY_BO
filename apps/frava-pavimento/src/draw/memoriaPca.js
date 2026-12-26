@@ -1,6 +1,6 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoPavimento, svg } = require('./documentoPavimento');
+const { dato, documentoPavimento, svg } = require('./documentoPavimento');
 const { camposPca } = require('../ui/datos');
 const { P0, KIP } = require('../calc/pca');
 
@@ -58,7 +58,7 @@ function entradaPca(e) {
   const filas = [];
   const agregar = (k, valor, defecto) => {
     const [nombre, unidad] = camposPca[k];
-    filas.push([nombre, valor ?? defecto, unidad, valor == null ? 'Por defecto · PCA 1984' : 'Ingresado']);
+    filas.push([nombre, dato(valor ?? defecto), unidad, valor == null ? 'Por defecto · PCA 1984' : 'Ingresado']);
   };
   agregar('modo', e.modo === 'dimensionar' ? 'Buscar espesor' : 'Verificar');
   if (e.modo !== 'dimensionar') agregar('h', e.h);
@@ -75,27 +75,18 @@ function entradaPca(e) {
   else for (const [k, defecto] of Object.entries({ tpdc: undefined, crecimiento: 0, anios: 20, direccion: 0.5, carril: 1 })) {
     agregar(k, e.transito[k], defecto);
   }
-  return tablaVial(e.ejes.map(f => [nombres[f.tipo], f.carga, f.por1000]), ['Tipo', 'Carga (kN)', 'Ejes por 1000 camiones'])
+  return tablaVial(e.ejes.map(f => [nombres[f.tipo], dato(f.carga), dato(f.por1000)]), ['Tipo', 'Carga (kN)', 'Ejes por 1000 camiones'])
     + '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']);
 }
 
 function detallePca(e, r) {
   if (!r.filas) return '';
   const [titulos, ...filas] = tablaEjes(r);
-  const f = r.filas.reduce((a, b) => a[r.rige] >= b[r.rige] ? a : b);
-  const eje = e.ejes[r.filas.indexOf(f)];
   return `<h3>Sección a escala vertical</h3>${seccionPca(e, r)}
     <h3>Interpolación bilineal en espesor y k · PCA 1984, tablas 6a a 8b</h3>
     ${tablaVial(Object.keys(P0).map(t => [nombres[t], P0[t], decimal(r.esfuerzo[t], 5), decimal(r.factorErosion[t], 5)]),
       ['Tipo', 'P₀ (kip)', 'σeq (MPa)', 'FE'])}
-    <h3>Daño por eje</h3>${tablaVial(filas, titulos, 'dano')}
-    <h3>Eje resuelto · ${nombres[f.tipo]} de ${f.carga} kN</h3>
-    <ol><li>n = ${eje.por1000} × ${decimal(r.camiones, 2)} / 1000 = ${decimal(f.repeticiones, 2)}.</li>
-    <li>R = ${f.carga} × ${e.LSF ?? 1.1} / (${KIP} × ${P0[f.tipo]}) = ${decimal(f.rel, 5)}.</li>
-    <li>SR = ${decimal(r.esfuerzo[f.tipo], 5)} / ${e.MR} × R^0,94 = ${decimal(f.relacion, 5)}.
-      N de fatiga = ${admisible(f.Nfatiga)}. Daño = ${porcentaje(f.fatiga)} %.</li>
-    <li>x = R² × 10^${decimal(r.factorErosion[f.tipo], 5)} / 41,35 − 9 = ${decimal(f.x, 4)}.
-      N de erosión = ${admisible(f.Nerosion)}. Daño = ${porcentaje(f.erosion)} %.</li></ol>`;
+    <h3>Daño por eje</h3>${tablaVial(filas, titulos, 'dano')}`;
 }
 
 const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1).replace('.', ',');
@@ -107,7 +98,7 @@ function memoriaPcaHtml(e, r, meta) {
     e.subbase && 'MUST. Se interpola k combinado entre las filas de k de subrasante y columnas de espesor de subbase. Se toma 100 mm como 4 pulgadas.',
     '1 pulgada = 25,4 mm. 1 psi/pulgada = 0,2713 MN/m³. 1 psi = 0,00689476 MPa. 1 kip = 4,4482216 kN.',
     e.transito.camiones == null && 'MUST, tabla 6.12. Camiones = TPDC × (1 + crecimiento/100)^(años/2) × dirección × carril × 365 × años.',
-    'n = frecuencia × camiones / 1000. R = carga × LSF / P₀ en unidades iguales. SR = (σeq / módulo de rotura MR) × R^0,94.',
+    'El eje desarrollado es el que más aporta al mecanismo de mayor daño acumulado. Las fracciones de fila y columna ponderan las cuatro celdas de cada tabla.',
     'Packard y Tayabji. Si SR ≥ 0,55, Nf = 10^(11,737 − 12,077 SR). Si 0,45 < SR < 0,55, Nf = [4,2577/(SR − 0,4325)]^3,268. Si SR ≤ 0,45, Nf ilimitado.',
     'Erosión. x = R² × 10^FE / 41,35 − 9. Si x ≤ 0, Ne ilimitado. Si x > 0, log₁₀(C₂ Ne) = 14,524 − 6,777 x^0,103. C₂ = ' + (e.berma ? '0,94 con berma.' : '0,06 sin berma.'),
     'Daño (%) = 100 × Σ(n/N) para cada mecanismo. Un N ilimitado aporta cero.',

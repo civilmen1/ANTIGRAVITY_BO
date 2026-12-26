@@ -9,12 +9,12 @@ function casos(app, archivo = app) {
   { cwd: __dirname + '/../../frava-' + app, encoding: 'utf8' }));
 }
 
-function revisar(id, html) {
+function revisar(id, html, { sinControles = false } = {}) {
   const pasos = Array.from(html.matchAll(/<tr data-paso>([\s\S]*?)<\/tr>/g), ([, fila]) =>
     Array.from(fila.matchAll(/class="(?:concepto|formula|sustitucion|valor|unidad)">([^<]*)</g), m => m[1]));
-  const tabla = html.match(/<table class="controles">([\s\S]*?)<\/table>/)[1];
+  const tabla = html.match(/<table class="controles">([\s\S]*?)<\/table>/)?.[1] ?? '';
   const calculados = Array.from(tabla.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td>/g), m => m.slice(1));
-  assert.ok(pasos.length && calculados.length);
+  assert.ok(pasos.length && (calculados.length || (sinControles && html.includes('<p>Sin límites que verificar</p>'))));
   assert.ok(pasos.every(p => p.length === 5));
   assert.match(html, /Método y ecuaciones[\s\S]*Desarrollo numérico[\s\S]*Resultados/);
   const entradas = Array.from(html.split('Método y ecuaciones')[0].matchAll(/<td[^>]*>([-−]?\d+(?:\.\d+)?)<\/td>/g),
