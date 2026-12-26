@@ -166,7 +166,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 155 | Flechas de corte y remates de Agua | codex | apps/frava-agua (ui, draw), apps/frava-{muro,zapata,losa} | ACEPTADA · integrada (1 ronda) |
 | 156 | Memorias con desarrollo numérico (zapata aislada y viga) | codex | apps/frava-canal/src/draw/controlDocumento.js, apps/frava-{zapata,viga}/src/draw, test | ACEPTADA · integrada con la 157 |
 | 157 | Desarrollo numérico: cifras y el resto de zapatas y vigas | codex | apps/frava-canal/src/draw/controlDocumento.js, apps/frava-{zapata,viga}/src/draw, test | ACEPTADA · integrada (1 ronda) |
-| 158 | Desarrollo numérico en muros y losas | codex | apps/frava-{canal,muro,losa,viga,zapata}/src/draw, test; muro/src/calc/talud.js | EN CURSO |
+| 158 | Desarrollo numérico en muros y losas | codex | apps/frava-{canal,muro,losa,viga,zapata}/src/draw, test; muro/src/calc/talud.js | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
