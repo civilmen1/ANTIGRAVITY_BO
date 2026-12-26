@@ -160,7 +160,7 @@ function escenaAxial({ datos: d, altura }, { b, h, solidos }, { madera, caras })
   const iso = grupo([198,-36], .01, 'VISTA ISOMÉTRICA', 122);
   iso.ancho = 114;
   iso.texto(0,49,'Tramo representativo · Sin escala');
-  const { poligonos } = escenaDatos(escena, { ancho: 110, alto: 104, margen: 4, lineas });
+  const { poligonos } = escenaDatos(escena, { ancho: 110, alto: 104, margen: 8, lineas });
   for (const { puntos, relleno } of poligonos) {
     const pts = puntos.map(([x,y]) => [x-55,45-y]);
     if (relleno) iso.linea(pts, 'C-ANNO-ISOM', undefined, relleno);
@@ -168,7 +168,7 @@ function escenaAxial({ datos: d, altura }, { b, h, solidos }, { madera, caras })
     if (!relleno) iso.trazos.at(-1).contorno = '#865128';
   }
   if (H < altura*1000) {
-    const y = 45 - Math.min(...poligonos.flatMap(p => p.puntos.map(q => q[1]))) - 6;
+    const y = 45 - Math.min(...poligonos.flatMap(p => p.puntos.map(q => q[1]))) + 4;
     rotura(iso, 46, y);
   }
   return iso;
@@ -184,7 +184,7 @@ function planilla(caso, piezas) {
   const filas = [['Pieza', 'Cant.', 'L un. (m)', 'L tot. (m)', 'kg']];
   for (const [nombre, n, unidad, largo, peso] of filasMateriales(caso, piezas).slice(1)) {
     if (unidad === 'm3') {
-      v.texto(0,-19,'Volumen de madera · ' + n + ' m³');
+      v.texto(0,-19,'Volumen de madera · ' + Number(n).toPrecision(3) + ' m³');
       continue;
     }
     filas.push([nombre,n,largo ? Number(largo).toFixed(3) : '',largo ? (n*largo).toFixed(3) : '',peso]);

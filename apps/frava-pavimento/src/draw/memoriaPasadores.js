@@ -1,7 +1,7 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { inicial } = require('../ui/datos');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
-const { documentoPavimento, radio, ecuacionRadio } = require('./documentoPavimento');
+const { dato, documentoPavimento, radio, ecuacionRadio } = require('./documentoPavimento');
 
 function filasPasadores(r) {
   return [
@@ -24,10 +24,11 @@ function repartoPasadores(e, r) {
   const separacion = e.separacion ?? inicial.pasadores.separacion;
   const centro = e.posicion === 'interior' ? Math.floor(r.pasadores / 2) : 0;
   const filas = [['Pasador', 'Distancia (m)', 'Factor', 'Carga (kN)']];
-  const barras = [];
+  const barras = [], factores = [];
   for (let i = 0; i < r.pasadores; i++) {
     const distancia = Math.abs(i - centro) * separacion;
     const factor = Math.max(0, 1 - distancia / r.alcance);
+    factores.push(factor);
     filas.push([String(i + 1), num(distancia, 2), num(factor, 3), num(r.Pt * factor, 2)]);
     const x = 10 + (i + 0.5) * 300 / r.pasadores;
     barras.push(`<path d="M${x} 28v44" stroke="${i === centro ? '#ba401a' : '#173d54'}" stroke-width="4"/>`);
@@ -36,19 +37,18 @@ function repartoPasadores(e, r) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100" width="100%" height="110">
     <path fill="#e4eaee" stroke="#637886" d="M10 8h300v39H10Z M10 53h300v39H10Z"/>
     ${barras.join('')}</svg>`;
-  return { filas, svg, titulo: 'Junta en planta · carga sobre el pasador ' + (centro + 1) + ' desde la izquierda · sin escala' };
+  return { factores, filas, svg, titulo: 'Junta en planta · carga sobre el pasador ' + (centro + 1) + ' desde la izquierda · sin escala' };
 }
 
 function memoriaPasadoresHtml(e, r, meta) {
-  const { filas, svg, titulo } = repartoPasadores(e, r);
+  const { factores, filas, svg, titulo } = repartoPasadores(e, r);
   return documentoPavimento('pasadores', e, r, meta, [
     ecuacionRadio,
-    'PCA 1975, MAR p. 66. Se usa la primera fila que cubre h. Diámetro analizado d = ' + (e.diametro ?? r.diametroTabla) + ' mm.',
-    'MAR p. 64. Número de pasadores ≈ ancho/separación. Para cada distancia x, F = máx(0, 1−x/(1.8·l)). Pt = 0.5·P/ΣF y la carga individual es F·Pt.',
-    'Friberg, MAR p. 62 y p. 63. Id = π·d⁴/64, β = [Kc·d/(4·Ed·Id)]^(1/4), y0 = Pt·(2+β·z)/(4·β³·Ed·Id). σb = Kc·y0. El ejemplo confirma β³.',
-    'ACI, MAR p. 62. fb = (4−d/25.4)·f’c/3 para d en mm.',
+    'PCA 1975, MAR p. 66. Se toma la primera fila que cubre h. Diámetro analizado d = ' + dato(e.diametro ?? r.diametroTabla) + ' mm.',
+    'MAR p. 64. El número de pasadores se redondea al entero más cercano, con empates al par. La mitad de P se reparte en proporción a F = máx(0, 1−x/(1.8·l)) para cada distancia x.',
+    'Friberg, MAR p. 62 y p. 63. El ejemplo confirma β³ en la deflexión. El límite ACI usa el diámetro en pulgadas.',
   ], filasPasadores(r), 'Se exige σb ≤ fb (MAR p. 62).',
-  `<div style="break-inside:avoid"><h3>${titulo}</h3>${svg}</div>${tablaVial(filas.slice(1), filas[0])}`);
+  `<div style="break-inside:avoid"><h3>${titulo}</h3>${svg}</div>${tablaVial(filas.slice(1), filas[0])}`, { factores });
 }
 
 module.exports = { filasPasadores, repartoPasadores, memoriaPasadoresHtml };

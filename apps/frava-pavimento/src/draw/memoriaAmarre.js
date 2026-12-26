@@ -17,8 +17,8 @@ function filasAmarre(r) {
 
 function memoriaAmarreHtml(e, r, meta) {
   return documentoPavimento('amarre', e, r, meta, [
-    'MAR pp. 32–33. T = h·W·γc·f, fr = factor·fy, Ar = T/fr. Separación s = π·D²/(4·Ar), redondeada hacia abajo a 0.05 m y limitada a 1.20 m (FHWA, MAR p. 35).',
-    'MAR p. 34. u = 2·T·s/(π·D·t). Para u = 2400 kPa, t mín = 2·T·s/(π·D·2400) con D en m. Se redondea hacia arriba a 0.05 m y se adopta el mayor valor entre esa longitud y la tabla FHWA T5040.30 cuando corresponde (MAR p. 35).',
+    'MAR pp. 32–33. Se dimensiona por metro de junta. La separación se redondea hacia abajo en pasos de 0.05 m y se limita a 1.20 m (FHWA, MAR p. 35).',
+    'MAR p. 34. Para una adherencia máxima de 2400 kPa, se redondea la longitud hacia arriba a 0.05 m y se respeta el mínimo de la tabla FHWA T5040.30 cuando corresponde (MAR p. 35).',
   ], filasAmarre(r), 'Cumple los máximos de 1.20 m de separación y 2400 kPa de adherencia (MAR pp. 34–35). Mantener al menos 40 cm hasta cada junta transversal (MAR p. 36).');
 }
 
