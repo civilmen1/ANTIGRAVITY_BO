@@ -7,8 +7,9 @@ const { esc, fila, documentoAgua, nombreDato, control, deDetalle, metodoHtml, co
 function entradasObra(r) {
   const e = r.entrada, c = r.citas;
   const proyectista = 'Criterio del proyectista';
+  const fuente = (campo, cita) => r.deAduccion?.includes(campo) ? `Aducción calculada · ${cita}` : cita;
   const capacidad = r.obra === 'tanque' ? [
-    ['Qmáx.d', fmt(e.Qmaxd, 3), 'l/s', c.regulacion],
+    ['Qmáx.d', fmt(e.Qmaxd, 3), 'l/s', fuente('Qmaxd', c.regulacion)],
     ['Alimentación', nombreDato(e.alimentacion), '', c.regulacion],
     ['Coeficiente C', fmt(e.C), '%', c.regulacion],
     ['Período de regulación', fmt(e.t), 'd', c.regulacion],
@@ -22,18 +23,18 @@ function entradasObra(r) {
     ...(e.forma === 'rectangular' ? [['Relación L/B', fmt(e.relacion), '', proyectista]] : []),
     ['Unidades', e.unidades, '', c.ubicacion], ['Revancha', fmt(e.revancha), 'm', c.revancha],
     ['Pendiente del fondo', fmt(e.pendienteFondo), '%', c.tuberias],
-    ...(e.cotaFondo == null ? [] : [['Cota del fondo', fmt(e.cotaFondo), 'm', c.ubicacion]]),
+    ...(e.cotaFondo == null ? [] : [['Cota del fondo', fmt(e.cotaFondo), 'm', fuente('cotaFondo', c.ubicacion)]]),
     ...(e.nivelFreatico == null ? [] : [['Nivel freático', fmt(e.nivelFreatico), 'm', c.ubicacion]]),
   ] : [
-    ['Caudal', fmt(e.Q, 3), 'l/s', c.camara], ['Retención', fmt(e.tiempo), 'min', c.camara],
+    ['Caudal', fmt(e.Q, 3), 'l/s', fuente('Q', c.camara)], ['Retención', fmt(e.tiempo), 'min', c.camara],
     ['Ancho adoptado', fmt(e.B, 3), 'm', c.inspeccion],
-    ['Desnivel piezométrico', e.desnivel == null ? 'Por definir en Aducción' : fmt(e.desnivel), 'm', c.presion],
+    ['Desnivel piezométrico', e.desnivel == null ? 'Por definir en Aducción' : fmt(e.desnivel), 'm', fuente('desnivel', c.presion)],
   ];
   const diametro = d => d == null ? 'Por definir' : fmt(d * 1000);
   return tabla(['Dato', 'Valor', 'Unidad', 'Fuente'], [
     ...capacidad, ['Altura útil', fmt(e.H), 'm', proyectista],
-    ['Diámetro de entrada', diametro(e.Dentrada), 'mm', c.tuberias],
-    ['Diámetro de salida', diametro(e.Dsalida), 'mm', c.tuberias],
+    ['Diámetro de entrada', diametro(e.Dentrada), 'mm', fuente('Dentrada', c.tuberias)],
+    ['Diámetro de salida', diametro(e.Dsalida), 'mm', fuente('Dsalida', c.tuberias)],
     ['Carga sobre el rebose', fmt(e.cargaRebose), 'm', c.tuberias],
     ['Tiempo de limpieza', fmt(e.tiempoLimpieza), 'h', c.tuberias],
   ]);

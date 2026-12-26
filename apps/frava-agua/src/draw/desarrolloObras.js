@@ -76,6 +76,10 @@ function desarrolloObraAgua(r) {
   const v = { ...e, ...r, Q: e.Qmaxd ?? e.Q, g: G, Cd: r.tuberias.Cd, h: e.cargaRebose, T: e.tiempoLimpieza, ti: e.duracionIncendio, tr: e.horasReserva, Zf: e.cotaFondo, Zn: e.nivelFreatico };
   const p = grupoPasos(pasos, 'Capacidad y geometría', v);
   if (tanque) {
+    if (r.deAduccion?.includes('cotaFondo')) {
+      v.Zllegada = r.llegada;
+      p('Cota del fondo', 'Zf = Zllegada − H', e.cotaFondo, 'm', r.citas.ubicacion);
+    }
     p('Regulación', 'Vr = C/100·Qmaxd·86.4·t', r.Vr, 'm³');
     if (e.incendio) p('Incendio', 'Vi = 3.6·Qi·ti', r.Vi, 'm³');
     p('Reserva', 'Vre = 3.6·Qmaxd·tr', r.Vre, 'm³');

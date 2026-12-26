@@ -28,7 +28,16 @@ const PID = ['pid', 'Plant 3D: P&ID (.dxf)', 'sistema-pid.dxf', 'text/plain'];
 const LISTAS = ['listas-pid', 'Plant 3D: listas P&ID (.xlsx)', 'sistema-listas-pid.xlsx', XLSX];
 
 // El publicador de Población identifica la sesión de las pantallas montadas por App.
-const redesPorSesion = new WeakMap();
+const registros = { red: new WeakMap(), tanque: new WeakMap() };
+
+export function useRegistroExportacion(tipo, sesion, r, tabla) {
+  useEffect(() => {
+    const registro = registros[tipo];
+    if (!registro || !sesion || !r?.ok) return;
+    registro.set(sesion, { r, tabla });
+    return () => registro.delete(sesion);
+  }, [tipo, sesion, r, tabla]);
+}
 
 const FORMATOS = {
   sanitario: [
@@ -44,13 +53,9 @@ const FORMATOS = {
   aduccion: [WATERCAD, EPANET, DXF, PUNTOS, PID, LISTAS, PCF],
 };
 
-export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDescarga, prepararMeta, publicarPoblacion }) {
+export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDescarga, prepararMeta, aduccion, publicarPoblacion }) {
   const { C } = useTema();
-  useEffect(() => {
-    if (tipo !== 'red' || !publicarPoblacion || !r.ok) return undefined;
-    redesPorSesion.set(publicarPoblacion, { r, tabla });
-    return () => redesPorSesion.delete(publicarPoblacion);
-  }, [tipo, publicarPoblacion, r, tabla]);
+  useRegistroExportacion(tipo, publicarPoblacion, r, tabla);
 
   return (
     <View>
@@ -59,8 +64,9 @@ export default function Exportaciones({ tipo, r, tabla, acento, ocupado, pedirDe
         <View key={formato}>
           <Boton texto={texto} acento={acento} deshabilitado={!r.ok || ocupado}
             onPress={() => pedirDescarga((meta) => {
-              const red = redesPorSesion.get(publicarPoblacion);
-              const contenido = exportarAgua(tipo, formato, r, tabla, prepararMeta ? prepararMeta(meta) : meta, { red });
+              const red = registros.red.get(publicarPoblacion);
+              const tanque = tipo === 'aduccion' && aduccion ? registros.tanque.get(publicarPoblacion) : undefined;
+              const contenido = exportarAgua(tipo, formato, r, tabla, prepararMeta ? prepararMeta(meta) : meta, { red, tanque });
               const nombre = formato === 'pcf' ? `${tipo}.pcf`
                 : formato === 'pid' || formato === 'listas-pid' ? sufijo
                   : sufijo ? `${tipo}-${sufijo}` : `${tipo}.inp`;

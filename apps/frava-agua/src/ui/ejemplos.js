@@ -62,7 +62,6 @@ function apertura(tipo, poblacion, vacio = VACIOS[tipo]) {
 
 function estadoEjemplo(tipo, datos, vacio, cargado) {
   const ejemplo = apertura(tipo, null, vacio);
-  const iguales = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
   const quedan = Object.entries(DATOS[tipo]).some(([campo, valor]) => {
     if (campo === 'filas') return datos.filas.some(fila => valor.includes(fila));
     return cargado && valor !== vacio[campo] && datos[campo] === valor;
@@ -71,9 +70,14 @@ function estadoEjemplo(tipo, datos, vacio, cargado) {
     siguiente: quedan ? vacio : ejemplo };
 }
 
-function publicable(d, r) {
-  const ejemplo = apertura('poblacion');
-  return r.ok && Object.keys(ejemplo).some(k => d[k] !== ejemplo[k]) ? r : null;
+const iguales = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+function esEjemplo(tipo, d) {
+  return Object.entries(apertura(tipo)).every(([k, valor]) => iguales(d[k], valor));
 }
 
-module.exports = { VACIOS, DATOS, apertura, estadoEjemplo, publicable };
+function publicable(d, r, tipo = 'poblacion') {
+  return r.ok && !esEjemplo(tipo, d) && !iguales(d, VACIOS[tipo]) ? r : null;
+}
+
+module.exports = { VACIOS, DATOS, apertura, estadoEjemplo, esEjemplo, publicable };
