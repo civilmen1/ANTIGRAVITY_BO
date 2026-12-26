@@ -85,7 +85,7 @@ function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r), controle
   ecuaciones.push('Los límites de seguridad son criterio de proyecto. Referencia para los valores iniciales de FS y excentricidad cuando corresponda · ' +
     (tipo === 'gavion' ? 'MAN-4 p. 5–6 y A13-7 p. 18.' : 'COR-024 p. 10–11.'));
   return documentoHtml({ app: 'Muro', prefijo: 'FM', titulo, meta, tipo, entrada: d, subtitulo: grupo,
-    controles, css: '.dovelas{font-size:8.25pt}.dovelas :is(td,th){padding:2px 1px;text-align:right;white-space:nowrap}', resumen: resumen ?? (tipo === 'talud' ? [filas[0], filas.at(-1)] : [
+    controles, css: '.dovelas{font-size:8.25pt}table.dovelas tr>:is(td,th){padding:2px 1px;text-align:right;white-space:nowrap}', resumen: resumen ?? (tipo === 'talud' ? [filas[0], filas.at(-1)] : [
       ['FS al vuelco', num(r.estatico.FSv, 2)], ['FS al deslizamiento', num(r.estatico.FSd, 2)],
       ['Presión máxima', num(r.estatico.sigmaMax, 1), 'kPa'],
     ]),

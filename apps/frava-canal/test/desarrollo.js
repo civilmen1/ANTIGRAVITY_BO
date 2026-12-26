@@ -17,7 +17,9 @@ function revisar(id, html) {
   assert.ok(pasos.length && calculados.length);
   assert.ok(pasos.every(p => p.length === 5));
   assert.match(html, /Método y ecuaciones[\s\S]*Desarrollo numérico[\s\S]*Resultados/);
-  assert.deepEqual(revisarDesarrollo(id, pasos, calculados), []);
+  const entradas = Array.from(html.split('Método y ecuaciones')[0].matchAll(/<td[^>]*>([-−]?\d+(?:\.\d+)?)<\/td>/g),
+    m => Number(m[1].replace('−', '-')));
+  assert.deepEqual(revisarDesarrollo(id, pasos, calculados, entradas), []);
   return pasos;
 }
 

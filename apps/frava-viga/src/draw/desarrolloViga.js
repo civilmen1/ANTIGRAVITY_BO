@@ -28,11 +28,10 @@ function pasosSeccion(datos, r, filas) {
       red => 1 + Math.floor((red(bw) - 2 * red(s.cc) - red(db)) / (red(db) + Math.max(25, red(db))))]);
     if (!barras) return s;
     const [n1, n2] = barras;
-    filas.push(['Sección', datos.barras ? 'Barras indicadas' : 'Arreglo hallado por búsqueda', 'C.7.6',
-      'n = n1 + n2', `${n1} + ${n2}`, n1 + n2, ''],
-    ['Sección', 'Primera capa', 'C.7.6', datos.barras ? 'n1 = n − n2' : 'n1 = mín(n; nmáx)',
-      datos.barras ? `${n1 + n2} − ${n2}` : `mín(${n1 + n2}; ${nMaxCapa})`, n1, '']);
-    if (!datos.barras) filas.push(['Sección', 'Barras en segunda capa', 'C.7.6', 'n2 = n − n1', `${n1 + n2} − ${n1}`, n2, '']);
+    if (datos.barras) filas.push(['Sección', 'Barras indicadas', 'C.7.6', 'n = n1 + n2', `${n1} + ${n2}`, n1 + n2, '']);
+    else filas.push(['Sección', 'Arreglo hallado por búsqueda del primer total suficiente', 'C.7.6',
+      'n1 = mín(n; nmáx)', `mín(${n1 + n2}; ${nMaxCapa})`, n1, ''],
+    ['Sección', 'Resto en segunda capa', 'C.7.6', 'n2 = n − n1', `${n1 + n2} − ${n1}`, n2, '']);
     if (n2) filas.push(['Sección', 'Segunda capa', 'C.7.6', 'd2 = dt − db − sv', `${d1} − ${db} − ${separacionCapas}`, d2, 'mm'],
       ['Sección', 'Centroide', 'C.10.2', 'd = (n1·dt + n2·d2)/n', `(${n1}·${d1} + ${n2}·${d2})/${n1 + n2}`, r.d, 'mm']);
   }

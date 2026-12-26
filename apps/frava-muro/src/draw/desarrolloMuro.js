@@ -1,3 +1,4 @@
+const { equilibrioBloque } = require('../calc/gravedad');
 const { desarrollo, grupoPasos } = require('./desarrolloArmado');
 const { RAD } = require('../calc/empujes');
 
@@ -115,10 +116,27 @@ function presiones(paso, v, max, min, nombres = ['σmax', 'σmin']) {
   }
 }
 
+function pasosEquilibrio(paso, v, caso, { sis, vol, junta }) {
+  const { Ea, Eg, Eq, zg, zq, ang, W } = v;
+  const E = Ea + (sis ? v.E : 0);
+  const empuje = sis ? '(Ea + E)' : 'Ea';
+  v.V = paso('Suma vertical', fuente, `V = W + ${empuje}·sin(ang)`, W + E * Math.sin(ang), fuerza);
+  v.Hh = paso('Suma horizontal', fuente, `Hh = ${empuje}·cos(ang)${sis ? ' + Fi' : ''}`, E * Math.cos(ang) + (sis ? v.Fi : 0), fuerza);
+  paso(junta ? 'Normal a la junta' : 'Normal a la base', fuente, 'N = V·cos(α) + Hh·sin(α)', caso.N, fuerza);
+  if (junta) paso('Tangencial', fuente, 'T = Hh·cos(α) − V·sin(α)', caso.T, fuerza);
+  const cargas = sis ? 'Eg·zg + Eq·zq + E·zs' : 'Eg·zg + Eq·zq';
+  v.P = paso('Primer momento del empuje', fuente, 'P = ' + cargas, Eg * zg + Eq * zq + (sis ? v.E * v.zs : 0), momento);
+  paso('Momento estabilizante', fuente, vol ? `Mr = Mw + ${empuje}·sin(ang)·B` :
+    `Mr = Mw + sin(ang)·(${empuje}·B·cos(α) − P/tan(β))`, caso.Mr, momento);
+  paso('Momento de vuelco', fuente, (vol ? 'Mv = cos(ang)·P' :
+    `Mv = cos(ang)·(P − ${empuje}·B·sin(α))`) + (sis ? ' + Mi' : ''), caso.Mv, momento);
+  paso('Excentricidad', fuente, 'e = B/2 − (Mr − Mv)/N', caso.e, 'm');
+}
+
 function desarrolloMuro(d, r) {
   const filas = [];
   const { v, pesos } = cargasMuro(filas, d, r, 'Estático');
-  const { B, Ea, Eg, Eq, zg, zq, ang, W } = v;
+  const { B } = v;
   const vol = r.talon != null;
   for (const caso of [r.estatico, r.sismo]) {
     if (!caso) continue;
@@ -126,27 +144,29 @@ function desarrolloMuro(d, r) {
     const paso = grupoPasos(filas, sis ? 'Sismo' : 'Estático', v);
     if (sis) sismo(paso, v, r, d, pesos);
     Object.assign(v, caso, { mu: d.mu });
-    const E = Ea + (sis ? v.E : 0);
-    const empuje = sis ? '(Ea + E)' : 'Ea';
-    v.V = paso('Suma vertical', fuente, `V = W + ${empuje}·sin(ang)`, W + E * Math.sin(ang), fuerza);
-    v.Hh = paso('Suma horizontal', fuente, `Hh = ${empuje}·cos(ang)${sis ? ' + Fi' : ''}`, E * Math.cos(ang) + (sis ? v.Fi : 0), fuerza);
-    paso('Normal a la base', fuente, 'N = V·cos(α) + Hh·sin(α)', caso.N, fuerza);
-    const cargas = sis ? 'Eg·zg + Eq·zq + E·zs' : 'Eg·zg + Eq·zq';
-    v.P = paso('Primer momento del empuje', fuente, 'P = ' + cargas, Eg * zg + Eq * zq + (sis ? v.E * v.zs : 0), momento);
-    paso('Momento estabilizante', fuente, vol ? `Mr = Mw + ${empuje}·sin(ang)·B` :
-      `Mr = Mw + sin(ang)·(${empuje}·B·cos(α) − P/tan(β))`, caso.Mr, momento);
-    paso('Momento de vuelco', fuente, (vol ? 'Mv = cos(ang)·P' :
-      `Mv = cos(ang)·(P − ${empuje}·B·sin(α))`) + (sis ? ' + Mi' : ''), caso.Mv, momento);
+    pasosEquilibrio(paso, v, caso, { sis, vol });
     paso('Vuelco', fuente, 'FSv = Mr/Mv', caso.FSv);
     paso('Deslizamiento', fuente, vol ? 'FSd = mu·N/Hh' : 'FSd = (mu·N + V·sin(α))/(Hh·cos(α))', caso.FSd);
-    paso('Excentricidad', fuente, 'e = B/2 − (Mr − Mv)/N', caso.e, 'm');
     paso('Excentricidad relativa', 'Proyecto', 'er = |e|/B', Math.abs(caso.e) / B);
     presiones(paso, v, caso.sigmaMax, caso.sigmaMin);
   }
   for (const j of r.juntas ?? []) {
-    const { ancho: B } = d.hiladas[j.hilada - 1];
-    const datos = { ...j, B, gg: r.gammaGavion, Pu: d.Pu ?? 8.6 };
-    const paso = grupoPasos(filas, 'Junta bajo la hilada ' + j.hilada + ' · estático', datos);
+    const superiores = d.hiladas.slice(j.hilada - 1);
+    const { ancho: B, desfase = 0 } = superiores[0];
+    const hiladas = superiores.map(a => ({ ...a, desfase: (a.desfase ?? 0) - desfase }));
+    const bloque = pesos.slice(j.hilada - 1);
+    const W = suma(bloque.map(a => a.w));
+    const base = suma(d.hiladas.slice(0, j.hilada - 1).map(a => a.alto));
+    const local = { ...d, hiladas, kh: 0, B };
+    const eq = equilibrioBloque(local, { B, W, h: suma(hiladas.map(a => a.alto)),
+      xTop: hiladas.at(-1).ancho + hiladas.at(-1).desfase,
+      Xg: suma(bloque.map(a => a.w * (a.x - desfase))) / W,
+      Yg: suma(bloque.map(a => a.w * (a.y - base))) / W }, d.alfa ?? 6);
+    const grupo = 'Junta bajo la hilada ' + j.hilada + ' · estático · numeración local desde la junta';
+    const { v: datos } = cargasMuro(filas, local, { ...eq, gammaGavion: r.gammaGavion }, grupo);
+    Object.assign(datos, eq.estatico, { Pu: d.Pu ?? 8.6 });
+    const paso = grupoPasos(filas, grupo, datos);
+    pasosEquilibrio(paso, datos, { ...eq.estatico, ...j }, { junta: true });
     const cita = 'MAN-4 p. 7–10 y 24';
     datos.X = paso('Longitud de reparto', cita, 'X = (B/2 − e)/0.4', (B / 2 - j.e) / 0.4, 'm');
     paso('Presión normal', cita, 'σmax = N/(0.8·X)', j.sigmaMax, 'kPa');

@@ -283,7 +283,7 @@ function planoHormigon(caso) {
 }
 
 function datosPlanoColumna(caso, meta = {}) {
-  const plano = esAxial(caso.tipo) ? planoAxial(caso, isometrica) : planoHormigon(caso);
+  const plano = esAxial(caso.tipo) ? planoAxial(caso) : planoHormigon(caso);
   return componerLamina({
     ...plano, escala: 'S/E',
     cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: plano.subtitulo,
