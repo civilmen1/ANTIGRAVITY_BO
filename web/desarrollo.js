@@ -5,13 +5,17 @@ const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-fl
   'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25,
   'muro-gravedad-0': 12, 'muro-gavion-0': 18, 'muro-voladizo-0': 24, 'muro-armado-0': 25, 'muro-talud-0': 5,
   'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8,
-  'columna-diagrama-0': 25, 'columna-verificar-0': 25, 'columna-esbeltez-0': 9, 'columna-transversal-0': 1, 'columna-acero-armada-0': 25, 'columna-madera-0': 8 };
+  'columna-diagrama-0': 25, 'columna-verificar-0': 25, 'columna-esbeltez-0': 9, 'columna-transversal-0': 1, 'columna-acero-armada-0': 25, 'columna-madera-0': 8,
+  'pavimento-transito-0': 6, 'pavimento-flexible-1': 8, 'pavimento-rigido-1': 8, 'pavimento-amarre-0': 8, 'pavimento-juntas-0': 7,
+  'pavimento-losa-0': 18, 'pavimento-pasadores-0': 12, 'pavimento-pca-0': 10, 'pavimento-piso-0': 20,
+  'vial-cajon-0': 14, 'vial-cuneta-0': 7, 'vial-estructura-0': 25 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
     .replace(/⌈/g, 'ceil(').replace(/⌊/g, 'floor(').replace(/[⌉⌋]/g, ')').replace(/²/g, '**2').replace(/³/g, '**3').replace(/\^/g, '**')
     .replace(/√(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/√\(/g, 'sqrt(').replace(/máx?\(/g, 'max(').replace(/mín?\(/g, 'min(')
-    .replace(/\|([^|]+)\|/g, 'abs($1)').replace(/π/g, 'PI');
+    .replace(/\|([^|]+)\|/g, 'abs($1)').replace(/π/g, 'PI')
+    .replace(/log₁₀|\blog\b/g, 'log10').replace(/\bln\b/g, 'log');
   const resto = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|asin|acos|log10|log|exp|PI)\b/g, '');
   if (!s || /[^\d.+\-*/(),]/.test(resto)) return { error: `no se puede calcular «${texto}»` };
   s = s.replace(/\b(sqrt|max|min|abs|ceil|floor|sin|cos|tan|atan|asin|acos|log10|log|exp|PI)\b/g, 'Math.$1');
@@ -78,6 +82,6 @@ if (require.main === module) {
   assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
   assert.equal(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['bw', '9.0 mm']], [9]).length, 0);
   assert.match(circulares([['Canto', 'd = h − rec', '10 − 2', '8', 'mm'], ['Espesor', 'h = d + rec', '8 + 2', '10', 'mm']])[0], /una con otra/);
-  es('acos(0.5)', 1.0472); es('log10(100)', 2);
+  es('acos(0.5)', 1.0472); es('log10(100)', 2); es('log(1000)', 3); es('log₁₀(10)', 1); es('ln(10)', 2.302585);
   console.log('desarrollo.js: evaluador correcto');
 }
