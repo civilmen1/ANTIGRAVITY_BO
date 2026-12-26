@@ -1,15 +1,17 @@
+const { pasosFlexion } = require('./desarrolloViga');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoViga } = require('./documentoViga');
 
 const flexion = documentoViga({
   tipo: 'flexion',
   metodo: [
-    'C.10.2 (pp. 149–150) y McCormac, 10.ª ed., §2.4, p. 50. a = As·fy/(0.85·f’c·b), Mn = As·fy·(d − a/2). Se toma la raíz menor de 0.90·Mn = Mu para obtener As,análisis.',
-    'C.10.5 (pp. 151–155). As,mín = max(0.25√f’c, 1.4)·b·d/fy (C.10-3). El mínimo aplicable es min(As,mín, 4·As,análisis/3) por C.10.5.3. Se adopta el mayor entre este mínimo y As,análisis. Si no se indican barras, se redondea hacia arriba a dos o más.',
-    'Con las barras adoptadas, β1 = max(0.65, 0.85 − 0.05·max(f’c − 28, 0)/7), c = a/β1, εt = 0.003·(d − c)/c. C.9.3.2 y C.10.3.5 (pp. 135–137, 151–155). φ varía linealmente de 0.65 a 0.90 entre εt = fy/200000 y 0.005, constante fuera del intervalo. Se exige φMn ≥ Mu y εt ≥ 0.004.',
-    'C.10.6.4 (C.10-4, pp. 156–157). fs = 2·fy/3, cc = recubrimiento + estribo. Entre ejes, s = (b − 2cc − db)/(barras − 1) ≤ min(380·280/fs − 2.5cc, 300·280/fs).',
-    'Tabla C.12.2.2 (pp. 230–236). ld = max(300 mm, fy·db/(K·√f’c)), K = 2.1 hasta 20 mm y 1.7 para diámetros mayores. Solo para barras inferiores sin recubrimiento epóxico, estribos al menos mínimos y separación libre ≥ db.',
+    'C.10.2 (pp. 149–150) y McCormac, 10.ª ed., §2.4, p. 50. Se toma la raíz menor de 0.90·Mn = Mu, racionalizada. El bloque rectangular usa β1 = 0.85 hasta 28 MPa. Luego disminuye 0.05 por cada 7 MPa hasta 0.65.',
+    'C.10.5 (C.10-3, pp. 151–155). C.10.5.3 permite limitar el mínimo a 4/3 del acero por análisis. Si no se indican barras, se redondea hacia arriba a dos o más.',
+    'C.9.3.2 y C.10.3.5 (pp. 135–137, 151–155). φ varía linealmente de 0.65 a 0.90 entre εt = fy/200000 y 0.005, constante fuera del intervalo. Se exige φMn ≥ Mu y εt ≥ 0.004.',
+    'C.10.6.4 (C.10-4, pp. 156–157). Separación entre ejes con fs = 2·fy/3 y cc = recubrimiento + estribo.',
+    'Tabla C.12.2.2 (pp. 230–236). K = 2.1 hasta 20 mm y 1.7 para diámetros mayores. Solo para barras inferiores sin recubrimiento epóxico, estribos al menos mínimos y separación libre ≥ db.',
   ],
+  pasos: pasosFlexion,
   filas: r => [
     ['Canto útil d', num(r.d, 1), 'mm'],
     ['Acero mínimo As,mín', num(r.AsMin, 0), 'mm²'],

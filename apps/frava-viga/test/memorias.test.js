@@ -52,10 +52,13 @@ test('Control documental y observaciones de los cuatro ejemplos', () => {
     const { entrada, resultado } = calcular(tipo, datos);
     const html = memorias[tipo](entrada, resultado, { proyecto: 'A & B' });
     assert.match(html, /A &amp; B/);
-    assert.match(html, /6\. Control del documento/);
+    const secciones = ['Datos de entrada', 'Método y ecuaciones', 'Desarrollo numérico',
+      'Resultados', 'Verificaciones', 'Observaciones', 'Control del documento'];
+    assert.deepEqual(Array.from(html.matchAll(/<h2>(.*?)<\/h2>/g), m => m[1]),
+      secciones.map((titulo, i) => `${i + 1}. ${titulo}`));
     assert.match(html, /Cálculo: FRAVA Viga v1\.1\.0/);
     assert.doesNotMatch(html, /FRAVA Canal|FRAVA Muro/);
-    const observaciones = html.split('5. Observaciones')[1];
+    const observaciones = html.split(`<h2>${secciones.length - 1}. Observaciones</h2>`)[1].split('<h2>')[0];
     for (const m of [...resultado.notas, ...resultado.avisos]) assert.ok(observaciones.includes(m));
   }
 });

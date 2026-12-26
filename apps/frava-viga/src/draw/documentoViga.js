@@ -1,4 +1,5 @@
-const { documentoHtml, num, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { pasosSeccion } = require('./desarrolloViga');
+const { documentoHtml, num, desarrolloHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -24,15 +25,14 @@ function valorEntrada(k, valor) {
     return nombreSeccion(s, i) + (s.hf ? ', hf ' + s.hf + ', ' + ala : '');
   }).join(' / ');
   if (Array.isArray(valor)) return valor.join(k === 'barras' ? ' + ' : ', ');
-  return typeof valor === 'number' ? Number(valor.toPrecision(9)) : valor;
+  return valor;
 }
 
-function documentoViga({ tipo, metodo, filas, verificaciones, columnas, criterio }) {
+function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, criterio }) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ejemplo = inicial[tipo] || inicialV2[tipo];
   const ecuaciones = inicialV2[tipo] ? [norma + '.', ...metodo] : [
     norma + '. Sección rectangular de hormigón de peso normal con una capa de acero de tracción. Se excluyen las vigas T y el diseño con doble armadura por resistencia.',
-    'En mm, N y MPa, d = h − recubrimiento − estribo − db/2. Área de cada barra de diámetro db = π·db²/4.',
     ...metodo,
   ];
   function html(d, r, datos) {
@@ -42,16 +42,20 @@ function documentoViga({ tipo, metodo, filas, verificaciones, columnas, criterio
       const origen = JSON.stringify(valor) === JSON.stringify(ejemplo[k]) ? fuentes[k] || 'FRAVA Viga · ejemplo' : 'Usuario';
       return [nombre, valorEntrada(k, valor), unidad, origen];
     });
+    const cuentas = [];
+    if (pasos) pasos(d, r, cuentas, pasosSeccion(d, r, cuentas));
+    const desarrollo = cuentas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
+      ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
     const resultados = filas(r, d), pruebas = verificaciones(d, r);
     const barras = r.barras ?? d.barras;
     const cantidad = Array.isArray(barras) ? barras.filter(Boolean).join(' + ') : barras;
     const resumen = columnas ? pruebas : [
       ['Sección', (d.b ?? d.bw) + ' × ' + d.h, 'mm'],
       ...(tipo === 'cortante' ? [
-        ['Estribos', r.s == null ? 'Sin estribos' : d.ramas + ' ramas Ø' + d.estribo + ' c/' + r.s + ' mm'],
+        ['Estribos', r.s == null ? 'Sin estribos' : (d.ramas ?? 2) + ' ramas Ø' + (d.estribo ?? 10) + ' c/' + r.s + ' mm'],
         ['Resistencia φVn', num(r.phiVn, 1), 'kN'],
       ] : [
-        ['Armado', cantidad ? cantidad + ' Ø' + d.diametro + ' mm' : 'Sin solución'],
+        ['Armado', cantidad ? cantidad + ' Ø' + (d.diametro ?? 16) + ' mm' : 'Sin solución'],
         tipo === 'flexion' || tipo === 'flexionT' ? ['Resistencia φMn', num(r.phiMn, 1), 'kN·m']
           : ['Flecha total', num(r.flechaTotal, 2), 'mm'],
       ]),
@@ -62,7 +66,7 @@ function documentoViga({ tipo, metodo, filas, verificaciones, columnas, criterio
       detalle: columnas ? tablaVial(pruebas, ['Estado', 'Filas']) : '',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
-      <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}
+      <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}${desarrolloHtml(desarrollo)}
       <h2>Resultados</h2>${tablaVial(resultados, columnas, columnas ? 'alternativas' : '')}` });
   }
   return { tipo, titulo, filas, verificaciones, html, criterio };

@@ -1,16 +1,18 @@
+const { pasosFlexion } = require('./desarrolloViga');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoViga, estado } = require('./documentoViga');
 
 const criterioMinimo = 'As ≥ mín(As,mín, 4·As requerido/3)';
 const flexionT = documentoViga({
   tipo: 'flexionT', criterio: criterioMinimo,
+  pasos: pasosFlexion,
   metodo: [
-    'C.8.12. Para T, bf = máx(bw, mín(L/4, bw + 2·mín(8hf, libre/2))). Para L, bf = bw + mín(L/12, 6hf, libre/2). En T aislada se limita bf a 4bw. En rectángulos bf = bw y hf = h.',
-    'C.7.6 (pp. 107–108). Separación libre horizontal ≥ máx(db, 25 mm) y vertical ≥ 25 mm. dt = h − recubrimiento − estribo − db/2. d = dt − n2·(db + separación libre vertical)/(n1 + n2). As = (n1 + n2)·π·db²/4.',
-    'C.10.2 (pp. 149–150). T = As·fy. Si T ≤ 0.85·f’c·bf·hf, a = T/(0.85·f’c·bf) y Cf = 0. En el alma, Cf = 0.85·f’c·(bf − bw)·hf y a = (T − Cf)/(0.85·f’c·bw). Mn = Cf·(d − hf/2) + (T − Cf)·(d − a/2). As requerido se obtiene de 0.90·Mn = Mu.',
-    'C.9.3 y C.10.3.5. εt = 0.003·(dt − c)/c, c = a/β1. φ pasa de 0.65 a 0.90 entre fy/200000 y 0.005.',
-    'C.10.5 (p. 155). As,mín = máx(0.25√f’c, 1.4)·bw·d/fy. Se admite la dispensa con 4/3 del acero requerido.',
-    'C.10.6.4 (pp. 156–157). fs = 2fy/3, cc = recubrimiento + estribo. s = (bw − 2cc − db)/(n1 − 1), smáx = mín(380·280/fs − 2.5cc, 300·280/fs).',
+    'C.8.12. El ancho efectivo considera dos salientes en T y uno en L. En T aislada se limita a cuatro anchos de alma. El rectángulo equivale a un ala de altura completa.',
+    'C.7.6 (pp. 107–108). Separación libre horizontal ≥ máx(db, 25 mm) y vertical ≥ 25 mm. La búsqueda automática llena primero la capa inferior y comprueba resistencia, mínimo y fisuración.',
+    'C.10.2 (pp. 149–150). Para el acero requerido se resuelve 0.90·Mn = Mu. El bloque requerido y el provisto pueden quedar en zonas distintas. Al entrar en el alma se separa la compresión Cf de los salientes.',
+    'C.9.3 y C.10.3.5. La deformación se evalúa en la capa extrema dt y el momento en el centroide d. φ pasa de 0.65 a 0.90 entre fy/200000 y 0.005.',
+    'C.10.5 (p. 155). El acero mínimo usa el ancho del alma y admite la dispensa con 4/3 del acero requerido.',
+    'C.10.6.4 (pp. 156–157). Se verifica la separación de la primera capa con fs = 2·fy/3 y cc = recubrimiento + estribo.',
   ],
   filas: r => [
     ['Ancho efectivo bf', num(r.bf, 0), 'mm'],

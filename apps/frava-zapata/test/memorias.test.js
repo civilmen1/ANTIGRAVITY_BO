@@ -32,7 +32,8 @@ test('El tanteo conserva las notas y el gancho no cambia el veredicto', () => {
   assert.ok(r.cumple && !r.desarrollo.cumple);
   assert.equal(r.avisos.length, 1);
   const html = memoriaZapataHtml(entrada, r);
-  const bloque = html.split('4. Verificaciones')[1].split('5. Observaciones')[0];
+  assert.match(html, /<h2>3\. Desarrollo numérico<\/h2>[\s\S]*<h2>4\. Resultados<\/h2>/);
+  const bloque = html.split('<h2>5. Verificaciones</h2>')[1].split('<h2>6. Observaciones</h2>')[0];
   assert.match(bloque, /Requiere gancho/);
   assert.doesNotMatch(bloque, /No cumple/);
 });
@@ -46,7 +47,7 @@ test('La memoria identifica el despegue, conserva la revisión y escapa los dato
   for (const texto of ['A &amp; B', 'FZ-VERIFICAR-', 'Cálculo: FRAVA Zapata v1.1.0', 'Rev. 1', 'Inicio', 'Cambio de carga']) {
     assert.ok(html.includes(texto), texto);
   }
-  const observaciones = html.split('5. Observaciones')[1];
+  const observaciones = html.split('<h2>6. Observaciones</h2>')[1].split('<h2>7. Control del documento</h2>')[0];
   for (const mensaje of [...resultado.avisos, ...resultado.notas]) assert.ok(observaciones.includes(mensaje.replace(/(\d),(?=\d)/g, '$1.')));
 });
 

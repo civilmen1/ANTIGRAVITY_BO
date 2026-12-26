@@ -1,15 +1,16 @@
+const { pasosFlecha } = require('./desarrolloViga');
 const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoViga } = require('./documentoViga');
 
 const flecha = documentoViga({
   tipo: 'flecha',
+  pasos: pasosFlecha,
   metodo: [
-    'C.8.5 (p. 124) y C.9.5 (pp. 140–146). Ec = 4700√f’c, n = 200000/Ec, Ig = b·h³/12. Mcr = 0.62√f’c·Ig/(h/2) (C.9-9 y C.9-10).',
-    'McCormac, 10.ª ed., §2.3, pp. 43–49. Sección agrietada sin acero de compresión. b·x²/2 = n·As·(d − x), Icr = b·x³/3 + n·As·(d − x)².',
-    'Branson (C.9-8). En cada nivel de carga, Ma = w·L²/8, k = min(1, (Mcr/Ma)³), Ie = min(Ig, k·Ig + (1 − k)·Icr).',
-    'Por resistencia de materiales, δ(w) = 5·w·L⁴/(384·Ec·Ie), con L en mm y w en N/mm. δviva = δ(wD + wL) − δ(wD).',
-    'C.9-11. λΔ = ξ/(1 + 50·As′/(b·d)), δdiferida = λΔ·δ(wD + fracción sostenida·wL). δtotal = δdiferida + δviva.',
-    'Tabla C.9.5(a). hmín = (L/16)·(0.4 + fy/700) si se omite el cálculo de flechas. Tabla C.9.5(b). Los límites de carga viva y total se editan según el uso, con valores iniciales L/360 y L/240.',
+    'C.8.5 (p. 124) y C.9.5 (pp. 140–146). Viga simplemente apoyada con carga uniforme. La fisuración se evalúa según C.9-9 y C.9-10.',
+    'McCormac, 10.ª ed., §2.3, pp. 43–49. El eje neutro agrietado se obtiene por equilibrio de momentos estáticos sin acero de compresión.',
+    'Branson (C.9-8). Se usa la inercia bruta hasta la fisuración y la efectiva en cada etapa posterior. Para la flecha inmediata, 1 kN/m equivale a 1 N/mm.',
+    'C.9-11. El acero de compresión interviene en el multiplicador diferido. A la flecha diferida se suma el incremento inmediato por carga viva.',
+    'Tabla C.9.5(a). La altura mínima es una referencia si se omite el cálculo de flechas. Tabla C.9.5(b). Los límites de carga viva y total son editables según el uso, inicialmente L/360 y L/240.',
   ],
   filas: r => [
     ['Módulo de elasticidad Ec', num(r.Ec, 0), 'MPa'],

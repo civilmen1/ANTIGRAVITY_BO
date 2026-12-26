@@ -61,6 +61,9 @@ test('Las cinco memorias incluyen el control documental y las observaciones del 
     const html = memorias[tipo](entrada, resultado);
     assert.match(html, /Cálculo: FRAVA Viga v1\.1\.0/);
     assert.doesNotMatch(html, /Se excluyen las vigas T|undefined|NaN|null/);
-    for (const nota of [...resultado.avisos, ...resultado.notas]) assert.ok(html.split('5. Observaciones')[1].includes(nota));
+    const alternativas = tipo === 'alternativas';
+    assert.equal(html.includes('<h2>3. Desarrollo numérico</h2>'), !alternativas);
+    const observaciones = html.split(alternativas ? '5. Observaciones' : '6. Observaciones')[1].split('<h2>')[0];
+    for (const nota of [...resultado.avisos, ...resultado.notas]) assert.ok(observaciones.includes(nota));
   }
 });
