@@ -2,15 +2,21 @@ const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-c
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { formatoBO: fmt } = require('./perfilAduccion');
+const { escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { contornoAgua, proyeccionAgua } = require('./vista3dAgua');
 
 const TEXTOS = {
+  camarasPurga: { titulo: 'Cámaras de purga', codigo: 'CP-01' },
   tanque: { titulo: 'Tanque de almacenamiento', codigo: 'TA-01' },
   rompePresion: { titulo: 'Cámara rompe-presión', codigo: 'CRP-01' },
 };
 const GRUESO = 'C-CANL-SECT', FINO = 'C-ANNO-DIMS', AGUA = 'C-CANL-AGUA';
 const COLORES = { 'C-ANNO-ISOM': '#345367', 'S-STEL': '#0E1B26', 'S-STEL-BRAC': '#076958', 'S-WOOD': '#854722', [GRUESO]: '#0E1B26', [FINO]: '#50626D', [AGUA]: '#0B6AA8' };
 const GROSORES = { 'C-ANNO-ISOM': .13, 'S-STEL': .70, 'S-STEL-BRAC': .35, 'S-WOOD': .70, [GRUESO]: 0.70, [FINO]: 0.18, [AGUA]: 0.18 };
+for (const capa of ['C-CANL-HTCH', 'C-CANL-JNTA', 'C-TOPO-EXST']) {
+  COLORES[capa] = '#50626D';
+  GROSORES[capa] = capa === 'C-TOPO-EXST' ? .18 : .13;
+}
 const ANCHO = 126, ALTO_PLANTA = 114, ALTO_CORTE = 74;
 const metros = (m) => `${fmt(m)} m`;
 const diametro = (D) => D == null ? 'por definir' : `Ø ${fmt(D * 1000)} mm`;
@@ -35,6 +41,24 @@ function grupo(centro, factor, titulo, alto) {
   return { centro, ancho: ANCHO, alto, factor, trazos, rotulos, linea, texto };
 }
 
+function vistasEstructura(escala, altoCorte = 74) {
+  return [
+    grupo([-66, 41], escala / 1000, 'PLANTA', 112),
+    grupo([62, 41], escala / 1000, '3D sin escala', 112),
+    grupo([-66, -52], escala / 1000, 'CORTE A-A', altoCorte),
+    grupo([62, -52], escala / 1000, 'CORTE B-B', altoCorte),
+  ];
+}
+
+function dibujarIsometria(vista, caras) {
+  const { poligonos } = escenaDatos(caras, { ancho: 112, alto: 88, margen: 4 });
+  for (const { puntos, relleno } of poligonos) {
+    const vertices = puntos.map(([x, y]) => [x - 56, 40 - y]);
+    vista.linea(vertices, AGUA, undefined, relleno);
+    vista.linea([...vertices, vertices[0]], AGUA);
+  }
+}
+
 function dimension(v, a, b, valor, vertical = false, separacion = 2) {
   const punto = ([x, y]) => vertical ? [y, x] : [x, y];
   v.linea([a, b].map(punto), FINO);
@@ -44,8 +68,8 @@ function dimension(v, a, b, valor, vertical = false, separacion = 2) {
 }
 
 // Mismo fondo gris de la CRP, con líneas de sección visibles en SVG y DXF.
-function seccionRayada(vista, puntos, capa = 'C-CANL-SECT', color = '#CED4D9', paso = 3) {
-  vista.linea(puntos, capa, undefined, color);
+function seccionRayada(vista, puntos, capa = 'C-CANL-SECT', color = '#CED4D9', paso = 3, trama = FINO) {
+  vista.linea(puntos, trama === FINO ? capa : trama, undefined, color);
   const contorno = [...puntos, puntos[0]];
   const diagonales = puntos.map(([x, y]) => y - x);
   for (let d = Math.ceil(Math.min(...diagonales) / paso) * paso; d < Math.max(...diagonales); d += paso) {
@@ -59,7 +83,7 @@ function seccionRayada(vista, puntos, capa = 'C-CANL-SECT', color = '#CED4D9', p
     cortes.sort((a, b) => a - b);
     for (let i = 0; i + 1 < cortes.length; i += 2) {
       const [a, b] = cortes.slice(i, i + 2);
-      if (b > a) vista.linea([[a, a + d], [b, b + d]], FINO);
+      if (b > a) vista.linea([[a, a + d], [b, b + d]], trama);
     }
   }
   vista.linea(contorno, capa);
@@ -169,6 +193,7 @@ function escalaObra(r) {
 }
 
 function datosPlanoAgua(r, meta = {}) {
+  if (r.obra === 'camarasPurga' && r.ok) return require('./planoPurga').planoPurga(r, meta);
   if (!r.ok) throw new RangeError('Corrige las entradas antes de generar el plano.');
   const { titulo, codigo } = TEXTOS[r.obra];
   const escala = escalaObra(r);
@@ -217,6 +242,10 @@ function datosPlanoAgua(r, meta = {}) {
 }
 
 function vistaOrtogonalAgua(r, tipo) {
+  if (r.obra === 'camarasPurga' && r.ok) {
+    const v = datosPlanoAgua(r).grupos[tipo === 'planta' ? 0 : 2];
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${v.ancho} ${v.alto}">` + render(v, (x, y) => [v.ancho/2 + x - v.centro[0], v.alto/2 - y + v.centro[1]]) + '</svg>';
+  }
   if (!r.ok) return '';
   const factor = escalaObra(r) / 1000;
   const alto = tipo === 'planta' ? ALTO_PLANTA : ALTO_CORTE;
@@ -235,7 +264,7 @@ function componerAgua(datos, dibujar = render) {
       rotulos[0].valor = 'VISTA ISOMÉTRICA';
       rotulos.push({ ...rotulos[0], p: [v.centro[0], rotulos[0].p[1] - 6], valor: '3D sin escala' });
     }
-    if (datos.grupos.length !== 4) return { ...v, rotulos };
+    if (datos.distribucionPropia || datos.grupos.length !== 4) return { ...v, rotulos };
     // Planta y corte A-A arriba, corte B-B e isométrica abajo.
     const centro = [[-67, 41], [168, -40], [64, 51], [v.desplazamientoX ?? -14, -56]][i];
     const mover = ([x, y], k = 1) => [centro[0] + (x - v.centro[0]) * k, centro[1] + (y - v.centro[1]) * k];
@@ -260,7 +289,7 @@ function componerAgua(datos, dibujar = render) {
     }
     return { ...v, centro, rotulos, trazos, ancho: iso ? 180 : 130, alto: iso ? 144 : v.alto + (i === 0 ? 14 : 10) };
   });
-  if (grupos.length === 4) {
+  if (!datos.distribucionPropia && grupos.length === 4) {
     const corte = grupos[3];
     // Escala gráfica común a los dos cortes y a la planta.
     const paso = 25 * corte.factor;
@@ -284,11 +313,14 @@ function componerAgua(datos, dibujar = render) {
     notas: datos.notas.map(decimal), filas: datos.filas.map(f => f.map(decimal)) }, dibujar);
 }
 
-const marcaAgua = (texto) => texto.replace('FRAVA Canal v', 'FRAVA Agua v');
-const laminaAguaHtml = (r, meta) => marcaAgua(laminaA3Html(componerAgua(datosPlanoAgua(r, meta))).html);
+function marcaAgua(texto, r) {
+  const salida = texto.replace('FRAVA Canal v', 'FRAVA Agua v');
+  return r.obra === 'camarasPurga' ? salida.replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE CANTIDADES') : salida;
+}
+const laminaAguaHtml = (r, meta) => marcaAgua(laminaA3Html(componerAgua(datosPlanoAgua(r, meta))).html, r);
 function dxfAgua(r, meta) {
   const { dxf } = dxfLaminaComun(componerAgua(datosPlanoAgua(r, meta)));
-  return marcaAgua(dxf).replace(/^  0\nATTRIB\n[\s\S]*?(?=^  0\n)/gm, (atributo) => {
+  return marcaAgua(dxf, r).replace(/^  0\nATTRIB\n[\s\S]*?(?=^  0\n)/gm, (atributo) => {
     // El código CRP-01 necesita más espacio antes del rótulo fijo «· REV.» del cajetín.
     return atributo.includes('  2\nLAMINA\n') && r.obra === 'rompePresion'
       ? atributo.replace(/ 40\n[^\n]+/, ' 40\n2.5\n 41\n0.85')
@@ -296,4 +328,4 @@ function dxfAgua(r, meta) {
   });
 }
 
-module.exports = { seccionRayada, componerAgua, grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };
+module.exports = { vistasEstructura, dibujarIsometria, seccionRayada, componerAgua, grupo, dimension, render, TEXTOS, datosPlanoAgua, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua, formatoAlturaSalida };

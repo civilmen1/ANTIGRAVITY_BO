@@ -43,6 +43,9 @@ function entradasObra(r) {
 function memoriaObraAgua(r, meta, secciones) {
   const { titulo, codigo: lamina } = TEXTOS[r.obra];
   const codigo = meta.codigo || codigoDocumento(lamina.split('-')[0], r.entrada);
+  if (r.obra === 'camarasPurga') return documentoAgua({ titulo: 'Memoria · ' + titulo, codigo, meta,
+    subtitulo: 'NB 689 y Reglamento Técnico de Diseño de Aducciones · diciembre 2004',
+    avisos: r.avisos, notas: r.notas, ...secciones, secciones: secciones.inicio + desarrolloObraAgua(r) + secciones.resultados });
   const tuberias = [
     'Rebose: Q = Cd·A·√(2gh); diámetro ≥ al de entrada.',
     'Limpieza: A₀ = 2·S·√H/(Cd·T·√(2g)). S en m², Q en m³/s, H y h en m, T en s.',

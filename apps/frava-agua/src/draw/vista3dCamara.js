@@ -2,24 +2,10 @@ const { cara, escena } = require('../../../frava-canal/src/draw/vista3d');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { ROTULO } = require('../calc/sanitario');
 
-const DIVISIONES = 24;
+const { circulo, unir } = require('./vista3dAgua');
 const HORMIGON = { relleno: '#AAB9BF', opacidad: 0.32 };
 const TUBO = { relleno: '#5C9DC0', opacidad: 0.8 };
 const CAIDA = { relleno: '#BC7251', opacidad: 0.8 };
-
-function circulo(radio, proyectar) {
-  return Array.from({ length: DIVISIONES }, (_, i) => {
-    const a = 2 * Math.PI * i / DIVISIONES;
-    return proyectar(radio * Math.cos(a), radio * Math.sin(a));
-  });
-}
-
-function unir(a, b, material, parte) {
-  return a.map((p, i) => {
-    const siguiente = (i + 1) % a.length;
-    return { ...cara([p, a[siguiente], b[siguiente], b[i]], material), parte };
-  });
-}
 
 function geometriaCamara(r, id) {
   const camara = r.camaras.find((c) => c.id === id) ?? r.camaras[0];

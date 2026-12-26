@@ -1,3 +1,4 @@
+const { calcularCamarasPurga } = require('../calc/camarasPurga');
 const { CITAS } = require('../calc/aduccion');
 const { calcularTanque } = require('../calc/tanque');
 const { calcularRompePresion } = require('../calc/rompePresion');
@@ -39,4 +40,8 @@ function conectarCamara(datos, aduccion) {
   return { ...r, deAduccion };
 }
 
-module.exports = { conectarTanque, conectarCamara };
+function conectarPurgas(datos, aduccion) {
+  return calcularCamarasPurga({ ...datos, material: datos.material || undefined, aduccion });
+}
+
+module.exports = { conectarPurgas, conectarTanque, conectarCamara };

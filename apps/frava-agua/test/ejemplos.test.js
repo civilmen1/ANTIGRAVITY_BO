@@ -9,6 +9,7 @@ const motores = {
   captacion: d => require('../src/calc/captacion').calcularVertiente(d),
   tanque: d => require('../src/calc/tanque').calcularTanque({ ...d, incendio: d.incendio === 'si' }),
   rompePresion: d => require('../src/calc/rompePresion').calcularRompePresion(d),
+  camarasPurga: d => require('../src/ui/conexionAduccion').conectarPurgas(d),
   sumidero: d => require('../src/calc/sumideros').calcularSumidero(d),
   aduccion: (d, tabla) => require('../src/calc/aduccion').calcularAduccion({ ...d, perfil: aPerfil(tabla) }),
   red: (d, tabla) => require('../src/calc/red').calcularRed({ ...d, ...aRed(tabla) }),
