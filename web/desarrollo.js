@@ -2,7 +2,9 @@
 // Vuelve a calcular cada sustitución tal como la lee el usuario y la compara con el resultado impreso.
 //   node desarrollo.js     prueba el evaluador
 const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-flexion-0': 9, 'viga-cortante-0': 7,
-  'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25 };
+  'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25,
+  'muro-gravedad-0': 12, 'muro-gavion-0': 18, 'muro-voladizo-0': 24, 'muro-armado-0': 25, 'muro-talud-0': 5,
+  'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
@@ -21,7 +23,7 @@ const cerca = (v, impreso) => {
 };
 
 // Cifras significativas de un número escrito con decimales; un entero se escribe completo.
-const cifras = (n) => n.includes('.') ? n.replace('.', '').replace(/^0+/, '').length : 0;
+const cifras = (n) => n.includes('.') ? n.replace(/[^\d]/g, '').replace(/^0+/, '').length : 0;
 
 // pasos: [[concepto, fórmula, sustitución, valor, unidad]]; calculados: columna «Calculado» de Verificaciones.
 function revisarDesarrollo(id, pasos, calculados) {
@@ -56,6 +58,7 @@ if (require.main === module) {
   es('0.75·0.17·√25·1850·267/1000', 314.9); es('216.2·1.85·máx(0; 0.725 − 0.267)', 183.186); es('2·(0.4 + 0.4)²', 1.28);
   es('8·π·16²/4', 1608.495); es('⌈1165.5/201.1⌉', 6); es('mín[0.17·(1 + 2/1); 0.33]', 0.33); es('2^0.5', 1.41421); es('√(9 + 16)', 5);
   assert.ok(evaluar('qu·L').error); assert.ok(evaluar('process.exit()').error); assert.ok(evaluar('').error);
+  assert.equal(cifras('-382.06'), 5); assert.equal(cifras('−0.0025'), 2);
   const p = ['Cortante', 'Vu = qu·b', '2·3', '6.0', 'kN'];
   assert.equal(revisarDesarrollo('x', [p], []).length, 0);
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3', '6.1', 'kN']], [])[0], /la memoria dice 6.1/);

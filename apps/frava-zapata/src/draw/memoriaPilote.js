@@ -1,9 +1,11 @@
+const { desarrollo } = require('./desarrolloArmado');
+const { esfuerzoMedio } = require('../calc/esfuerzos');
 const { deDetalle, control, esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { documentoZapata } = require('./documentoZapata');
 const { perfilPilote, curvaPilote } = require('./graficosPilote');
 const { etiquetas, columnas } = require('../ui/datosPilote');
-const { defecto } = require('../calc/pilote');
+const { defecto, leerPerfil } = require('../calc/pilote');
 
 const criterioPilote = r => r.QadmGlobal === r.QadmParcial ? 'Ambos' : r.QadmGlobal < r.QadmParcial ? 'Global' : 'Parcial';
 const nombres = { hormigon: 'Hormigón', madera: 'Madera', acero: 'Acero', excavado: 'Excavado', hincado: 'Hincado',
@@ -69,20 +71,87 @@ function memoriaPiloteHtml(d, r, meta) {
   }
   const metodo = [
     'σ′v = Σγ·h sobre el agua más Σ(γsat − 9,81)·h bajo el agua. Si falta γsat se toma γ. Profundidad crítica zc = kdc·d. Por defecto kdc = 10, 15 o 20 para φ < 30°, 30° a 36° o φ > 36°.',
-    'Qs = Σ f·perímetro·h. En arcilla f = α·cu (excavado, máximo 100 kPa). En arena f = K·σ′v media·tan δ, con esfuerzo constante bajo zc. Qb = Ab·(9·cu o Nq·σ′v).',
+    'En arcilla excavada se limita la adherencia a 100 kPa. En arena se integra la tensión efectiva por trapecios, separando los tramos en el nivel freático y la profundidad crítica. Bajo zc el esfuerzo del fuste permanece constante.',
     'Alva Hurtado y NAVFAC según GEO5. En excavados se adopta α = 0,45 y K = 0,7 para d < 0,70 m. En hincados se interpola α en cu y se usa K = 1,0 o 0,5 en acero. Por defecto δ = 0,75φ o 20° en acero. Nq se interpola en φ según instalación.',
-    'Carga por pilote = N/n + Σ0,45·h·(cu + cu residual)·perímetro. Si falta cu residual se toma cu. Los tramos de fricción negativa se excluyen de Qs. NSR-10 C.15.11.3, pp. 306–309, C.15-2. Límite de servicio del hormigón = 0,25·f′c·Ag.',
-    `Global · (Qs + Qb)/FS = (${fmt(r.Qs)} + ${fmt(r.Qb)})/${fmt(c.fsGlobal, 2)} = ${fmt(r.QadmGlobal)} kN.`,
-    `Parcial · Qs/1,5 + Qb/3 = ${fmt(r.Qs)}/1,5 + ${fmt(r.Qb)}/3 = ${fmt(r.QadmParcial)} kN. Se toma el menor admisible (Alva Hurtado).`,
+    'Se adopta la menor capacidad admisible global o parcial (Alva Hurtado). La fricción negativa aumenta la carga y se excluye de Qs. Si falta cu residual se toma cu. El límite del hormigón corresponde a NSR-10 C.15.11.3, pp. 306–309, C.15-2.',
   ];
   if (r.grupo) metodo.push(r.grupo.bloque ?
-    'Bloque a filo exterior. Rg = 2·Lútil·(bx + by)·cu medio + Ncg·cu punta·bx·by. Ncg = 5·(1 + 0,2·bx/by)·min(1 + 0,2·L/bx, 1,5). Qadm grupo = min(n·Qadm, Rg/FS).' :
-    'Converse-Labarre. Qadm grupo = η·n·Qadm. η = 1 − arctan(d/s)·[(nx−1)ny + (ny−1)nx]/(90·n), con ángulo en grados.');
+    'Bloque a filo exterior. Se compara su capacidad admisible con la suma de las capacidades individuales.' :
+    'La eficiencia del grupo se estima por Converse-Labarre con el ángulo en grados.');
   const { filas, verificaciones, capas, perfil, curva } = resumenPilote(d, r);
   const dibujos = `<figure style="break-inside:avoid">${perfil.xml}<figcaption>${esc(perfil.leyenda)}</figcaption></figure>
     ${tablaVial(capas.slice(1), capas[0])}<figure style="break-inside:avoid"><h3>Qadm según la longitud</h3>${curva}
     <figcaption>Pilote aislado. El punto naranja indica la longitud elegida.</figcaption></figure>`;
-  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'pilote', dibujos, { filas: datos, extra });
+  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'pilote', dibujos, { filas: datos, extra }, desarrolloPilote(leerPerfil(d), r));
 }
 
 module.exports = { criterioPilote, nombres, resumenPilote, memoriaPiloteHtml };
+
+function desarrolloPilote(c, r) {
+  const { d, L, fsGlobal, fc } = c;
+  const { perimetro: u, areaPunta: A, capas, punta, Qs, Qb, grupo: g } = r;
+  const filas = [];
+  let grupo = 'Geometría';
+  const paso = (nombre, formula, cuenta, valor, unidad = 'kN', cita = 'Alva / GEO5') =>
+    filas.push([grupo, nombre, cita, formula, cuenta, valor, unidad]);
+  const k = c.seccion === 'circular' ? 'π' : '4';
+  paso('Perímetro', `u = ${k}·d`, `${k}·${d}`, u, 'm');
+  paso('Área de punta', 'Ab = u·d/4', `${u}·${d}/4`, A, 'm²');
+  const positivas = [], negativas = [];
+  for (const e of capas) {
+    const i = c.estratos.findIndex(t => t.z2 > e.desde + 1e-9);
+    const t = c.estratos[i], h = e.hasta - e.desde;
+    grupo = 'Fuste · estrato ' + (i + 1) + (e.nombre ? ' · ' + e.nombre : '');
+    paso('Longitud en contacto', 'h = zfin − zinicio', `${e.hasta} − ${e.desde}`, h, 'm');
+    if (e.negativa) {
+      paso('Fricción negativa', 'Fn = 0.45·h·(cu + cr)·u', `0.45·${h}·(${t.cu} + ${t.coef.cuResidual})·${u}`, -e.aporte);
+      negativas.push(-e.aporte);
+      continue;
+    }
+    if (e.tipo === 'granular') {
+      const media = esfuerzoMedio(c, e.desde, e.hasta, e.zCritica);
+      paso('Fricción con σ′ media integrada por trapecios', 'f = K·σ′media·tan(δ·π/180)',
+        `${e.K}·${media}·tan(${e.delta}·π/180)`, e.friccion, 'kPa');
+    } else {
+      const excavado = c.instalacion === 'excavado';
+      paso('Adherencia', excavado ? 'f = mín(α·cu; 100)' : 'f = α·cu',
+        excavado ? `mín(${e.alfa}·${e.cu}; 100)` : `${e.alfa}·${e.cu}`, e.friccion, 'kPa');
+    }
+    paso('Aporte resistente', 'Qi = f·h·u', `${e.friccion}·${h}·${u}`, e.aporte);
+    positivas.push(e);
+  }
+  grupo = 'Resistencia y factores de seguridad';
+  if (positivas.length !== 1) paso('Fuste resistente', 'Qs = ΣQi', positivas.length ? positivas.map(e => e.aporte).join(' + ') : `0·${u}`, Qs);
+  if (negativas.length > 1) paso('Arrastre total', 'Fn = ΣFn,i', negativas.join(' + '), r.friccionNegativa);
+  paso('Resistencia de punta', punta.tipo === 'granular' ? 'Qb = Nq·σ′v·Ab' : 'Qb = 9·cu·Ab',
+    `${punta.factor}·${punta.esfuerzo}·${A}`, Qb);
+  paso('Capacidad última', 'Qu = Qs + Qb', `${Qs} + ${Qb}`, r.Qu);
+  paso('Global', 'Qg = Qu/FS', `${r.Qu}/${fsGlobal}`, r.QadmGlobal);
+  paso('Parcial', 'Qp = Qs/1.5 + Qb/3', `${Qs}/1.5 + ${Qb}/3`, r.QadmParcial);
+  paso('Capacidad admisible', 'Qadm = mín(Qg; Qp)', `mín(${r.QadmGlobal}; ${r.QadmParcial})`, r.Qadm);
+  if (g) {
+    grupo = 'Grupo de pilotes';
+    const { nx, ny, s } = c.grupo, n = g.pilotes;
+    paso('Pilotes', 'n = nx·ny', `${nx}·${ny}`, n, '');
+    paso('Separación relativa', 'srel = s/d', `${s}/${d}`, g.separacionRelativa, '');
+    if (g.bloque) {
+      const { bx, by, Ncg, cuPunta, cuFuste, Rg } = g.bloque;
+      const lu = positivas.reduce((a, e) => a + (e.hasta - e.desde), 0);
+      paso('Factor del bloque', 'Ncg = (1 + 0.2·bx/by)·mín(5·(1 + 0.2·L/bx); 7.5)',
+        `(1 + 0.2·${bx}/${by})·mín(5·(1 + 0.2·${L}/${bx}); 7.5)`, Ncg, '');
+      paso('Resistencia del bloque', 'Rg = 2·Lu·(bx + by)·cu,m + Ncg·cu,p·bx·by',
+        `2·${lu}·(${bx} + ${by})·${cuFuste} + ${Ncg}·${cuPunta}·${bx}·${by}`, Rg);
+      paso('Admisible del grupo', 'Qgrupo = mín(n·Qadm; Rg/FS)', `mín(${n}·${r.Qadm}; ${Rg}/${fsGlobal})`, g.Qadm);
+    } else {
+      paso('Eficiencia', 'η = 1 − atan(d/s)·180/π·[(nx − 1)·ny + (ny − 1)·nx]/(90·n)',
+        `1 − atan(${d}/${s})·180/π·[(${nx} − 1)·${ny} + (${ny} − 1)·${nx}]/(90·${n})`, g.eficiencia, '', 'Converse-Labarre');
+      paso('Admisible del grupo', 'Qgrupo = η·n·Qadm', `${g.eficiencia}·${n}·${r.Qadm}`, g.Qadm);
+    }
+    paso('Admisible por pilote', 'Qa = Qgrupo/n', `${g.Qadm}/${n}`, r.QadmPorPilote);
+  }
+  grupo = 'Servicio';
+  paso('Carga por pilote', 'P = N/n + Fn', `${c.N}/${g?.pilotes ?? 1} + ${r.friccionNegativa}`, r.cargaPorPilote);
+  if (r.limiteEstructural != null) paso('Capacidad del hormigón', 'Plim = 0.25·f′c·Ab·10^6/1000',
+    `0.25·${fc}·${A}·10^6/1000`, r.limiteEstructural, 'kN', 'C.15.11.3');
+  return desarrollo(filas);
+}

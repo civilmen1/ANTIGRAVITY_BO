@@ -7,7 +7,7 @@ const { campos, inicial, completar } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
-  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null) {
+  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null, desarrollo = '') {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
   const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
@@ -16,9 +16,9 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     let origen = 'Usuario';
     if (['qadm', 'Df', 'gammaSuelo', 'Radm'].includes(k)) origen = 'Estudio geotécnico';
     else if (v === ejemplo[k]) origen = k === 'recubrimiento' ? 'NSR-10 C.7.7.1, pp. 108–109' : 'FRAVA Zapata · ejemplo';
-    return [nombre, Number(num(v, 6)), unidad, origen];
+    return [nombre, v, unidad, origen];
   });
-  const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + d.diametro, 'mm'];
+  const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + (d.diametro ?? 16), 'mm'];
   const resumen = tipo === 'pilote' ? [['Carga por pilote', num(r.cargaPorPilote, 1), 'kN'],
     ['Qadm por pilote', num(r.QadmPorPilote, 1), 'kN']] : [
     ['B × L', num(r.B ?? d.B) + ' × ' + num(r.L ?? d.L), 'm'], ['Altura h', num(r.h ?? d.h), 'm'],
@@ -30,15 +30,15 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     controles: verificaciones, resumen,
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
-    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}
+    <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}${desarrollo}
     <h2>Resultados</h2>${croquis}${tablaVial(resultados)}` });
 }
 
 const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 155 y 116. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';
 const metodoArmado = [
   'ACI 318-08, según el texto de NSR-10 Título C. C.9.2.1, p. 133. Envolvente de 1.4D y 1.2D + 1.6L sin peso propio para el diseño estructural.',
-  'Cortante a un canto útil de la cara, C.11-3, p. 180. φVc = 0.75·0.17·√f′c·b·d. Punzonamiento a d/2, C.11.11.2.1, pp. 215–217. φVc = 0.75·√f′c·bo·d·min[0.17(1 + 2/β), 0.083(αd/bo + 2), 0.33]. β es la relación entre lados mayor y menor. Resistencias en N con MPa y mm.',
-  'Flexión, C.15.4, pp. 300–301 y C.10.2.7. Mu = 0.90·As·fy·(d − a/2), a = As·fy/(0.85·f′c·b).',
+  'Cortante a un canto útil de la cara, C.11-3, p. 180. Punzonamiento a d/2, C.11.11.2.1, pp. 215–217. β es la relación entre lados mayor y menor. Resistencias en N con MPa y mm.',
+  'Flexión, C.15.4, pp. 300–301 y C.10.2.7. Se adopta φ = 0.90 y la raíz menor de la ecuación de equilibrio.',
   minimo,
 ];
 
