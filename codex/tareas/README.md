@@ -172,7 +172,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 161 | Desarrollo numérico en Canal: flujo, transiciones y cruces | codex | apps/frava-canal/src/draw, apps/frava-pavimento/src/draw/desarrolloPiso.js | CAMBIOS · sigue en la 162 |
 | 162 | Desarrollo numérico en Canal: tomas, rápidas, aforos y obras | codex | apps/frava-canal/src/draw, apps/frava-canal/test | ACEPTADA · integrada (1 ronda) |
 | 163 | Desarrollo numérico en Agua y Mezclas | codex | apps/frava-agua/src/draw, apps/frava-mezclas/src/draw | CAMBIOS · sigue en la 164 |
-| 164 | Verificaciones completas en Agua y cierre de la 163 | codex | apps/frava-agua/src/draw, apps/frava-agua/test | EN CURSO |
+| 164 | Verificaciones completas en Agua y cierre de la 163 | codex | apps/frava-agua/src/draw, apps/frava-agua/test | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
