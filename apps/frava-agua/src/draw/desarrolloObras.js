@@ -72,6 +72,7 @@ function desarrolloCaptacion(r) {
 }
 
 function desarrolloObraAgua(r) {
+  if (r.obra === 'camarasPurga') return require('./purga').desarrolloPurga(r);
   const pasos = [], e = r.entrada, tanque = r.obra === 'tanque';
   const v = { ...e, ...r, Q: e.Qmaxd ?? e.Q, g: G, Cd: r.tuberias.Cd, h: e.cargaRebose, T: e.tiempoLimpieza, ti: e.duracionIncendio, tr: e.horasReserva, Zf: e.cotaFondo, Zn: e.nivelFreatico };
   const p = grupoPasos(pasos, 'Capacidad y geometría', v);

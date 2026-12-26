@@ -31,6 +31,12 @@ const OBRAS = [{
   grupo: 'Agua potable',
   entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
 }, {
+  id: 'camarasPurga',
+  titulo: 'Cámaras de purga',
+  descripcion: 'Dimensiona ventosas y purgas de lodos, verifica el vaciado y calcula las cantidades de hormigón.',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
   id: 'red',
   titulo: 'Red de distribución',
   descripcion: 'Redes abiertas y cerradas (Hardy Cross), presiones, velocidades y archivo EPANET (NB 689)',

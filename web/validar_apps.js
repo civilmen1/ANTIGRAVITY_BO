@@ -163,8 +163,7 @@ const menuDe = (a) => { const m = require(path.join(__dirname, '..', 'apps', `fr
         if (crear) (ref[app] ??= {})[o.id] = datos;
         else {
           const antes = ref[app]?.[o.id];
-          // Obras en desarrollo: se aceptan sin referencia hasta que Claude la agrega al integrar.
-          if (!antes) { if (`${app} ${o.id}` !== 'agua camarasPurga') falla(`${en} · ${o.id}`, 'no está en referencia_apps.json'); }
+          if (!antes) falla(`${en} · ${o.id}`, 'no está en referencia_apps.json');
           else {
             if (JSON.stringify(antes.entradas) !== JSON.stringify(datos.entradas)) falla(`${en} · ${o.id}`, `cambiaron los datos iniciales: ${JSON.stringify(antes.entradas).slice(0, 90)} → ${JSON.stringify(datos.entradas).slice(0, 90)}`);
             const quedan = [...datos.numeros];

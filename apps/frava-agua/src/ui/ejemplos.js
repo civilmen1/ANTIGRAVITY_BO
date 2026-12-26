@@ -4,6 +4,7 @@ const { SUPERFICIES } = require('../calc/pluvial');
 const { INICIAL_SUMIDERO } = require('../calc/sumideros');
 
 const VACIOS = {
+  camarasPurga: { tipo: 'lodos', camara: 0, material: '' },
   aduccion: {
     filas: [], inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
     material: 'pvc', metodo: 'hw', temperatura: '15', presionTrabajo: '90', recubrimiento: '0.6',
@@ -45,6 +46,7 @@ const VACIOS = {
 };
 
 const DATOS = {
+  camarasPurga: { D: '0.1524', presionEstatica: '35', recubrimiento: '1.12', L1: '500', dz1: '30', L2: '400', dz2: '24' },
   captacion: { Qdis: '1.5', QminFuente: '2', QmaxFuente: '3', Dc: '63.5' },
   poblacion: { zona: 'altiplano', Po: '5000', anioBase: '2026', t: '20', i: '2.5', Do: '100', k2: '1.8' },
   aduccion: { filas: EJEMPLOS.aduccion, Q: '5' },
@@ -55,6 +57,13 @@ const DATOS = {
   pluvial: { filas: EJEMPLOS.pluvial },
   sumidero: Object.fromEntries(Object.entries(INICIAL_SUMIDERO).map(([k, v]) => [k, String(v)])),
 };
+
+// Mantener controlados los campos de texto al retirar el ejemplo en React Native Web.
+for (const [tipo, datos] of Object.entries(DATOS)) {
+  for (const [campo, valor] of Object.entries(datos)) {
+    if (typeof valor === 'string') VACIOS[tipo][campo] ??= '';
+  }
+}
 
 function apertura(tipo, poblacion, vacio = VACIOS[tipo]) {
   return poblacion && tipo !== 'poblacion' ? vacio : { ...vacio, ...DATOS[tipo] };

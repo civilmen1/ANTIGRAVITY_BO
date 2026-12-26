@@ -25,7 +25,7 @@ export function useEjemplo(tipo, vacio, origen, calcular = sinCalculo) {
   const texto = quedan ? 'Vaciar datos' : 'Cargar ejemplo';
   const aplicar = () => {
     // Si se recarga el ejemplo antes de publicar, sigue siendo un ejemplo intacto.
-    const recibeAduccion = tipo === 'tanque' || tipo === 'rompePresion';
+    const recibeAduccion = tipo === 'tanque' || tipo === 'rompePresion' || tipo === 'camarasPurga';
     automatico.current = recibeAduccion && !quedan && !publicado ? siguiente : null;
     marcar(!quedan);
     setD(siguiente);

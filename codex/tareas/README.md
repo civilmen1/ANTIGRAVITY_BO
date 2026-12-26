@@ -174,9 +174,9 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 163 | Desarrollo numérico en Agua y Mezclas | codex | apps/frava-agua/src/draw, apps/frava-mezclas/src/draw | CAMBIOS · sigue en la 164 |
 | 164 | Verificaciones completas en Agua y cierre de la 163 | codex | apps/frava-agua/src/draw, apps/frava-agua/test | ACEPTADA · integrada (1 ronda) |
 | 165 | Agua: la aducción pasa sus datos al tanque y a la cámara rompe presión | codex | apps/frava-agua/App.js, src/ui, src/draw, test | ACEPTADA · integrada (1 ronda) |
-| 166 | Agua: cámaras de purga de aire y de purga de lodos | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | CAMBIOS · sigue en la 167 |
-| 167 | Cierre de las cámaras de purga: planos legibles y dos reglas de cálculo | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | CAMBIOS · sigue en la 168 |
-| 168 | Cámaras de aire con destino tanque y campos que no se vacían | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | En curso |
+| 166 | Agua: cámaras de purga de aire y de purga de lodos | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | Integrada con la 168 |
+| 167 | Cierre de las cámaras de purga: planos legibles y dos reglas de cálculo | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | Integrada con la 168 |
+| 168 | Cámaras de aire con destino tanque y campos que no se vacían | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
