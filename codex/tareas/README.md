@@ -173,7 +173,8 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 162 | Desarrollo numérico en Canal: tomas, rápidas, aforos y obras | codex | apps/frava-canal/src/draw, apps/frava-canal/test | ACEPTADA · integrada (1 ronda) |
 | 163 | Desarrollo numérico en Agua y Mezclas | codex | apps/frava-agua/src/draw, apps/frava-mezclas/src/draw | CAMBIOS · sigue en la 164 |
 | 164 | Verificaciones completas en Agua y cierre de la 163 | codex | apps/frava-agua/src/draw, apps/frava-agua/test | ACEPTADA · integrada (1 ronda) |
-| 165 | Agua: la aducción pasa sus datos al tanque y a la cámara rompe presión | codex | apps/frava-agua/App.js, src/ui, src/draw, test | En curso |
+| 165 | Agua: la aducción pasa sus datos al tanque y a la cámara rompe presión | codex | apps/frava-agua/App.js, src/ui, src/draw, test | ACEPTADA · integrada (1 ronda) |
+| 166 | Agua: cámaras de purga de aire y de purga de lodos | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | En curso |
 
 ## Ciclo automático
 

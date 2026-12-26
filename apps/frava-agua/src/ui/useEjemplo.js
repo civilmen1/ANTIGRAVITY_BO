@@ -6,9 +6,9 @@ import { apertura, estadoEjemplo } from './ejemplos';
 
 const sinCalculo = () => null;
 
-export function useEjemplo(tipo, vacio, poblacion, calcular = sinCalculo) {
-  const publicado = tipo !== 'poblacion' && !!poblacion;
-  const [inicio] = useState(() => apertura(tipo, poblacion, vacio));
+export function useEjemplo(tipo, vacio, origen, calcular = sinCalculo) {
+  const publicado = tipo !== 'poblacion' && !!origen;
+  const [inicio] = useState(() => apertura(tipo, origen, vacio));
   const [cargado, marcar] = useState(!publicado);
   const estado = useHerramienta(inicio, calcular);
   const { d, setD } = estado;
@@ -16,15 +16,17 @@ export function useEjemplo(tipo, vacio, poblacion, calcular = sinCalculo) {
   const automatico = useRef(inicio);
   useEffect(() => {
     if (tipo === 'poblacion' || d !== automatico.current || cargado !== publicado) return;
-    automatico.current = apertura(tipo, poblacion, vacio);
+    automatico.current = apertura(tipo, origen, vacio);
     setD(automatico.current);
     marcar(!publicado);
-  }, [publicado, poblacion, tipo, vacio, d, setD, cargado]);
+  }, [publicado, origen, tipo, vacio, d, setD, cargado]);
 
   const { quedan, modificado, siguiente } = estadoEjemplo(tipo, d, vacio, cargado);
   const texto = quedan ? 'Vaciar datos' : 'Cargar ejemplo';
   const aplicar = () => {
-    automatico.current = null;
+    // Si se recarga el ejemplo antes de publicar, sigue siendo un ejemplo intacto.
+    const recibeAduccion = tipo === 'tanque' || tipo === 'rompePresion';
+    automatico.current = recibeAduccion && !quedan && !publicado ? siguiente : null;
     marcar(!quedan);
     setD(siguiente);
   };

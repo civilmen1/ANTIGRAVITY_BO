@@ -27,6 +27,8 @@ const CON_PLANILLA = /^(viga-plano|zapata-(verificar|combinada|cabezal)|columna-
 const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
   'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0',
   'columna-acero-armada-0', 'columna-acero-armada-1', 'columna-madera-0', 'columna-madera-1');
+// Obra de la tarea 166: se exige desde que aparece en el menú de Agua.
+if (require('../apps/frava-agua/src/ui/menu.js').OBRAS.some((o) => o.id === 'camarasPurga')) NUEVOS.push('agua-camarasPurga-0', 'agua-camarasPurga-1');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const redondeado = (x, n) => Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length;
 const fallas = new Set();

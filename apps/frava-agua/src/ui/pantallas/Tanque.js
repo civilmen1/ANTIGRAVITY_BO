@@ -1,4 +1,4 @@
-import { VACIOS } from '../ejemplos';
+import { VACIOS, esEjemplo } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useCallback } from 'react';
 import { DatosNumericos, Mensajes, Resultados, formato } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -6,7 +6,9 @@ import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { calcularTanque, ALTURA_TANQUE, maximoRegulacion } from '../../calc/tanque';
+import { conectarTanque } from '../conexionAduccion';
+import { useRegistroExportacion } from '../Exportaciones';
+import { ALTURA_TANQUE, maximoRegulacion } from '../../calc/tanque';
 import { memoriaTanqueHtml } from '../../draw/memoriaTanque';
 import { TEXTOS, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua } from '../../draw/planosAgua';
 import { vista3dAgua } from '../../draw/vista3dAgua';
@@ -29,8 +31,8 @@ const ETIQUETAS = {
   pendienteFondo: ['Pendiente del fondo', '%'], cotaFondo: ['Cota del fondo', 'm'],
   nivelFreatico: ['Cota del nivel freático', 'm'], ...TUBERIAS,
 };
-export const conSugerencia = ([nombre, unidad, opciones], valor, ayuda) =>
-  [nombre, unidad, { ...opciones, placeholder: valor == null ? undefined : formato(valor), ayuda: ayuda ?? opciones?.ayuda }];
+export const conSugerencia = ([nombre, unidad, opciones], valor, ayuda, precision) =>
+  [nombre, unidad, { ...opciones, placeholder: valor == null ? undefined : formato(valor, precision), ayuda: ayuda ?? opciones?.ayuda }];
 
 export function PanelObraAgua({ r, memoria, datos, children, ...props }) {
   const { titulo, codigo } = TEXTOS[r.obra];
@@ -66,21 +68,25 @@ export function ResultadosObraAgua({ r, filas }) {
 
 export default function Tanque(props) {
   const { poblacion, aduccion, acento } = props;
-  const diametroLlegada = aduccion?.tramos?.at(-1)?.D;
-  const calcular = useCallback((d) => {
-    const numeros = valoresNumericos(d, Object.keys(ETIQUETAS));
-    return calcularTanque({ ...numeros, Dentrada: numeros.Dentrada ?? diametroLlegada, poblacion,
-      alimentacion: d.alimentacion, forma: d.forma, incendio: d.incendio === 'si' });
-  }, [poblacion, diametroLlegada]);
-  const { d, r, set, setD, controlEjemplo } = useEjemplo('tanque', INICIAL, props.poblacion, calcular);
+  const calcular = useCallback((d) => conectarTanque({
+    ...valoresNumericos(d, Object.keys(ETIQUETAS)),
+    alimentacion: d.alimentacion, forma: d.forma, incendio: d.incendio === 'si',
+  }, poblacion, aduccion), [poblacion, aduccion]);
+  const { d, r, set, setD, controlEjemplo } = useEjemplo('tanque', INICIAL, poblacion || aduccion, calcular);
+  useRegistroExportacion('tanque', props.publicarPoblacion, esEjemplo('tanque', d) ? null : r);
+  const sugerencias = r.sugerencias;
   const etiquetas = {
     ...ETIQUETAS,
-    Qmaxd: conSugerencia(ETIQUETAS.Qmaxd, poblacion?.Qmaxd, 'Campo vacío: Qmáx.d de Población.'),
+    Qmaxd: conSugerencia(ETIQUETAS.Qmaxd, poblacion?.Qmaxd ?? sugerencias?.Qmaxd,
+      sugerencias?.Qmaxd != null ? 'Campo vacío: Qmáx.d de Aducción.' : 'Campo vacío: Qmáx.d de Población.'),
     C: conSugerencia(ETIQUETAS.C, 25, `Rango 15–${maximoRegulacion(d.alimentacion)} %. NB 689, 8.5.1.`),
     Qi: conSugerencia(ETIQUETAS.Qi, r.entrada.Qi || undefined, 'Campo vacío: se usa la densidad ingresada o el Qi de Población.'),
     duracionIncendio: conSugerencia(ETIQUETAS.duracionIncendio, poblacion?.duracionIncendio ?? 2),
     unidades: conSugerencia(ETIQUETAS.unidades, r.entrada.unidades),
-    Dentrada: conSugerencia(ETIQUETAS.Dentrada, diametroLlegada),
+    Dentrada: conSugerencia(ETIQUETAS.Dentrada, sugerencias?.Dentrada,
+      sugerencias && 'Campo vacío: diámetro del último tramo de Aducción.', 4),
+    cotaFondo: conSugerencia(ETIQUETAS.cotaFondo, sugerencias?.cotaFondo,
+      sugerencias && 'Campo vacío: cota de llegada menos H, a partir de Aducción.'),
   };
   return (
     <PanelObraAgua {...props} r={r} memoria={memoriaTanqueHtml} datos={<>

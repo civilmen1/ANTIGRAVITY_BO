@@ -1,6 +1,6 @@
-import { VACIOS } from '../ejemplos';
+import { VACIOS, publicable } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
@@ -56,12 +56,15 @@ function calcularFormulario(d, poblacion, perfil) {
 
 export default function Aduccion(props) {
   const { s } = useTema(estilos);
-  const { acento, cabecera, poblacion } = props;
+  const { acento, cabecera, poblacion, publicarAduccion } = props;
   const { d, set, setD, controlEjemplo } = useEjemplo('aduccion', INICIAL, props.poblacion);
   const tabla = useMemo(() => leerTablaPuntos(d.filas), [d.filas]);
   const perfil = useMemo(() => aPerfil(tabla), [tabla]);
   const calcular = useCallback((datos) => calcularFormulario(datos, poblacion, perfil), [poblacion, perfil]);
   const r = useMemo(() => calcular(d), [calcular, d]);
+  useEffect(() => {
+    publicarAduccion?.(publicable(d, r, 'aduccion'));
+  }, [d, r, publicarAduccion]);
   const datosMemoria = () => entradaMemoria('aduccion', d.filas, d, {
     ...Object.fromEntries(Object.entries(ETIQUETAS).map(([campo, [nombre, unidad]]) =>
       [campo, [nombre, unidad, campo === 'Dmm' ? 'Automático' : r.entrada[campo], {

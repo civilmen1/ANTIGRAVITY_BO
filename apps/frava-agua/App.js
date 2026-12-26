@@ -21,7 +21,9 @@ const PANTALLAS = { captacion: Captacion, poblacion: Poblacion, aduccion: Aducci
 
 export default function App() {
   const [poblacion, setPoblacion] = useState(null);
+  const [aduccion, setAduccion] = useState(null);
   const conectar = (id, abrirObra, region) => ({
+    aduccion, publicarAduccion: setAduccion,
     poblacion, publicarPoblacion: setPoblacion, zonaInicial: ZONA_POR_REGION[region],
   });
   return <Armazon nombre="Agua" prefijo="" version={APP_VERSION}
