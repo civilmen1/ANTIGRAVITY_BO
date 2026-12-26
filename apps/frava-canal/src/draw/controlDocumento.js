@@ -26,6 +26,8 @@ const CSS_BASE = `
   .aviso{text-decoration:underline dotted}
   .no{color:#111;text-decoration:underline double}
   table:not(.meta,.firmas,.controles,.desarrollo) tr>:nth-child(2),.n,.controles td:not(:first-child),.controles th:not(:first-child){text-align:right}
+  ${Array.from({ length: 16 }, (_, i) =>
+    `table:has(>tbody>tr>td.n:nth-child(${i+1}))>thead>tr>th:nth-child(${i+1})`).join(',')}{text-align:right}
   .dano tr>:not(:first-child){text-align:right}
   .controles th,.controles td:nth-child(4),.controles td:nth-child(5){white-space:nowrap}
   .controles td:nth-child(2){min-width:75px}
@@ -233,13 +235,19 @@ function cuentaGrupo(pasos, grupo, datos, cita) {
   };
 }
 
-function desarrolloHtml(pasos) {
+function desarrolloHtml(pasos, { maxDecimales } = {}) {
   if (!pasos?.length) return '';
   const formato = maximumSignificantDigits => new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits });
   const resultado = formato(5), operando = formato(6), ampliado = formato(9);
   // Las inercias en millones de mm⁴ conservan resolución de 1 mm⁴.
-  const acotarInercia = (texto, unidad) => unidad === '10⁶ mm⁴' && /\.\d{7,}$/.test(texto)
-    ? String(Number(Number(texto).toFixed(6))) : texto;
+  const acotar = (texto, unidad, original) => {
+    const limite = unidad === '10⁶ mm⁴' ? 6 : maxDecimales;
+    if (limite == null || (texto.split('.')[1]?.length ?? 0) <= limite) return texto;
+    // Evitar un segundo redondeo sobre las cifras significativas ya impresas.
+    const base = unidad === '10⁶ mm⁴' ? Number(texto) : Number(original);
+    const corto = Number(base.toFixed(limite));
+    return corto === 0 && unidad !== '10⁶ mm⁴' ? texto : String(corto);
+  };
   let grupo, filas = '';
   for (const paso of pasos) {
     const { concepto, cita, formula, sustitucion, valor, unidad } = paso;
@@ -250,12 +258,12 @@ function desarrolloHtml(pasos) {
     // Solo se amplía el tramo entero si el redondeo cambia el número de barras o el espaciamiento.
     const decimal = paso.entero && paso.entero(x => Number(operando.format(x))) !== valor ? ampliado : operando;
     const cuenta = sustitucion.replace(/\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, n => {
-      const texto = acotarInercia(decimal.format(Number(n)), unidad);
+      const texto = acotar(decimal.format(Number(n)), unidad, n);
       // En operandos muy pequeños basta la precisión del resultado, salvo al discretizar.
       return !paso.entero && /\.\d{7,}$/.test(texto) ? resultado.format(Number(n)) : texto;
     })
       .replace(/\+ -/g, '− ').replace(/− -/g, '+ ').replaceAll('-', '−');
-    const impreso = acotarInercia(resultado.format(valor), unidad).replace('-', '−');
+    const impreso = acotar(resultado.format(valor), unidad, valor).replace('-', '−');
     filas += `<tr data-paso>
       <td><span class="concepto">${esc(concepto)}</span> <small class="cita">${esc(cita)}</small></td>
       <td><span class="formula">${esc(formula)}</span><br>= <span class="sustitucion">${esc(cuenta)}</span></td>

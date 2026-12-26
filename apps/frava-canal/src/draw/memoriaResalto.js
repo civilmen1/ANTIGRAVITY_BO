@@ -1,3 +1,4 @@
+const { desarrolloResalto } = require('./desarrolloFlujo');
 /* Esquema longitudinal SVG y memoria A4 para expo-print. */
 const { vista3dResalto, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
@@ -94,10 +95,11 @@ function memoriaResaltoHtml(r, meta = {}) {
     E = y + V²/(2g) · ΔE = E₁ − E₂ · η = E₂/E₁</p>
     <p>Fuerza específica según Villón Béjar, <i>HCanales 3.0</i>, «Ecuación general del resalto».
     Clasificación según Chow (1959), <i>Open-Channel Hydraulics</i>, cap. 15.</p>
+    ${desarrolloResalto(r)}
     <h2>Resultados · ${esc(r.tipo)}</h2>
     <table><thead><tr><th scope="col">Magnitud</th><th scope="col">Aguas arriba</th><th scope="col">Aguas abajo</th></tr></thead>
     <tbody>${pares.map(([nombre, a, b]) =>
-      `<tr><th scope="row">${nombre}</th><td>${num(a)}</td><td>${num(b)}</td></tr>`).join('')}</tbody></table>
+      `<tr><th scope="row">${nombre}</th><td>${num(a)}</td><td class="n">${num(b)}</td></tr>`).join('')}</tbody></table>
     <table>${resultados.map(([nombre, valor, u]) => fila(nombre, num(valor), u)).join('')}</table>
     <figure>${svgResalto(r)}</figure>
     ${figuraIsometrica(vista3dResalto(r))}
@@ -115,8 +117,8 @@ function memoriaResaltoHtml(r, meta = {}) {
     controles: r.ok ? [
       ['Froude de entrada', num(r.Fr1), '> 1', r.Fr1 > 1 ? 'Cumple' : 'No cumple'],
       ['Froude de salida', num(r.Fr2), '< 1', r.Fr2 < 1 ? 'Cumple' : 'No cumple'],
-      ['Pérdida de energía', num(r.dE, 5) + ' m', '> 0 m', r.dE > 0 ? 'Cumple' : 'No cumple'],
-      ['Residuo |M₁ − M₂|/M₁', (Math.abs(r.M1 - r.M2) / r.M1).toExponential(3), '< 1e-9', Math.abs(r.M1 - r.M2) / r.M1 < 1e-9 ? 'Cumple' : 'No cumple'],
+      ['Pérdida de energía', num(r.dE) + ' m', '> 0 m', r.dE > 0 ? 'Cumple' : 'No cumple'],
+      ['Residuo |M₁ − M₂|/M₁', num(100 * Math.abs(r.M1 - r.M2) / r.M1) + ' %', '< 10⁻⁷ %', Math.abs(r.M1 - r.M2) / r.M1 < 1e-9 ? 'Cumple' : 'No cumple'],
     ] : [],
     adicionales,
     secciones: contenido,

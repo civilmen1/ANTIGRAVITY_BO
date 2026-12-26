@@ -96,10 +96,10 @@ function piso(pasos, d, r) {
   p('Tracción media', 'fctm = 0.3·fck^(2/3)', r.fctm ?? 0.3 * d.fck ** (2 / 3), 'MPa');
   p('Reacción del apoyo', 'ks = k/1000', d.k / 1000, 'N/mm³');
   if (r.h == null) return;
-  p('Producto elástico', 'Eh = Ecm·h³', v.Ecm * v.h ** 3, 'N·mm');
-  p('Rigidez de placa', 'B = Eh/(12·(1 − 0.2²))', v.Eh / (12 * 0.96), 'N·mm');
-  p('Radio de rigidez', 'l = (B/ks)^0.25', r.l, 'mm');
-  p('Parámetro de rigidez', 'λ = 1000·(3·ks/Eh)^0.25', r.lambda, '1/m');
+  p('Producto elástico', 'Eh = Ecm·h³/10^9', v.Ecm * v.h ** 3 / 1e9, '10⁹ N·mm');
+  p('Rigidez de placa', 'B = Eh/(12·(1 − 0.2²))', v.Eh / (12 * 0.96), '10⁹ N·mm');
+  p('Radio de rigidez', 'l = (B·10^9/ks)^0.25', r.l, 'mm');
+  p('Parámetro de rigidez', 'λ = 1000·(3·ks/(Eh·10^9))^0.25', r.lambda, '1/m');
   p('Factor de altura', 'Kh = 1.6 − h/1000', 1.6 - v.h / 1000);
   p('Tracción de diseño', 'fctdfl = fctm·Kh/1.5', r.fctdfl, 'MPa');
   p('Momento negativo', 'Mn = fctdfl·h²/6000', r.Mn, 'kN·m/m');
