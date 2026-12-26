@@ -47,6 +47,7 @@ function datosLaminaCamara(r, meta = {}, id) {
   const escala = [40, 50].find((opcion) => opcion >= minimo) ?? elegirEscala(minimo);
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala, altoCorte);
+  vistas[3].rotulos[0].p[1] -= 4; // Separar el título de la escala gráfica común.
   const [planta, iso, longitudinal, transversal] = vistas;
   transversal.desplazamientoX = 0;
   for (const radio of [0.6, 0.3]) {

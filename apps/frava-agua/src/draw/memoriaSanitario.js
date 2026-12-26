@@ -1,3 +1,4 @@
+const { desarrolloColector, seleccionColector } = require('./desarrolloColector');
 const { ROTULO } = require('../calc/sanitario');
 const { formatoBO: fmt } = require('./perfilAduccion');
 const { documentoAgua, nombreDato, control, codigoDocumento, tablaTrazabilidad, observaciones, CSS_CUADRO_1, tabla, seccionEntrada, PROYECTO_SANITARIO } =
@@ -48,11 +49,12 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
   return documentoAgua({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO,
     avisos: [...r.errores, ...r.avisos],
     css: CSS_CUADRO_1, resumen: [['Longitud', fmt(c.L), 'm'], ['QDT', fmt(c.QDT, 4), 'L/s']],
-    controles: r.tramos.flatMap(t => [
+    controles: seleccionColector(r).filas.flatMap(t => [
       control(t.id + ' · Velocidad · ' + r.citas.hidraulica, t.v, 5, 'm/s', t.v <= 5),
       control(t.id + ' · Llenado · ' + r.citas.hidraulica, t.yD, t.v > t.Vc ? 0.50 : 0.75, '', t.yD <= (t.v > t.Vc ? 0.50 : 0.75))]),
     secciones: `${seccionEntrada(entrada)}
     <h2>Método y ecuaciones</h2><h3>Caudales</h3>${caudales}
+    ${desarrolloColector(r)}
     <h2>Resultados · Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
     <p>Qmáx incluye las descargas concentradas acumuladas.</p>
     <h2>Cámaras</h2>${camaras}`,

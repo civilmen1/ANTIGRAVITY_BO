@@ -94,8 +94,8 @@ function dibujoHoja(r, hoja, total) {
       if (y < TECHO + 2 || y > BASE) {
         const borde = y < TECHO + 2 ? TECHO + 3 : BASE;
         const medio = (u + v) / 2;
-        linea([[medio, borde], [medio, borde + (y < TECHO + 2 ? 1.5 : -1.5)]], AGUA, '#6D4B91');
-        texto(Math.min(medio, DERECHA - 22), borde + (y < TECHO + 2 ? 5 : -2),
+        linea([[medio, borde], [medio, borde - 1.5]], AGUA, '#6D4B91');
+        texto(Math.min(medio, DERECHA - 22), borde + (y < TECHO + 2 ? 3 : -4),
           `estática = ${formatoBO(comienzo.estatica)} m`, { alineacion: 1 });
       }
     }

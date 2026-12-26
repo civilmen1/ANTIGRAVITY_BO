@@ -1,3 +1,5 @@
+const { desarrolloSumidero } = require('./desarrolloSumidero');
+const { desarrolloColector, seleccionColector } = require('./desarrolloColector');
 const { ROTULO, NOTA_CLIMA, CLIMA, RETORNOS, intensidadIDF } = require('../calc/pluvial');
 const { FUENTE } = require('../calc/sumideros');
 const { PROYECTO_PLUVIAL } = require('./esquemasPluvial');
@@ -18,7 +20,7 @@ const traza = (filas) => tablaTrazabilidad(filas.map(([dato, valor, unidad, fuen
 function documento(titulo, tipo, datos, meta, contenido, r, adicionales) {
   const codigo = codigoDocumento(tipo, datos);
   const pluvial = tipo === 'DP';
-  const controles = pluvial ? r.tramos.flatMap(t => [
+  const controles = pluvial ? seleccionColector(r).filas.flatMap(t => [
     control(t.id + ' · Velocidad · ' + CITAS.hidraulica, t.v, 5, 'm/s', t.v <= 5),
     control(t.id + ' · Tensión tractiva · ' + CITAS.hidraulica, t.tau, 1.5, 'Pa', t.tau >= 1.5, true),
   ]) : [['Cuneta', r.distanciaCuneta], ['Captación', r.distanciaCaptacion], ['Tabla 3', r.distanciaTabla, true],
@@ -63,7 +65,7 @@ function memoriaPluvialHtml(r, meta = {}, entrada) {
   return documento(TITULO_PLUVIAL, 'DP', r.tramos, meta, `
     ${seccionEntrada(entrada)}
     <h2>Método y ecuaciones</h2><h3>Escorrentía e intensidad</h3>
-    <p>C ponderado = Σ(A·C)/ΣA. Q = Σ(A·C)·I/360, en m³/s, con área en ha e intensidad en mm/h.
+    <p>C ponderado = Σ(A·C)/ΣA. Q = Σ(A·C)·I·factor de área/360, en m³/s, con área en ha e intensidad en mm/h.
     I base = c·Tr^m/t^n. I de cálculo = I base × factor climático.</p>
     <p>${esc(NOTA_CLIMA)}.</p>
     <h3>Colectores y cámaras</h3>
@@ -71,11 +73,12 @@ function memoriaPluvialHtml(r, meta = {}, entrada) {
     En confluencias se adopta el mayor tiempo. Se recalcula la lluvia con el tiempo de llegada y se itera con la velocidad hasta ±10 %. Q sanitario se suma si supera el 5 % de Q pluvial.</p>
     <p>Manning Q = A·RH^(2/3)·S^½/n; τ = ρ·g·RH·S. Pendiente mínima 1,1964/D en ‰ con Qp/Qll = 0,10.
     Verificaciones de τ ≥ 1,5 Pa, v ≤ 5 m/s, recubrimiento ≥ 1,00 m, profundidad ≤ 6,00 m y caída ≤ 2,50 m.</p>
+    ${desarrolloColector(r, curva)}
     <h2>Resultados · Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
     <h2>Cámaras</h2>${camaras}
     <h2>Período de retorno</h2>${tabla(['Tipo', 'Mínimo (años)', 'Aceptable (años)', 'Recomendado (años)'], RETORNOS)}
     `, r, traza([
-      ['Método racional', 'Q = C·I·A/360', 'm³/s', CITAS.racional],
+      ['Método racional', 'Q = C·I·A·factor de área/360', 'm³/s', CITAS.racional],
       ['Estación IDF', curva?.nombre ?? 'Ecuación propia', '', curva?.rango ? `${CITAS.idf} ${curva.rango}.` : CITAS.idf],
       ...(curva ? [['Coeficientes c / m / n', [curva.c, curva.m, curva.n].map((p) => fmt(p, 5)).join(' / '), '', CITAS.idf]] : []),
       ['Mayoración climática', fmt(d.factorClimatico), '', fuenteClima],
@@ -94,15 +97,29 @@ function memoriaSumideroHtml(r, meta = {}) {
     <h2>Datos de entrada</h2><h3>Datos generales</h3>
     ${tabla(['Dato', 'Valor', 'Unidad', 'Origen'], [
       ['Tirante', fmt(d.y, 3), 'm', 'Ingresado'], ['Pendiente longitudinal', fmt(d.I * 100), '%', 'Ingresado'],
+      ...(d.z == null ? [['Pendiente transversal', fmt(d.transversal, 4), 'm/m', 'Ingresado']] : [['Talud z', fmt(d.z), '', 'Ingresado']]),
+      ...(r.regimenVentana ? [
+        ['Longitud de ventana', fmt(d.ventana, 3), 'm', 'Ingresado'],
+        ['Altura de ventana', fmt(d.alturaVentana, 3), 'm', 'Ingresado'],
+        ['Depresión', fmt(d.depresion, 3), 'm', 'Ingresado'],
+        ['Ancho de rebaje', fmt(d.rebaje, 3), 'm', 'Ingresado'],
+      ] : []),
+      ...(r.regimenReja ? [
+        ['Longitud de reja', fmt(d.longitudReja, 3), 'm', 'Ingresado'],
+        ['Ancho de reja', fmt(d.anchoReja, 3), 'm', 'Ingresado'],
+        ['Área libre', fmt(d.areaLibre, 3), 'm²', 'Ingresado'],
+        ['Barras transversales', d.transversalBarras ? 'Sí' : 'No', '', 'Ingresado'],
+      ] : []),
       ['Intensidad', fmt(d.i), 'mm/h', 'Ingresado'], ['Ancho tributario', fmt(d.anchoTributario), 'm', 'Ingresado'],
       ['Coeficiente de escorrentía', d.C, '', 'Ingresado'], ['Ancho de calle', d.calle, 'm', 'Ingresado'],
     ])}
     <h2>Método y ecuaciones</h2><h3>Cuneta y captación</h3>
     <p>Izzard Q₀ = 0,375·I^½·(z/n)·y^(8/3). z = 1/pendiente transversal. Q adm = F·Q₀.
     La capacidad del sumidero se divide por el coeficiente de seguridad de la Tabla 4.</p>
-    <p>En punto bajo, ventana por vertedero Q/L = 1,703·y^1,5 u orificio Q/L = 3,101·h·√(y − h/2).
+    <p>En punto bajo, la carga h incluye la depresión. Para la ventana de altura hv se usa Q/L = 1,703·h^1,5 como vertedero o Q/L = 3,101·hv·√(h − hv/2) como orificio.
     Reja por vertedero Q/P = 1,655·y^1,5 u orificio Q/A = 2,91·√y.
-    En pendiente, ventana Hsiung–Li Q/L = (K + 0,45/1,12^M)·√(g·y³).</p>
+    En pendiente, Hsiung–Li usa el tirante h en el rebaje. Q/L = (K + 0,45/1,12^M)·√(g·h³).</p>
+    ${desarrolloSumidero(r)}
     <h2>Resultados</h2>
     ${tabla(['Magnitud', 'Resultado', 'Unidad'], [
       ['Tipo de sumidero', nombreDato(r.tipo), ''], ['Régimen de ventana', r.regimenVentana ?? '—', ''],
