@@ -10,7 +10,9 @@ const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-fl
   'pavimento-losa-0': 18, 'pavimento-pasadores-0': 12, 'pavimento-pca-0': 10, 'pavimento-piso-0': 20,
   'vial-cajon-0': 14, 'vial-cuneta-0': 7, 'vial-estructura-0': 25,
   'canal-canal-0': 14, 'canal-resalto-0': 14, 'canal-remanso-0': 14, 'canal-transiciones-0': 22, 'canal-infiltracion-0': 14,
-  'canal-alcantarilla-0': 24, 'canal-sifon-0': 26 };
+  'canal-alcantarilla-0': 24, 'canal-sifon-0': 26,
+  'canal-tomas-0': 16, 'canal-tomaCanal-0': 24, 'canal-rapidas-0': 24, 'canal-desarenador-0': 26, 'canal-puenteCanal-0': 22,
+  'canal-caudales-0': 2 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')
