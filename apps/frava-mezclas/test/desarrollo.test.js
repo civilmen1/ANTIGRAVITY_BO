@@ -24,9 +24,9 @@ for (const [nombre, cambios] of Object.entries({
   });
 }
 
-test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+test('La salida para PDF y SVG conserva el contenido aprobado en la tarea 180', () => {
   const meta = { fecha: '04/12/2026' };
   const html = documentoMezclas(calcularObra('diseno', ejemplo).casos, meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '1076393cb00067166ab8cbb7296f91a5de9e0873debb487739d96adb0d54e821');
+    '55cc2db9ebcd3fd786ce7ea86452e483eb4d7d55d29731ab7f45243e6ce3fb3f');
 });

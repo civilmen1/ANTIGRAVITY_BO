@@ -98,7 +98,7 @@ test('Entradas inválidas devuelven errores sin lanzar excepciones', () => {
     assert.ok(!c.ok && c.errores.length);
   }
 });
-test('La memoria reproduce las cuentas en SI y presenta diez gráficas', () => {
+test('La memoria reproduce las cuentas en SI y presenta el esquema, los mapas y las gráficas', () => {
   for (const cambios of [
     {},
     { rice: { pb: 5, gmm: 2.511 } },
@@ -107,7 +107,8 @@ test('La memoria reproduce las cuentas en SI y presenta diez gráficas', () => {
   ]) {
     const html = documentoAsfalto({ ...d, ...cambios }, caso(cambios));
     assert.deepEqual(circulares(revisar('mezclas-asfalto-0', html)), []);
-    assert.equal(html.match(/<svg/g).length, 10);
+    // Esquema 3D, tres mapas de isovalores y diez gráficas; con espesor se suma el perfil de la carpeta.
+    assert.equal(html.match(/<svg/g).length, cambios.espesor ? 15 : 14);
     assert.doesNotMatch(html, /NaN|Infinity|undefined/);
     assert.match(html, /Verificaciones[\s\S]*Gráficas de diseño[\s\S]*Observaciones/);
   }
