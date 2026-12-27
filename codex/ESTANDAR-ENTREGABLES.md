@@ -100,3 +100,18 @@ Todo sale del **resultado calculado** de la pantalla, en UTM, m, L/s y mm (tarea
 | Planilla de aceros (hormigón armado) | `<id>-aceros.csv` en UTF-8, con la fila `Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg` y una fila `Total` | Barras rectas y estribos por su cara exterior, con acero de 7850 kg/m³. No incluye anclajes, empalmes ni ganchos: los agrega el calculista (tareas 101, 104, 107 y 110) |
 
 Cada exportación tiene un validador independiente escrito por Claude (`tools/validar_*.py`), que Codex no modifica.
+
+## 6. Vista previa y gráficas de diseño
+
+Lo pidió el usuario: vista previa 3D, planta y perfil en todas las apps, y mapas de isovalores «siempre con los decimales» (tareas 170 en adelante).
+
+- **Vista previa.** Toda obra con geometría muestra en pantalla `3D | Planta | Perfil | Mapa` con `PanelDiseno` (`apps/frava-canal/src/ui/panelEsquema.js`).
+  Las vistas salen de las mismas funciones que dibujan la lámina: si cambia la lámina, cambia la vista. El 3D gira, se acerca y se restablece.
+- **Mapa de isovalores.** Un solo módulo, `apps/frava-canal/src/draw/isovalores.js`. Cada app entrega los datos del mapa, no su dibujo.
+  - Cada isolínea lleva su valor, con decimales fijos por magnitud: presión 1, esfuerzo 2, uso 2, porcentaje 2, longitud 2, velocidad 2, fuerza 1.
+  - Escala de color de un solo tono, de claro a oscuro. Con valores positivos y negativos, dos tonos y gris neutro en cero. Nunca arcoíris.
+  - Ejes con nombre y unidad, punto de diseño marcado con su valor, máximo y mínimo rotulados. La isolínea límite (p. ej. uso = 1.00) va más gruesa y en ocre.
+  - Donde el cálculo no es válido, el mapa queda en blanco y la leyenda lo dice. No se interpola sobre esa zona.
+  - Los valores salen del cálculo de la app evaluado en la malla. Un mapa no introduce criterios nuevos; si usa otra teoría, cita la fuente.
+- **Memoria.** La sección «Gráficas de diseño» lleva los mapas y curvas de la obra. Cada figura tiene título, unidades, qué datos quedan fijos y una frase
+  que dice cómo leerla. El valor en el punto de diseño es el mismo de «Resultados».
