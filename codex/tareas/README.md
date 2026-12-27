@@ -181,6 +181,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 170 | Vista previa 3D, planta y perfil, y mapas de isovalores: base común y Zapata | codex | apps/frava-canal (isovalores.js, vista3d.js, panelEsquema.js), apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 171 | Mezclas asfálticas en caliente por el método Marshall | codex | apps/frava-mezclas | CAMBIOS · sigue en la 180 |
 | 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | En curso |
+| 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | En curso |
 
 ## Ciclo automático
 
