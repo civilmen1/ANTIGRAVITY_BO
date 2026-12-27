@@ -38,7 +38,7 @@ function planoUnaDireccion({ d, ancho, barras, diametro, extension }, { seccion,
       }
     }
   }
-  if (vuelo) {
+  if (vuelo && barras.some(b => b.superior)) {
     barra(v, [[x(-extension), eje], [x(0), eje]], true);
     cota(-extension, 0, true);
   }
