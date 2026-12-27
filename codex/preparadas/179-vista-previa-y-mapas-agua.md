@@ -25,6 +25,8 @@ Exporta `mapasAgua(tipo, caso)`, con el mismo contrato que `mapasZapata`: lista 
 - Decimales fijos por magnitud, según el estándar. `nota` dice qué datos quedan fijos y cómo se lee la línea límite.
 - Cada obra tarda menos de 1.5 s en total y cada mapa se calcula solo al abrir su pestaña o al generar la memoria.
 
+En `velocidad` de Captación el motor solo acepta diámetros comerciales: usa esa lista como `xs` (la malla no tiene que ser uniforme). En Tanque, el porcentaje C tiene tope de norma: ajusta el rango para no dejar el mapa en blanco.
+
 En Agua, `caso` es `{ ok, errores, entrada, resultado }`: `entrada` es el objeto que recibe el motor y `resultado`, el objeto que devuelve. Hay tres mapas con reglas propias, comprobadas al final de `tools/validar_mapas.js`:
 - `presion` en Red: isolíneas de presión dinámica en planta, sobre la red dibujada como `contorno`, con sus nudos y su presión. Interpolación **lineal por triángulos** entre nudos, sin extrapolar fuera de ellos; el reservorio no participa si deforma el mapa (dilo en la nota). `origen: [x0, y0]` se resta a las coordenadas. `igual: true`. Las líneas de presión mínima y máxima de la norma que ya usa el motor van como límite. Con menos de tres nudos no alineados, no hay mapa y la app lo dice.
 - `llenado` en Sanitario y Pluvial: y/D del tramo que rige en función de la pendiente y el caudal, con su diámetro, por Manning (función existente). `tramo` lleva su id. Límite y/D del motor.
