@@ -21,7 +21,7 @@ function notaVista(tipo, id, d, medidas) {
   if (id === 'perfil' && tipo === 'nervada') return 'Corte longitudinal por el eje del nervio. El acero superior se representa de forma esquemática.';
   if (id !== 'planta') return '';
   const { ancho, extension } = medidasEsquema(tipo, d, medidas);
-  if (tipo === 'panel') return 'Extensión superior ' + (medidas ? 'indicada' : 'ilustrativa') + ' de ' + extension.toFixed(2) + ' m.';
+  if (tipo === 'panel') return 'Extensión superior ' + (medidas ? 'indicada' : 'ilustrativa') + ' de ' + extension.toFixed(2) + ' m. P1 y P2: acero inferior en la luz corta y en la larga. P3 y P4: acero superior en la corta y en la larga.';
   return 'Ancho representado de ' + ancho.toFixed(2) + ' m.' +
     (tipo === 'vigueta' ? ' Cada trazo discontinuo indica un eje de colocación.' : '');
 }

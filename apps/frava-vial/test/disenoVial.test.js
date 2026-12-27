@@ -45,7 +45,7 @@ test('la geometría enlazada se usa solo con dimensiones compatibles', () => {
   assert.notEqual(vistaVial('cajon', hid, '3d', {}, est), sinMarco);
   assert.match(vistaVial('cajon', hid, 'perfil', {}, est), /Rasante/);
   assert.match(vistaVial('estructura', est, 'planta', {}, hid), /76.20 m/);
-  assert.match(vistaVial('estructura', est, 'perfil'), /CORTE TRANSVERSAL/);
+  assert.match(vistaVial('estructura', est, 'perfil'), /Ancho total = 2.02 m/);
 });
 
 test('la pendiente nula conserva el diseño y una malla de ancho positivo', () => {

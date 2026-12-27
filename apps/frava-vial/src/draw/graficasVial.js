@@ -108,7 +108,8 @@ function graficasMarco(d, r) {
 function disenoVial(tipo, entrada, resultado, otro) {
   const caso = { ok: true, entrada, resultado };
   const vistas = ['planta', 'perfil', '3d'].map(id => {
-    const xml = vistaVial(tipo, caso, id, undefined, otro, true);
+    // Sin tope de altura, un corte cuadrado ocupa la hoja entera y se parte entre dos páginas.
+    const xml = vistaVial(tipo, caso, id, undefined, otro, true)?.replace('<svg ', '<svg style="max-height:110mm;width:100%" ');
     const ancho = tipo === 'estructura' && id === '3d' ? '108mm' : '100%';
     return `<figure style="width:${ancho};margin:10px auto">${xml}</figure>`;
   });

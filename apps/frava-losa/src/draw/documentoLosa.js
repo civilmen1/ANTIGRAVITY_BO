@@ -39,7 +39,7 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
   }
   const html = documentoHtml({ app: 'Losa', prefijo: 'FL', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
-    css: 'figure figcaption{break-after:auto}.diseno svg{display:block;margin:auto;width:100%}.diseno .mapa svg{width:135mm}',
+    css: 'figure figcaption{break-after:auto}.diseno svg{display:block;margin:auto;width:100%;max-height:110mm}.diseno .mapa svg{width:135mm}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>
     ${tablaVial(entrada, ['Dato', 'Valor', 'Unidad', 'Origen'])}${esquema}

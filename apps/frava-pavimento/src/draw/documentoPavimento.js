@@ -111,7 +111,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
     subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
     resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
     css: `svg.grafico{display:block;width:366px;max-width:100%;margin:auto}
-      .diseno svg{display:block;width:100%;height:auto;max-height:155mm;margin:auto}
+      .diseno svg{display:block;width:100%;height:auto;max-height:110mm;margin:auto}
       .diseno figcaption{break-after:auto}
       @media print{.diseno svg text[font-size="2.3"]{font-size:2.8px}}`,
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}

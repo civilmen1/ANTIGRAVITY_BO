@@ -446,6 +446,10 @@ function vistaVial(tipo, caso, vista, camara, otro, imprimir = false) {
   }
   // La escala de papel de la lámina no corresponde a la vista redimensionada.
   v.rotulos = v.rotulos.filter(t => !t.valor.startsWith('Escala 1:'));
+  // El armado se rotula en la lámina y en la planilla; en la vista previa taparía el corte.
+  if (tipo === 'estructura' && vista === 'perfil') {
+    v.rotulos = v.rotulos.filter(t => !/^(Ø|P\d+$|int\.|ext\.)/.test(t.valor));
+  }
   if (imprimir) for (const t of v.rotulos) t.h = Math.max(t.h, v.ancho * 1.85 / 180);
   return svgGrupo(v, figuraVial);
 }

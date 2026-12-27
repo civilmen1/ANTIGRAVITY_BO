@@ -74,7 +74,7 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
   const caso = { ok: true, entrada: d, resultado: r, ...datos?.medidas };
   return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo: tipo === 'acero-armada' ? 'acero' : tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
-    css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}.esquema svg{max-height:190mm}figcaption{break-after:auto}',
+    css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}.esquema svg{max-height:110mm}figcaption{break-after:auto}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
     <h2>Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodoHtml(metodo)}

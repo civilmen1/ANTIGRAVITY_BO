@@ -7,7 +7,7 @@ const { P0, KIP } = require('../calc/pca');
 const colores = { fatiga: '#005c88', erosion: '#af4014' };
 const nombres = { fatiga: 'Fatiga', erosion: 'Erosión', simple: 'Simple', tandem: 'Tándem', tridem: 'Trídem' };
 const decimal = (n, d = 1) => (Math.abs(n) >= 1e10 || (n > 0 && n < 0.5 * 10 ** -d)
-  ? n.toExponential(2) : num(n, d)).replace('.', ',');
+  ? n.toExponential(2) : num(n, d));
 const porcentaje = n => decimal(n, 2);
 const admisible = n => n == null ? 'ilimitado' : decimal(n, 0);
 
@@ -79,7 +79,7 @@ function detallePca(e, r) {
     <h3>Daño por eje</h3>${tablaVial(filas, titulos, 'dano')}`;
 }
 
-const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1).replace('.', ',');
+const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1);
 
 function memoriaPcaHtml(e, r, meta) {
   const detalle = detallePca(e, r) + '<h3>Daño según el espesor</h3>'

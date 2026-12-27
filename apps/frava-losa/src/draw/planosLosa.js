@@ -394,6 +394,10 @@ function vistaLosa(caso, id, opciones = {}) {
   const v = grupoLosa(caso, id, opciones);
   // La memoria imprime a 178 mm de ancho y no conserva la escala de la lámina.
   v.rotulos = v.rotulos.filter(t => !t.valor.startsWith('Escala 1:'));
+  // En el panel cada barra lleva solo su marca; la nota de la vista dice qué es cada una.
+  if (id === 'planta' && caso.resultado.armado) {
+    v.rotulos = v.rotulos.map(t => ({ ...t, valor: t.valor.replace(/^(P\d) · .*/, '$1') }));
+  }
   if (opciones.impresa) {
     for (const t of v.rotulos) t.h = Math.max(t.h, v.ancho * 1.9 / 178);
   }
