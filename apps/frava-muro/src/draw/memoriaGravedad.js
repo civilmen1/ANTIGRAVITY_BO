@@ -1,4 +1,4 @@
-const { documentoMuro } = require('./documentoMuro');
+const { documentoConGraficas } = require('./graficasMuro');
 
 const coulomb = [
   'Coulomb (MAN-4 p. 3, ec. 5.2–5.3). El plano del talón a la arista superior del trasdós forma β con la horizontal. Para la abscisa superior a, H = [h + (B − a) tan α] cos α.',
@@ -9,7 +9,7 @@ const coulomb = [
 ];
 
 function memoriaGravedadHtml(d, r, meta) {
-  return documentoMuro('gravedad', d, r, meta, ['Sección trapecial con base horizontal, α = 0°. W = γmuro H(B + corona)/2.', ...coulomb]);
+  return documentoConGraficas('gravedad', d, r, meta, ['Sección trapecial con base horizontal, α = 0°. W = γmuro H(B + corona)/2.', ...coulomb]);
 }
 
 module.exports = { coulomb, memoriaGravedadHtml };

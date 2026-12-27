@@ -1,4 +1,6 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
+import { mapaIsovalores } from '../../../../frava-canal/src/draw/isovalores';
+import { idsMapas, mapasVial } from '../../draw/mapasVial';
 import React from 'react';
 import { Text } from 'react-native';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -8,7 +10,7 @@ import { BotonesMemoria, BotonesPlano, compartirDxf, nombreDxf } from '../../../
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { modeloCajon, planoVialHtml, planoVialDxf } from '../../draw/planosVial';
+import { vistaVial, modeloCajon, planoVialHtml, planoVialDxf } from '../../draw/planosVial';
 import { landXmlVial, dxfCivilVial } from '../../draw/civil3dVial';
 
 // App conserva montadas las herramientas visitadas. Publicar también los
@@ -86,11 +88,32 @@ function Planos({ tipo, calculo, otro, ...props }) {
   </>;
 }
 
+const etiquetas = { '3d': '3D', planta: 'Planta', perfil: 'Perfil', carga: 'Carga',
+  velocidad: 'Velocidad', tirante: 'Tirante', corte: 'Cortante' };
+
 export default function CalculoVial({ children, calculo, filas, memoria, tipo, otro, ...props }) {
   const { C } = useTema();
   const { ok, entrada, resultado, errores, avisos, notas } = calculo;
+  const vistas = React.useMemo(() => [
+    ...['3d', 'planta', 'perfil'].map(id => ({
+      id, etiqueta: etiquetas[id], generar: camara => vistaVial(tipo, calculo, id, camara, otro),
+    })),
+    ...idsMapas(tipo).map(id => {
+      // Al volver a la pestaña, reutilizar la figura mientras no cambie el cálculo.
+      let figura;
+      return {
+        id, etiqueta: etiquetas[id], mapa: true, generar: () => {
+          if (!figura) {
+            const [mapa] = mapasVial(tipo, calculo, id);
+            figura = { xml: mapaIsovalores(mapa), nota: mapa.nota };
+          }
+          return figura;
+        },
+      };
+    }),
+  ], [tipo, calculo, otro]);
   return (
-    <Distribucion datos={<>
+    <PanelDiseno acento={props.acento} valido={ok} vistas={vistas} datos={<>
       {props.cabecera}
       <Titulo n="01">Datos de entrada</Titulo>
       {children}
@@ -104,8 +127,8 @@ export default function CalculoVial({ children, calculo, filas, memoria, tipo, o
         <Mensajes mensajes={[...avisos, ...notas]} />
         <Resultados valores={filas} />
       </>}
-      <BotonesMemoria {...props} deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta)} />
+      <BotonesMemoria {...props} deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta, otro)} />
       {ok && <Planos {...props} tipo={tipo} calculo={calculo} otro={otro} />}
-    </Distribucion>
+    </PanelDiseno>
   );
 }

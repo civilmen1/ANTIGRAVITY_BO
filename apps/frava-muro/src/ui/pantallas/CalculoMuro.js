@@ -1,5 +1,5 @@
 import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelMuro from '../PanelMuro';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -45,7 +45,7 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
   };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const sismo = conSismo(d);
-  return <Distribucion datos={<>
+  return <PanelMuro tipo={tipo} caso={salida} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
@@ -93,5 +93,5 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
     {salida?.ok && <BotonesPlano {...props} accion={tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       generarHtml={meta => planoMuroHtml(tipo, salida, meta)} generarDxf={meta => planoMuroDxf(tipo, salida, meta)}
       nombreDxf={() => nombreDxf('Muro', tipo, new Date())} />}
-  </Distribucion>;
+  </PanelMuro>;
 }

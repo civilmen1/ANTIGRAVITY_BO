@@ -1,13 +1,12 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelColumna from '../PanelColumna';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { useTema, papelDibujo, E, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { estado } from '../../draw/documentoColumna';
-import { croquisAxial } from '../../draw/croquisAxial';
 import { esfuerzos, filasAxiales, controlesAxiales, memoriaAxialHtml } from '../../draw/memoriaAxial';
 import { calcular, inicial } from '../datos';
 import { ejemplos, formas, camposAxiales } from '../datosAxiales';
@@ -39,19 +38,18 @@ function Axial({ tipo, ...props }) {
     return <Campo key={k} etiqueta={k === 'ancho' && d.forma === 'dos-canales' ? 'Distancia entre dorsos' : nombre}
       unidad={unidad} valor={String(d[k] ?? '')} onChange={v => actualizar({ [k]: v })} />;
   });
-  const croquis = ok && <View style={{ width: '100%', maxWidth: 320, aspectRatio: 320 / 220, alignSelf: 'center' }}>
-    <SvgXml style={papelDibujo} xml={croquisAxial(entrada)} width="100%" height="100%" />
-  </View>;
+  const [editada, cambiarObra] = useState(null);
+  const obra = editada ?? { altura: String((entrada.L ?? entrada.longitudFisica ?? Math.max(entrada.Lx, entrada.Ly)) / 1000) };
+  const medidas = valoresNumericos(obra, ['altura']);
   const angular = d.forma === 'cuatro-angulares';
   const canales = d.forma === 'dos-canales';
   const destacado = { fontFamily: F.textoB, color: C.tinta, marginVertical: E.pequeno };
-  return <Distribucion datos={<>
+  return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     {props.cabecera}
     <Titulo n="01">Sección</Titulo>
     <Texto>Los valores iniciales son ejemplos. Sustitúyalos por los datos del proyecto.</Texto>
     {madera ? <>
       {opciones('seccion', [['rectangular', 'Rectangular'], ['circular', 'Circular']])}
-      {croquis}
       {d.seccion === 'circular' ? campos('diametro') : campos('b', 'h')}
       <Titulo>Grupo de madera</Titulo>
       {opciones('grupo', ['A', 'B', 'C'].map(g => [g, g]))}
@@ -72,7 +70,6 @@ function Axial({ tipo, ...props }) {
       {opciones('forma', Object.entries(formas), forma => {
         if (forma !== d.forma) actualizar({ ...ejemplos[forma], Pu: d.Pu, L: d.L, Fy: d.Fy, perfil: 10 });
       })}
-      {croquis}
       {angular && <>
         <Text style={destacado}>L100×100 · espesor</Text>
         {opciones('perfil', [...[6, 8, 10, 12].map(t => [t, t + ' mm']), ['libre', 'Medida libre']],
@@ -116,11 +113,11 @@ function Axial({ tipo, ...props }) {
       </View>)}
       <Mensajes mensajes={avisos} />
       <BotonesMemoria {...props} principal={false} accion={'memoria-' + tipo} titulo={MENU.find(o => o.id === tipo).titulo}
-        generar={meta => memoriaAxialHtml(entrada, r, meta)} />
-      <PlanoColumna {...props} tipo={tipo} entrada={entrada} resultado={r} ok={ok} />
+        generar={meta => memoriaAxialHtml(entrada, r, { ...meta, medidas })} />
+      <PlanoColumna {...props} obra={obra} cambiar={cambiarObra} tipo={tipo} entrada={entrada} resultado={r} ok={ok} />
     </>}
     <Mensajes mensajes={notas} />
-  </Distribucion>;
+  </PanelColumna>;
 }
 
 export const AceroArmada = props => <Axial {...props} tipo="acero-armada" />;

@@ -53,7 +53,7 @@ const metodo = `<p>Los esfuerzos de cada caso provienen del marco y se orientan 
   AsMin corresponde al menor de 1.33 Mu y 1.1 fr b h²/6, con fr = 0.63√f’c.
   Ec. 5.10.8.2-1, AsTemp = 750 h/(2 fy) entre 233 y 1270 mm²/m. Art. 5.10.3.2, s ≤ mín(1.5 h, 450 mm).</p>`;
 
-function memoriaEstructuraHtml(d, r, meta) {
+function memoriaEstructuraHtml(d, r, meta, otro) {
   const grupos = Object.entries(r.elementos);
   const generales = { ...defecto, ...d, recubrimientos: { ...recubrimientos, ...d.recubrimientos } };
   const ingresados = { ...d, ...d.recubrimientos };
@@ -86,7 +86,7 @@ function memoriaEstructuraHtml(d, r, meta) {
     R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s ≤ (1250000/10.19716) γe/(βs fss) − 2dc y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
     Suelo en Servicio I, qmax = máx((W + VLL)/Bc + 6|McLL|/Bc²) ≤ qadm del proyecto.</p>
     `;
-  return documentoVial({ titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,
+  return documentoVial({ otro, titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,
     generales: '<h3>Datos generales</h3>' + tablaVial(datos, ['Dato', 'Valor', 'Unidad', 'Origen']),
     detalle, controles: verificaciones, criterios: controles,
     metodo, filas: filasCargas(r.cargas), motivo: grupos.some(([, e]) => !e.cumpleCorte)

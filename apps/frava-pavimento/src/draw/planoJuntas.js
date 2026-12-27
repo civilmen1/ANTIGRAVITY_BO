@@ -7,7 +7,7 @@ const { version } = require('../../app.json').expo;
 
 const metros = m => m.toFixed(2) + ' m';
 
-function isometricaJuntas({ L, anchoCarril, carriles, pasadores: { h } }, planta) {
+function isometricaJuntas({ L, anchoCarril, carriles, pasadores: { h } }, planta, camara) {
   const v = grupo([197, -36], .01, 'VISTA ISOMÉTRICA', 110);
   v.ancho = 114;
   v.texto(0, 46, 'Sin escala');
@@ -19,7 +19,7 @@ function isometricaJuntas({ L, anchoCarril, carriles, pasadores: { h } }, planta
   }
   const barras = planta.trazos.filter(t => t.capa === RBAR).map(t => t.puntos.map(([x,y]) =>
     [(x-planta.centro[0])*planta.factor, (y-planta.centro[1]+6)*planta.factor, h/2]));
-  proyectarArmado(v, caras, barras);
+  proyectarArmado(v, caras, barras, camara);
   for (const t of v.trazos) t.capa = 'C-ANNO-ISOM';
   return v;
 }
@@ -67,4 +67,4 @@ function planoJuntasDxf(...args) {
     });
 }
 
-module.exports = { datosPlanoJuntas, planoJuntasHtml, planoJuntasDxf };
+module.exports = { isometricaJuntas, datosPlanoJuntas, planoJuntasHtml, planoJuntasDxf };

@@ -1,0 +1,74 @@
+const { motores } = require('../ui/datos');
+const { intervalo } = require('./mapasPavimento');
+const { serieSvg, mecanismos, curvaEspesor } = require('./seriesPavimento');
+
+function graficasPavimento(tipo, d, r, factores, solo) {
+  const figuras = [];
+  function agregar(id, titulo, nota, generar) {
+    if (!solo || id === solo) figuras.push({ id, titulo, nota, xml: generar() });
+  }
+  const barras = (filas, series, ejeX, ejeY, limite, dec) => serieSvg({
+    datos: filas.map((p, i) => ({ ...p, x: i + 1, etiqueta: p.etiqueta ?? String(i + 1) })),
+    series, ejeX, ejeY, barras: true, limite, dec });
+  if (tipo === 'transito') {
+    agregar('flota', 'Aporte de cada vehículo', 'Periodo y distribución fijos. El número sigue el orden del aforo.', () =>
+      barras(r.filas.map(p => ({ aporte: p.W18 / 1e6 })), [['aporte', 'W18']], 'Vehículo (n.º)', 'W18 (millones de ejes)', null, 4));
+    agregar('anual', 'Crecimiento acumulado', 'Con tasa fija, G indica los años equivalentes de tránsito inicial acumulados.', () => {
+      const paso = Math.max(1, Math.ceil(d.anios / 200));
+      const datos = [];
+      for (let x = 1; x < d.anios; x += paso) {
+        const s = motores.transito({ ...d, anios: x });
+        datos.push({ x, etiqueta: String(x), total: s.ok ? s.resultado.G : null });
+      }
+      datos.push({ x: d.anios, etiqueta: String(d.anios), total: r.G });
+      return serieSvg({ datos, series: [['total', 'G']], ejeX: 'Periodo (años)', ejeY: 'Factor acumulado G (–)', dec: 3 });
+    });
+  }
+  if (tipo === 'flexible') agregar('sn', 'Número estructural por capa',
+    'Con los espesores adoptados, compare el aporte acumulado con el requisito de cada nivel.', () => {
+      let suma = 0;
+      return barras(r.capas.map((c, i) => ({ etiqueta: ['Carpeta', 'Base', 'Subbase'][i],
+        requerido: r['SN' + (i + 1)], aporte: c.SN, total: suma += c.SN })),
+      [['requerido', 'Requerido'], ['aporte', 'Aporte'], ['total', 'Acumulado']], 'Capa', 'SN (–)', null, 3);
+    });
+  if (tipo === 'rigido' || tipo === 'losa') {
+    const rigido = tipo === 'rigido', clave = rigido ? 'W18' : 'h';
+    const diseno = rigido ? d.W18 / 1e6 : d.h * 1000;
+    agregar('respuesta', rigido ? 'Espesor según el tránsito' : 'Esfuerzos de Westergaard',
+      (rigido ? 'Apoyo y materiales fijos.' : 'Carga, contacto y apoyo fijos.') + ' El círculo grande marca el diseño.', () => {
+        const datos = intervalo(diseno).map(x => {
+          const s = motores[tipo]({ ...d, [clave]: rigido ? x * 1e6 : x / 1000 }).resultado;
+          return !s ? { x } : rigido ? { x, D: s.Dreq } :
+            { x, b: s.borde.sigma / 1000, e: s.esquina.sigma / 1000, i: s.interior.sigma / 1000 };
+        });
+        return serieSvg({ datos, diseno, ejeX: rigido ? 'W18 (millones de ejes)' : 'Espesor (mm)',
+          ejeY: rigido ? 'Espesor (cm)' : 'Esfuerzo (MPa)',
+          series: rigido ? [['D', 'Requerido']] : [['b', 'Borde'], ['e', 'Esquina'], ['i', 'Interior']] });
+      });
+  }
+  if (tipo === 'pasadores') agregar('reparto', 'Carga por pasador',
+    'Carga y separación fijas. La numeración coincide con la planta del grupo.', () =>
+      barras(factores.map(f => ({ carga: r.Pt * f })), [['carga', 'Carga']], 'Pasador (n.º)', 'Carga (kN)'));
+  if (tipo === 'pca' || tipo === 'piso') {
+    const pca = tipo === 'pca';
+    agregar('espesor', pca ? 'Consumo según el espesor' : 'Uso según el espesor',
+      'Cargas y apoyo fijos. La línea de trazo y punto marca ' + (pca ? '100.00 %. Se recorta la escala en 200.00 %.' : 'el uso 1.00.'),
+      () => curvaEspesor(r, pca));
+    if (pca && r.filas) agregar('grupos', 'Consumo por tipo de eje',
+      'Espesor y espectro fijos. Cada par suma los daños de las filas del mismo tipo.', () => {
+        const grupos = {};
+        for (const f of r.filas) {
+          const g = grupos[f.tipo] ??= { etiqueta: f.tipo, fatiga: 0, erosion: 0 };
+          g.fatiga += f.fatiga;
+          g.erosion += f.erosion;
+        }
+        return barras(Object.values(grupos), mecanismos, 'Tipo de eje', 'Consumo (%)');
+      });
+    if (!pca && r.cargas) agregar('cargas', 'Uso por carga',
+      'Con el espesor adoptado, compare cada hipótesis de la planta con el límite 1.00.', () =>
+        barras(r.cargas, [['maxima', 'Uso máximo']], 'Carga (n.º)', 'Uso (–)', 1, 4));
+  }
+  return figuras;
+}
+
+module.exports = { graficasPavimento };

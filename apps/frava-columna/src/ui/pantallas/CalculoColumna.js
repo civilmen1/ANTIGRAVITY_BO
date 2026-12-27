@@ -1,4 +1,4 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelColumna from '../PanelColumna';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -7,7 +7,6 @@ import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/sr
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
-import { croquisCircular } from '../../draw/diagramaSvg';
 import { estado } from '../../draw/documentoColumna';
 import { inicial, campos, completar, calcular } from '../datos';
 import { OBRAS } from '../menu';
@@ -20,10 +19,8 @@ import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 
 import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
 
-export function PlanoColumna({ tipo, entrada, ok, resultado, ...props }) {
+export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...props }) {
   const axial = esAxial(tipo);
-  const inicialAltura = axial ? String((entrada.L ?? Math.max(entrada.Lx, entrada.Ly)) / 1000) : '3.00';
-  const [obra, cambiar] = useState(axial ? { altura: inicialAltura } : { altura: inicialAltura, separacionEstribos: '150' });
   const caso = { tipo, datos: entrada, ...valoresNumericos(obra, Object.keys(obra)) };
   const espiral = entrada?.seccion === 'circular' && entrada.refuerzoTransversal === 'espiral';
   const error = axial ? errorAxial(caso.altura, resultado) : errorObra(caso);
@@ -56,6 +53,8 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
   const { C } = useTema();
   const [d, cambiar] = useState(inicial[tipo]);
   const { entrada, resultado: r, ok, errores, avisos, notas } = useMemo(() => calcular(tipo, d), [tipo, d]);
+  const [obra, cambiarObra] = useState({ altura: '3.00', separacionEstribos: '150' });
+  const medidas = valoresNumericos(obra, Object.keys(obra));
   const texto = Object.fromEntries(Object.entries(completar(d)).map(([k, v]) => [k, String(v)]));
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
@@ -66,7 +65,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
   const cumple = r?.cumple ?? r?.cumpleCuantia;
-  return <Distribucion datos={<>
+  return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -89,9 +88,6 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
         {inputs('barrasX', 'barrasY')}
       </>}
       {inputs('diametro', 'recubrimiento', 'estribo')}
-      {ok && circular && <View style={{ alignSelf: 'center' }}>
-        <SvgXml style={papelDibujo} xml={croquisCircular(entrada)} width={160} height={160} />
-      </View>}
       <Titulo>Parámetros de norma</Titulo>
       {inputs('factorPnMax', 'cuantiaMax')}
     </>}
@@ -104,7 +100,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       <Resultados valores={filas(r)} />
       {grafico && <>
         <Titulo>{r.biaxial ? 'Proyección sobre X · |Mux| y Pu' : 'Diagrama de interacción'}</Titulo>
-        <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 454 }}>
+        <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 474 }}>
           <SvgXml style={papelDibujo} xml={grafico(entrada, r)} width="100%" height="100%" />
         </View>
       </>}
@@ -113,7 +109,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
-      deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
-    {armado && <PlanoColumna {...props} tipo={tipo} entrada={entrada} ok={ok} />}
-  </Distribucion>;
+      deshabilitado={!ok} generar={meta => memoria(entrada, r, { ...meta, medidas })} />
+    {armado && <PlanoColumna {...props} obra={obra} cambiar={cambiarObra} tipo={tipo} entrada={entrada} ok={ok} />}
+  </PanelColumna>;
 }

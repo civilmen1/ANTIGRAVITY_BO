@@ -1456,5 +1456,59 @@ function proyectarArmado(v, caras, barras, { ancho = v.ancho, alto = v.alto - 16
 function svgGrupo(v, dibujar) {
   const { ancho, alto, centro } = v;
   const proyectar = (x, y) => [ancho / 2 + x - centro[0], alto / 2 - y + centro[1]];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}">${dibujar(v, proyectar)}</svg>`;
+  // Conservan su marco las figuras que dibujan sus propios textos (Mezclas) y las vistas de Agua con escala abreviada.
+  if (!v.trazos || v.rotulos.some(t => /^Esc\. 1:/.test(t.valor))) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}">${dibujar(v, proyectar)}</svg>`;
+  }
+  const base = [Infinity, Infinity, -Infinity, -Infinity];
+  function incluir(caja, x, y, dx, dy) {
+    caja[0] = Math.min(caja[0], x - dx);
+    caja[1] = Math.min(caja[1], y - dy);
+    caja[2] = Math.max(caja[2], x + dx);
+    caja[3] = Math.max(caja[3], y + dy);
+  }
+  for (const { puntos, radio = 0 } of v.trazos) {
+    for (const p of puntos) incluir(base, ...proyectar(...p), radio, radio);
+  }
+  if (!Number.isFinite(base[0])) return '';
+  const textos = v.rotulos.filter((t, i) => (i || t.p[1] !== centro[1] + alto / 2 - 4) &&
+    t.valor && !/^(Sin escala|Escala 1:)/i.test(t.valor));
+  // Situar primero las cotas próximas al dibujo y después sus notas exteriores.
+  textos.sort((a, b) => Math.abs(a.p[1] - centro[1]) - Math.abs(b.p[1] - centro[1]));
+  // Medir en papel, sin modificar la lámina. El panel también limita la altura.
+  let caja, rotulos;
+  for (;;) {
+    caja = base;
+    for (let paso = 0; paso < 12; paso++) {
+      const h = 9.2 * Math.max((caja[2] - caja[0] + 4) / 300,
+        Math.min((caja[3] - caja[1] + 4) / 210, (base[3] - base[1] + 4) / 112));
+      caja = [...base];
+      const ocupadas = [];
+      rotulos = textos.map(t => {
+        const [x, y] = proyectar(...t.p);
+        const mitad = h * (.15 + [...String(t.valor)].reduce((s, c) =>
+          s + (/[il., ·]/.test(c) ? .29 : /[MWm@]/.test(c) ? .91 : .60), 0) / 2);
+        const vertical = t.giro === 90;
+        const dx = vertical ? .68 * h : mitad, dy = vertical ? mitad : .68 * h;
+        let u = x, w = y;
+        while (ocupadas.some(b => Math.abs(u - b.u) < dx + b.dx && Math.abs(w - b.w) < dy + b.dy)) {
+          if (vertical) u += x < ancho / 2 ? -1.4 * h : 1.4 * h;
+          else w += y < alto / 2 ? -1.4 * h : 1.4 * h;
+        }
+        ocupadas.push({ u, w, dx, dy });
+        incluir(caja, u, w, dx + .3 * h, dy + .3 * h);
+        return { ...t, h, p: [t.p[0] + u - x, t.p[1] - w + y] };
+      });
+      if (!textos.length || (h >= .03 * (caja[2] - caja[0] + 4) && h >= 9 / 210 * (caja[3] - caja[1] + 4))) break;
+    }
+    // Si los rótulos encogen el dibujo a menos de la mitad, sale el más largo: la lámina los conserva todos.
+    const escala = c => Math.min(300 / (c[2] - c[0] + 4), 210 / (c[3] - c[1] + 4));
+    const cabe = escala(caja) >= .45 * escala(base);
+    if (cabe || textos.length < 2) break;
+    const largo = t => String(t.valor).length;
+    textos.splice(textos.indexOf(textos.reduce((m, t) => largo(t) > largo(m) ? t : m)), 1);
+  }
+  const [x, y, derecha, abajo] = caja;
+  const marco = [x - 2, y - 2, derecha - x + 4, abajo - y + 4].join(' ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${marco}" font-family="sans-serif">${dibujar({ ...v, rotulos }, proyectar)}</svg>`;
 }

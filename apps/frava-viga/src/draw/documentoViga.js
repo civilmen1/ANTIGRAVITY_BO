@@ -1,3 +1,4 @@
+const { graficasViga } = require('./graficasViga');
 const { pasosSeccion } = require('./desarrolloViga');
 const { documentoHtml, num, desarrolloHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -60,14 +61,19 @@ function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, c
           : ['Flecha total', num(r.flechaTotal, 2), 'mm'],
       ]),
     ];
-    return documentoHtml({ app: 'Viga', prefijo: 'FV', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+    const documento = documentoHtml({ app: 'Viga', prefijo: 'FV', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles: columnas ? [] : pruebas, comparativa: columnas ? 'Alternativas de diseño' : '',
+      css: `figure{display:inline-block;width:100%;vertical-align:top}
+        figcaption{break-after:auto}
+        @media print{.longitudinal text{font-size:3.2px}}`,
       resumen,
       detalle: columnas ? tablaVial(pruebas, ['Estado', 'Filas']) : '',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
       <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}${desarrolloHtml(desarrollo)}
       <h2>Resultados</h2>${tablaVial(resultados, columnas, columnas ? 'alternativas' : '')}` });
+    return documento.replace(/<h2>\d+\. Observaciones<\/h2>/, titulo =>
+      graficasViga(tipo, { ok: true, entrada: d, resultado: r }) + titulo);
   }
   return { tipo, titulo, filas, verificaciones, html, criterio };
 }

@@ -180,12 +180,12 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 169 | DXF legibles sobre fondo oscuro y sobre papel | codex | plantilla y dxfLamina.js de Canal; src/draw de las apps con planos | ACEPTADA · integrada (1 ronda) |
 | 170 | Vista previa 3D, planta y perfil, y mapas de isovalores: base común y Zapata | codex | apps/frava-canal (isovalores.js, vista3d.js, panelEsquema.js), apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 171 | Mezclas asfálticas en caliente por el método Marshall | codex | apps/frava-mezclas | Integrada con la 180 |
-| 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | En curso |
-| 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | En curso |
-| 174 | Viga: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-viga | En curso |
-| 175 | Losa: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-losa | En curso |
-| 176 | Pavimento: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-pavimento | En curso |
-| 177 | Vial: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-vial | En curso |
+| 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
+| 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
+| 174 | Viga: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
+| 175 | Losa: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
+| 176 | Pavimento: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
+| 177 | Vial: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-vial | ACEPTADA · integrada (1 ronda) |
 <<<<<<< HEAD
 | 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | En curso |
 | 178 | Canal: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-canal | En curso |

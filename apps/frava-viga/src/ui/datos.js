@@ -97,4 +97,4 @@ function compararSecciones(d) {
   return calcular('alternativas', { ...datos, hormigones: hormigones.map(hormigon), secciones });
 }
 
-module.exports = { inicial, inicialV2, campos, calcular, camposForma, calcularSeccion, compararSecciones, resistencias, hormigon };
+module.exports = { motores, inicial, inicialV2, campos, calcular, camposForma, calcularSeccion, compararSecciones, resistencias, hormigon };

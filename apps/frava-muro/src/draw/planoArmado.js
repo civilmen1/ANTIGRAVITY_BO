@@ -78,12 +78,12 @@ function dibujarArmado(v, p, entrada, r) {
   const mt = (rz + temperatura.db / 2) / 1000;
   const reparto = cortes(temperatura, mt, B - mt, x => [[x, superior && x > cara ? z - mt : mt]]);
 
-  function rotular({ e, db }, nombre, destino, x, y, detalle = '') {
+  function rotular({ e, db }, nombre, destino, x, y, detalle = '', guia) {
     const texto = e.separacion > 0 ? `${nombre} Ø${db} c/${e.separacion}` : nombre + ': no cabe';
     const lado = x < p(destino)[0] ? -1 : 1;
     const [u, w] = p(destino);
     const fin = Math.max(u - 14, Math.min(u + 14, x - lado * 16));
-    v.linea([[u, w], [fin, y - 1]], 'C-ANNO-DIMS');
+    v.linea([[u, w], ...(guia ?? [[fin, y - 1]])], 'C-ANNO-DIMS');
     v.texto(x, y, texto + detalle, 2.5);
   }
   const altura = t => z + (H - z) * t;
@@ -92,7 +92,11 @@ function dibujarArmado(v, p, entrada, r) {
   rotular(horizontal, 'Horizontal', horizontales[Math.floor(horizontales.length / 2)] ?? [xp, altura(.5)],
     p([xp, 0])[0] + 30, nivel(.52), r.horizontal.capas === 2 ? ' · dos capas' : ' · una capa');
   const base = p([0, z])[1];
-  rotular(punta, 'Puntera', [(borde + puntera) / 2, abajo], p([0, 0])[0] + 3, base + 10);
+  // Debajo de la cadena de cotas, a la izquierda de la cota total.
+  const [x0, y0] = p([0, 0]);
+  const xPunta = Math.max(-56, (x0 + p([B, 0])[0]) / 2 - 34);
+  rotular(punta, 'Puntera', [(borde + puntera) / 2, abajo], xPunta, y0 - 23, '',
+    [[x0 - 4, y0 + 1], [x0 - 4, y0 - 19], [xPunta, y0 - 19]]);
   rotular(talon, 'Talón', [cara + r.talon * .4, yt], p([cara + r.talon * .4, 0])[0] + 24, Math.min(nivel(.52) - 12, base + 15),
     ' · cara ' + r.talonZapata.cara);
   rotular(temperatura, 'Temperatura', reparto.at(-2) ?? [B - mt, mt], p([B, 0])[0] + 15, base + 5);

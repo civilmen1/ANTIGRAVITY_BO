@@ -1,7 +1,7 @@
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { proyectarArmado, extruir, cara: superficie } = require('../../../frava-canal/src/draw/vista3d');
+const { svgGrupo, proyectarArmado, extruir, cara: superficie } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { calcularCajonEstructura, defecto, recubrimientos, nombres } = require('../calc/cajonEstructura');
 const { calcularCajonHidraulica } = require('../calc/cajonHidraulica');
@@ -22,10 +22,14 @@ function resultadoValido(calculo) {
   return calculo.resultado;
 }
 
+function coinciden(h, d) {
+  return d.luz === h.B && d.altura === h.D && (d.celdas ?? 1) === (h.nCeldas ?? 1);
+}
+
 function modeloCajon(hid, est) {
   const h = hid.entrada, estructura = est.entrada;
   const d = { ...defecto, ...estructura, recubrimientos: { ...recubrimientos, ...estructura.recubrimientos } };
-  if (d.luz !== h.B || d.altura !== h.D || d.celdas !== (h.nCeldas ?? 1)) {
+  if (!coinciden(h, d)) {
     throw new Error('La luz, altura y cantidad de celdas deben coincidir con la hidráulica.');
   }
   return { tipo: 'cajon', hidraulica: h, estructura: d, agua: hid.resultado, resistencia: est.resultado };
@@ -62,7 +66,7 @@ function piezasCajon(d, Bc) {
   return { muros, piezas: [rect(0, 0, Bc, tb), rect(0, H + tb, Bc, ts), ...muros.map(x => rect(x, tb, tw, H))] };
 }
 
-function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
+function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }, opciones = {}) {
   const { luz: S, altura: H, espesorMuro: tw, espesorLosaSuperior: ts, espesorLosaInferior: tb,
     celdas, relleno, recubrimientos: rec } = d;
   const { Bc } = r.cargas, Hc = H + ts + tb;
@@ -81,9 +85,12 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
   const armar = (id, cara, puntos) => {
     const barra = r.elementos[id].caras[cara].barra;
     if (!barra) return;
-    v.linea(puntos.map(p), BARRA);
-    const clave = id + cara;
-    if (!anclajes.has(clave)) anclajes.set(clave, puntos.map(p));
+    if (opciones.vista !== '3d') {
+      v.linea(puntos.map(p), BARRA);
+      const clave = id + cara;
+      if (!anclajes.has(clave)) anclajes.set(clave, puntos.map(p));
+    }
+    if (opciones.vista === 'perfil') return;
     const paso = barra.sep / 1000;
     const retiro = (rec.muros + barra.diam / 2) / 1000;
     const intervalos = Math.floor((largo - 2 * retiro) / paso);
@@ -92,34 +99,15 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
       barras.push(puntos.map(([u, z]) => [x, u, z]));
     }
   };
-  for (const pieza of piezas) v.linea(pieza.map(p), RELLENO, undefined, gris);
-  v.linea(cerrar(rect(0, 0, Bc, Hc)).map(p), CONC);
-  for (const x of muros.slice(1)) v.linea(cerrar(rect(x - S, tb, S, H)).map(p), CONC);
-
-  const tabla = grupo([199, -45], 1 / k, 'ARMADURA POR CARA', 94);
-  tabla.ancho = 114;
-  const elementos = Object.entries(r.elementos);
-  for (let i = 0; i <= elementos.length; i++) {
-    const y = 21 - 10 * i;
-    tabla.linea([[-54, y], [54, y]], 'C-ANNO-DIMS');
+  if (opciones.vista !== '3d') {
+    for (const pieza of piezas) v.linea(pieza.map(p), RELLENO, undefined, gris);
+    v.linea(cerrar(rect(0, 0, Bc, Hc)).map(p), CONC);
+    for (const x of muros.slice(1)) v.linea(cerrar(rect(x - S, tb, S, H)).map(p), CONC);
   }
-  tabla.texto(-34, 25, 'Elemento');
-  tabla.texto(1, 25, 'Interior');
-  tabla.texto(36, 25, 'Exterior');
   const separacion = (grupo, cara, cub) => {
     const { barra } = r.elementos[grupo].caras[cara];
     return (cub + (barra?.diam ?? 0) / 2) / 1000;
   };
-  elementos.forEach(([id, elemento], i) => {
-    const y = 15 - i * 10;
-    tabla.texto(-34, y, posicion(id) + ' · ' + nombres[id]);
-    for (const cara of ['interior', 'exterior']) {
-      const { cumple, barra } = elemento.caras[cara];
-      tabla.texto(cara === 'interior' ? 1 : 36, y, cumple ? `Ø${barra.diam} c/${barra.sep} mm` : 'No cumple');
-    }
-  });
-  const pieTabla = 15 - elementos.length * 10;
-  tabla.texto(0, pieTabla, 'Diámetro y separación en mm');
   for (const cara of ['interior', 'exterior']) {
     const int = cara === 'interior';
     const superior = separacion('losaSuperior', cara, rec.losaSuperior);
@@ -139,6 +127,22 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
       armar(id, cara, [[eje, pie], [eje, cima]]);
     });
   }
+  let iso;
+  if (opciones.vista !== 'perfil') {
+    iso = grupo([87, 0], 1 / k, 'VISTA ISOMÉTRICA', 190);
+    iso.ancho = 96;
+    iso.texto(0, 78, 'Sin escala');
+    iso.texto(0, -72, 'Longitud representada = ' + metros(largo));
+    const caras = piezas.flatMap(pieza => extruir(pieza, 0, largo, { relleno: gris }));
+    // Orientar la boca hacia el observador con el mismo giro para hormigón y acero.
+    const orientar = ([x, y, z]) => [-y, x, z];
+    for (const cara of caras) cara.puntos3d = cara.puntos3d.map(orientar);
+    proyectarArmado(iso, caras, barras.map(barra => barra.map(orientar)), { alto: 143, cima: 69, ...opciones });
+    // Una barra proyectada no es una barra a escala del corte en el modelo.
+    for (const trazo of iso.trazos) trazo.capa = ISO;
+    if (opciones.vista) return iso;
+  }
+  const elementos = Object.entries(r.elementos);
   const rasante = Math.max(-x0 + 6, 60);
   const nivel = y0 + Hc * k;
   const cima = nivel + Math.min(14, relleno * k);
@@ -167,6 +171,9 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
   v.texto(xc + 4, y0 - 5, fijo(tb), 2.3, 90);
   v.texto(xc + 6, (a + t) / 2, fijo(ts), 2.3, 90);
 
+  // El cuadro de armaduras ya identifica cada cara en la memoria.
+  // Las llamadas de la lámina se cruzarían en las celdas más estrechas.
+  if (opciones.vista && (S * k < 44 || H * k < 30)) return v;
   // Cada llamada termina en el eje real de la barra de esa cara.
   const centro = -x0 - (tw + S / 2) * k;
   const medio = (a + b) / 2;
@@ -189,21 +196,30 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }) {
       v.texto(estrecha ? centro + delta * 2 : x, y - 1 + altura, `Ø${acero.diam} c/${acero.sep / 10} cm`);
     }
   }
-  const iso = grupo([87, 0], 1 / k, 'VISTA ISOMÉTRICA', 190);
-  iso.ancho = 96;
-  iso.texto(0, 78, 'Sin escala');
-  iso.texto(0, -72, 'Longitud representada = ' + metros(largo));
-  const caras = piezas.flatMap(pieza => extruir(pieza, 0, largo, { relleno: gris }));
-  // Orientar la boca hacia el observador con el mismo giro para hormigón y acero.
-  const orientar = ([x, y, z]) => [-y, x, z];
-  for (const cara of caras) cara.puntos3d = cara.puntos3d.map(orientar);
-  proyectarArmado(iso, caras, barras.map(barra => barra.map(orientar)), { alto: 143, cima: 69 });
-  // Una barra proyectada no es una barra a escala del corte en el modelo.
-  for (const trazo of iso.trazos) trazo.capa = ISO;
+  if (opciones.vista === 'perfil') return v;
+  const tabla = grupo([199, -45], 1 / k, 'ARMADURA POR CARA', 94);
+  tabla.ancho = 114;
+  for (let i = 0; i <= elementos.length; i++) {
+    const y = 21 - 10 * i;
+    tabla.linea([[-54, y], [54, y]], 'C-ANNO-DIMS');
+  }
+  tabla.texto(-34, 25, 'Elemento');
+  tabla.texto(1, 25, 'Interior');
+  tabla.texto(36, 25, 'Exterior');
+  elementos.forEach(([id, elemento], i) => {
+    const y = 15 - i * 10;
+    tabla.texto(-34, y, posicion(id) + ' · ' + nombres[id]);
+    for (const cara of ['interior', 'exterior']) {
+      const { cumple, barra } = elemento.caras[cara];
+      tabla.texto(cara === 'interior' ? 1 : 36, y, cumple ? `Ø${barra.diam} c/${barra.sep} mm` : 'No cumple');
+    }
+  });
+  const pieTabla = 15 - elementos.length * 10;
+  tabla.texto(0, pieTabla, 'Diámetro y separación en mm');
   return { escala, grupos: [v, iso, tabla] };
 }
 
-function tramo(v, ancho, largo, pendiente, caras, muros = []) {
+function plantaTramo(v, ancho, largo, pendiente, muros) {
   const planta = grupo([-47, -51], v.factor, 'PLANTA DEL TRAMO', 90);
   planta.ancho = 154;
   const aEscala = muros.length > 0;
@@ -213,17 +229,26 @@ function tramo(v, ancho, largo, pendiente, caras, muros = []) {
   planta.texto(0, 35, aEscala ? 'Escala 1:' + v.factor * 1000 : 'Sin escala');
   planta.linea(cerrar(rect(-x, -y, 2 * x, 2 * y)), CONC);
   for (const u of muros) planta.linea([[-x, y * (2 * u / ancho - 1)], [x, y * (2 * u / ancho - 1)]], 'C-ANNO-DIMS');
-  planta.linea([[-25, 0], [25, 0], [20, 2], [25, 0], [20, -2]], SOLERA);
-  planta.texto(0, Math.max(12, y + 4), 'Flujo · S = ' + fijo(pendiente * 100) + ' %');
+  if (pendiente != null) {
+    planta.linea([[-25, 0], [25, 0], [20, 2], [25, 0], [20, -2]], SOLERA);
+    planta.texto(0, Math.max(12, y + 4), 'Flujo · S = ' + fijo(pendiente * 100) + ' %');
+  } else planta.texto(0, y + 5, 'Franja estructural');
   if (largo) dimension(planta, [-x, -y - 7], [x, -y - 7], metros(largo), false, -5);
+  return planta;
+}
+
+function tramo(v, ancho, largo, pendiente, caras, muros = [], opciones = {}) {
+  const aEscala = muros.length > 0;
+  const planta = opciones.vista === '3d' ? null : plantaTramo(v, ancho, largo, pendiente, muros);
+  if (opciones.vista === 'planta') return [v, planta];
   const iso = grupo([aEscala ? 135 : 87, -51], v.factor, 'VISTA ISOMÉTRICA', 90);
   iso.ancho = aEscala ? 218 : 112;
   iso.texto(0, 35, 'Sin escala');
-  proyectarArmado(iso, caras, [], { alto: 78, cima: 34 });
+  proyectarArmado(iso, caras, [], { alto: 78, cima: 34, ...opciones });
   return [v, planta, iso];
 }
 
-function perfilCajon({ resistencia, hidraulica: { L, S, D, cotaEntrada }, estructura: d, agua: { HW } }) {
+function perfilCajon({ resistencia, hidraulica: { L, S, D, cotaEntrada }, estructura: d, agua: { HW, ySalida } }, opciones = {}) {
   const techo = D + d.espesorLosaSuperior, rasante = techo + d.relleno;
   const alto = Math.max(rasante, HW) + d.espesorLosaInferior + S * L;
   const escala = elegirEscala(Math.max(100, 1000 * L / 160, 1000 * resistencia.cargas.Bc / 42, 1000 * alto / 46));
@@ -231,60 +256,90 @@ function perfilCajon({ resistencia, hidraulica: { L, S, D, cotaEntrada }, estruc
   const v = grupo([0, 44], 1 / k, 'PERFIL LONGITUDINAL POR EL EJE', 100);
   v.ancho = 258;
   v.texto(0, 39, 'Escala 1:' + escala);
-  const x = L * k / 2, base = alto * k / 2 - Math.max(rasante, HW) * k;
-  const nivel = z => [[-x, base + z * k], [x, base + (z - L * S) * k]];
-  for (const [a, b] of [[-d.espesorLosaInferior, 0], [D, techo]]) {
-    const losa = [...nivel(a), ...nivel(b).reverse()];
-    v.linea(losa, RELLENO, undefined, gris);
-    v.linea(cerrar(losa), CONC);
+  if (!opciones.vista || opciones.vista === 'perfil') {
+    const x = L * k / 2, base = alto * k / 2 - Math.max(rasante, HW) * k;
+    const nivel = z => [[-x, base + z * k], [x, base + (z - L * S) * k]];
+    for (const [a, b] of [[-d.espesorLosaInferior, 0], [D, techo]]) {
+      const losa = [...nivel(a), ...nivel(b).reverse()];
+      v.linea(losa, RELLENO, undefined, gris);
+      v.linea(cerrar(losa), CONC);
+    }
+    for (const [i, [px, py]] of nivel(techo).entries()) {
+      const borde = px + (i ? -1 : 1) * Math.min(x, d.espesorMuro * k);
+      v.linea([[px, py], [px, py + d.relleno * k], [borde, py + d.relleno * k], [borde, py]], CONC);
+    }
+    v.linea(nivel(rasante), TERRENO);
+    v.linea(nivel(0), SOLERA);
+    v.linea([[-x - 26, base + HW * k], [-x, base + HW * k]], AGUA);
+    v.texto(-x - 13, base + HW * k + 4, 'HW = ' + metros(HW));
+    const pie = -alto * k / 2;
+    v.texto(-Math.max(x, 24), pie - 7, 'Entrada ' + metros(cotaEntrada));
+    v.texto(Math.max(x, 24), pie - 7, 'Salida ' + metros(cotaEntrada - S * L));
+    dimension(v, [-x, pie - 17], [x, pie - 17], 'L = ' + metros(L), false, -5);
+    v.texto(0, base + (rasante - S * L / 2) * k + 5, 'Rasante · Hf = ' + metros(d.relleno));
+    v.texto(0, pie - 7, 'Solera · S = ' + fijo(S * 100) + ' %');
+    if (opciones.vista) {
+      const salida = base + (ySalida - S * L) * k;
+      v.linea([[x, salida], [x + 26, salida]], AGUA);
+      v.texto(x + 15, salida + 4, 'ys = ' + ySalida.toFixed(3) + ' m');
+      return v;
+    }
   }
-  for (const [i, [px, py]] of nivel(techo).entries()) {
-    const borde = px + (i ? -1 : 1) * Math.min(x, d.espesorMuro * k);
-    v.linea([[px, py], [px, py + d.relleno * k], [borde, py + d.relleno * k], [borde, py]], CONC);
-  }
-  v.linea(nivel(rasante), TERRENO);
-  v.linea(nivel(0), SOLERA);
-  v.linea([[-x - 26, base + HW * k], [-x, base + HW * k]], AGUA);
-  v.texto(-x - 13, base + HW * k + 4, 'HW = ' + metros(HW));
-  const pie = -alto * k / 2;
-  v.texto(-Math.max(x, 24), pie - 7, 'Entrada ' + metros(cotaEntrada));
-  v.texto(Math.max(x, 24), pie - 7, 'Salida ' + metros(cotaEntrada - S * L));
-  dimension(v, [-x, pie - 17], [x, pie - 17], 'L = ' + metros(L), false, -5);
-  v.texto(0, base + (rasante - S * L / 2) * k + 5, 'Rasante · Hf = ' + metros(d.relleno));
-  v.texto(0, pie - 7, 'Solera · S = ' + fijo(S * 100) + ' %');
   const { Bc } = resistencia.cargas;
   const { muros, piezas } = piezasCajon(d, Bc);
-  const caras = piezas.flatMap(pieza => extruir(pieza, 0, L, { relleno: gris }));
-  for (const cara of caras) cara.puntos3d = cara.puntos3d.map(([x, y, z]) => [x, y, z - x * S]);
-  return { escala, grupos: tramo(v, Bc, L, S, caras, muros.flatMap(x => [x, x + d.espesorMuro])) };
+  const bordes = muros.flatMap(x => [x, x + d.espesorMuro]);
+  if (opciones.vista === 'planta') return plantaTramo(v, Bc, L, S, bordes);
+  // Sin espesores, cada pieza se reduce a una superficie del vano libre.
+  const caras = piezas.flatMap(pieza => {
+    if (d.espesorMuro) return extruir(pieza, 0, L, { relleno: gris });
+    const [a, , b] = pieza;
+    return [superficie([[0, ...a], [0, ...b], [L, ...b], [L, ...a]], { relleno: gris })];
+  });
+  if (opciones.vista && d.relleno > 0) {
+    const espesor = Math.min(L / 2, d.espesorMuro);
+    const cabeza = rect(0, techo + d.espesorLosaInferior, Bc, d.relleno);
+    for (const inicio of [0, L - espesor]) caras.push(...extruir(cabeza, inicio, inicio + espesor, { relleno: gris }));
+  }
+  // Acortar solo el eje longitudinal de la vista esquemática para distinguir las bocas.
+  const factor = opciones.vista ? Math.min(1, 3 * Math.max(Bc, D) / L) : 1;
+  for (const cara of caras) cara.puntos3d = cara.puntos3d.map(([x, y, z]) => [x * factor, y, z - x * S]);
+  const grupos = tramo(v, Bc, L, S, caras, bordes, opciones);
+  if (factor < 1) grupos[2].rotulos[1].valor = 'Longitud comprimida · L = ' + metros(L);
+  return opciones.vista ? grupos[2] : { escala, grupos };
 }
 
-function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax } }) {
+function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax } }, opciones = {}) {
   const escala = elegirEscala(1000 * Math.max(Math.max(T, Tmax) / 232, Math.max(y, h) / 40));
   const k = 1000 / escala;
   const v = grupo([0, 44], 1 / k, 'SECCIÓN TRANSVERSAL DE CUNETA', 100);
   v.ancho = 258;
   v.texto(0, 39, 'Escala 1:' + escala);
-  const alto = Math.max(y, h) * k, x = (z1 - z2) * alto / 2;
-  const lados = z => [[x - z1 * z * k, z * k - alto / 2], [x + z2 * z * k, z * k - alto / 2]];
-  const [izq, der] = lados(h);
-  v.linea([izq, [x, -alto / 2], der], CUNETA);
-  const [a, b] = lados(y);
-  v.linea([a, [x, -alto / 2], b], AGUA, undefined, '#86C9EF');
-  v.linea([a, b], AGUA);
-  for (const extremo of [a, b]) v.linea([extremo, [extremo[0], alto / 2 + 11]], 'C-ANNO-DIMS');
-  dimension(v, [a[0], alto / 2 + 10], [b[0], alto / 2 + 10], 'T = ' + metros(T));
-  const ejeAgua = (a[0] + b[0]) / 2;
-  v.linea([[ejeAgua, a[1]], [ejeAgua, -alto / 2 - 9]], 'C-ANNO-DIMS');
-  v.texto(ejeAgua, -alto / 2 - 13, `y = ${y.toFixed(3)} m`);
-  v.texto((izq[0] + x) / 2 - 6, -alto / 2 - 6, 'z1 = ' + z1);
-  v.texto((der[0] + x) / 2 + 6, -alto / 2 - 6, 'z2 = ' + z2);
-  if (h > y) v.texto((b[0] + der[0]) / 2, alto / 2 + 6, 'Borde libre = ' + (h - y).toFixed(3) + ' m');
-  dimension(v, [izq[0], -alto / 2 - 21], [der[0], -alto / 2 - 21], 'Ancho superior = ' + metros(Tmax), false, -5);
+  if (!opciones.vista || opciones.vista === 'perfil') {
+    const alto = Math.max(y, h) * k, x = (z1 - z2) * alto / 2;
+    const lados = z => [[x - z1 * z * k, z * k - alto / 2], [x + z2 * z * k, z * k - alto / 2]];
+    const [izq, der] = lados(h);
+    v.linea([izq, [x, -alto / 2], der], CUNETA);
+    const [a, b] = lados(y);
+    v.linea([a, [x, -alto / 2], b], AGUA, undefined, '#86C9EF');
+    v.linea([a, b], AGUA);
+    for (const extremo of [a, b]) v.linea([extremo, [extremo[0], alto / 2 + 11]], 'C-ANNO-DIMS');
+    dimension(v, [a[0], alto / 2 + 10], [b[0], alto / 2 + 10], 'T = ' + metros(T));
+    const ejeAgua = (a[0] + b[0]) / 2;
+    v.linea([[ejeAgua, a[1]], [ejeAgua, -alto / 2 - 9]], 'C-ANNO-DIMS');
+    v.texto(ejeAgua, -alto / 2 - 13, `y = ${y.toFixed(3)} m`);
+    v.texto((izq[0] + x) / 2 - 6, -alto / 2 - 6, 'z1 = ' + z1);
+    v.texto((der[0] + x) / 2 + 6, -alto / 2 - 6, 'z2 = ' + z2);
+    if (h > y) v.texto((b[0] + der[0]) / 2, alto / 2 + 6, 'Borde libre = ' + (h - y).toFixed(3) + ' m');
+    dimension(v, [izq[0], -alto / 2 - 21], [der[0], -alto / 2 - 21], 'Ancho superior = ' + metros(Tmax), false, -5);
+    if (opciones.vista) return v;
+  }
   const largo = Math.min(longitud || Infinity, 1.5 * Tmax);
   const cara = (u, z, w, t, relleno) => superficie([[0, u, z], [0, w, t], [largo, w, t - SL * largo], [largo, u, z - SL * largo]], { relleno });
-  const caras = [cara(-z1*h,h,0,0,gris),cara(0,0,z2*h,h,gris),cara(-z1*y,y,z2 * y,y,'#86C9EF')];
-  const grupos = tramo(v, Tmax, longitud, SL, caras);
+  const caras = opciones.vista === 'planta' ? [] : [
+    cara(-z1 * h, h, 0, 0, gris), cara(0, 0, z2 * h, h, gris), cara(-z1 * y, y, z2 * y, y, '#86C9EF'),
+  ];
+  const grupos = tramo(v, Tmax, longitud, SL, caras, [], opciones);
+  if (opciones.vista === '3d') return grupos[2];
   const planta = grupos[1];
   const eje = 22 * (z1 - z2) / (z1 + z2);
   const banda = Math.min(1, y / h);
@@ -295,6 +350,7 @@ function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax 
   planta.trazos.at(-1).linetype = 'CENTER';
   planta.texto(-46, eje > 0 ? eje - 5 : eje + 3, 'Eje del fondo');
 
+  if (opciones.vista) return planta;
   const detalle = grupo([198, -10], v.factor, 'DETALLE DE LA ZONA MOJADA', 88);
   detalle.ancho = 114;
   detalle.texto(0, 33, 'Sin escala · Tirante ampliado');
@@ -356,4 +412,46 @@ function planoVialDxf(...args) {
     /(  8\nS-CONC\n100\nAcDbPolyline\n) 90\n5\n 70\n0\n(( 10\n[^\n]+\n 20\n[^\n]+\n)(?: 10\n[^\n]+\n 20\n[^\n]+\n){3})\3/g,
     (_, capa, vertices) => capa + ' 90\n4\n 70\n1\n' + vertices);
 }
-module.exports = { modeloCajon, calcularPlanos, datosPlanoVial, planoVialHtml, planoVialDxf };
+
+// Sin pareja compatible se muestran solo las dimensiones conocidas.
+function vistaVial(tipo, caso, vista, camara, otro, imprimir = false) {
+  if (!caso?.ok) return null;
+  const { entrada: d, resultado: r } = caso;
+  const opciones = { ...camara, vista };
+  let v;
+  if (tipo === 'cuneta') {
+    v = seccionCuneta({ datos: d, agua: r }, opciones);
+  } else {
+    const hid = tipo === 'cajon' ? caso : otro;
+    const est = tipo === 'estructura' ? caso : otro;
+    const compatible = hid?.ok && est?.ok && coinciden(hid.entrada, est.entrada);
+    if (tipo === 'estructura' && vista === 'planta' && !compatible) {
+      const { Bc } = r.cargas;
+      const { muros } = piezasCajon({ ...defecto, ...d }, Bc);
+      v = plantaTramo({ factor: Math.max(Bc / 42, 1 / 140) }, Bc, 1, null,
+        muros.flatMap(x => [x, x + d.espesorMuro]));
+    } else if (tipo === 'estructura' && vista !== 'planta') {
+      v = seccionCajon(modeloCajon(compatible ? hid : { entrada: {
+        B: d.luz, D: d.altura, nCeldas: d.celdas, L: 1,
+      } }, est), opciones);
+    } else {
+      const modelo = compatible ? modeloCajon(hid, est) : {
+        hidraulica: d, agua: r, resistencia: { cargas: { Bc: d.B * (d.nCeldas ?? 1) } },
+        estructura: { luz: d.B, altura: d.D, celdas: d.nCeldas ?? 1, espesorMuro: 0,
+          espesorLosaSuperior: 0, espesorLosaInferior: 0, relleno: 0 },
+      };
+      v = perfilCajon(modelo, opciones);
+      if (!compatible) v.rotulos = v.rotulos.filter(t => !t.valor.startsWith('Rasante'));
+    }
+  }
+  // La escala de papel de la lámina no corresponde a la vista redimensionada.
+  v.rotulos = v.rotulos.filter(t => !t.valor.startsWith('Escala 1:'));
+  // El armado se rotula en la lámina y en la planilla; en la vista previa taparía el corte.
+  if (tipo === 'estructura' && vista === 'perfil') {
+    v.rotulos = v.rotulos.filter(t => !/^(Ø|P\d+$|int\.|ext\.)/.test(t.valor));
+  }
+  if (imprimir) for (const t of v.rotulos) t.h = Math.max(t.h, v.ancho * 1.85 / 180);
+  return svgGrupo(v, figuraVial);
+}
+
+module.exports = { vistaVial, modeloCajon, calcularPlanos, datosPlanoVial, planoVialHtml, planoVialDxf };

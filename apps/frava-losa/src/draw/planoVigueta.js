@@ -1,7 +1,7 @@
 const { vigueta, fabricante, fechasFichas } = require('../calc/catalogoSobopret');
 const { seccionNervada } = require('./planoNervada');
 
-function planoVigueta({ d, r }, { seccion, barra }) {
+function planoVigueta({ d, r }, { seccion, barra, pieza }) {
   const { paso, h, ln } = d;
   const { bw, loseta, tipoVigueta, anchoComplemento, altoComplemento } = r;
   const { base, alma, altura } = vigueta;
@@ -12,6 +12,7 @@ function planoVigueta({ d, r }, { seccion, barra }) {
   const { perfil, corte, mm } = seccionNervada({ ...d, hf: 50, bw }, seccion, (v, eje, k, fondo) => {
     for (const centro of centros) {
       const puntos = [[-b, 0], [b, 0], [b, pie], [a, pie], [a, altura], [-a, altura], [-a, pie], [-b, pie]];
+      pieza?.(puntos.map(([x, z]) => [(eje + centro + x) / 1000, (fondo + z) / 1000]), true);
       v.linea(puntos.map(([x, z]) => [(eje + centro + x) * k, (fondo + z) * k]), 'S-CONC');
     }
   }, { s: 'paso', hf: 'carpeta' });
@@ -24,6 +25,7 @@ function planoVigueta({ d, r }, { seccion, barra }) {
     const u = i === 0 ? izq : izq + vuelo, w = i === 3 ? der : der - vuelo;
     const contorno = [[izq, y - 50], [izq, pie - y], [u, pie - y], [u, -y], [w, -y],
       [w, pie - y], [der, pie - y], [der, y - 50], [izq, y - 50]];
+    pieza?.(contorno.slice(0, -1).map(([x, z]) => [x / 1000, z / 1000]), false);
     corte.linea(contorno.map(([x, z]) => [x * mm, z * mm]), 'C-ANNO-DIMS');
   }
   barra(corte, [[-x * mm, (y - 25) * mm], [x * mm, (y - 25) * mm]], false);

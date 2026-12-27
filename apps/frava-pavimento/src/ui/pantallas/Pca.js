@@ -8,13 +8,13 @@ import Planilla from './Planilla';
 import { calcular, inicial, camposPca } from '../datos';
 import { reaccionPca, validarEjes } from '../../calc/pca';
 import { filasEjes, csvEjes, importarEjes, cargaKN, KN_T } from '../../draw/ejesPca';
-import { nombres, porcentaje, curvaPca, seccionPca, tablaEjes, filasPca, memoriaPcaHtml } from '../../draw/memoriaPca';
+import { nombres, porcentaje, curvaPca, tablaEjes, filasPca, memoriaPcaHtml } from '../../draw/memoriaPca';
 import CalculoPavimento, { Cuadro } from './CalculoPavimento';
 
 const opcionesEje = [['simple', 'Simple'], ['tandem', 'Tándem'], ['tridem', 'Trídem']];
 const transitoInicial = { ...inicial.pca.transito, direccion: 0.5, carril: 1 };
 
-function Detalle({ e, r, seguirJuntas, acento }) {
+function Detalle({ r, seguirJuntas, acento }) {
   const { C } = useTema();
   return <>
     {r.h != null && <>
@@ -26,8 +26,6 @@ function Detalle({ e, r, seguirJuntas, acento }) {
       </View>)}
       <Titulo>Daño por eje</Titulo>
       <Cuadro filas={tablaEjes(r)} />
-      <Titulo>Sección a escala vertical</Titulo>
-      <SvgXml style={papelDibujo} xml={seccionPca(e, r)} width="100%" height={180} />
     </>}
     <Titulo>Daño según el espesor</Titulo>
     <SvgXml style={papelDibujo} xml={curvaPca(r)} width="100%" height={220} />
@@ -53,7 +51,7 @@ export default function Pca(props) {
   const editar = (i, valores) => actualizar({ ejes: d.ejes.map((e, j) => i === j ? { ...e, ...valores } : e) });
   const directo = 'camiones' in d.transito;
   return <CalculoPavimento {...props} tipo="pca" calculo={calculo} filas={filasPca} memoria={memoriaPcaHtml}
-    detalle={r => <Detalle {...props} e={calculo.entrada} r={r} />}>
+    detalle={r => <Detalle {...props} r={r} />}>
     <Opciones acento={acento} opciones={[['verificar', 'Verificar'], ['dimensionar', 'Buscar espesor']]}
       valor={d.modo} onChange={modo => {
         const { h, ...resto } = d;

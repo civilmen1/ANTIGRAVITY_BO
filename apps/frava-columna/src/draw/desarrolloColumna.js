@@ -42,7 +42,7 @@ function transversal(filas, d, r) {
   p('Paso libre', 'C.7.10.4', 'sl = s − dt', r.pasoLibre, 'mm');
 }
 
-function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad) {
+function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
   const { h, dt, punto, balanceado } = seccion;
   const { β1, fc, Ab, d0, circular, Pu, fy } = v;
   const girada = eje === 'Y';
@@ -79,6 +79,8 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad) {
     datos.z = p('Brazo del bloque', cita, 'z = (h − a)/2', (h - a) / 2, 'mm');
   }
   datos.Cc = p('Compresión del hormigón', cita, 'Cc = 0.85·fc·Ac/1000', 0.85 * fc * datos.Ac / 1000, 'kN');
+  const perfil = { grupo, h, c, a, compresion: 0.85 * fc, acero: [] };
+  perfiles.push(perfil);
   const fuerzas = [], momentos = [], capas = [];
   for (let i = 0; i < n; i++) {
     const k = i + 1;
@@ -91,6 +93,7 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad) {
       circular ? (sobreEje ? h / 2 : h / 2 - (h / 2 - d0) * Math.cos(2 * Math.PI * i / n)) : d0 + i * (h - 2 * d0) / (n - 1), 'mm');
     datos.fs = capa('Esfuerzo del acero', cita, 'fs = máx(−fy; mín(fy; 200000·0.003·(c − di)/c))',
       Math.max(-fy, Math.min(fy, 600 * (c - di) / c)), 'MPa');
+    perfil.acero.push([di, datos.fs]);
     const F = 'F' + k, M = 'M' + k;
     datos[F] = capa('Fuerza', cita, F + ' = fs·nb·Ab/1000', datos.fs * datos.nb * Ab / 1000, 'kN');
     datos[M] = capa('Momento', cita, M + ' = ' + F + '·(h/2 − di)/1000', datos[F] * (h / 2 - di) / 1000, 'kN·m');
@@ -111,7 +114,7 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad) {
   if (Pu) fin(pt.phiPn > v.φPmax ? 'Rige φPn,máx' : 'Resistencia del eje', 'C.10.3.6', 'Pd = mín(φPn; φPmax)', capacidad, 'kN');
 }
 
-function flexocompresion(filas, tablas, d, r) {
+function flexocompresion(filas, tablas, d, r, perfiles) {
   const s = crearSeccion(d);
   const v = { ...d, ...d.armado, ...dimensionesColumna(d), α: d.factorPnMax, nx: d.armado.barrasX, ny: d.armado.barrasY, φc: s.phiC, β1: s.beta1, Ast: s.Ast,
     Po: r.Po, φPmax: r.phiPnMax, φPn: r.phiPn, φPnx: r.phiPnx, φPny: r.phiPny };
@@ -125,19 +128,19 @@ function flexocompresion(filas, tablas, d, r) {
   p('Máximo de diseño', 'C.10.3.6', 'φPn,máx = α·φc·Po', r.phiPnMax, 'kN');
   v.d0 = p('Eje de barra exterior', 'Geometría', 'd0 = recubrimiento + estribo + diametro/2', v.recubrimiento + v.estribo + v.diametro / 2, 'mm');
   v.εy = p('Deformación de fluencia', 'C.8.5.2', 'εy = 1000·fy/200000', v.fy / 200, '‰');
-  puntoEje(filas, tablas, v, s, 'X', r.Mu ?? d.Mux, r.phiPnx ?? r.phiPn);
+  puntoEje(filas, tablas, v, s, 'X', r.Mu ?? d.Mux, r.phiPnx ?? r.phiPn, perfiles);
   if (r.biaxial) {
-    puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny);
+    puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny, perfiles);
     grupoPasos(filas, 'Resultado', v)('Bresler con máximo axial', 'CR10.3.6–7', 'φPn = mín(φPmax; 1/(1/φPnx + 1/φPny − 1/(φc·Po)))', r.phiPn, 'kN');
   }
   if (d.Pu) grupoPasos(filas, 'Resultado', v)('Uso axial', 'C.10.3.6', 'Uso = Pu/φPn', r.relacion);
 }
 
-function desarrolloColumna(tipo, d, r) {
+function desarrolloColumna(tipo, d, r, perfiles = []) {
   const filas = [], tablas = [];
   if (tipo === 'esbeltez') esbeltez(filas, d, r);
   else if (tipo === 'transversal') transversal(filas, d, r);
-  else flexocompresion(filas, tablas, d, r);
+  else flexocompresion(filas, tablas, d, r, perfiles);
   return desarrollo(filas) + tablas.join('');
 }
 

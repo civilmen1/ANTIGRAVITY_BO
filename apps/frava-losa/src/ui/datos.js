@@ -60,4 +60,4 @@ function calcular(tipo, datos) {
   return { entrada, ...salida };
 }
 
-module.exports = { inicial, campos, opciones, calcular };
+module.exports = { motores, inicial, campos, opciones, calcular };
