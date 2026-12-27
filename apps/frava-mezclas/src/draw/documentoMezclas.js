@@ -1,3 +1,5 @@
+const { marcas, texto, linea } = require('./ejes');
+const { TINTA } = require('../../../frava-canal/src/draw/vista3d');
 const { desarrolloMezclas } = require('./desarrollo');
 const { num, control, deDetalle, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -7,6 +9,8 @@ const { fuentes } = require('../calc/tablas');
 const { base, exposicionBase } = require('../calc/mezcla');
 const { campos, valor } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
+const { secciones, graficasMezclas } = require('./graficasMezclas');
+const { volumenes, materiales, colores } = require('./vistasMezclas');
 const filas = require('./filas');
 
 const metodo = [
@@ -21,30 +25,31 @@ const metodo = [
 ];
 
 function grafico(d, r) {
-  const grises = ['#fff', '#555', '#111', '#ddd', '#999'];
-  const series = reglas.map(k => {
-    const q = r.dosificaciones[k];
-    return q && [r.agua, 1000 * q.cemento / (d.pesoEspecificoCemento ?? 3150), 10 * r.aire,
-      1000 * q.volumenArena, 1000 * q.gravaSeca / d.grava.pesoEspecifico];
-  });
-  const escala = 510 / Math.max(1000, ...series.map(s => s ? s.reduce((a, b) => a + b, 0) : 0));
+  const series = reglas.map(k => r.dosificaciones[k] && volumenes(d, r, r.dosificaciones[k]));
+  const max = Math.max(...series.map(s => s ? s.reduce((a, b) => a + b, 0) : 0));
+  const escala = 485 / Math.max(1000, max);
+  const eje = marcas(0, Math.max(1000, max), 1).map(v => {
+    const x = 134 + v * escala;
+    return linea([[x, 171], [x, 175]]) + texto(x, 190, num(v, 1));
+  }).join('');
   const barras = series.map((serie, i) => {
     let x = 134;
     const tramos = serie?.map((v, j) => {
       const ancho = v * escala;
-      const rect = '<rect x="' + x + '" width="' + ancho + '" height="21" fill="' + grises[j] + '" stroke="black"/>';
+      const rect = '<rect x="' + x + '" width="' + ancho + '" height="21" fill="' + colores[j] + '" stroke="' + TINTA + '"/>';
       x += ancho;
       return rect;
     }).join('');
     // Se rotulan bajo la barra para que incluso el aire (desde 0.5 %) sea legible.
-    const rotulos = ['Agua', 'Cemento', 'Aire', 'Arena', 'Grava'].map((nombre, j) =>
+    const rotulos = materiales.map((nombre, j) =>
       '<text x="' + (134 + j * 103) + '" y="40">' + nombre + ' ' + num(serie?.[j], 1) + '</text>');
     return '<g transform="translate(0 ' + (i * 57 + 5) + ')"><text y="16">' + nombres[reglas[i]] +
       '</text>' + (tramos ? tramos + rotulos.join('') : '<text x="134" y="16">Sin dosificación</text>') + '</g>';
   });
   return '<figure><figcaption>Volúmenes absolutos en L por m³ · componentes de izquierda a derecha</figcaption>' +
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 172" width="100%" font-size="13">' +
-    barras.join('') + '</svg></figure>';
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 216" width="100%" font-size="13">' +
+    barras.join('') + linea([[134, 171], [619, 171]]) + eje +
+    texto(350, 211, 'Volumen (L/m³)' + (max ? ' · máximo total ' + num(max, 1) : '')) + '</svg></figure>';
 }
 
 function entradas(d, multiple) {
@@ -66,7 +71,7 @@ function documentoMezclas(casos, datos = {}) {
   const meta = { ...datos, proyecto: datos.proyecto || 'Mezclas', version: expo.version };
   const regla = d.regla ?? 'aci';
   const resultados = multiple ? tablaVial(filas.catalogo(casos), filas.columnas) :
-    tablaVial(filas.comparacion(r), filas.cabecera, 'comparacion') + grafico(d, r);
+    tablaVial(filas.comparacion(r), filas.cabecera, 'comparacion');
   const controles = casos.flatMap(c => verificaciones(c).map(([t, ...resto]) =>
     [(multiple ? 'H-' + c.entrada.fc + ' · ' : '') + t, ...resto]));
   const mensajes = casos.flatMap(c => c.avisos.map(a => (multiple ? 'H-' + c.entrada.fc + ' · ' : '') + a));
@@ -75,6 +80,7 @@ function documentoMezclas(casos, datos = {}) {
     resumen: multiple ? [['Hormigones', casos.length], ['Cumplen', casos.filter(c => c.resultado.cumple).length]]
       : [['Resistencia', d.fc, 'MPa'], ['Cemento', num(r.dosificaciones[regla]?.cemento, 1), 'kg/m³'], ['Agua de diseño', num(r.agua, 1), 'kg/m³']],
     css: `.comparacion tr>:nth-child(${3 + reglas.indexOf(regla)}){font-weight:bold;border-left:1px solid}`,
+    detalle: secciones(id, casos) + graficasMezclas(casos) + (multiple ? '' : grafico(d, r)),
     avisos: mensajes, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${entradas(d, multiple)}
     ${multiple ? tablaVial(casos.map(c => [c.entrada.fc, c.entrada.uso]), ['Resistencia (MPa)', 'Uso']) : ''}
