@@ -14,7 +14,7 @@ const MINIMOS = { 'zapata-verificar-0': 18, 'zapata-dimensionar-0': 18, 'viga-fl
   'canal-tomas-0': 16, 'canal-tomaCanal-0': 24, 'canal-rapidas-0': 24, 'canal-desarenador-0': 26, 'canal-puenteCanal-0': 22,
   'canal-caudales-0': 2,
   'agua-poblacion-0': 5, 'agua-captacion-0': 14, 'agua-aduccion-0': 8, 'agua-tanque-0': 12, 'agua-rompePresion-0': 10, 'agua-camarasPurga-0': 14, 'agua-red-0': 20,
-  'agua-sanitario-0': 20, 'agua-pluvial-0': 24, 'agua-sumidero-0': 8, 'mezclas-diseno-0': 20, 'mezclas-catalogo-0': 30 };
+  'agua-sanitario-0': 20, 'agua-pluvial-0': 24, 'agua-sumidero-0': 8, 'mezclas-diseno-0': 20, 'mezclas-catalogo-0': 30, 'mezclas-asfalto-0': 40 };
 
 function evaluar(texto) {
   let s = texto.replace(/\s+/g, '').replace(/−/g, '-').replace(/[·×]/g, '*').replace(/;/g, ',').replace(/\[/g, '(').replace(/\]/g, ')')

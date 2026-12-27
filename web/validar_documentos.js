@@ -29,6 +29,8 @@ const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduc
   'columna-acero-armada-0', 'columna-acero-armada-1', 'columna-madera-0', 'columna-madera-1');
 // Obra de la tarea 166: se exige desde que aparece en el menú de Agua.
 if (require('../apps/frava-agua/src/ui/menu.js').OBRAS.some((o) => o.id === 'camarasPurga')) NUEVOS.push('agua-camarasPurga-0', 'agua-camarasPurga-1');
+// Obra de la tarea 171.
+if (require('../apps/frava-mezclas/src/ui/menu.js').OBRAS.some((o) => o.id === 'asfalto')) NUEVOS.push('mezclas-asfalto-0');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const redondeado = (x, n) => Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length;
 const fallas = new Set();
