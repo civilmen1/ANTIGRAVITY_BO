@@ -3,6 +3,7 @@
 const path = require('path');
 const raiz = path.join(__dirname, '..', 'apps');
 const { isolineas, nivelesRedondos, mapaIsovalores } = require(path.join(raiz, 'frava-canal/src/draw/isovalores'));
+const { revisarMapa } = require('./revisar_mapa');
 let fallas = 0;
 const falla = t => { fallas++; console.log('FALLA ' + t); };
 const malla = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
@@ -41,25 +42,7 @@ for (const [a, b] of [[0, 1], [83.2, 197.6], [-41, 12], [0.0012, 0.0049], [1e4, 
 // Dibujo: valores con decimales, límite, punto y ningún texto encima de otro.
 const base = { id: 'prueba', titulo: 'Prueba', magnitud: 'q', unidad: 'kPa', decimales: 1,
   ejeX: { nombre: 'x', unidad: 'm', decimales: 2 }, ejeY: { nombre: 'y', unidad: 'm', decimales: 2 }, xs, ys };
-const revisar = (nombre, svg) => {
-  if (/NaN|undefined|null|Infinity/.test(svg)) falla(nombre + ': valor no numérico en el SVG');
-  if (!/viewBox="0 0 [\d.]+ [\d.]+"/.test(svg)) falla(nombre + ': sin viewBox');
-  const textos = [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)].map(([, at, t]) => {
-    const n = k => Number(at.match(new RegExp(`\\b${k}="([-\\d.]+)"`))?.[1]);
-    const alto = n('font-size'), ancho = t.length * alto * 0.5;
-    if (!(alto >= 9)) falla(`${nombre}: texto de ${alto} en «${t}»`);
-    if (/rotate/.test(at)) return null;
-    const ancla = at.match(/text-anchor="(\w+)"/)?.[1] ?? 'start';
-    const x = n('x') - (ancla === 'middle' ? ancho / 2 : ancla === 'end' ? ancho : 0);
-    return { t, x, y: n('y') - alto * 0.75, u: x + ancho, v: n('y') };
-  }).filter(Boolean);
-  textos.forEach((a, i) => textos.slice(i + 1).forEach(b => {
-    if (Math.min(a.u, b.u) - Math.max(a.x, b.x) > 1 && Math.min(a.v, b.v) - Math.max(a.y, b.y) > 1) falla(`${nombre}: «${a.t}» sobre «${b.t}»`);
-  }));
-  const [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
-  for (const a of textos) if (a.x < -1 || a.u > w + 1 || a.y < -1 || a.v > h + 1) falla(`${nombre}: «${a.t}» fuera del dibujo`);
-  return textos.map(a => a.t);
-};
+const revisar = (nombre, svg) => revisarMapa(nombre, svg, falla);
 const valores = campo(xs, ys, (x, y) => 120 + 30 * x + 12 * y);
 const t1 = revisar('plano', mapaIsovalores({ ...base, valores, limite: { valor: 150, texto: 'qadm' }, punto: { x: 0.4, y: 0.2, texto: 'Diseño' } }));
 if (t1.filter(t => /^\d+\.\d$/.test(t)).length < 6) falla('faltan isolíneas rotuladas con un decimal');
