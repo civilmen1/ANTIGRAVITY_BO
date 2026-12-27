@@ -2,7 +2,7 @@ const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { desarrolloArmadoMuro } = require('./desarrolloArmadoMuro');
 const { control, num, deDetalle } = require('../../../frava-canal/src/draw/controlDocumento');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
-const { documentoMuro } = require('./documentoMuro');
+const { documentoConGraficas } = require('./graficasMuro');
 const { armaduras, croquisArmado } = require('./croquisArmado');
 
 const metodo = [
@@ -74,7 +74,7 @@ function memoriaArmadoHtml(d, r, meta) {
   }
   const comparacion = dimensionamiento.length ? '<h3>Dimensionamiento por metro</h3>' +
     tablaVial(dimensionamiento, ['Elemento', 'As req. (mm²/m)', 'As prov. (mm²/m)', 'As req./prov.', 'εt con As req.']) : '';
-  return documentoMuro('armado', d, r, meta, metodo, filas, controles, `<figure>${croquisArmado(d, r)}</figure>${comparacion}`, resumen, desarrolloArmadoMuro(d, r, barras));
+  return documentoConGraficas('armado', d, r, meta, metodo, filas, controles, `<figure>${croquisArmado(d, r)}</figure>${comparacion}`, resumen, desarrolloArmadoMuro(d, r, barras));
 }
 
 module.exports = { memoriaArmadoHtml, filasElemento };

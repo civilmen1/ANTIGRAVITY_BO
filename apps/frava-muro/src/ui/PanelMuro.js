@@ -1,0 +1,21 @@
+import React from 'react';
+import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
+import { mapaIsovalores } from '../../../frava-canal/src/draw/isovalores';
+import { idsMapas, mapasMuro } from '../draw/mapasMuro';
+import { vistaMuro } from '../draw/planosMuro';
+
+const nombres = { '3d': '3D', planta: 'Planta', perfil: 'Perfil', uso: 'Uso', deslizamiento: 'Desliz.',
+  acero: 'Acero', cortante: 'Cortante', centros: 'Centros', resistencia: 'Resistencia' };
+
+export default function PanelMuro({ tipo, caso, ...props }) {
+  const vistas = (['talud', 'circulo'].includes(tipo) ? ['3d', 'perfil'] : ['3d', 'planta', 'perfil'])
+    .map(id => ({ id, etiqueta: nombres[id], generar: opciones => vistaMuro(tipo, caso, id, opciones) }));
+  for (const id of idsMapas(tipo)) vistas.push({
+    id, mapa: true, etiqueta: nombres[id],
+    generar() {
+      const [mapa] = mapasMuro(tipo, caso, id);
+      return { xml: mapaIsovalores(mapa), nota: mapa.nota };
+    },
+  });
+  return <PanelDiseno {...props} valido={caso?.ok} vistas={vistas} />;
+}

@@ -54,3 +54,17 @@ test('Se indican la cara inferior y los refuerzos sin separación viable', () =>
     assert.throws(() => generar('armado', salidaArmado({ B: 0 })), /Corrige/);
   }
 });
+
+test('La llamada de puntera sale por la izquierda y se lee debajo de la zapata y sus cotas', () => {
+  const { datosPlanoMuro } = require('../src/draw/planosMuro');
+  const meta = { fecha: '04/12/2026' };
+  const salida = salidaArmado();
+  const [v] = datosPlanoMuro('armado', salida, meta).grupos;
+  const [x, y] = v.rotulos.find(t => t.valor.startsWith('Puntera Ø')).p;
+  const [u, w] = v.origen.map((a, i) => a + v.centro[i]);
+  assert.ok(y < w - 18);
+  assert.ok(v.trazos.some(({ puntos: p }) => p.length === 4 && p[0][0] > u && p[1][0] < u &&
+    p.at(-1)[0] === x && Math.abs(p.at(-1)[1] - y - 4) < 1e-8));
+  assert.equal(require('node:crypto').createHash('sha256').update(planoMuroHtml('armado', salida, meta)).digest('hex'),
+    'd52a58b9a11ed8452ca1330c287d03065d3257166460063f8a779dc2553cb3f4');
+});
