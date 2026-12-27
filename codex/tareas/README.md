@@ -188,6 +188,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 177 | Vial: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-vial | En curso |
 | 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | En curso |
 | 178 | Canal: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-canal | En curso |
+| 179 | Agua: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-agua | En curso |
 
 ## Ciclo automático
 
