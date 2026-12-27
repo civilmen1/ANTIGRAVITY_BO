@@ -1,4 +1,6 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelLosa from '../PanelLosa';
+import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
+import { errorTramo } from '../../draw/acerosLosa';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -13,10 +15,15 @@ import { OBRAS } from '../menu';
 export default function CalculoLosa({ tipo, memoria, resumen, children, Alternativas, PlanoTramo, ...props }) {
   const { C } = useTema();
   const { d, set, setD, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
+  const [ancho, setAncho] = React.useState(tipo === 'nervada' ? '4.8' : '5');
+  const [extensionSuperior, setExtension] = React.useState('1');
+  const metros = valoresNumericos({ ancho, extensionSuperior }, ['ancho', 'extensionSuperior']);
+  const medidas = PlanoTramo && !errorTramo(r, metros.ancho, metros.extensionSuperior)
+    ? { ancho: metros.ancho, extension: metros.extensionSuperior } : undefined;
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const datos = r.ok && resumen(r.entrada, r.resultado);
-  return <Distribucion datos={<>
+  return <PanelLosa tipo={tipo} caso={r} medidas={medidas} acento={props.acento} datos={<>
     <Text style={{ color: C.gris, fontFamily: F.texto }}>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -52,7 +59,8 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
     <Mensajes mensajes={r.avisos} />
     <Mensajes mensajes={r.notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
-      deshabilitado={!r.ok} generar={meta => memoria(r.entrada, r.resultado, meta)} />
-    {PlanoTramo && <PlanoTramo {...props} tipo={tipo} calculo={r} />}
-  </Distribucion>;
+      deshabilitado={!r.ok} generar={meta => memoria(r.entrada, r.resultado, { ...meta, medidas })} />
+    {PlanoTramo && <PlanoTramo {...props} tipo={tipo} calculo={r}
+      {...{ ancho, setAncho, extensionSuperior, setExtension, metros }} />}
+  </PanelLosa>;
 }

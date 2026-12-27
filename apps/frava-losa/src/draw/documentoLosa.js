@@ -37,8 +37,9 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
       datosResumen.push(['Armado ' + nombre, barras, 'mm']);
     }
   }
-  return documentoHtml({ app: 'Losa', prefijo: 'FL', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+  const html = documentoHtml({ app: 'Losa', prefijo: 'FL', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
+    css: 'figure figcaption{break-after:auto}.diseno svg{display:block;margin:auto;width:100%}.diseno .mapa svg{width:135mm}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>
     ${tablaVial(entrada, ['Dato', 'Valor', 'Unidad', 'Origen'])}${esquema}
@@ -47,6 +48,9 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
     ${desarrolloLosa(tipo, d, r, zonas)}
     <h2>Resultados</h2>${tablaVial(filas)}
     ${resumen.alternativas ? '<h2>Alternativas</h2>' + resumen.alternativas : ''}` });
+  const { graficasLosa } = require('./graficasLosa');
+  return html.replace(/<h2>\d+\. Observaciones<\/h2>/, titulo =>
+    graficasLosa(tipo, { ok: true, entrada: d, resultado: r }, datos?.medidas) + titulo);
 }
 
 const zonas = { positivo: 'positivo', negativoInterior: 'negativo interior', negativoExterior: 'negativo exterior' };

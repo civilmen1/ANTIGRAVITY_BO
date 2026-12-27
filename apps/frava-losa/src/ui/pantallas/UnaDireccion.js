@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { memoriaUnaDireccionHtml, resumenUnaDireccion } from '../../draw/memoriaUnaDireccion';
 import { campos, opciones } from '../datos';
@@ -7,18 +7,14 @@ import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { armadoTramo, errorTramo, acerosLosaCsv } from '../../draw/acerosLosa';
 import { materialesViguetaCsv } from '../../draw/planoVigueta';
 import { planoLosaHtml, planoLosaDxf } from '../../draw/planosLosa';
 
-export function PlanoTramo({ tipo, calculo, ...props }) {
+export function PlanoTramo({ tipo, calculo, ancho, setAncho, extensionSuperior, setExtension, metros, ...props }) {
   const vigueta = tipo === 'vigueta';
   const planilla = vigueta ? 'materiales' : 'aceros';
   const nervada = tipo === 'nervada';
-  const [ancho, setAncho] = useState(nervada ? '4.8' : '5');
-  const [extensionSuperior, setExtension] = useState('1');
-  const metros = valoresNumericos({ ancho, extensionSuperior }, ['ancho', 'extensionSuperior']);
   const error = errorTramo(calculo, metros.ancho, metros.extensionSuperior);
   const modelo = !error && armadoTramo(calculo, metros.ancho, metros.extensionSuperior);
   const descargar = () => {

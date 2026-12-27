@@ -1,5 +1,5 @@
 import { papelDibujo } from '../../../../frava-canal/src/ui/tema';
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelLosa from '../PanelLosa';
 import React, { useState } from 'react';
 import { SvgXml } from 'react-native-svg';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
@@ -30,7 +30,7 @@ export default function Plano(props) {
     const uri = escribirTexto(nombre, acerosLosaCsv(modelo));
     return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
   };
-  return <Distribucion datos={<>
+  return <PanelLosa tipo="panel" caso={r} medidas={modelo ? { extension: metros } : undefined} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Datos del panel</Titulo>
     <Texto>Reemplace los valores de ejemplo por los datos del proyecto.</Texto>
@@ -61,5 +61,5 @@ export default function Plano(props) {
     <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado || !modelo}
       onPress={() => props.pedirDescarga(descargar, 'aceros-losa')} />
     <Texto>La planilla excluye anclajes, empalmes y ganchos. Los agrega el calculista.</Texto>
-  </Distribucion>;
+  </PanelLosa>;
 }

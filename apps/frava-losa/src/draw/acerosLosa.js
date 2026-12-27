@@ -20,9 +20,9 @@ function errorPlano(calculo, extension) {
 
 const piezas = (reparto, s) => Math.floor(reparto * 1000 / s + 1e-9) + 1;
 
-function armadoLosa(calculo, extension) {
+function armadoLosa(calculo, extension, parcial = false) {
   const error = errorPlano(calculo, extension);
-  if (error) throw new Error(error);
+  if (error && !parcial) throw new Error(error);
   const { entrada: d, resultado: r } = calculo;
   const { la, lb, diametro = 10 } = d;
   const continuos = bordesContinuos(d.caso);
@@ -30,6 +30,7 @@ function armadoLosa(calculo, extension) {
   function agregar(posicion, clave, bordes, longitud) {
     if (!bordes.length) return;
     const { s, M } = r.armado[clave];
+    if (!s) return;
     const vertical = clave.startsWith('a');
     const reparto = vertical ? lb : la;
     const cantidad = bordes.length * piezas(reparto, s);
@@ -74,11 +75,23 @@ function errorTramo(calculo, ancho, extension) {
   }
 }
 
-function armadoTramo(calculo, ancho, extension) {
+function trazosLongitudinales({ ln, tramo }, extension, franjas, longitudinal) {
+  const { positivo, negativoInterior, negativoExterior } = franjas;
+  if (positivo) longitudinal('Inferior', positivo, ln, [[0, ln]], false);
+  if (negativoInterior) {
+    const vuelo = tramo === 'voladizo';
+    const trazos = vuelo ? [[0, ln]] : [[ln - extension, ln]];
+    if (tramo === 'interior') trazos.push([0, extension]);
+    longitudinal('Superior interior', negativoInterior, vuelo ? ln + extension : extension, trazos, true);
+  }
+  if (negativoExterior) longitudinal('Superior exterior', negativoExterior, extension, [[0, extension]], true);
+}
+
+function armadoTramo(calculo, ancho, extension, parcial = false) {
   const error = errorTramo(calculo, ancho, extension);
-  if (error) throw new Error(error);
+  if (error && !parcial) throw new Error(error);
   const { entrada: d, resultado: r } = calculo;
-  const { ln, tramo, diametro = 10 } = d;
+  const { ln, diametro = 10 } = d;
   const barras = [];
   const modelo = { d, r, ancho, extension, diametro, barras };
   if (r.tipoVigueta) {
@@ -92,20 +105,13 @@ function armadoTramo(calculo, ancho, extension) {
     return { ...modelo, nervios };
   }
 
-  const { positivo, negativoInterior, negativoExterior } = r.franjas;
   function longitudinal(posicion, { s }, longitud, trazos, superior) {
+    if (!s) return;
     barras.push({ posicion, s, longitud, trazos, superior, cantidad: trazos.length * piezas(ancho, s) });
   }
-  if (positivo) longitudinal('Inferior', positivo, ln, [[0, ln]], false);
-  if (negativoInterior) {
-    const vuelo = tramo === 'voladizo';
-    const trazos = vuelo ? [[0, ln]] : [[ln - extension, ln]];
-    if (tramo === 'interior') trazos.push([0, extension]);
-    longitudinal('Superior interior', negativoInterior, vuelo ? ln + extension : extension, trazos, true);
-  }
-  if (negativoExterior) longitudinal('Superior exterior', negativoExterior, extension, [[0, extension]], true);
+  trazosLongitudinales(d, extension, r.franjas, longitudinal);
   const { s } = r.temperatura;
-  barras.push({ posicion: 'Temperatura', s, longitud: ancho, cantidad: piezas(ln, s) });
+  if (s) barras.push({ posicion: 'Temperatura', s, longitud: ancho, cantidad: piezas(ln, s) });
   return modelo;
 }
 
@@ -121,4 +127,4 @@ function acerosLosaCsv({ barras, diametro }) {
   return [...filas, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }
 
-module.exports = { modeloMaterialesVigueta, errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };
+module.exports = { trazosLongitudinales, modeloMaterialesVigueta, errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };

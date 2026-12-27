@@ -121,18 +121,23 @@ function panel(filas, d, r) {
   }
 }
 
+function divisoresTramo({ tramo, apoyoExterior, ln, vanos }) {
+  const simple = tramo === 'simple', vol = tramo === 'voladizo', interior = tramo === 'interior';
+  return {
+    positivo: simple ? 8 : interior ? 16 : apoyoExterior === 'libre' ? 11 : 14,
+    negativoInterior: vol ? 2 : ln <= 3 ? 12 : interior ? 11 : vanos === 2 ? 9 : 10,
+    negativoExterior: apoyoExterior === 'viga' ? 24 : 16,
+  };
+}
+
 function tramo(filas, d, r, zonas) {
-  const { tramo, vanos, apoyoExterior, ln, fc, h } = d;
+  const { tramo, vanos, apoyoExterior, fc, h } = d;
   const simple = tramo === 'simple', vol = tramo === 'voladizo', interior = tramo === 'interior';
   const origen = simple || vol ? 'Estática · ' + tramo :
     `C.13.5.5.3 · ${tramo}, ${vanos} vanos${interior ? '' : ', ' + apoyoExterior}`;
   const K = (r.nervio ? { simple: 16, extremo: 18.5, interior: 21, voladizo: 8 } :
     { simple: 20, extremo: 24, interior: 28, voladizo: 10 })[tramo];
-  const divisores = {
-    positivo: simple ? 8 : interior ? 16 : apoyoExterior === 'libre' ? 11 : 14,
-    negativoInterior: vol ? 2 : ln <= 3 ? 12 : interior ? 11 : vanos === 2 ? 9 : 10,
-    negativoExterior: apoyoExterior === 'viga' ? 24 : 16,
-  };
+  const divisores = divisoresTramo(d);
   const datos = { ...d, ...r, K, wu: r.wu ?? r.qu };
   const grupo = 'Tramo ' + tramo;
   const p = grupoPasos(filas, grupo, datos);
@@ -185,4 +190,4 @@ function desarrolloLosa(tipo, d, r, zonas) {
   return desarrollo(filas);
 }
 
-module.exports = { desarrolloLosa };
+module.exports = { divisoresTramo, desarrolloLosa };
