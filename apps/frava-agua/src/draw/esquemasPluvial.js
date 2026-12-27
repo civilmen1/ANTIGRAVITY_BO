@@ -110,7 +110,7 @@ function plantaEspaciamiento(r) {
     etiqueta(240, 171, 'Dirección del flujo →') + etiqueta(240, 220, 'Planta de implantación · sin escala'));
 }
 
-function datosLaminaSumidero(r, meta = {}) {
+function datosLaminaSumidero(r, meta = {}, vista) {
   if (!r.ok) throw new RangeError('Corrige los datos antes de generar la lámina.');
   const { L, B, H } = dimensionesSumidero(r);
   const escala = elegirEscala(Math.max(20, L * 1000 / 94, B * 1000 / 46, H * 1000 / 52, (H + 0.25) * 1000 / 66));
@@ -122,26 +122,29 @@ function datosLaminaSumidero(r, meta = {}) {
   for (const corte of [longitudinal, transversal]) corte.rotulos[0].valor += ` 1:${escala}`;
   const rectangulo = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]];
   const l = L * k / 2, b = B * k / 2, h = H * k / 2;
-  planta.linea(rectangulo(l, b));
-  planta.linea([[-l - 2, 0], [l + 2, 0]], FINO, [2, 1]);
-  planta.linea([[0, -b - 2], [0, b + 2]], FINO, [2, 1]);
-  planta.texto(-l - 5, -0.7, 'A');
-  planta.texto(l + 5, -0.7, 'A', 1.8);
-  planta.texto(4, -b - 3, 'B');
-  planta.texto(4, b + 1, 'B');
-  dimension(planta, [-l, -b - 9], [l, -b - 9], metros(L), false, -4);
-  dimension(planta, [-b, l + 11], [b, l + 11], metros(B), true, 5);
-  if (r.tipo !== 'ventana') {
-    const d = r.entrada;
-    const ancho = d.anchoReja * k;
-    const largo = d.longitudReja * k;
-    for (let i = 1; i < 8; i++) {
-      planta.linea(d.transversalBarras ? [[-l + i * largo / 8, -b], [-l + i * largo / 8, -b + ancho]]
-        : [[-l, -b + i * ancho / 8], [-l + largo, -b + i * ancho / 8]], FINO);
+  if (vista !== 'perfil') {
+    planta.linea(rectangulo(l, b));
+    planta.linea([[-l - 2, 0], [l + 2, 0]], FINO, [2, 1]);
+    planta.linea([[0, -b - 2], [0, b + 2]], FINO, [2, 1]);
+    planta.texto(-l - 5, -0.7, 'A');
+    planta.texto(l + 5, -0.7, 'A', 1.8);
+    planta.texto(4, -b - 3, 'B');
+    planta.texto(4, b + 1, 'B');
+    dimension(planta, [-l, -b - 9], [l, -b - 9], metros(L), false, -4);
+    dimension(planta, [-b, l + 11], [b, l + 11], metros(B), true, 5);
+    if (r.tipo !== 'ventana') {
+      const d = r.entrada;
+      const ancho = d.anchoReja * k;
+      const largo = d.longitudReja * k;
+      for (let i = 1; i < 8; i++) {
+        planta.linea(d.transversalBarras ? [[-l + i * largo / 8, -b], [-l + i * largo / 8, -b + ancho]]
+          : [[-l, -b + i * ancho / 8], [-l + largo, -b + i * ancho / 8]], FINO);
+      }
     }
+    if (r.tipo !== 'reja') planta.linea([[-l, -b], [-l + r.entrada.ventana * k, -b]], AGUA);
   }
-  if (r.tipo !== 'reja') planta.linea([[-l, -b], [-l + r.entrada.ventana * k, -b]], AGUA);
-  dibujarIsometria(iso, geometriaSumidero(r));
+  if (vista === 'planta') return { grupos: vistas };
+  if (!vista) dibujarIsometria(iso, geometriaSumidero(r));
   const rasante = h - 3, fondo = -h - 3;
   const d = r.entrada;
   const diametro = d.D * k;
@@ -150,6 +153,7 @@ function datosLaminaSumidero(r, meta = {}) {
   const caja = (vista, x0, y0, x1, y1) =>
     seccionRayada(vista, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
   for (const [corte, semi] of [[longitudinal, l], [transversal, b]]) {
+    if (vista && corte === transversal) continue;
     caja(corte, -semi - espesorCaja, fondo - espesorCaja, semi + espesorCaja, fondo);
     caja(corte, -semi - espesorCaja, fondo, -semi, rasante);
     const base = corte === transversal ? clave : fondo;
@@ -157,18 +161,20 @@ function datosLaminaSumidero(r, meta = {}) {
     const cotaAltura = -semi - espesorCaja - 5;
     dimension(corte, [fondo, cotaAltura], [rasante, cotaAltura], metros(H), true, -4);
   }
-  const extremo = b + espesorCaja + 14;
-  const eje = fondo + diametro / 2;
-  // El corte representa el paso por el muro. La pendiente se indica en el cuadro de datos.
-  for (const nivel of [fondo, clave]) {
-    transversal.linea([[b, nivel], [extremo, nivel]], AGUA);
-  }
-  transversal.linea([[b - 3, eje], [extremo + 2, eje]], AGUA, [4, 1, 0.5, 1]);
-  transversal.trazos.at(-1).linetype = 'CENTER';
-  transversal.texto(47, clave + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
-  transversal.linea([[extremo + 3, eje], [61, eje]], FINO);
-  transversal.texto(51, eje + 2, `Eje ${H >= d.D / 2 ? '−' : '+'}${metros(Math.abs(H - d.D / 2))}`, 2);
+  if (!vista) {
+    const extremo = b + espesorCaja + 14;
+    const eje = fondo + diametro / 2;
+    // El corte representa el paso por el muro. La pendiente se indica en el cuadro de datos.
+    for (const nivel of [fondo, clave]) {
+      transversal.linea([[b, nivel], [extremo, nivel]], AGUA);
+    }
+    transversal.linea([[b - 3, eje], [extremo + 2, eje]], AGUA, [4, 1, 0.5, 1]);
+    transversal.trazos.at(-1).linetype = 'CENTER';
+    transversal.texto(47, clave + 4, `Conexión Ø ${fmt(d.D * 1000, 0)} mm`, 2);
+    transversal.linea([[extremo + 3, eje], [61, eje]], FINO);
+    transversal.texto(51, eje + 2, `Eje ${H >= d.D / 2 ? '−' : '+'}${metros(Math.abs(H - d.D / 2))}`, 2);
 
+  }
   if (r.tipo !== 'reja') {
     const izquierda = -l, derecha = izquierda + d.ventana * k;
     const abajo = rasante - (r.tipo === 'ventana' ? d.alturaVentana * k : 0);
@@ -201,19 +207,22 @@ function datosLaminaSumidero(r, meta = {}) {
       longitudinal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
         [x, rasante - alto], [x, rasante]], AGUA);
     }
-    transversal.linea([[-b, rasante], [b, rasante]], AGUA);
-    if (!d.transversalBarras) {
-      const ancho = d.anchoReja * k;
-      const barras = Math.min(180, Math.ceil(ancho / paso));
-      for (let i = 0; i < barras; i++) {
-        const x = -b + i * ancho / barras;
-        transversal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
-          [x, rasante - alto], [x, rasante]], AGUA);
+    if (!vista) {
+      transversal.linea([[-b, rasante], [b, rasante]], AGUA);
+      if (!d.transversalBarras) {
+        const ancho = d.anchoReja * k;
+        const barras = Math.min(180, Math.ceil(ancho / paso));
+        for (let i = 0; i < barras; i++) {
+          const x = -b + i * ancho / barras;
+          transversal.linea([[x, rasante], [x + barra, rasante], [x + barra, rasante - alto],
+            [x, rasante - alto], [x, rasante]], AGUA);
+        }
       }
     }
     longitudinal.linea([[l, rasante], [l + 3, rasante + 3], [l + 6, rasante + 3]], FINO);
     longitudinal.texto(l + 10, rasante + 2.3, 'Reja', 2);
   }
+  if (vista) return { grupos: vistas };
   return {
     titulo: 'SUMIDERO DE DRENAJE PLUVIAL', subtitulo: r.tipo === 'combinado' ? 'Sumidero combinado' : 'Sumidero de ' + r.tipo, escala, grupos: vistas,
     figura: (P) => vistas.map((v) => render(v, P)).join(''),

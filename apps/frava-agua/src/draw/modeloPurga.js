@@ -2,14 +2,14 @@ const { extruir, cara } = require('../../../frava-canal/src/draw/vista3d');
 const { circulo, unir } = require('./vista3dAgua');
 
 // Coordenadas locales en metros. Piso z = 0, salida hacia +x.
-function modeloPurga(r, dibujar, largo = Math.min(.42, r.entrada.longitudDescarga)) {
+function modeloPurga(r, dibujar, largo = Math.min(.42, r.entrada.longitudDescarga), incluirCaras = true) {
   const { entrada: e, d, ejePiso: z, Hint: H } = r;
   const b = r.B / 2, s = r.exterior / 2, D = e.D, aire = r.tipo === 'aire';
   const hormigon = { relleno: '#B8C8CE', opacidad: .32 };
   const metal = { relleno: '#1E789D' }, valvula = { relleno: '#DA833C' }, acero = { relleno: '#536C76' };
   const caras = [];
   function bloque(parte, x, X, y, Y, a, A, material = hormigon) {
-    const piezas = extruir([[y, a], [Y, a], [Y, A], [y, A]], x, X, material);
+    const piezas = incluirCaras ? extruir([[y, a], [Y, a], [Y, A], [y, A]], x, X, material) : [];
     // Corte de las paredes próximas y de la cubierta solo para la escena.
     const oculto = (parte === 'Muro lateral' && (x < 0 || !aire)) || (parte === 'Muro frontal' && y < 0)
       || (parte === 'Cubierta' && y < .3);
@@ -24,7 +24,7 @@ function modeloPurga(r, dibujar, largo = Math.min(.42, r.entrada.longitudDescarg
     const anillo = ([x,y,h], radio) => circulo(radio, (u, v) =>
       dir === 'z' ? [x+u,y+v,h] : dir === 'y' ? [x+u,y,h+v] : [x,y+u,h+v]);
     const a = anillo(inicio, diam/2), c = anillo(fin, otro/2);
-    caras.push(...unir(a, c, material, parte), { ...cara(c, material), parte });
+    if (incluirCaras) caras.push(...unir(a, c, material, parte), { ...cara(c, material), parte });
     const perfil = j => {
       const par = p => [p[0], p[j]];
       if (dir === (j === 1 ? 'z' : 'y')) return c.map(par);

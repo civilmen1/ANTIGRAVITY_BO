@@ -50,7 +50,7 @@ function memoriaSanitarioHtml(r, meta = {}, entrada) {
   const { controles, incumplen } = verificaciones(r.tramos, t => [
     control(t.id + ' · Velocidad · ' + r.citas.hidraulica, t.v, 5, 'm/s', t.v <= 5),
     control(t.id + ' · Llenado · ' + r.citas.hidraulica, t.yD, t.v > t.Vc ? 0.50 : 0.75, '', t.yD <= (t.v > t.Vc ? 0.50 : 0.75))]);
-  return documentoAgua({ titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO,
+  return documentoAgua({ diseno: ['sanitario', r], titulo: TITULO, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_SANITARIO,
     avisos: [...r.errores, ...r.avisos],
     css: CSS_CUADRO_1, resumen: [['Longitud', fmt(c.L), 'm'], ['QDT', fmt(c.QDT, 4), 'L/s']],
     controles,

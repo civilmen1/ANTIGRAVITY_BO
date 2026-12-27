@@ -43,7 +43,7 @@ function entradasObra(r) {
 function memoriaObraAgua(r, meta, secciones) {
   const { titulo, codigo: lamina } = TEXTOS[r.obra];
   const codigo = meta.codigo || codigoDocumento(lamina.split('-')[0], r.entrada);
-  if (r.obra === 'camarasPurga') return documentoAgua({ titulo: 'Memoria · ' + titulo, codigo, meta,
+  if (r.obra === 'camarasPurga') return documentoAgua({ diseno: [r.obra, r], titulo: 'Memoria · ' + titulo, codigo, meta,
     subtitulo: 'NB 689 y Reglamento Técnico de Diseño de Aducciones · diciembre 2004',
     avisos: r.avisos, notas: r.notas, ...secciones, secciones: secciones.inicio + desarrolloObraAgua(r) + secciones.resultados });
   const tuberias = [
@@ -67,7 +67,7 @@ function memoriaObraAgua(r, meta, secciones) {
       ? [{ dato: 'Capacidad', valor: 'Mayor de regulación, incendio y reserva', fuente: r.citas.capacidad }]
       : [{ dato: 'Revancha', valor: '0.20', unidad: 'm', fuente: 'NB 689, p. 68 (analogía con tanques)' }]),
   ]);
-  return documentoAgua({ titulo: `Memoria · ${titulo}`, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
+  return documentoAgua({ diseno: [r.obra, r], titulo: `Memoria · ${titulo}`, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     secciones: `<h2>Datos de entrada</h2>${entradasObra(r)}
       <h2>Método y ecuaciones</h2>${metodoHtml(bloques.flatMap(b => b[1]))}

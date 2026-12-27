@@ -1,4 +1,4 @@
-const { girarZ, isometrica, GIRO_Z_GRADOS } = require('../../../frava-canal/src/draw/vista3d');
+const { svgGrupo, girarZ, isometrica, GIRO_Z_GRADOS } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo: crearVista, render: renderVista } = require('./planosAgua');
 const { georreferenciarDxfRed } = require('../calc/tablaPuntos');
 const { componerLamina, elegirEscala, ESCALAS, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
@@ -79,19 +79,26 @@ function planta(r, escala, caja) {
 function render({ trazos, rotulos }, P) {
   return trazos.map(({ puntos, contorno, relleno, color }) =>
     `<polyline points="${puntos.map(([x, y]) => P(x, y).join(',')).join(' ')}" fill="${relleno ? color : 'none'}" stroke="${contorno ?? color}" stroke-width=".45"/>`).join('') +
-    rotulos.map(({ p, valor, h, ancla }) => {
+    rotulos.map(({ p, valor, h = 3.1, ancla }) => {
       const [x, y] = P(...p);
       return `<text x="${x}" y="${y}" font-size="${h}" text-anchor="${ancla}">${esc(valor)}</text>`;
     }).join('');
 }
 
-function datosPlantaRed(r, meta = {}) {
+function grupoPlantaRed(r) {
   const xs = r.nudos.map((n) => n.x), ys = r.nudos.map((n) => n.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const dx = Math.max(...xs) - x0, dy = Math.max(...ys) - y0;
   const minimo = Math.ceil(1000 * Math.max(dx / (ANCHO - 70), dy / 80, 1));
   const escala = minimo <= ESCALAS.at(-1) ? elegirEscala(minimo) : Math.ceil(minimo / 1000) * 1000;
   const grupo = planta(r, escala, [x0, y0, dx, dy]);
+  grupo.rotulos.unshift({ p: [0, 94], valor: 'PLANTA DE RED', ancla: 'middle', alineacion: 1, capa: 'C-ANNO-TEXT' });
+  grupo.rotulos.push({ p: [0, 88], valor: 'Escala 1:' + escala, ancla: 'middle', alineacion: 1, capa: 'C-ANNO-TEXT' });
+  return { grupo, escala };
+}
+
+function datosPlantaRed(r, meta = {}) {
+  const { grupo, escala } = grupoPlantaRed(r);
   const filas = [
     [`Red ${r.tipo}`, `${r.nudos.length} nudos · ${r.tramos.length} tramos`, true],
     ['Demanda total', fmt(r.Qdemanda, 3) + ' l/s'],
@@ -99,8 +106,6 @@ function datosPlantaRed(r, meta = {}) {
     ['Nudos', 'Presión dinámica', true],
     ...r.nudos.map((n) => [n.id, n.reservorio ? 'Reservorio' : `${fmt(n.presion)} m`]),
   ];
-  grupo.rotulos.unshift({ p: [0, 94], valor: 'PLANTA DE RED', ancla: 'middle', alineacion: 1, capa: 'C-ANNO-TEXT' });
-  grupo.rotulos.push({ p: [0, 88], valor: 'Escala 1:' + escala, ancla: 'middle', alineacion: 1, capa: 'C-ANNO-TEXT' });
   const notas = ['Presiones dinámicas en m.c.a. y diámetros interiores en mm.',
     'Presión: verde cumple, ocre requiere revisar tolerancias y rojo incumple.',
     ...(escala > 2000 ? [`Escala 1:${escala} adoptada para incluir toda la red.`] : [])];
@@ -134,17 +139,29 @@ function datosPlantaRed(r, meta = {}) {
   return datos;
 }
 
-function vistaPlantaRed(r) {
+function vistaPlantaRed(r, impresa = false) {
   if (!r.nudos.length) return '';
-  const { grupos: [planta] } = datosPlantaRed(r);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} 110">${render(planta, (x, y) =>
-    [x + ANCHO / 2, CENTRO[1] + 55 - y])}</svg>`;
+  const { grupo: planta } = grupoPlantaRed(r);
+  if (!impresa) return svgGrupo(planta, render);
+  // La hoja A3 conserva sus alturas. En la memoria la planta ocupa 180 mm.
+  const minimo = 1.8 * planta.ancho / 180;
+  const rotulos = planta.rotulos.map(t => ({ ...t, h: Math.max(t.h ?? 3.1, minimo + .05) }));
+  return svgGrupo({ ...planta, rotulos }, render);
 }
 
-function isometricaRed(r, factor) {
+function vista3dRed(r, opciones) {
+  return svgGrupo(isometricaRed(r, 1, opciones), renderVista);
+}
+
+function isometricaRed(r, factor, { giro = GIRO_Z_GRADOS, elevacion } = {}) {
   const v = crearVista([-58, -57], factor, 'VISTA ISOMÉTRICA', 90);
   v.ancho = 148;
-  const proyectar = (n, z) => isometrica(girarZ([n.x, n.y, z], GIRO_Z_GRADOS));
+  const proyectar = (n, z) => {
+    const p = girarZ([n.x, n.y, z], giro);
+    if (elevacion == null) return isometrica(p);
+    const a = elevacion * Math.PI / 180;
+    return [(p[0] + p[1]) / Math.SQRT2, (p[1] - p[0]) * Math.sin(a) / Math.SQRT2 - z * Math.cos(a)];
+  };
   const puntos = r.nudos.flatMap(n => [proyectar(n, n.cota), proyectar(n, n.piezo)]);
   const rango = j => {
     const valores = puntos.map(p => p[j]);
@@ -205,8 +222,7 @@ function dxfRed(r, meta) {
 function vistaPresionesRed(r) {
   if (!r.nudos.some(n => !n.reservorio)) return '';
   const v = presionesRed(r);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 90">${renderVista(v, (x, y) =>
-    [x - v.centro[0] + 55, v.centro[1] + 45 - y])}</svg>`;
+  return svgGrupo(v, renderVista);
 }
 
-module.exports = { vistaPlantaRed, vistaPresionesRed, laminaRedHtml, dxfRed, datosPlantaRed, CODIGO, TITULO };
+module.exports = { vista3dRed, vistaPlantaRed, vistaPresionesRed, laminaRedHtml, dxfRed, datosPlantaRed, CODIGO, TITULO };

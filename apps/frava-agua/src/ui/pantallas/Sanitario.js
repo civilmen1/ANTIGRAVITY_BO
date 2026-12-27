@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, DATOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -7,11 +8,10 @@ import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { calcularSanitario, DIAMETROS, METODOS, ROTULO, UNIONES } from '../../calc/sanitario';
-import { vistaPlantaSanitario, vistaPerfilSanitario, vistaSeccionSanitario } from '../../draw/esquemasSanitario';
-import { caminoColector, codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
+import { vistaSeccionSanitario } from '../../draw/esquemasSanitario';
+import { codigoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
 import { PROYECTO_SANITARIO, entradaMemoria } from '../../draw/documentoAgua';
 import { CODIGO_CAMARA, elegirCamara, laminaCamaraHtml, dxfCamara } from '../../draw/laminaCamara';
-import { vista3dCamara } from '../../draw/vista3dCamara';
 import { formatoBO } from '../../draw/perfilAduccion';
 import { memoriaSanitarioHtml, TITULO } from '../../draw/memoriaSanitario';
 import { valoresNumericos } from '../datosPoblacion';
@@ -75,7 +75,6 @@ export default function Sanitario(props) {
   const elegida = elegirCamara(r, camara ?? (d.filas === DATOS.sanitario.filas ? d.filas[2][0] : null))?.id;
   const tramo = r.tramos.find((t) => t.id === seccion) ?? r.tramos[0];
   const origen = r.tramos.some((t) => t.a === inicio) ? inicio : '';
-  const redPerfil = useMemo(() => ({ ...r, tramos: caminoColector(r, origen) }), [r, origen]);
   const hojas = useMemo(() => r.ok ? particionarColector(r, { ...props.meta, inicio: origen }) : [],
     [r, origen, props.meta]);
   const numeroHoja = hojas.some((h) => h.numero === hoja) ? hoja : 1;
@@ -97,12 +96,9 @@ export default function Sanitario(props) {
   };
   return (
     <PanelDiseno avisoInicial="Completa la red de colectores y los caudales para ver el esquema."
-      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D cámara', generar: (opciones) => vista3dCamara(r, elegida, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaSanitario(r) },
-      { id: 'perfil', etiqueta: 'Perfil', generar: () => vistaPerfilSanitario(redPerfil) },
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={vistasAgua('sanitario', r, { inicio: origen, elegida }, [
       { id: 'seccion', etiqueta: 'Sección', generar: () => vistaSeccionSanitario(tramo) },
-    ]} datos={<>
+    ])} datos={<>
       {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Red de colectores</Titulo>

@@ -26,7 +26,7 @@ function documento(titulo, tipo, datos, meta, contenido, r, adicionales, control
     const fila = control(nombre + ' · ' + FUENTE, r.espaciamiento, v, 'm', r.espaciamiento <= v);
     return detalle ? deDetalle(fila) : fila;
   });
-  return documentoAgua({ titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL,
+  return documentoAgua({ diseno: [pluvial ? 'pluvial' : 'sumidero', r], titulo, subtitulo: ROTULO, codigo, meta, proyecto: PROYECTO_PLUVIAL,
     avisos: [...r.errores, ...r.avisos],
     css: pluvial ? CSS_CUADRO_1 : '', secciones: contenido, adicionales, controles,
     resumen: pluvial ? [['Caudal máximo de diseño', fmt(Math.max(...r.tramos.map(t => t.Q)), 3), 'L/s'],

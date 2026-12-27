@@ -68,7 +68,7 @@ function memoriaPoblacionHtml(r, meta = {}) {
       `${obra} · ${criterio} · ${fuente}`, formato(caudal), 'l/s',
     ]))}
     ` : `<h2>Errores</h2><ul>${r.errores.map((error) => `<li>${esc(error)}</li>`).join('')}</ul>${avisos}`;
-  return documentoAgua({ titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta,
+  return documentoAgua({ diseno: ['poblacion', r], titulo: TITULO_MEMORIA, subtitulo: `NB 689:2004 · ${EDICION}`, codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     valido: r.ok, resumen: r.ok ? resultadosPoblacion(r).slice(0, 4) : [],
     secciones: contenido, adicionales: tablaTrazabilidad(trazas), notas: [CLIMA],
