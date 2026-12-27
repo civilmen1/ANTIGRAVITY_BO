@@ -34,7 +34,7 @@ function memoriaRedHtml(r, meta = {}, entrada) {
     ['Diámetro mínimo por tramo', r.tramos.map((t) => `${t.id} · ${fmt(t.Dmin * 1000)}`).join(', '), 'mm', r.citas.diametro],
     ['Secundaria alimentada por un extremo', '≤ 300', 'm', r.citas.secundaria],
   ].map(([dato, valor, unidad, fuente]) => ({ dato, valor, unidad, fuente }));
-  return documentoAgua({ titulo, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
+  return documentoAgua({ diseno: ['red', r], titulo, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     resumen: [['Demanda total', fmt(r.Qdemanda), 'L/s'], ['Nudos', r.nudos.length], ['Tramos', r.tramos.length]],
     controles: [...presiones.controles, ...velocidades.controles],

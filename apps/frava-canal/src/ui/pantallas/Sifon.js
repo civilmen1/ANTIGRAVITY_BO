@@ -1,8 +1,8 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { calcularSifon, ENTRADAS_SIFON } from '../../calc/sifon';
 import { memoriaSifonHtml, resultadosSifon, seccionSifon } from '../../draw/memoriaSifon';
-import { svgPlantaSifon, laminaSifonHtml, dxfSifon } from '../../draw/planos';
-import { vista3dSifon } from '../../draw/vista3d';
+import { laminaSifonHtml, dxfSifon } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -47,9 +47,9 @@ export default function Sifon(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dSifon(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaSifon(r) },
+      ...vistasCanal('sifon', r),
       { id: 'seccion', etiqueta: 'Sección del barril', generar: () => seccionSifon(r) },
+      ...vistasMapas('sifon', r),
     ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />

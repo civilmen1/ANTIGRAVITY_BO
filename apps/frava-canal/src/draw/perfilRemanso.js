@@ -1,6 +1,6 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloRemanso } = require('./desarrolloFlujo');
 /* Perfil longitudinal SVG y memoria A4 para expo-print. */
-const { vista3dRemanso, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
 
 // Formato y paleta de seccion.js, cuyos auxiliares son privados.
@@ -10,14 +10,14 @@ const AGUA_CLARA = '#D8EAF6';
 const OBRA = '#A8571B';
 const PAPEL = '#F6F8F7';
 const GRIS = '#4F5D68';
-const { num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion } = require('./controlDocumento');
+const { num, fila, codigoDocumento, tablaTrazabilidad, seccionValidacion } = require('./controlDocumento');
 const curva = ({ perfil }) => `Curva ${perfil.tipo}${perfil.zona}`;
 
 function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
   const { filas, entrada: { S0 }, yn, yc, L } = r;
   const xFinal = filas[filas.length - 1].x;
   const xMin = Math.min(0, xFinal);
-  const margen = 24;
+  const margen = 64;
   const kH = (ancho - 2 * margen) / (L || 1);
   const fondo = (x) => -S0 * x;
   const referencias = [['yc', yc, '1 4', GRIS], ['yn', yn, '7 4', TINTA]]
@@ -39,18 +39,24 @@ function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
   const cotaY = alto - 32;
   const mitad = ancho / 2;
   const leyenda = referencias.map(([nombre, , trazo, color], i) => {
-    const x = margen + i * 44;
+    const x = margen + i * 110;
     return `${linea([`${x},${alto - 14}`, `${x + 18},${alto - 14}`], color, trazo)}
-    <text x="${x + 22}" y="${alto - 10}">${nombre}</text>`;
+    <text x="${x + 22}" y="${alto - 10}">${nombre} = ${num(referencias[i][1])} m</text>`;
   }).join('');
   const cota = L > 0 ? `<path d="M${margen},${cotaY - 4}v8 M${margen},${cotaY}H${ancho - margen} m0,-4v8" fill="none" stroke="${TINTA}"/>` : '';
-  const escala = L > 0 ? `Esc. V = ${Number((kV / kH).toPrecision(3))} × H` : '';
+  const escala = L > 0 ? `Esc. V = ${num(kV / kH, 2)} × H` : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}" width="100%" height="100%" role="img" font-family="JetBrains Mono, monospace" font-size="11" fill="${TINTA}">
   <title>${curva(r)}</title>
   <rect width="100%" height="100%" fill="${PAPEL}"/>
   <text x="${margen}" y="22" font-weight="700">${curva(r)}</text>
   <text x="${ancho - margen}" y="22" text-anchor="end">${escala}</text>
+  <text x="8" y="22">Cota (m)</text>
+  <text x="${ancho / 2}" y="22" text-anchor="middle">Máx. y = ${num(Math.max(...filas.map(f => f.y)))} m</text>
+  <text x="${ancho - 8}" y="${alto - 10}" text-anchor="end">Distancia (m)</text>
+  ${[0, .5, 1].map(t => `<text x="${margen - 6}" y="${46 + (alto - 90) * t}" text-anchor="end">${num(cotaMax - (cotaMax - cotaMin) * t, 2)}</text>`).join('')}
+  <text x="${margen}" y="${cotaY - 5}">${num(xMin, 2)}</text>
+  <text x="${ancho - margen}" y="${cotaY - 5}" text-anchor="end">${num(xMin + L, 2)}</text>
   <polygon points="${[...agua, ...solera.slice().reverse()].join(' ')}" fill="${AGUA_CLARA}"/>
   ${referencias.map(([, y, trazo, color]) => linea([P(0, fondo(0) + y), P(xFinal, fondo(xFinal) + y)], color, trazo)).join('')}
   ${linea(solera, OBRA)}
@@ -77,7 +83,7 @@ function memoriaRemansoHtml(r, meta = {}) {
   ].filter(([k]) => Number.isFinite(e.dims[k]));
   const codigo = meta.codigo || codigoDocumento('REM', e);
 
-  return documentoHtml({ titulo: 'Memoria de cálculo',
+  return documentoCanal('remanso', { ...r, ok: true }, { titulo: 'Memoria de cálculo',
     subtitulo: 'Curva de remanso · flujo gradualmente variado', codigo, meta,
     css: `.tramos th,.tramos td{text-align:right;font-size:9pt}
   figure{margin:6px 0;height:230px;border:1px solid #C5D1CF}`,
@@ -111,13 +117,11 @@ function memoriaRemansoHtml(r, meta = {}) {
   <h2>Resultados</h2>
   <h3>Perfil calculado</h3>
   <p>${curva(r)} · yn = ${Number.isFinite(yn) ? `${num(yn)} m` : '—'} · yc = ${num(yc)} m · L = ${num(L)} m</p>
-  <figure>${svgPerfil(r)}</figure>
-  ${figuraIsometrica(vista3dRemanso(r))}
   <h3>Tabla de tramos</h3>
   <p>Sf expresa la pendiente en milésimas para distinguir valores que se redondean a cero en m/m.</p>
   <table class="tramos"><thead><tr><th scope="col">Tramo</th>${COLUMNAS.map(([k, u]) => `<th scope="col">${k}<br>(${u})</th>`).join('')}</tr></thead>
   <tbody>${filas.map((f, i) => `<tr><th scope="row">${i}</th>${COLUMNAS.map(([k]) => `<td>${k === 'Sf' ? num(1000 * f.Sf, 4) : num(f[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
-  });
+  }, svgPerfil);
 }
 
 module.exports = { svgPerfil, memoriaRemansoHtml };

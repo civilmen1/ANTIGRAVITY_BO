@@ -1,9 +1,10 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloToma } = require('./desarrolloToma');
 /* Memoria A4 de obras de toma (HTML para expo-print). */
 const { vista3dToma, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 const {
-  esc, num, control, deDetalle, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  esc, num, control, deDetalle, fila, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const ESTRUCTURAS = {
@@ -149,7 +150,7 @@ function componentesGaleria(r) {
     r.muros.map(({ nombre, altura, estado }) => [nombre, altura, estado]));
 }
 
-function contenido(r, estructura) {
+function contenido(r, estructura, otraApp) {
   const metodo = [...estructura.metodo];
   let datos = filas(r.entrada, estructura.datos);
   let resultados = `<table>${filas(r, estructura.resultados)}</table>`;
@@ -195,7 +196,7 @@ function contenido(r, estructura) {
     ${mostrarEsquema ? `<figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="130" viewBox="0 0 320 130"
       role="img" aria-label="${nombre}"><title>${nombre}</title>${estructura.dibujo}</svg>
       <figcaption>Esquema sin escala</figcaption></figure>
-    ${figuraIsometrica(vista3dToma(r))}` : ''}`;
+    ${otraApp ? figuraIsometrica(vista3dToma(r)) : ''}` : ''}`;
 }
 
 function controlesToma(r) {
@@ -216,7 +217,7 @@ function memoriaTomaHtml(r, meta = {}, opciones = {}) {
   const items = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
     dato: nombre, valor: Number(formato(valor)), fuente: estado === 'SELECCIONADO' ? fuente + ' (verificar)' : fuente, estado,
   }));
-  return documentoHtml({ titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
+  return documentoCanal('tomas', r, { titulo: 'Memoria de obra de toma', subtitulo: estructura ? estructura.nombre : 'Captación de agua',
       codigo, meta: { ...meta, proyecto: meta.proyecto || 'Captación de agua' },
     app: opciones.app,
     css: `figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
@@ -234,7 +235,7 @@ function memoriaTomaHtml(r, meta = {}, opciones = {}) {
       ${r.tipo === 'galeria' ? '<h3>Fuentes</h3><ul><li>M1 · OPS/CEPIS/02.61, Manual de diseño de galerías filtrantes, 2002.</li><li>M2 · OPS/CEPIS/03.78, Guía de diseño para galerías filtrantes para pequeñas localidades, 2003.</li></ul>' : ''}
       <h2>Alcance y limitaciones</h2>
       <p>El alcance comprende el cálculo hidráulico. Se excluyen el diseño estructural y la estabilidad del azud.</p>` : '',
-    secciones: r.ok ? `${contenido(r, estructura)}
+    secciones: r.ok ? `${contenido(r, estructura, opciones.app)}
       ${clima ? `<h3>Consideración de cambio climático</h3>
         <p>Reducción adoptada (fcc): ${clima.fcc == null ? 'no considerado' : esc(clima.fcc) + ' %'}</p>
         <p>${esc(clima.referencia)}</p><p>${esc(clima.resultado)}</p>` : ''}

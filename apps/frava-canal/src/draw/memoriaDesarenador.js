@@ -1,10 +1,9 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloDesarenador } = require('./desarrolloObras');
-const { vista3dDesarenador, fondoDesarenador, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { fondoDesarenador } = require('./vista3d');
+const { esc, num, fila, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
-const METODOS_LONGITUD = {
-  simple: 'Sedimentación simple', levin: 'Levin–Bestelli', eghiazaroff: 'Eghiazaroff', K: 'Coeficiente K',
-};
+const { METODOS_LONGITUD } = require('./graficasCanal');
 
 function resultadosDesarenador(r, memoria = false) {
   const { caidas, longitudes, vertedero } = r;
@@ -57,7 +56,7 @@ function memoriaDesarenadorHtml(r, meta = {}) {
     ['Talud de llegada', num(r.entrada.llegada.z), 'H:1V'], ['Manning n de llegada', num(r.entrada.llegada.n, 4)],
     ['Pendiente de llegada', num(r.entrada.llegada.S, 4), 'm/m'],
   ] : [];
-  return documentoHtml({ titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
+  return documentoCanal('desarenador', r, { titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos.map(a => a.replace('método ' + r.adoptado, 'método ' + METODOS_LONGITUD[r.adoptado])),
     valido: r.ok,
@@ -90,7 +89,7 @@ function memoriaDesarenadorHtml(r, meta = {}) {
       ${desarrolloDesarenador(r, METODOS_LONGITUD[r.adoptado])}
       <h2>Resultados</h2>${tabla(resultadosDesarenador(r, true))}
       <figure>${seccionDesarenador(r)}<figcaption>Sección transversal al inicio de la cámara</figcaption></figure>
-      ${figuraIsometrica(vista3dDesarenador(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+      ` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
 

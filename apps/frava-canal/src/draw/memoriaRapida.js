@@ -1,9 +1,9 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloRapida } = require('./desarrolloRapida');
 // Memoria hidráulica A4 (HTML para expo-print).
-const { vista3dRapida, figuraIsometrica } = require('./vista3d');
 const { G } = require('../calc/canal');
 const { control,
-  esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  esc, num, fila, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const MODELOS = {
@@ -228,9 +228,9 @@ function memoriaRapidaHtml(r, meta = {}) {
     ${r.tipo === 'rapida' ? tablaPerfil(r.perfil) + tablaPoza(r) + seccionVillon(r) : ''}
     ${r.tipo === 'caida' ? tablaTransiciones(r) + tablaObstaculos(r.obstaculos) : ''}
     ${esquema(r, modelo)}
-    ${figuraIsometrica(vista3dRapida(r))}` : `<h2>Errores</h2><ul>${mensajes}</ul>`;
+    ` : `<h2>Errores</h2><ul>${mensajes}</ul>`;
 
-  return documentoHtml({ titulo: 'Memoria de rápida y caída', subtitulo: nombre, codigo, meta,
+  return documentoCanal('rapidas', r, { titulo: 'Memoria de rápida y caída', subtitulo: nombre, codigo, meta,
     css: `figure{margin:12px 0;text-align:center}
     svg{display:block;width:100%;height:130px}
     figure[style] svg{height:auto;width:auto;max-width:100%;margin:auto}

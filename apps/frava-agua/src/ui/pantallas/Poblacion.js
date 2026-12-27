@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, publicable } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useEffect } from 'react';
@@ -88,10 +89,10 @@ export default function Poblacion(props) {
 
   return (
     <PanelDiseno avisoInicial="Completa los datos de población para ver la proyección."
-      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={vistasAgua('poblacion', r, {}, [
       { id: 'proyeccion', etiqueta: 'Proyección', generar: () => svgProyeccion(r, acento) },
       { id: 'caudales', etiqueta: 'Caudales', generar: () => svgCaudales(r, acento) },
-    ]} datos={<>
+    ])} datos={<>
       {controlEjemplo}
       <Titulo n="01">Población actual</Titulo>
       <DatosNumericos campos={['Po', 'anioBase', ...CAMPOS_CENSOS]} etiquetas={ETIQUETAS} d={d} set={set} />

@@ -1,10 +1,10 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SECCIONES } from '../../calc/revestimientos';
 import { NOMBRES_SECCION } from '../../draw/seccion';
 import { svgResalto, memoriaResaltoHtml } from '../../draw/memoriaResalto';
-import { svgPlantaResalto, laminaResaltoHtml, dxfResalto } from '../../draw/planos';
-import { vista3dResalto } from '../../draw/vista3d';
+import { laminaResaltoHtml, dxfResalto } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -68,9 +68,8 @@ export default function Resalto(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL_RESALTO, calcularResaltoUI);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dResalto(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaResalto(r) },
-      { id: 'seccion', etiqueta: 'Perfil', generar: () => svgResalto(r) },
+      ...vistasCanal('resalto', r, svgResalto),
+      ...vistasMapas('resalto', r),
     ]} datos={<>
       <Titulo n="01">Datos del resalto hidráulico</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={OPCIONES_SECCION} />

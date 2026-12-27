@@ -29,7 +29,9 @@ function metadatos(meta, proyecto = 'Sistema de agua potable') {
   return { ...meta, proyecto: meta.proyecto || proyecto, version: (typeof meta.version === 'string' && meta.version.trim()) || expo.version };
 }
 
-function documentoAgua({ meta, proyecto, ...datos }) {
+function documentoAgua({ meta, proyecto, diseno, ...datos }) {
+  // Las láminas también usan los metadatos de este módulo.
+  if (diseno) datos.detalle = (datos.detalle ?? '') + require('./figurasAgua').figurasAgua(...diseno);
   return documento.documentoHtml({ ...datos, app: 'Agua', prefijo: 'FA', meta: metadatos(meta, proyecto) });
 }
 

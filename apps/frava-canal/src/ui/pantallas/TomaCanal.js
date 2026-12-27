@@ -1,9 +1,9 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { calcularTomaCanal, CRITERIOS_SME, REFERENCIA_TOMA_CANAL } from '../../calc/tomaCanal';
 import { memoriaTomaCanalHtml, resultadosTomaCanal } from '../../draw/memoriaTomaCanal';
-import { svgPlantaTomaCanal, dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
+import { dxfTomaCanal, laminaTomaCanalHtml } from '../../draw/planos';
 import { svgSeccion } from '../../draw/seccion';
-import { vista3dTomaCanal } from '../../draw/vista3d';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -41,13 +41,13 @@ export default function TomaCanal(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTomaCanal(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaTomaCanal(r) },
+      ...vistasCanal('tomaCanal', r),
       { id: 'seccion', etiqueta: 'Sección del lateral', generar: () => svgSeccion({
         b: r.entrada.lateral.b, y: r.y2, H: r.muros[1].altura, seccion: 'trapezoidal',
         T: r.T2, Tcorona: r.T2 + 2 * r.entrada.lateral.z * r.BL2,
         entrada: { z: r.entrada.lateral.z, revestimiento: 'tierra' },
       }) },
+      ...vistasMapas('tomaCanal', r),
     ]} datos={<>
       <Titulo n="01">Canal principal</Titulo>
       <DatosNumericos campos={CANALES[0].campos} etiquetas={ETIQUETAS_CANALES} d={d} set={set} />

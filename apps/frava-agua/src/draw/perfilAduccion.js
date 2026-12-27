@@ -21,9 +21,8 @@ function marcas(min, max, paso) {
 }
 
 function ejeProgresivas(min, max, x) {
-  const paso = Math.max(max - min > 3500 ? 1000 : 500, Math.ceil((max - min) / 7000) * 1000);
-  return marcas(min, max, paso).map((v) =>
-    linea(x(v), BASE, x(v), BASE + 4) + texto(x(v), 204, progresiva(v, 0), { ancla: 'middle' })).join('');
+  return Array.from({ length: 5 }, (_, i) => min + (max - min) * i / 4).map((v) =>
+    linea(x(v), BASE, x(v), BASE + 4) + texto(x(v), 204, progresiva(v, 2), { ancla: 'middle' })).join('');
 }
 
 const ANCHO = 520;
@@ -36,7 +35,7 @@ const svg = (contenido) => `<svg xmlns="http://www.w3.org/2000/svg" width="100%"
 
 function svgPerfilAduccion(r) {
   const series = [
-    ['terreno', 'Terreno', '#866342'], ['tubo', 'Tubería', '#0E1B26'],
+    ['terreno', 'Terreno', '#866342'], ['tubo', 'Tubería', '#0E1B26', '2 2'],
     ['piezo', 'Piezométrica', '#0B6AA8', '7 3'], ['estatica', 'Estática', '#6D4B91', '7 3 1 3'],
   ];
   const { puntos } = r;
@@ -53,16 +52,18 @@ function svgPerfilAduccion(r) {
   const y = (valor) => BASE - (valor - zMin) * kV;
   const escala = texto(MARGEN, 19, `Cota (m) · Exageración vertical ≈ ${formatoBO(kV / kH, 1)}×`);
   const grilla = marcas(zMin, zMax, paso).map((z) =>
-    linea(MARGEN, y(z), ANCHO - MARGEN, y(z)) + texto(MARGEN - 4, y(z) + 4, formatoBO(z, 0), { ancla: 'end' })).join('');
+    linea(MARGEN, y(z), ANCHO - MARGEN, y(z)) + texto(MARGEN - 4, y(z) + 4, formatoBO(z, 2), { ancla: 'end' })).join('');
   const trazos = series.map(([clave, nombre, color, trazo], i) =>
     `<polyline points="${puntos.map((p) => `${x(p.x)},${y(p[clave])}`).join(' ')}" stroke="${color}" stroke-width="1.5" fill="none"${trazo ? ` stroke-dasharray="${trazo}"` : ''}/>`
-    + texto(MARGEN + i * 108, 222, nombre, { color })).join('');
+    + `<line x1="${MARGEN + i * 108}" x2="${MARGEN + i * 108 + 21}" y1="218" y2="218" stroke="${color}" stroke-dasharray="${trazo ?? ''}"/>`
+    + texto(MARGEN + i * 108 + 25, 222, nombre, { color })).join('');
   const accesorios = [
     ['■ Cámara', '#A8571B', r.camaras, '■'], ['▲ Aire', '#0B6AA8', r.valvulasAire, '▲'], ['▼ Purga', '#0E7C4A', r.purgas, '▼'],
   ].map(([nombre, color, elementos, simbolo], i) =>
     elementos.map((p) => texto(x(p.x), y(p.cota) + 4, simbolo, { color, ancla: 'middle' })).join('')
     + texto(MARGEN + i * 108, 241, nombre, { color })).join('');
-  return svg(escala + grilla + trazos + accesorios + ejeProgresivas(xMin, xMax, x));
+  return svg(escala + texto(ANCHO - 12, 19, 'Máx. ' + formatoBO(Math.max(...cotas)) + ' m', { ancla: 'end' })
+    + texto(ANCHO - 10, 241, 'Progresiva (m)', { ancla: 'end' }) + grilla + trazos + accesorios + ejeProgresivas(xMin, xMax, x));
 }
 
 function svgPresionesAduccion(r) {

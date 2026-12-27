@@ -1,9 +1,9 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { calcularPuenteCanal } from '../../calc/puenteCanal';
 import { TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaPuenteCanalHtml, resultadosPuenteCanal, seccionPuenteCanal } from '../../draw/memoriaPuenteCanal';
-import { svgPlantaPuenteCanal, laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
-import { vista3dPuenteCanal } from '../../draw/vista3d';
+import { laminaPuenteCanalHtml, dxfPuenteCanal } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -44,9 +44,9 @@ export default function PuenteCanal(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dPuenteCanal(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaPuenteCanal(r) },
+      ...vistasCanal('puenteCanal', r),
       { id: 'seccion', etiqueta: 'Sección del conducto', generar: () => seccionPuenteCanal(r) },
+      ...vistasMapas('puenteCanal', r),
     ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />

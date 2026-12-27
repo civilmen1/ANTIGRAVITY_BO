@@ -1,14 +1,14 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { memoriaAforoHtml } from '../../draw/memoriaAforo';
-import { svgPlantaAforo, laminaAforoHtml, dxfAforo, vista3dLateralVillon } from '../../draw/planos';
-import { vista3dAforo } from '../../draw/vista3d';
+import { laminaAforoHtml, dxfAforo } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL_AFORO, INICIAL_POR_TIPO, TIPOS_AFORO } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
-import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
+import { PanelDiseno } from '../panelEsquema';
 import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
@@ -133,7 +133,7 @@ const RESULTADOS_AFORO = {
 
 export default function Caudales(props) {
   const { s } = useTema(estilos);
-  const { acento, cabecera, meta } = props;
+  const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_AFORO, calcularAforoUI);
   const diseno = d.tipo === 'parshall' && d.modo === 'diseno';
   const modoInverso = MODOS_INVERSOS[d.tipo] ?? ['inverso', 'Carga h'];
@@ -149,22 +149,10 @@ export default function Caudales(props) {
     return { ...datos, tipo, modo: datos.modo === 'diseno' ? 'Q' : datos.modo };
   });
   const generar = (datos) => memoriaAforoHtml(r, datos);
-  const vista3d = villon ? vista3dLateralVillon : vista3dAforo;
-  const generar3d = (opciones) => vista3d(r, opciones);
-  let dibujoPendiente = false;
-  if (r.ok && INICIAL_POR_TIPO[d.tipo]) {
-    try {
-      dibujoPendiente = !generar3d();
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      dibujoPendiente = true;
-    }
-  }
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      ...(dibujoPendiente ? [] : [{ id: '3d', etiqueta: '3D', generar: generar3d }]),
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaAforo(r) },
-      { id: 'seccion', etiqueta: 'Esquema', generar: () => svgDeMemoria(generar(meta)) },
+      ...vistasCanal('caudales', r),
+      ...vistasMapas('caudales', r),
     ]} datos={<>
       <Titulo n="01">Datos de aforo</Titulo>
       <Opciones acento={acento} valor={d.tipo} onChange={cambiarTipo} opciones={TIPOS_AFORO} />
@@ -224,7 +212,6 @@ export default function Caudales(props) {
             <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
           ))}
           <Mensajes mensajes={r.avisos} />
-          {dibujoPendiente && <Mensajes mensajes={['Vista 3D y plano pendientes para este vertedero.']} />}
         </>
       ) : <Mensajes mensajes={r.errores} error />}
       <BotonOptimizar acento={acento} d={d} setD={setD} calcular={calcularAforoUI}
@@ -232,7 +219,7 @@ export default function Caudales(props) {
       <BotonesMemoria {...props} accion="memoria-aforo" titulo="Memoria de aforo"
         deshabilitado={!r.ok} generar={generar} />
       <BotonesPlano {...props} accion="aforo" titulo="Plano de aforo"
-        deshabilitado={!r.ok || dibujoPendiente} generarHtml={(meta) => laminaAforoHtml(r, meta).html}
+        deshabilitado={!r.ok} generarHtml={(meta) => laminaAforoHtml(r, meta).html}
         generarDxf={(meta) => dxfAforo(r, meta)} nombreDxf={() => nombreDxf('aforo', 'AF-01', new Date())} />
     </PanelDiseno>
   );

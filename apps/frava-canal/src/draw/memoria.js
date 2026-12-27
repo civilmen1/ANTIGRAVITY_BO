@@ -1,11 +1,11 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloCanal } = require('./desarrolloFlujo');
 /* Memoria de cálculo A4 (HTML para expo-print). */
-const { vista3dCanal, figuraIsometrica } = require('./vista3d');
 const { REVESTIMIENTOS, SUELOS } = require('../calc/revestimientos');
 const { svgSeccion, NOMBRES_SECCION, nombreCanal } = require('./seccion');
 
 const {
-  esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  esc, num, fila, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 function memoriaHtml(r, meta = {}) {
@@ -71,7 +71,7 @@ function memoriaHtml(r, meta = {}) {
       fuente: 'Criterio de práctica usual', estado: 'SELECCIONADO' });
   }
 
-  return documentoHtml({ titulo: 'Memoria de cálculo',
+  return documentoCanal('canal', r, { titulo: 'Memoria de cálculo',
     subtitulo: `Canal de riego ${nombreCanal(r.seccion)} · flujo uniforme`, codigo, meta,
     css: `.fig{height:230px;border:1px solid #C5D1CF;margin-top:6px}`,
     avisos: r.avisos,
@@ -148,8 +148,6 @@ function memoriaHtml(r, meta = {}) {
     ${circular ? '' : fila('Ancho en coronación', num(r.Tcorona), 'm')}
   </table>
   <div class="fig">${svgSeccion(r, { ancho: 520, alto: 230 })}</div>
-
-  ${figuraIsometrica(vista3dCanal(r))}
 
   <h3>Cómputos aproximados</h3>
   ${parabolica ? '<div>Excavación aproximada por el área exterior (2/3)·T′·(H + e), con T′ = 2√(2(p + e)(H + e)). Para la geomembrana se toma e = 0 en la excavación.</div>' : ''}

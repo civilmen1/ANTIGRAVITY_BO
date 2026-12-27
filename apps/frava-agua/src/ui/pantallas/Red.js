@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useMemo, useState } from 'react';
@@ -10,7 +11,7 @@ import { calcularRed } from '../../calc/red';
 import { MATERIALES } from '../../calc/tuberias';
 import { memoriaRedHtml } from '../../draw/memoriaRed';
 import { entradaMemoria } from '../../draw/documentoAgua';
-import { CODIGO, TITULO, dxfRed, laminaRedHtml, vistaPlantaRed, vistaPresionesRed } from '../../draw/plantaRed';
+import { CODIGO, TITULO, dxfRed, laminaRedHtml, vistaPresionesRed } from '../../draw/plantaRed';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesRed } from '../variablesDiseno';
 import { conSugerencia } from './Tanque';
@@ -60,10 +61,9 @@ export default function Red(props) {
   };
   return (
     <PanelDiseno avisoInicial="Añade los puntos de la red para ver el esquema."
-      acento={acento} cabecera={cabecera} valido={r.nudos.length > 0} vistas={[
-      { id: 'planta', etiqueta: 'Planta', generar: () => vistaPlantaRed(r) },
-      { id: 'presiones', etiqueta: 'Presiones', generar: () => vistaPresionesRed(r) },
-    ]} datos={<>
+      acento={acento} cabecera={cabecera} valido={r.nudos.length > 0} vistas={vistasAgua('red', r, {}, [
+      { id: 'presiones', etiqueta: 'Por nudo', generar: () => vistaPresionesRed(r) },
+    ])} datos={<>
       {controlEjemplo}
       <Titulo n="01">Tabla de puntos</Titulo>
       <TablaPuntos {...props} tipo="red" filas={d.filas} onChange={set('filas')} tabla={tabla}

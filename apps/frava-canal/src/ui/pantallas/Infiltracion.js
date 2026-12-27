@@ -1,7 +1,7 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { svgPlantaInfiltracion } from '../../draw/planos';
-import { vista3dInfiltracion, svgCorteInfiltracion } from '../../draw/vista3d';
+import { svgCorteInfiltracion } from '../../draw/vista3d';
 import { calcularInfiltracion, comparar, CRITERIOS_R, METODOS_INFILTRACION } from '../../calc/infiltracion';
 import {
   ENCABEZADOS_COMPARACION, filasComparacion, memoriaInfiltracionHtml, resultadosInfiltracion, resultadosRevestimiento,
@@ -91,9 +91,9 @@ export default function Infiltracion(props) {
 
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dInfiltracion(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaInfiltracion(r) },
+      ...vistasCanal('infiltracion', r),
       { id: 'seccion', etiqueta: 'Corte', generar: () => svgCorteInfiltracion(r) },
+      ...vistasMapas('infiltracion', r),
     ]} datos={<>
       <Titulo n="01">Canal trapezoidal</Titulo>
       <DatosNumericos campos={CANAL} etiquetas={ETIQUETAS} d={d} set={set} />

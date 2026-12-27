@@ -1,8 +1,8 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloTransicion } = require('./desarrolloTransicion');
 const {
-  esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad,
+  esc, num, fila, codigoDocumento, tablaTrazabilidad,
 } = require('./controlDocumento');
-const { figuraIsometrica, vista3dTransicion } = require('./vista3d');
 
 const COLUMNAS_SECCIONES = [
   ['i', 'i'], ['x', 'x (m)'], ['b', 'b (m)'], ['Z', 'Z'], ['dh_i', 'Δh (m)'],
@@ -55,12 +55,12 @@ function memoriaTransicionHtml(r, meta = {}) {
       <thead><tr>${COLUMNAS_SECCIONES.map(([, rotulo]) => `<th>${rotulo}</th>`).join('')}</tr></thead>
       <tbody>${r.secciones.map((s) => `<tr>${COLUMNAS_SECCIONES.map(([clave]) =>
         `<td class="n">${num(s[clave], clave === 'i' ? 0 : 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      ${figuraIsometrica(vista3dTransicion(r))}`;
+      `;
     adicionales = `${tablaTrazabilidad(trazabilidad)}
       <h2>Validación</h2>
       <p>Ejemplo de la p. 28 comparado con una referencia derivada mediante el Programa 1.1.</p>`;
   }
-  return documentoHtml({ titulo, subtitulo: r.ok ? subtitulo : '', codigo, meta,
+  return documentoCanal('transiciones', r, { titulo, subtitulo: r.ok ? subtitulo : '', codigo, meta,
     css: `.secciones{font-size:8pt}.secciones td,.secciones th{padding:2px}
     caption{text-align:left;font-weight:700}figure{text-align:center}figure svg{max-width:100%}`,
     avisos: r.avisos,

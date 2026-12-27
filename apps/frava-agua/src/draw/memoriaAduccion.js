@@ -103,7 +103,7 @@ function memoriaAduccionHtml(r, meta = {}, entrada) {
       : e.e == null ? '<p>Celeridad no calculada: falta el espesor de la tubería e</p>'
         : '<p>Celeridad no calculada: falta el módulo de elasticidad del fabricante.</p>'}
     <p>${esc(r.citas.ariete)}.</p>` : '';
-  return documentoAgua({ titulo: TITULO_MEMORIA, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
+  return documentoAgua({ diseno: ['aduccion', r], titulo: TITULO_MEMORIA, subtitulo: 'NB 689 y su Reglamento · diciembre 2004', codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     resumen: [['Caudal de diseño', formato(e.Q), 'L/s'], ['Diámetro', formato(r.D * 1000), 'mm']],
     secciones: seccionEntrada(entrada) + contenido + r.notas.map(n => '<p>' + esc(n) + '</p>').join(''),

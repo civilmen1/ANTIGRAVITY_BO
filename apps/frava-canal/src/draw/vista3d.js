@@ -1490,14 +1490,17 @@ function svgGrupo(v, dibujar) {
           s + (/[il., ·]/.test(c) ? .29 : /[MWm@]/.test(c) ? .91 : .60), 0) / 2);
         const vertical = t.giro === 90;
         const dx = vertical ? .68 * h : mitad, dy = vertical ? mitad : .68 * h;
-        let u = x, w = y;
+        // El ancla puede estar al inicio (0) o al final (2) del texto.
+        const ancla = t.alineacion === 0 ? mitad : t.alineacion === 2 ? -mitad : 0;
+        const x0 = vertical ? x : x + ancla, y0 = vertical ? y - ancla : y;
+        let u = x0, w = y0;
         while (ocupadas.some(b => Math.abs(u - b.u) < dx + b.dx && Math.abs(w - b.w) < dy + b.dy)) {
           if (vertical) u += x < ancho / 2 ? -1.4 * h : 1.4 * h;
           else w += y < alto / 2 ? -1.4 * h : 1.4 * h;
         }
         ocupadas.push({ u, w, dx, dy });
         incluir(caja, u, w, dx + .3 * h, dy + .3 * h);
-        return { ...t, h, p: [t.p[0] + u - x, t.p[1] - w + y] };
+        return { ...t, h, p: [t.p[0] + u - x0, t.p[1] - w + y0] };
       });
       if (!textos.length || (h >= .03 * (caja[2] - caja[0] + 4) && h >= 9 / 210 * (caja[3] - caja[1] + 4))) break;
     }

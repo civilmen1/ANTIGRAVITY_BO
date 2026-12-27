@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, esEjemplo } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useCallback } from 'react';
@@ -10,8 +11,7 @@ import { conectarTanque } from '../conexionAduccion';
 import { useRegistroExportacion } from '../Exportaciones';
 import { ALTURA_TANQUE, maximoRegulacion } from '../../calc/tanque';
 import { memoriaTanqueHtml } from '../../draw/memoriaTanque';
-import { TEXTOS, laminaAguaHtml, dxfAgua, vistaOrtogonalAgua } from '../../draw/planosAgua';
-import { vista3dAgua } from '../../draw/vista3dAgua';
+import { TEXTOS, laminaAguaHtml, dxfAgua } from '../../draw/planosAgua';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesTanque } from '../variablesDiseno';
 
@@ -38,11 +38,7 @@ export function PanelObraAgua({ r, memoria, datos, children, ...props }) {
   const { titulo, codigo } = TEXTOS[r.obra];
   return (
     <PanelDiseno avisoInicial="Completa el caudal, las dimensiones y las tuberías para ver el esquema."
-      datos={datos} acento={props.acento} cabecera={props.cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAgua(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => vistaOrtogonalAgua(r, 'planta') },
-      { id: 'corte', etiqueta: 'Corte', generar: () => vistaOrtogonalAgua(r, 'corte') },
-    ]}>
+      datos={datos} acento={props.acento} cabecera={props.cabecera} valido={r.ok || Number.isFinite(r.alturaTotal)} vistas={vistasAgua(r.obra, r, {})}>
       {children}
       <BotonesMemoria {...props} accion={`memoria-${r.obra}`} titulo={`Memoria · ${titulo}`}
         deshabilitado={!r.ok} generar={(meta) => memoria(r, meta)} />

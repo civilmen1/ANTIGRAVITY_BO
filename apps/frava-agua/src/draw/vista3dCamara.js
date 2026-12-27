@@ -53,13 +53,13 @@ function geometriaCamara(r, id) {
   return { camara, caras };
 }
 
-function vista3dCamara(r, id, opciones = {}) {
+function vista3dCamara(r, id, opciones = {}, pluvial = false) {
   const { camara, caras } = geometriaCamara(r, id);
   if (!camara) return '';
   const margen = 14;
   const zoom = Number.isFinite(opciones.zoom) && opciones.zoom > 0 ? opciones.zoom : 1;
   const svg = escena(caras, { ...opciones, margen, rotulos: [
-    ROTULO, `Cámara ${camara.id} · profundidad ${fmt(camara.profundidad)} m`,
+    pluvial ? 'Drenaje pluvial · NB 688' : ROTULO, `Cámara ${camara.id} · profundidad ${fmt(camara.profundidad)} m`,
     'Ø interior 1,20 m · boca Ø 0,60 m · NB 688:2007, 2.5.8',
   ] });
   if (zoom === 1) return svg;

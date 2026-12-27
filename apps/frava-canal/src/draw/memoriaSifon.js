@@ -1,7 +1,7 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloSifon } = require('./desarrolloCruces');
 const { DECISIONES_SIFON } = require('../calc/sifon');
-const { vista3dSifon, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { esc, num, fila, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosSifon(r, memoria = false) {
   const { laderas, cauce, fondo, cotaMinima, cotaMaxima } = r.recubrimiento;
@@ -38,7 +38,7 @@ function memoriaSifonHtml(r, meta = {}) {
   const tabla = (filas) => `<table>${filas.map((datos) => fila(...datos)).join('')}</table>`;
   const lista = (items) => `<ul>${items.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>`;
   const e = r.entrada;
-  return documentoHtml({ titulo, subtitulo: 'Barril circular a presión · Villón, cap. 8', codigo, meta,
+  return documentoCanal('sifon', r, { titulo, subtitulo: 'Barril circular a presión · Villón, cap. 8', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos.slice(DECISIONES_SIFON.length),
     valido: r.ok,
@@ -81,7 +81,7 @@ function memoriaSifonHtml(r, meta = {}) {
     <h2>Resultados</h2>${tabla(resultadosSifon(r, true))}
     <h3>Cargas por sección</h3><table><tr><th>Sección</th><th>Energía (m)</th><th class="n">Cota piezométrica (m)</th></tr>
     ${r.secciones.map(({ numero, H, piezometrica }) => `<tr><td>${numero}</td><td>${num(H)}</td><td class="n">${num(piezometrica)}</td></tr>`).join('')}</table>
-    ${figuraIsometrica(vista3dSifon(r))}
+
     <h2>Decisiones sobre erratas y criterios</h2>${lista(DECISIONES_SIFON)}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
