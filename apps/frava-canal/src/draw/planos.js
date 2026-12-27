@@ -3496,8 +3496,7 @@ function svgPlanta(planta, direccion = [1, 0]) {
   };
   const [grupo] = componer([planta], { panel: true });
   svgPlantaFiltrarRotulos(grupo, exagerada ? 'Escala transversal exagerada ×3' : undefined);
-  const figura = figuraSvg(grupo, () => [w / 2, h / 2]);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}"><g transform="scale(${pxPorMm})" font-family="sans-serif">${figura}</g></svg>`;
+  return svgGrupo(grupo, figuraSvg);
 }
 
 const svgPlantaCanal = (r) => svgPlanta(datosCanal(r, undefined, true));

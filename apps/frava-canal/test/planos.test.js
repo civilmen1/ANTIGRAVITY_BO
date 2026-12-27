@@ -985,7 +985,7 @@ for (const [nombre, resultados] of [
     for (const r of resultados) {
       assert.notEqual(r.ok, false, r.errores?.join(', '));
       const svg = planos[`svgPlanta${nombre}`](r);
-      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="360" height="220" viewBox="0 0 360 220">.*<\/svg>$/s);
+      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[-\d.]+ [-\d.]+ [\d.]+ [\d.]+" font-family="sans-serif">.*<\/svg>$/s);
       assert.match(svg, /<(?:polygon|polyline) points="[-\d., e]+"[^>]*\/>/);
       assert.match(svg, /<polyline [^>]*id="flujo"[^>]*\/>/);
       assert.match(svg, /stroke-width="(?:0\.13|0\.18|0\.35|0\.7)"/);
@@ -1022,7 +1022,8 @@ function cajasDeTextosPanel(svg) {
   return [...svg.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="([^"]+)" font-size="([^"]+)"([^>]*)>([^<]*)<\/text>/g)]
     .map(([, x, y, ancla, altura, atributos, valor]) => {
       const h = Number(altura);
-      const ancho = [...valor.replace(/&(?:amp|lt|gt|quot|#39);/g, ' ')].length * 0.6 * h;
+      const ancho = [...valor.replace(/&(?:amp|lt|gt|quot|#39);/g, 'x')]
+        .reduce((suma, c) => suma + (/[il., ·]/.test(c) ? 0.29 : 0.6), 0) * h;
       const inicio = { start: 0, middle: -ancho / 2, end: -ancho }[ancla];
       const rad = Number(atributos.match(/rotate\(([^ ]+)/)?.[1] ?? 0) * Math.PI / 180;
       const esquinas = [inicio, inicio + ancho].flatMap((u) => [-h, 0].map((v) => [

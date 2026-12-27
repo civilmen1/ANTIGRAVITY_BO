@@ -18,8 +18,8 @@ const caudal = (clave = 'Q') => eje(clave, 'Caudal', 'm³/s', 3);
 const pendiente = clave => eje(clave, 'Pendiente', '‰', 2, .001);
 const ancho = eje('b', 'Ancho');
 const longitud = eje('L', 'Longitud');
-const salida = (etiqueta, titulo, magnitud, valor, unidad = 'm', limite) =>
-  ({ etiqueta, titulo, magnitud, valor, unidad, decimales: unidad === 'm³/s' ? 4 : 2, limite });
+const salida = (etiqueta, titulo, magnitud, valor, unidad = 'm', limite, decimales = unidad === 'm³/s' ? 4 : 2) =>
+  ({ etiqueta, titulo, magnitud, valor, unidad, decimales, limite });
 const conjugado = salida('Conjugado', 'Tirante conjugado', 'y₂', r => r.y2);
 const obras = {
   canal: [calcularCanal, pendiente('S'), caudal(), {
@@ -57,16 +57,16 @@ const obras = {
     longitud: salida('Longitud', 'Longitud de cámara', 'L', r => r.L),
   }],
   puenteCanal: [calcularPuenteCanal, ancho, caudal(), {
-    remanso: salida('Remanso', 'Remanso de entrada', 'Δy', r => r.remanso),
+    remanso: salida('Remanso', 'Remanso de entrada', 'Δy', r => r.remanso, 'm', undefined, 3),
   }],
   sifon: [calcularSifon, eje('D', 'Diámetro', 'm', 3), caudal(), {
     perdidas: salida('Pérdidas', 'Pérdidas totales', 'hT', r => r.hT, 'm', (d, r) => [r.deltaZ, 'Desnivel disponible']),
   }],
   alcantarilla: [calcularAlcantarilla, eje('anchoCamino', 'Ancho del camino'), caudal(), {
-    desnivel: salida('Desnivel', 'Desnivel requerido', 'ΔZ', r => r.deltaZ),
+    desnivel: salida('Desnivel', 'Desnivel requerido', 'ΔZ', r => r.deltaZ, 'm', undefined, 3),
   }],
   tomaCanal: [calcularTomaCanal, longitud, caudal('lateral.Q'), {
-    carga: salida('Carga', 'Carga requerida', 'Δh', r => r.dh),
+    carga: salida('Carga', 'Carga requerida', 'Δh', r => r.dh, 'm', undefined, 3),
   }],
 };
 

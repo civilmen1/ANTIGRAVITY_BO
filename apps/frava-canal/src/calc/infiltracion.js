@@ -102,7 +102,9 @@ function caudalFinal(Q0, L, criterioR, P, perdida) {
     if (r * L >= 1) return { error: 'el tramo pierde todo el caudal' };
     const eficiencia = 1 - r * L;
     const Qf = Q0 * eficiencia;
-    if (criterioR === 'constante' || Math.abs(Qf - Q) < 1e-9) {
+    // El tirante se resuelve con tolerancia 1e-7: en algunos casos Qf oscila apenas por encima de 1e-9 m³/s.
+    const cambio = Math.abs(Qf - Q);
+    if (criterioR === 'constante' || cambio < 1e-9 || (i > 50 && cambio < 1e-6)) {
       return { Qf, eficiencia, perdidaTotal: Q0 - Qf, r, r0, rf: perdida(Qf) / Qf };
     }
     Q = Qf;

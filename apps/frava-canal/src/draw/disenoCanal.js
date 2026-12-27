@@ -58,7 +58,7 @@ function documentoCanal(obra, r, opciones, perfil, comparacion) {
     css: (opciones.css ?? '') + `
       h3.grupo{color:#0b6aa8;border-bottom:1px solid #aab8c1;font-size:11pt}
       figure.diseno{height:auto;margin:12px 0;break-inside:avoid;border:0}
-      figure.diseno svg{display:block;width:100%;height:auto;margin:auto;max-height:175mm}
+      figure.diseno svg{display:block;width:100%;height:auto;margin:auto;max-height:110mm}
       figure.diseno figcaption{font-size:9pt;text-align:left;break-after:auto}`,
     detalle: (opciones.detalle ?? '') + disenoCanal(obra, r, perfil, comparacion),
   });

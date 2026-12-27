@@ -116,3 +116,12 @@ test('la memoria incluye comparación, ecuaciones, avisos y trazabilidad de K', 
     assert.ok(html.includes(texto), texto);
   }
 });
+
+test('el caudal final converge en toda la malla del mapa de pérdidas', () => {
+  // Dos de estos puntos oscilaban por la tolerancia del tirante y daban «no convergió».
+  for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+    const r = calcularInfiltracion({ Q0: 1.4 + 1.2 * i / 16, b: 1, Z: 1.5, n: 0.025, S: 0.0008, L: 6.3 + 5.4 * j / 16 });
+    assert.ok(r.ok, r.errores.join());
+    assert.ok(Math.abs(r.Qf - (r.entrada.Q0 - r.perdidaTotal)) < 1e-9);
+  }
+});
