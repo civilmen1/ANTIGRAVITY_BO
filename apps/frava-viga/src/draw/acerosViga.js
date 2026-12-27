@@ -10,6 +10,10 @@ function cortanteAlma({ entrada, resultado, ok, errores }, { Vu, fyt, ramas }) {
   return { b, h: h - (d1 - resultado.d), fc, fy, estribo, recubrimiento: cc - estribo, diametro, Vu, fyt, ramas };
 }
 
+function cantidadEstribos(luz, s) {
+  return s ? Math.floor(luz * 1000 / s + 1e-9) + 1 : 0;
+}
+
 function armadoViga(luz, flexion, cortante) {
   if (!positivo(luz)) throw new Error('La luz de la viga debe ser positiva.');
   for (const salida of [flexion, cortante]) {
@@ -25,7 +29,7 @@ function armadoViga(luz, flexion, cortante) {
     throw new Error('Flexión y cortante deben tener la misma sección y materiales.');
   }
   const rec = d.cc - d.estribo;
-  const cantidad = c.s ? Math.floor(luz * 1000 / c.s + 1e-9) + 1 : 0;
+  const cantidad = cantidadEstribos(luz, c.s);
   const [n1, n2] = porCapas ? f.barras : [f.barras, 0];
   return { luz, d, rec, cantidad, n1, n2, f, c, Mu: flexion.entrada.Mu, Vu: cortante.entrada.Vu };
 }
@@ -43,4 +47,4 @@ function acerosVigaCsv({ luz, d, rec, cantidad, n1, n2 }) {
   return [...csv, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }
 
-module.exports = { cortanteAlma, armadoViga, acerosVigaCsv };
+module.exports = { cantidadEstribos, cortanteAlma, armadoViga, acerosVigaCsv };

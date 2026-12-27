@@ -1,4 +1,4 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelViga from '../PanelViga';
 import React from 'react';
 import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -30,9 +30,9 @@ function calcularPlano(datos) {
   try {
     const base = datos.forma ? cortanteAlma(f, datos) : { ...seccion, Vu, fyt, ramas };
     c = calcular('cortante', base);
-    return { f, c, armado: armadoViga(luz, f, c) };
+    return { f, c, luz, armado: armadoViga(luz, f, c) };
   } catch (error) {
-    return { f, c, error: error.message };
+    return { f, c, luz, error: error.message };
   }
 }
 
@@ -53,7 +53,7 @@ export default function Plano(props) {
   const simple = useHerramienta(ejemplo, calcularPlano);
   const capas = useHerramienta(ejemploT, calcularPlano);
   const conCapas = origen === 'flexionT';
-  const { d, set, r: { f, c, armado, error } } = conCapas ? capas : simple;
+  const { d, set, r: { f, c, luz, armado, error } } = conCapas ? capas : simple;
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const csv = () => {
@@ -61,7 +61,8 @@ export default function Plano(props) {
     return compartir(escribirTexto(nombre, acerosVigaCsv(armado)),
       { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
   };
-  return <Distribucion datos={<>
+  const caso = { ...f, entrada: { ...f.entrada, L: Number.isFinite(luz) && luz > 0 ? luz : undefined }, armado, corte: c?.resultado };
+  return <PanelViga tipo="plano" caso={caso} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo>Origen de la sección</Titulo>
     <Opciones opciones={origenes} valor={origen} onChange={setOrigen} acento={props.acento} />
@@ -89,5 +90,5 @@ export default function Plano(props) {
         onPress={() => props.pedirDescarga(csv, 'aceros-viga')} />
       <Texto>La planilla no incluye anclajes, empalmes ni ganchos. Los agrega el calculista.</Texto>
     </>}
-  </Distribucion>;
+  </PanelViga>;
 }
