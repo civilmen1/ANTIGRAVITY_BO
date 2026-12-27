@@ -33,7 +33,7 @@ function desempeno(d) {
   return '<p>HDS-5 §3.2 · Caudal total y carga a la entrada.</p>' + tablaVial(filas, columnas, 'desempeno');
 }
 
-function memoriaCajonHtml(d, r, meta) {
+function memoriaCajonHtml(d, r, meta, otro) {
   const { K, M, c, Y, ke, forma } = ENTRADAS_CAJON[d.entrada];
   const metodo = `<p>HDS-5, 3.ª ed., FHWA-HIF-12-026 (2012). Entrada ${d.entrada}, tabla A.1, forma ${forma}, K = ${K}, M = ${M}, c = ${c}, Y = ${Y}. Tabla C.2, ke = ${ke}.</p>
     <p>Ec. A.1–A.3. La entrada es libre hasta x = 3.5 y sumergida desde x = 4. Entre esos valores se interpola linealmente.</p>
@@ -45,7 +45,7 @@ function memoriaCajonHtml(d, r, meta) {
     ${d.cotaCorona == null ? '' : '<p>Ec. 3.9, Qcorona = 0.552 kt Cr Lr HWr^1.5. Cr es el coeficiente de descarga de la corona según la Fig. 3.11. Qcajón = Qd − Qcorona.</p>'}`;
   const motivo = d.HWadm == null ? 'Cálculo hidráulico válido. No se indicó una carga máxima admisible.'
     : `HW ${r.cumple ? '≤' : '>'} HWadm de ${d.HWadm} m.`;
-  return documentoVial({ titulo: TITULO_CAJON, tipo: 'CAJ', entrada: d, resultado: r,
+  return documentoVial({ otro, titulo: TITULO_CAJON, tipo: 'CAJ', entrada: d, resultado: r,
     metodo, filas: filasCajon(d, r), curva: desempeno(d), motivo }, meta);
 }
 
