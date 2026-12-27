@@ -3,6 +3,7 @@ import Armazon from '../frava-canal/src/ui/Armazon';
 import { configurarLeads } from '../frava-canal/src/data/leads';
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, TRAZOS } from './src/ui/menu';
+import PanelPavimento from './src/ui/PanelPavimento';
 import Piso from './src/ui/pantallas/Piso';
 import Pca from './src/ui/pantallas/Pca';
 import Rigido from './src/ui/pantallas/Rigido';
@@ -25,6 +26,7 @@ export default function App() {
   useEffect(() => { setApoyoPca(null); }, [rigido]);
 
   const conectar = (id, abrirObra) => ({
+    PanelPavimento,
     rigido: id === 'juntas' && apoyoPca ? apoyoPca : rigido,
     seguirJuntas: (h, k) => {
       setApoyoPca({ D: h / 10, k, origen: 'Rígido PCA 1984' });

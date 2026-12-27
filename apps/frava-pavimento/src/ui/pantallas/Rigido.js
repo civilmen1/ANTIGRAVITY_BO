@@ -2,7 +2,7 @@ import React from 'react';
 import { Texto, Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
 import { PSI_MPA } from '../../calc/aashto93';
 import { filasRigido, memoriaRigidoHtml } from '../../draw/memoriaRigido';
-import { PlanoPavimento } from './Flexible';
+import { PlanoPavimento, useVia } from './Flexible';
 import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
 
 // DAP-04 p. 29 expresa E en ksi. Mostrar los intervalos en MPa como el formulario.
@@ -16,7 +16,8 @@ export default function Rigido(props) {
   const { d, cambiar, calculo } = usePavimento('rigido', props.transito);
   const datos = { d, cambiar, acento: props.acento };
   const { Mr, LS, roca, subbase, k, ...comunes } = d;
-  return <CalculoPavimento {...props} tipo="rigido" calculo={calculo} filas={filasRigido} memoria={memoriaRigidoHtml}>
+  const carretera = useVia();
+  return <CalculoPavimento {...props} via={carretera.via} tipo="rigido" calculo={calculo} filas={filasRigido} memoria={memoriaRigidoHtml}>
     <Texto>Ejemplo inicial · DAP-04 p. 42–43</Texto>
     <Diseno {...datos} />
     <Titulo>Concreto</Titulo>
@@ -50,6 +51,6 @@ export default function Rigido(props) {
       <Opciones opciones={[0, 1, 2, 3].map(n => [n, 'LS ' + n])} valor={LS}
         onChange={v => cambiar({ ...d, LS: v })} acento={props.acento} />
     </>}
-    <PlanoPavimento {...props} tipo="rigido" calculo={calculo} />
+    <PlanoPavimento {...props} {...carretera} tipo="rigido" calculo={calculo} />
   </CalculoPavimento>;
 }

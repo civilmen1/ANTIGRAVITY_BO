@@ -1,4 +1,4 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelPavimento from '../PanelPavimento';
 import React, { useState } from 'react';
 import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -36,7 +36,7 @@ export default function LaminaJuntas(props) {
   };
   const campo = key => <Campo key={key} etiqueta={campos[key][0]} unidad={campos[key][1]}
     valor={String(d[key])} onChange={v => editar(prev => ({ ...prev, [key]: v }))} />;
-  return <Distribucion datos={<>
+  return <PanelPavimento tipo="lamina" caso={calculo} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Calzada y losa</Titulo>
     {['carriles', 'anchoCarril', 'L', 'h', 'k', 'E'].map(campo)}
@@ -55,5 +55,5 @@ export default function LaminaJuntas(props) {
       <Boton texto="Descargar planilla por km (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(csv, 'planilla-juntas')} />
     </>}
-  </Distribucion>;
+  </PanelPavimento>;
 }

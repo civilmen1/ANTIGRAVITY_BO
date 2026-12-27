@@ -3,7 +3,7 @@ const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { dato, documentoPavimento } = require('./documentoPavimento');
 const { unidades } = require('./cargasPiso');
-const { plantaPiso, seccionPiso, curvaPiso } = require('./graficosPiso');
+const { plantaPiso, seccionPiso } = require('./graficosPiso');
 
 const camposPiso = {
   h: ['Espesor h', 'mm'], fck: ['Resistencia cilíndrica fck', 'MPa'], k: ['Módulo de reacción k', 'MN/m³'],
@@ -76,7 +76,7 @@ function memoriaPisoHtml(e, r, meta) {
       + '<h3>Flexión por carga</h3>' + tabla(flexion)
       + (punzon.length > 1 ? '<h3>Punzonamiento por apoyo (kN)</h3>' + tabla(punzon) : '');
   }
-  detalle += '<h3>Relación según el espesor</h3>' + curvaPiso(r)
+  detalle += '<h3>Relación según el espesor</h3>'
     + tablaVial(r.curva.map(p => [p.h, p.relacion == null ? 'Geometría no válida' : n(p.relacion, 4)]), ['h (mm)', 'Relación máxima'], 'desempeno');
   return documentoPavimento('piso', e, r, meta, [
     'Se usan h en mm, k en N/mm³ y λ en m⁻¹. El parámetro λ se convierte de mm⁻¹ a m⁻¹ multiplicando por 1000.',

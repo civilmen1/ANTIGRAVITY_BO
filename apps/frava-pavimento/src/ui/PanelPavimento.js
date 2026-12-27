@@ -1,0 +1,26 @@
+import React from 'react';
+import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
+import { mapaIsovalores } from '../../../frava-canal/src/draw/isovalores';
+import { mapas, mapasPavimento } from '../draw/mapasPavimento';
+import { idsVistas, vistaPavimento } from '../draw/vistasPavimento';
+import { graficasPavimento } from '../draw/graficasPavimento';
+
+const nombres = { '3d': '3D', planta: 'Planta', perfil: 'Perfil' };
+
+export default function PanelPavimento({ tipo, caso, ...props }) {
+  const vistas = idsVistas(tipo, caso.resultado).map(id => ({
+    id, etiqueta: nombres[id], generar: camara => vistaPavimento(tipo, caso, id, camara),
+  }));
+  for (const [id, [etiqueta]] of Object.entries(mapas[tipo] ?? {})) {
+    vistas.push({ id, etiqueta, mapa: true, generar: () => {
+      const [m] = mapasPavimento(tipo, caso, id);
+      return { xml: mapaIsovalores(m), nota: m.nota };
+    } });
+  }
+  if (tipo === 'transito') {
+    for (const [id, etiqueta] of [['flota', 'Vehículos'], ['anual', 'Acumulado']]) {
+      vistas.push({ id, etiqueta, generar: () => graficasPavimento(tipo, caso.entrada, caso.resultado, null, id)[0] });
+    }
+  }
+  return <PanelDiseno {...props} valido={caso.ok} vistas={vistas} />;
+}

@@ -15,22 +15,31 @@ function calcularJuntasPlano({ via, L, pasadores, amarre }) {
   if (pasadores?.ancho !== undefined && pasadores.ancho !== via?.anchoCarril) {
     errores.push('El ancho de pasadores debe coincidir con el ancho de carril.');
   }
+  const resultado = geometriaJuntas({ via, L, pasadores, amarre }, errores);
+  if (resultado.escalaMinima > ESCALAS.at(-1)) errores.push('La planta excede la escala disponible para A3.');
+  if (errores.length) return { ok: false, errores: [...new Set(errores)] };
+  return { ok: true, errores, resultado };
+}
+
+// La vista previa conserva el armado que sí se pudo calcular aunque el
+// espesor o el ancho estén fuera de la tabla de pasadores.
+function geometriaJuntas({ via, L, pasadores, amarre }, errores = []) {
   const p = calcularPasadores({ ancho: via?.anchoCarril, ...pasadores });
   const a = calcularAmarre(amarre);
   errores.push(...p.errores, ...a.errores);
   const escalaMinima = Math.max(3 * L / 228, via?.carriles * via?.anchoCarril / 88) * 1000;
-  if (escalaMinima > ESCALAS.at(-1)) errores.push('La planta excede la escala disponible para A3.');
-  if (errores.length) return { ok: false, errores: [...new Set(errores)] };
-
-  const { pasadores: n, diametroTabla, longitudTabla } = p.resultado;
-  const { longitud, separacion } = a.resultado;
-  const nt = Math.floor((L - 2 * RETIRO) / separacion + 1e-9) + 1;
-  return { ok: true, errores, resultado: {
-    ...via, L, escalaMinima, pasadores, amarre, rp: p.resultado, ra: a.resultado,
-    pasador: { diametro: pasadores.diametro ?? diametroTabla, separacion: pasadores.separacion ?? 0.30,
-      longitud: longitudTabla, cantidad: n },
-    barra: { diametro: amarre.diametro ?? 12.7, separacion, longitud, cantidad: nt },
-  } };
+  const resultado = { ...via, L, escalaMinima, pasadores, amarre, rp: p.resultado, ra: a.resultado };
+  if (p.ok) {
+    const { pasadores: cantidad, diametroTabla, longitudTabla } = p.resultado;
+    resultado.pasador = { diametro: pasadores.diametro ?? diametroTabla, separacion: pasadores.separacion ?? 0.30,
+      longitud: longitudTabla, cantidad };
+  }
+  if (a.ok) {
+    const { longitud, separacion } = a.resultado;
+    const cantidad = Math.floor((L - 2 * RETIRO) / separacion + 1e-9) + 1;
+    resultado.barra = { diametro: amarre.diametro ?? 12.7, separacion, longitud, cantidad };
+  }
+  return resultado;
 }
 
 function planillaJuntas({ L, carriles, pasador, barra }) {
@@ -49,4 +58,4 @@ function planillaJuntas({ L, carriles, pasador, barra }) {
   return filas.join('\r\n') + '\r\n';
 }
 
-module.exports = { calcularJuntasPlano, planillaJuntas, RETIRO };
+module.exports = { geometriaJuntas, calcularJuntasPlano, planillaJuntas, RETIRO };

@@ -7,7 +7,7 @@ import { tipos, posiciones, clases, modos, juntas } from '../../opcionesPiso';
 import { inicial } from '../datos';
 import { camposPiso, filasPiso, tablasPiso, memoriaPisoHtml } from '../../draw/memoriaPiso';
 import { filasCargas, csvCargas, importarCargas, unidades } from '../../draw/cargasPiso';
-import { altoPlanta, plantaPiso, seccionPiso, curvaPiso } from '../../draw/graficosPiso';
+import { curvaPiso } from '../../draw/graficosPiso';
 import CalculoPavimento, { Cuadro, usePavimento } from './CalculoPavimento';
 import Planilla from './Planilla';
 
@@ -51,14 +51,10 @@ function Carga({ c, i, acento, reemplazar, quitar }) {
   </View>;
 }
 
-function Detalle({ e, r }) {
+function Detalle({ r }) {
   const [flexion, punzon] = r.cargas ? tablasPiso(r) : [];
   return <>
     {r.cargas && <>
-      <Titulo>Planta por carga</Titulo>
-      <SvgXml style={papelDibujo} xml={plantaPiso(r.cargas)} width="100%" height={altoPlanta(r.cargas)} />
-      <Titulo>Sección esquemática</Titulo>
-      <SvgXml style={papelDibujo} xml={seccionPiso(e, r)} width="100%" height={r.h * 0.21 + 72} />
       <Titulo>Flexión por carga</Titulo>
       <Cuadro filas={flexion} />
       {punzon.length > 1 && <>
@@ -79,7 +75,7 @@ export default function Piso(props) {
   const actualizar = cambios => cambiar(prev => ({ ...prev, ...cambios }));
   const editarJunta = valores => actualizar({ junta: { ...junta, ...valores } });
   return <CalculoPavimento {...props} tipo="piso" calculo={calculo} filas={filasPiso} memoria={memoriaPisoHtml}
-    detalle={r => <Detalle e={calculo.entrada} r={r} />}>
+    detalle={r => <Detalle r={r} />}>
     <Opciones acento={acento} opciones={modos}
       valor={modo} onChange={modo => actualizar({ modo, h: modo === 'dimensionar' ? null : d.h ?? calculo.resultado?.h ?? '' })} />
     {modo === 'verificar' && campos(d, ['h'], actualizar)}

@@ -1,4 +1,3 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Texto, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -121,14 +120,14 @@ export function Drenaje({ flexible }) {
   </>;
 }
 
-export default function CalculoPavimento({ children, tipo, calculo, filas, memoria, detalle, ...props }) {
+export default function CalculoPavimento({ PanelPavimento, children, tipo, calculo, filas, memoria, detalle, ...props }) {
   const { C } = useTema();
   const { entrada, resultado, ok, errores, avisos, notas } = calculo;
   const { comunicarRigido } = props;
   useEffect(() => {
     if (tipo === 'rigido') comunicarRigido?.(ok ? resultado : null);
   }, [tipo, ok, resultado, comunicarRigido]);
-  return <Distribucion datos={<>
+  return <PanelPavimento tipo={tipo} caso={{ ...calculo, via: props.via }} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     {children}
@@ -144,8 +143,8 @@ export default function CalculoPavimento({ children, tipo, calculo, filas, memor
       {detalle?.(resultado)}
     </>}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
-      deshabilitado={!ok} generar={meta => memoria(entrada, resultado, { ...meta, origenes: props.origenes })} />
-  </Distribucion>;
+      deshabilitado={!ok} generar={meta => memoria(entrada, resultado, { ...meta, via: props.via, origenes: props.origenes })} />
+  </PanelPavimento>;
 }
 
 export function SelectorEditable({ datos, campo, titulo, opciones }) {

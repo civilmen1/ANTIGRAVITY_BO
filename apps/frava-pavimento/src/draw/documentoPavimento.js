@@ -110,11 +110,14 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
     subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
     resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
-    css: 'svg.grafico{display:block;width:366px;max-width:100%;margin:auto}',
+    css: `svg.grafico{display:block;width:366px;max-width:100%;margin:auto}
+      .diseno svg{display:block;width:100%;height:auto;max-height:155mm;margin:auto}
+      .diseno figcaption{break-after:auto}
+      @media print{.diseno svg text[font-size="2.3"]{font-size:2.8px}}`,
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
       <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos)}
       <h2>Resultados</h2>${tablaVial(filas)}${detalle}`,
-    detalle: '<p>' + esc(motivo) + '</p>' });
+    detalle: '<p>' + esc(motivo) + '</p>' + figurasDiseno(tipo, { ok: true, entrada, resultado: r, via: meta.via }, opciones.factores) });
 }
 
 const radio = r => ['Radio de rigidez relativa l', num(r.l, 3), 'm'];
@@ -123,3 +126,22 @@ const ecuacionRadio = 'MAR pp. 13–15 y 21. Para el radio de rigidez se usan E 
 const svg = (alto, contenido) => `<svg class="grafico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${alto}" width="100%" font-size="13" font-family="sans-serif" fill="#142836">${contenido}</svg>`;
 
 module.exports = { dato, svg, documentoPavimento, radio, ecuacionRadio };
+
+function figurasDiseno(tipo, caso, factores) {
+  const { idsVistas, vistaPavimento } = require('./vistasPavimento');
+  const { mapasPavimento } = require('./mapasPavimento');
+  const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
+  const { graficasPavimento } = require('./graficasPavimento');
+  const figura = ({ titulo, xml, nota }) =>
+    `<figure class="diseno"><h3>${esc(titulo)}</h3>${xml}<figcaption>${esc(nota || '')}</figcaption></figure>`;
+  const vistas = idsVistas(tipo, caso.resultado).filter(id =>
+    id === '3d' || !['piso', 'pca'].includes(tipo) || caso.resultado.h == null);
+  const esquema = vistas.map(id => {
+    const v = vistaPavimento(tipo, caso, id);
+    if (!v) return '';
+    return figura({ ...v, titulo: { planta: 'Planta', perfil: 'Perfil', '3d': 'Vista 3D esquemática' }[id] });
+  }).join('');
+  const mapas = mapasPavimento(tipo, caso).map(m => figura({ ...m, xml: mapaIsovalores(m) })).join('');
+  const curvas = graficasPavimento(tipo, caso.entrada, caso.resultado, factores).map(figura).join('');
+  return (esquema ? '<h3>Esquema de diseño</h3>' + esquema : '') + '<h3>Gráficas de diseño</h3>' + mapas + curvas;
+}

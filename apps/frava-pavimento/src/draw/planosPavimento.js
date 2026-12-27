@@ -136,7 +136,7 @@ function detalleCapas(capas, espesor, resultado) {
   return v;
 }
 
-function paquete(capas, espesor, compacto) {
+function paquete(capas, espesor, compacto, camara) {
   const v = grupo(compacto ? [99, -37] : [157, -37], .01, 'VISTA ISOMÉTRICA', 114);
   v.ancho = compacto ? 74 : 176;
   v.texto(0, 46, 'Sin escala');
@@ -147,7 +147,7 @@ function paquete(capas, espesor, compacto) {
     const ancho = espesor * (1.6 + i * .55);
     return extruir([[0,z],[ancho,z],[ancho,cima],[0,cima]], 0, ancho * 1.25, { relleno: color });
   });
-  return proyectarArmado(v, caras, []);
+  return proyectarArmado(v, caras, [], camara);
 }
 
 function figuraPavimento(v, P) {
@@ -160,18 +160,26 @@ function figuraPavimento(v, P) {
   }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
 }
 
+function capasPlano(caso) {
+  const flexible = caso.tipo === 'flexible';
+  const espesores = caso.tipo === 'pca'
+    ? [caso.resultado.h / 10, 0, (caso.entrada.subbase?.espesor ?? 0) / 10]
+    : espesoresPavimento(caso);
+  const cemento = caso.tipo === 'pca' && caso.entrada.subbase?.tipo === 'cemento';
+  const capas = [
+    { capa: PAVE, nombre: flexible ? 'Carpeta asfáltica' : 'Losa de concreto', color: flexible ? '#87939D' : '#CED4D9' },
+    { capa: BASE, nombre: 'Base granular', color: '#CDB38E' },
+    { capa: SUBB, nombre: cemento ? 'Subbase tratada con cemento' : 'Subbase granular', color: '#E6DACA' },
+  ].map((c, i) => ({ ...c, cm: espesores[i] })).filter(c => c.cm > 0);
+  const espesor = espesores.reduce((a, b) => a + b, 0) / 100;
+  return { flexible, espesores, capas, espesor };
+}
+
 function datosPlanoPavimento(caso, meta = {}) {
   const { via, entrada: d, resultado: r } = caso;
   const error = errorVia(via);
   if (error) throw new Error(error);
-  const flexible = caso.tipo === 'flexible';
-  const espesores = espesoresPavimento(caso);
-  const capas = [
-    { capa: PAVE, nombre: flexible ? 'Carpeta asfáltica' : 'Losa de concreto', color: flexible ? '#87939D' : '#CED4D9' },
-    { capa: BASE, nombre: 'Base granular', color: '#CDB38E' },
-    { capa: SUBB, nombre: 'Subbase granular', color: '#E6DACA' },
-  ].map((c, i) => ({ ...c, cm: espesores[i] })).filter(c => c.cm > 0);
-  const espesor = espesores.reduce((a, b) => a + b, 0) / 100;
+  const { flexible, espesores, capas, espesor } = capasPlano(caso);
   const valor = flexible ? 'SN = ' + r.SNtotal.toFixed(2) : 'k = ' + r.k.toFixed(1) + ' MPa/m';
   const juntas = caso.juntas ?? d.juntas;
   const modulada = !flexible && Number.isFinite(juntas?.L) && juntas.L > 0;
@@ -232,4 +240,4 @@ function dxfPavimento(datos) {
     (_, capa, n, vertices) => capa + ' 90\n' + (n - 1) + '\n 70\n1\n' + vertices);
 }
 
-module.exports = { plantaJuntas, detalleJunta, JOIN, RBAR, personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
+module.exports = { capasPlano, paquete, seccion, losa, plantaJuntas, detalleJunta, JOIN, RBAR, personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
