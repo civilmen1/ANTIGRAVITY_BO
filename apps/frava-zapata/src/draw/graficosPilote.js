@@ -23,11 +23,11 @@ function perfilPilote(d) {
   let ultimo = -20;
   for (const z of limites) {
     if (y(z) - ultimo < 14 || (z < c.total && y(c.total) - y(z) < 14)) continue;
-    elementos.push(texto(49, y(z) + 4, +z.toFixed(2), 'end'));
+    elementos.push(texto(49, y(z) + 4, z.toFixed(2), 'end'));
     ultimo = y(z);
   }
   elementos.push(`<rect x="${110 - escala * c.d / 2}" y="${y(c.cabeza)}" width="${escala * c.d}" height="${escala * c.L}" fill="${tinta}" stroke="${tinta}"/>`,
-    linea(185, 30, 185, 280), linea(185, 280, 305, 280), texto(185, 296, 0), texto(305, 296, max.toFixed(1), 'end'));
+    linea(185, 30, 185, 280), linea(185, 280, 305, 280), texto(185, 296, '0.0'), texto(305, 296, max.toFixed(1), 'end'));
   if (c.nf != null && c.nf <= c.total) {
     limites.push(c.nf);
     elementos.push(linea(55, y(c.nf), 305, y(c.nf), agua));
@@ -47,8 +47,8 @@ function curvaPilote(d, r) {
   const x = l => 65 + 235 * l / largo, y = q => 165 - 135 * q / max;
   const elementos = [texto(65, 15, 'Qadm (kN)', 'start'), texto(302, 199, 'L (m)', 'end'),
     linea(65, 30, 65, 165), linea(65, 165, 300, 165)];
-  for (const t of [0, .5, 1]) {
-    elementos.push(texto(59, y(t * max) + 4, (t * max).toFixed(1), 'end'), texto(x(t * largo), 181, +(t * largo).toFixed(2)));
+  for (const t of [0, .25, .5, .75, 1]) {
+    elementos.push(texto(59, y(t * max) + 4, (t * max).toFixed(1), 'end'), texto(x(t * largo), 181, (t * largo).toFixed(2)));
     if (t) elementos.push(linea(65, y(t * max), 300, y(t * max), '#c3d2df'));
   }
   let anterior;

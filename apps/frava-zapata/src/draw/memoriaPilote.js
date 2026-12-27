@@ -80,9 +80,10 @@ function memoriaPiloteHtml(d, r, meta) {
     'La eficiencia del grupo se estima por Converse-Labarre con el ángulo en grados.');
   const { filas, verificaciones, capas, perfil, curva } = resumenPilote(d, r);
   const dibujos = `<figure style="break-inside:avoid">${perfil.xml}<figcaption>${esc(perfil.leyenda)}</figcaption></figure>
-    ${tablaVial(capas.slice(1), capas[0])}<figure style="break-inside:avoid"><h3>Qadm según la longitud</h3>${curva}
-    <figcaption>Pilote aislado. El punto naranja indica la longitud elegida.</figcaption></figure>`;
-  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'pilote', dibujos, { filas: datos, extra }, desarrolloPilote(leerPerfil(d), r));
+    ${tablaVial(capas.slice(1), capas[0])}`;
+  const grafico = `<figure style="break-inside:avoid"><h3>Qadm según la longitud</h3>${curva}
+    <figcaption>Pilote aislado con diámetro y estratos fijos. El punto naranja indica la longitud elegida.</figcaption></figure>`;
+  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'pilote', dibujos, { filas: datos, extra }, desarrolloPilote(leerPerfil(d), r), grafico);
 }
 
 module.exports = { criterioPilote, nombres, resumenPilote, memoriaPiloteHtml };

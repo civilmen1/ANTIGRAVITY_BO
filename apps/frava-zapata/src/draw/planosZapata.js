@@ -1,9 +1,9 @@
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { svgGrupo, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
-const { armadoZapata } = require('./acerosZapata');
+const { armadoZapata, tieneArmado } = require('./acerosZapata');
 const { planoCombinada } = require('./planoCombinada');
 const { planoPilote } = require('./planoPilote');
 const { planoCabezal } = require('./planoCabezal');
@@ -74,6 +74,10 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
     for (const lado of [-1, 1]) v.linea([[lado * c, suelo], [lado * (x + 5), suelo]], 'C-TOPO-EXST');
     v.texto(0, 26, 'Nivel del terreno · Df = ' + Df.toFixed(2) + ' m');
   }
+  if (!barras.length) {
+    dimension(v, [base, -x - 7], [cima, -x - 7], h.toFixed(2), true, -3);
+    return v;
+  }
   const radio = db / (2 * escala), apoyo = base + empotramiento / escala;
   const y = apoyo + rec / escala + radio;
   const a = barras[0].longitud * k / 2;
@@ -101,7 +105,7 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
   return v;
 }
 
-function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [], franjas, empotramiento = 0 }) {
+function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [], franjas, empotramiento = 0 }, opciones) {
   const v = grupo([62, 17], .01, 'VISTA ISOMÉTRICA', 136);
   v.ancho = 116;
   v.texto(0, 56, 'Sin escala');
@@ -123,11 +127,11 @@ function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas
       acero.push(transversal ? [[centro + u, -a, z], [centro + u, a, z]] : [[-a, u, z], [a, u, z]]);
     }
   });
-  return proyectarArmado(v, caras, acero);
+  return proyectarArmado(v, caras, acero, opciones);
 }
 
-function proyectar(v, caras, ancho, alto, cima) {
-  return proyectarArmado(v, caras, [], { ancho, alto, cima });
+function proyectar(v, caras, ancho, alto, cima, opciones) {
+  return proyectarArmado(v, caras, [], { ancho, alto, cima, ...opciones });
 }
 
 function figuraZapata(v, P) {
@@ -147,10 +151,12 @@ function figuraZapata(v, P) {
   }).join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === COTA) }, P);
 }
 
-function datosPlanoZapata(caso, meta = {}) {
+function gruposZapata(caso, vista, opciones) {
   const { entrada: d, resultado: r } = caso;
-  if (r.curva) return componer(planoPilote(d, r, { rect, proyectar }), meta);
-  const armado = armadoZapata(caso);
+  if (r.curva) return planoPilote(d, r, { rect, proyectar, vista, opciones });
+  const armado = vista && !tieneArmado(r)
+    ? { ...d, B: r.B ?? d.B, L: r.L ?? d.L, h: r.h ?? d.h, Df: Math.max(d.Df ?? 0, r.h ?? d.h), barras: [] }
+    : armadoZapata(caso);
   const { B, L, cx, cy, Df } = armado;
   const obra = r.longitudinalInferior ? planoCombinada(d, r, armado)
     : r.pilotes ? planoCabezal(d, r, armado) : {
@@ -164,16 +170,31 @@ function datosPlanoZapata(caso, meta = {}) {
       notas: ['qadm según el estudio geotécnico.',
         ...(!r.desarrollo.cumple ? ['Las barras llevan gancho normal en los extremos.'] : [])],
     };
-  const grupos = [plantaZapata(armado, obra), corteZapata(armado, obra), isometricaZapata(armado, obra)];
+  const vistas = {
+    planta: () => plantaZapata(armado, obra),
+    perfil: () => corteZapata(armado, obra),
+    '3d': () => isometricaZapata(armado, obra, opciones),
+  };
+  if (vista) return vistas[vista]();
+  const grupos = Object.values(vistas).map(generar => generar());
   if (obra.planta) grupos[0].texto(0, 72, 'Veredicto global · ' + estado(r.cumple), 2.7);
-  return componer({ ...obra, csv: require('./acerosZapata').acerosZapataCsv(caso), grupos, subtitulo: 'Planta y corte de armado',
+  return { ...obra, csv: require('./acerosZapata').acerosZapataCsv(caso), grupos, subtitulo: 'Planta y corte de armado',
     filas: [
       ["Hormigón f'c", (d.fc ?? 21) + ' MPa'], ['Acero fy', (d.fy ?? 420) + ' MPa'],
       ...obra.filas,
       ['Recubrimiento', armado.rec + ' mm'],
       ['Norma', 'ACI 318-08, según NSR-10 Título C'],
     ],
-  }, meta);
+  };
+}
+
+function vistaZapata(caso, vista, opciones) {
+  if (!caso?.resultado) return '';
+  return svgGrupo(gruposZapata(caso, vista, opciones), figuraZapata);
+}
+
+function datosPlanoZapata(caso, meta = {}) {
+  return componer(gruposZapata(caso), meta);
 }
 
 function componer(obra, meta) {
@@ -210,4 +231,4 @@ function planoZapataDxf(caso, meta) {
     });
 }
 
-module.exports = { datosPlanoZapata, planoZapataHtml, planoZapataDxf };
+module.exports = { vistaZapata, datosPlanoZapata, planoZapataHtml, planoZapataDxf };

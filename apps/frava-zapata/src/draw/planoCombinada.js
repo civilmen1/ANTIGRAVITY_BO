@@ -4,13 +4,13 @@ function planoCombinada(d, r, { L, B, h, barras, db }) {
   const columnas = [1, 2].map((n, i) => ({
     x: d.a1 + i * d.s - L / 2, cx: d['c' + n + 'x'], cy: d['c' + n + 'y'],
   }));
-  const franjas = columnas.map(({ x }, i) => {
+  const franjas = barras.length ? columnas.map(({ x }, i) => {
     const barra = barras[i + 2];
     // Al llegar al borde se desplaza la franja completa hacia el interior.
     const limite = (L - barra.ancho) / 2;
     const centro = Math.max(-limite, Math.min(limite, x));
     return { barra, centro };
-  });
+  }) : [];
   return {
     titulo: 'ZAPATA COMBINADA', lamina: 'ZC-01', ancho: L, fondo: B, columnas, franjas,
     arranque: (d.Df ?? h) + Math.max(d.c1x, d.c2x) / 2,
@@ -26,6 +26,7 @@ function planoCombinada(d, r, { L, B, h, barras, db }) {
         dimension(v, [a, nivel], [b, nivel], texto);
       };
       cota(columnas[0].x * k, columnas[1].x * k, y + 15, 's = ' + d.s.toFixed(2));
+      if (!barras.length) return;
       const a = barras[0].longitud * k / 2;
       for (const lado of [-1, 1]) {
         const z = lado * y * .65;
