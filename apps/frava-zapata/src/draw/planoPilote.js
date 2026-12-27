@@ -122,7 +122,7 @@ function grafico(c, r) {
   return v;
 }
 
-function isometrica(c, centros, B, D, rect, proyectar) {
+function isometrica(c, centros, B, D, rect, proyectar, opciones) {
   const v = grupo([196, -46], .01, 'VISTA ISOMÉTRICA', 104);
   v.ancho = 116;
   v.texto(0, 41, 'Sin escala');
@@ -144,14 +144,17 @@ function isometrica(c, centros, B, D, rect, proyectar) {
     const lados = carasPilote(x, y, c.d, c.L, c.cabeza, c.seccion === 'circular');
     caras.push(...lados, cara(lados.map(f => f.puntos3d[0])));
   }
-  return proyectar(v, caras, 112, 88, 37);
+  return proyectar(v, caras, 112, 88, 37, opciones);
 }
 
-function planoPilote(d, r, { rect, proyectar }) {
+function planoPilote(d, r, { rect, proyectar, vista, opciones }) {
   const c = leerPerfil(d), g = r.grupo;
   const { nx, ny, s } = c.grupo ?? { nx: 1, ny: 1, s: 0 };
   const B = (nx - 1) * s + c.d, D = (ny - 1) * s + c.d;
   const { pilotes: centros } = reticulaPilotes(nx, ny, s, s);
+  if (vista === 'perfil') return perfil(c, r, rect);
+  if (vista === '3d') return isometrica(c, centros, B, D, rect, proyectar, opciones);
+  if (vista === 'planta') return planta(c, r, centros, B, D, rect);
   const filas = [['Instalación', nombres[c.instalacion]], ['Material', nombres[c.material]],
     ['Fuste', 'Qs = ' + fuerza(r.Qs)], ['Punta', 'Qb = ' + fuerza(r.Qb)],
     ['Criterio del pilote aislado', criterioPilote(r)], ['Qadm aislado', fuerza(r.Qadm)]];

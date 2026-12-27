@@ -1,5 +1,5 @@
 import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelZapata from '../PanelZapata';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Texto, Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -46,7 +46,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
     cambiar(prev => ({ ...prev, [k]: v }));
   };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  return <Distribucion datos={<>
+  return <PanelZapata tipo={tipo} caso={salida} acento={props.acento} datos={<>
     <Texto>ACI 318-08, según el texto de NSR-10 Título C</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -87,5 +87,5 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
         onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
       <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
     </>}
-  </Distribucion>;
+  </PanelZapata>;
 }

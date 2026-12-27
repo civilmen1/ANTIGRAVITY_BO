@@ -1,5 +1,5 @@
 const { materiales } = require('../calc/armado');
-const { num, control, cuadroControles, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, num, control, cuadroControles, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -7,7 +7,7 @@ const { campos, inicial, completar } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
-  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null, desarrollo = '') {
+  tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null, desarrollo = '', curvas = '') {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
   const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
@@ -26,12 +26,29 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
       barras('Franja 1', r.transversal1), barras('Franja 2', r.transversal2)]
       : [barras('Barras X', r.flexionX), barras('Barras Y', r.flexionY)]),
   ];
-  return documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
+  const html = documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles: verificaciones, resumen,
+    css: 'figure{break-inside:avoid-page}figure figcaption{break-after:auto}figure svg{vertical-align:middle}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
     <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}${desarrollo}
     <h2>Resultados</h2>${croquis}${tablaVial(resultados)}` });
+  // Conservar la numeración de Observaciones y Control y colocar las figuras tras el veredicto.
+  const caso = { ok: true, entrada: d, resultado: r };
+  return html.replace(/<h2>\d+\. Observaciones<\/h2>/, encabezado => graficas(tipo, caso, curvas) + encabezado);
+}
+
+function graficas(tipo, caso, curvas) {
+  const { mapasZapata } = require('./mapasZapata');
+  const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
+  const { vistaZapata } = require('./planosZapata');
+  const vistas = tipo === 'pilote' ? ['3d'] : tipo === 'cabezal' ? ['perfil','3d'] : ['planta','perfil','3d'];
+  const esquema = vistas.map(id => vistaZapata(caso,id).replace('<svg ', `<svg width="${id==='perfil'?39:29}%" height="260" `)).join('');
+  const figuras = mapasZapata(tipo,caso).map(m =>
+    `<figure><h3>${esc(m.titulo)}</h3>${mapaIsovalores(m).replace('<svg ', '<svg width="470" ')}
+    <figcaption>${esc(m.nota)}</figcaption></figure>`).join('');
+  return `<section><figure><h3>Esquema de diseño</h3>${esquema}</figure>
+    <h3>Gráficas de diseño</h3>${figuras}${curvas}</section>`;
 }
 
 const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 155 y 116. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';

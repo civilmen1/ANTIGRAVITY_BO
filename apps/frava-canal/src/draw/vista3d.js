@@ -1424,7 +1424,7 @@ function figuraIsometrica(svg) {
   return `<figure style="height:auto">${svg}<figcaption>Figura: vista isométrica esquemática (no a escala para construcción)</figcaption></figure>`;
 }
 
-module.exports = { proyectarArmado, seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion, geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
+module.exports = { svgGrupo, AGUA, AGUA_CLARA, OBRA, TINTA, LINEA, proyectarArmado, seccionInfiltracion, vista3dInfiltracion, svgCorteInfiltracion, geometriaRapidaVillon, geometriaCaidaVillon, geometriaTomaCanal, vista3dTomaCanal, vista3dSifon, vista3dAlcantarilla, rasanteAlcantarilla,
   GIRO_Z_GRADOS, ELEVACION_ISO, girarZ, isometrica, cara, escena, escenaDatos, extruir, geometriaGaleria, vista3dCanal, vista3dResalto, vista3dRemanso, vista3dAforo,
   vista3dToma, vista3dRapida, vista3dTransicion, vista3dDesarenador, arcoDesarenador, fondoDesarenador, figuraIsometrica,
   vista3dPuenteCanal, pilasPuenteCanal,
@@ -1433,9 +1433,9 @@ module.exports = { proyectarArmado, seccionInfiltracion, vista3dInfiltracion, sv
 
 // Proyecta el acero en el mismo encuadre que las caras. Las líneas van
 // al frente para leer la jaula a través de la envolvente de hormigón.
-function proyectarArmado(v, caras, barras, { ancho = v.ancho, alto = v.alto - 16, cima = v.alto / 2 - 14 } = {}) {
+function proyectarArmado(v, caras, barras, { ancho = v.ancho, alto = v.alto - 16, cima = v.alto / 2 - 14, giro, elevacion } = {}) {
   const lineas = barras.map(puntos3d => ({ puntos3d, orden: 10, parte: 'acero' }));
-  const escena = escenaDatos(caras, { ancho, alto, margen: 3, lineas });
+  const escena = escenaDatos(caras, { ancho, alto, margen: 3, lineas, giro, elevacion });
   for (const { puntos, relleno, parte } of escena.poligonos) {
     const pts = puntos.map(([x, y]) => [x - ancho / 2, cima - y]);
     if (parte === 'acero') {
@@ -1451,4 +1451,10 @@ function proyectarArmado(v, caras, barras, { ancho = v.ancho, alto = v.alto - 16
     }
   }
   return v;
+}
+
+function svgGrupo(v, dibujar) {
+  const { ancho, alto, centro } = v;
+  const proyectar = (x, y) => [ancho / 2 + x - centro[0], alto / 2 - y + centro[1]];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}">${dibujar(v, proyectar)}</svg>`;
 }
