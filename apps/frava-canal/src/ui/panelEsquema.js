@@ -48,8 +48,9 @@ function Figura({ vista, alto, avisoInicial }) {
   const ultimoToque = useRef(null);
   const mover = !es3d || (modo ?? (camara.zoom > 1 ? 'mover' : 'girar')) === 'mover';
   const { giro, elevacion } = camara;
-  const generado = useMemo(() => es3d ? vista.generar({ giro, elevacion }) : vista.generar(),
+  const contenido = useMemo(() => es3d ? vista.generar({ giro, elevacion }) : vista.generar(),
     [es3d, vista.generar, giro, elevacion]);
+  const generado = contenido?.xml ?? contenido;
   // Algunas vistas (p. ej. el perfil pluvial) necesitan más datos que otras del mismo panel.
   const anterior = useRef(null);
   const disponible = useMemo(() => cajaSvg(generado), [generado]);
@@ -154,6 +155,7 @@ function Figura({ vista, alto, avisoInicial }) {
           {dibujo && escala > 0 && <SvgXml xml={dibujo} width={caja[2] * escala} height={caja[3] * escala} />}
         </View>
       </View>
+      {contenido?.nota && <Text style={s.pie}>{contenido.nota}</Text>}
       {es3d && <Text style={s.pie}>Vista 3D esquemática · arrastra para girar, pellizca para zoom</Text>}
       <View style={s.controles}>
         {es3d && <Control texto={mover ? 'Mover' : 'Girar'} etiqueta="Girar/Mover" selected={mover}
@@ -168,7 +170,7 @@ function Figura({ vista, alto, avisoInicial }) {
 
 export function PanelDiseno({ acento, vistas, valido, cabecera, datos, avisoInicial = 'Completa los datos de entrada para ver el esquema.', children }) {
   const { s } = useTema(estilos);
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const [teclado, setTeclado] = useState(() => Keyboard.isVisible());
   const [seleccion, setSeleccion] = useState('3d');
   const ultimasVistas = useRef([]);
@@ -191,10 +193,11 @@ export function PanelDiseno({ acento, vistas, valido, cabecera, datos, avisoInic
     <View style={s.panel}>
       {!vista ? <Text style={s.aviso}>{avisoInicial}</Text> : <>
         {!valido && <Text style={s.aviso}>{AVISO}</Text>}
+        {/* Opciones distribuye las pestañas en varias filas según el ancho disponible. */}
         <Opciones acento={acento} valor={vista.id} onChange={setSeleccion}
           opciones={disponibles.map(({ id, etiqueta }) => [id, etiqueta])} />
         <Figura key={vista.id} vista={vista} avisoInicial={avisoInicial}
-          alto={teclado ? 120 : Math.max(180, Math.min(360, height * 0.28))} />
+          alto={teclado ? 120 : vista.mapa ? Math.min(360, (width - 56) * 5 / 6) : Math.max(180, Math.min(360, height * 0.28))} />
       </>}
     </View>
   );

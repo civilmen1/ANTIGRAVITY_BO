@@ -14,6 +14,8 @@ Cada obra de la app usa `PanelDiseno` con las pestañas **3D**, **Planta**, **Pe
 
 Las obras ya tienen 3D, planta y perfil en `PanelDiseno`: no las rehagas. Agrega las pestañas de mapas y completa la vista que falte donde tenga sentido (Infiltración y Caudales). Las obras con tipos (`tomas`, `rapidas`, `caudales`) muestran los mapas del tipo elegido.
 
+El tamaño de letra y el recorte de «Planta» y «Perfil» los corrige la tarea 172 dentro de `svgGrupo`: usa esa función y no lo resuelvas aparte.
+
 ## 2. Mapas (`src/draw/mapasCanal.js`)
 
 Exporta `mapasCanal(tipo, caso)`, con el mismo contrato que `mapasZapata`: lista de mapas para `mapaIsovalores`; `[]` si el caso no es válido.
@@ -37,7 +39,7 @@ Después de «Verificaciones» y antes de «Observaciones», las secciones **«E
 - Desarenador: longitud según cada método. Sifón: línea de energía y piezométrica. Alcantarilla y toma: perfil con cotas y pérdidas.
 - Infiltración: caudal a lo largo del canal y comparación de métodos.
 
-Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. Las secciones, tablas y números actuales no cambian.
+Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. En el «Esquema de diseño» las letras impresas miden 1.8 mm o más: apila las vistas o recorta sus márgenes, porque tres en una fila quedaron ilegibles en Zapata. Las secciones, tablas y números actuales no cambian.
 
 ## Pruebas
 

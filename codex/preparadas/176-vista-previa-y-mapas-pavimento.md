@@ -14,6 +14,8 @@ Cada obra de la app usa `PanelDiseno` con las pestañas **3D**, **Planta**, **Pe
 
 - `flexible` y `rigido`: 3D del paquete por capas con espesores, planta y sección transversal. `losa`, `juntas`, `pasadores`, `amarre`: 3D de losas con juntas y barras, planta de juntas y corte por la junta. `piso`: 3D con las cargas, planta con su posición y corte. `pca`: 3D y sección. `transito`: sin 3D; el mapa y sus gráficas.
 
+El tamaño de letra y el recorte de «Planta» y «Perfil» los corrige la tarea 172 dentro de `svgGrupo`: usa esa función y no lo resuelvas aparte.
+
 ## 2. Mapas (`src/draw/mapasPavimento.js`)
 
 Exporta `mapasPavimento(tipo, caso)`, con el mismo contrato que `mapasZapata`: lista de mapas para `mapaIsovalores`; `[]` si el caso no es válido.
@@ -36,7 +38,7 @@ Después de «Verificaciones» y antes de «Observaciones», las secciones **«E
 - Losa: esfuerzos de borde, esquina e interior contra el espesor. Pasadores: carga por pasador en el grupo. Piso: uso por carga y por espesor.
 - Tránsito: aporte de cada vehículo a W18 y crecimiento acumulado por año.
 
-Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. Las secciones, tablas y números actuales no cambian.
+Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. En el «Esquema de diseño» las letras impresas miden 1.8 mm o más: apila las vistas o recorta sus márgenes, porque tres en una fila quedaron ilegibles en Zapata. Las secciones, tablas y números actuales no cambian.
 
 ## Pruebas
 

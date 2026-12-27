@@ -43,7 +43,8 @@ function memoriaCombinadaHtml(d, r, meta) {
     ...metodoArmado,
   ];
   const { filas, verificaciones } = resumenCombinada(d, r);
-  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'combinada', '', null, desarrolloCombinada(d, r));
+  const { pasos, diagramas } = desarrolloCombinada(d, r);
+  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'combinada', '', null, pasos, diagramas);
 }
 
 module.exports = { resumenCombinada, memoriaCombinadaHtml };
@@ -82,7 +83,7 @@ function desarrolloCombinada(datos, r) {
     const eu = (P1 * a1 + P2 * x2) / R - L / 2;
     const q0 = R / (B * L) * (1 - 6 * eu / L), q1 = R / (B * L) * (1 + 6 * eu / L);
     const w = B * q0, k = B * (q1 - q0) / L;
-    cargas.push({ P1, P2, q0, q1 });
+    cargas.push({ P1, P2, q0, q1, w, k, nombre });
     presiones.push(q0, q1);
     for (const [i, PD, PL, P] of [[1, PD1, PL1, P1], [2, PD2, PL2, P2]]) {
       paso('Columna ' + i, `P${i} = ${fd}·D` + (fl ? ' + 1.6·L' : ''), `${fd}·${PD}` + (fl ? ` + 1.6·${PL}` : ''), P, 'kN', 'C.9.2.1');
@@ -113,6 +114,7 @@ function desarrolloCombinada(datos, r) {
         `2·${P1}/(${w} + √(${w}² + 2·${k}·${P1}))`, x0, 'm');
       puntos.push(x0);
     }
+    cargas.at(-1).puntos = puntos;
     for (const [i, x] of puntos.entries()) {
       // Desde el borde libre más próximo en los voladizos para evitar restas de términos grandes.
       const brazo = i === 3 ? L - x : x, wi = i === 3 ? B * q1 : w, ki = i === 3 ? -k : k;
@@ -163,5 +165,63 @@ function desarrolloCombinada(datos, r) {
   }
   grupo = 'Fuera de las franjas';
   paso('Acero transversal', 'As/m = As,mín,1/bfranja', `${r.transversal1.AsMin}/${r.transversal1.ancho}`, r.transversalMinimo, 'mm²/m', 'C.7.12.2.1');
-  return desarrollo(filas);
+  return { pasos: desarrollo(filas), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
+}
+
+// Conservar ambos lados de cada salto de V y las abscisas exactas usadas en el desarrollo.
+function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
+  const { AGUA, OBRA, TINTA, LINEA } = require('../../../frava-canal/src/draw/vista3d');
+  const colores = [AGUA, OBRA];
+  const curvas = cargas.map(({ w, k, P1, P2, puntos }) => {
+    const xs = [...new Set([...puntos, ...cortes, x1, x2, ...Array.from({ length: 81 }, (_, i) => L * i / 80)])].sort(
+        (a, b) => a - b);
+    return xs.flatMap(x => {
+      const V = w * x + k * x * x / 2 - (x >= x1 ? P1 : 0) - (x >= x2 ? P2 : 0);
+      const M = w * x * x / 2 + k * x ** 3 / 6 - P1 * Math.max(0, x - x1) - P2 * Math.max(0, x - x2);
+      const salto = x === x1 ? P1 : x === x2 ? P2 : 0;
+      return salto ? [{ x, V: V + salto, M }, { x, V, M }] : [{ x, V, M }];
+    });
+  });
+  const texto = (x, y, t, color = TINTA, ancla = 'middle') =>
+      `<text x="${x}" y="${y}" font-size="10" fill="${color}" text-anchor="${ancla}">${t}</text>`;
+  const X = x => 52 + 285 * x / L;
+  return ['V', 'M']
+      .map(id => {
+        const esV = id === 'V', unidad = esV ? 'kN' : 'kN·m';
+        const valores = curvas.flat().map(p => p[id]);
+        const min = Math.min(...valores), max = Math.max(...valores);
+        const Y = v => 145 - 118 * (v - min) / (max - min);
+        const rotulo = esV ? 'Vu máx. a dL de las caras · ' + r.cortante.Vu.toFixed(1) :
+                             'Mu máx. inferior ' + r.longitudinalInferior.Mu.toFixed(1) + ' · superior ' +
+                r.longitudinalSuperior.Mu.toFixed(1);
+        const svg = [texto(12, 13, id + ' (' + unidad + ')', TINTA, 'start'), texto(337, 13, 'x (m)', TINTA, 'end')];
+        for (let i = 0; i <= 4; i++) {
+          const v = min + (max - min) * i / 4, x = L * i / 4;
+          svg.push(
+              texto(48, Y(v) + 3, v.toFixed(1), TINTA, 'end'), texto(X(x), 159, x.toFixed(2)),
+              `<path d="M52 ${Y(v)}H337M${X(x)} 27V145" stroke="${LINEA}" fill="none"/>`);
+        }
+        svg.push(`<path d="M52 ${Y(0)}H337" stroke="${TINTA}"/>`);
+        curvas.forEach((curva, i) => {
+          const pts = curva.map(p => X(p.x).toFixed(2) + ',' + Y(p[id]).toFixed(2));
+          svg.push(
+              `<polyline points="${pts.join(' ')}" fill="none" stroke="${colores[i]}" stroke-width="1.6"/>`,
+              texto(110 + i * 140, 177, cargas[i].nombre, colores[i]));
+          const secciones = esV ? cortes : cargas[i].puntos;
+          for (const p of curva) {
+            if (!secciones.includes(p.x)) continue;
+            const demanda = esV ? r.cortante.Vu : p.M > 0 ? r.longitudinalInferior.Mu : r.longitudinalSuperior.Mu;
+            if (demanda > 0 && Math.abs(Math.abs(p[id]) - demanda) < demanda * 1e-8) {
+              svg.push(`<circle cx="${X(p.x)}" cy="${Y(p[id])}" r="3.2" fill="${colores[i]}" stroke="white"/>`);
+            }
+          }
+        });
+        return `<figure><h3>${esV ? 'Cortante' : 'Momento'} longitudinal</h3>
+      <svg xmlns="http://www.w3.org/2000/svg" width="500" viewBox="0 0 360 205">${svg.join('')}${
+            texto(180, 196, rotulo + ' ' + unidad)}</svg>
+      <figcaption>Geometría fija. Abscisa desde el borde izquierdo. Los puntos indican las secciones que rigen el diseño. ${
+            esV ? 'Los saltos corresponden a las cargas de las columnas.' :
+                  'El diseño considera las caras y el punto de cortante nulo entre ejes.'}</figcaption></figure>`;
+      })
+      .join('');
 }

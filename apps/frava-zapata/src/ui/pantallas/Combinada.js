@@ -1,4 +1,4 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelZapata from '../PanelZapata';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { Texto, Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -33,7 +33,7 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
     return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
   };
   const informe = ok && resumen(entrada, r);
-  return <Distribucion datos={<>
+  return <PanelZapata tipo={tipo} caso={salida} acento={props.acento} datos={<>
     <Texto>ACI 318-08, según el texto de NSR-10 Título C</Texto>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -68,7 +68,7 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
       <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
       {tipo === 'combinada' && <Texto>La planilla excluye el acero transversal fuera de las franjas.</Texto>}
     </>}
-  </Distribucion>;
+  </PanelZapata>;
 }
 
 function formularioCombinada(inputs) {

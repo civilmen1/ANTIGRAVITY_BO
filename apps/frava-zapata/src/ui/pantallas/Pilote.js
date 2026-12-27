@@ -1,4 +1,4 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelZapata from '../PanelZapata';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -118,7 +118,7 @@ export default function Pilote(props) {
     importarEstratos(csv); // Evita entregar una planilla que no se pueda volver a abrir.
     return compartir(escribirTexto(nombre, csv), { nombre, titulo: 'Estratos', mimeType: 'text/csv' });
   };
-  const caso = { entrada: d, resultado: r };
+  const caso = { entrada: d, ...salida };
   const materiales = () => {
     const nombre = 'pilote-materiales.csv';
     return compartir(escribirTexto(nombre, materialesPiloteCsv(caso)), { nombre, titulo: 'Planilla de materiales', mimeType: 'text/csv' });
@@ -126,7 +126,7 @@ export default function Pilote(props) {
   const usar = () => props.usarCabezal({ dp: d.d, Radm: r.QadmPorPilote,
     ...(d.material === 'hormigon' ? { fcPilote: d.fc ?? defecto.fc } : {}),
     ...(d.grupo && { nx: d.grupo.nx, ny: d.grupo.ny, sx: d.grupo.s, sy: d.grupo.s }) });
-  return <Distribucion datos={<>
+  return <PanelZapata tipo="pilote" caso={caso} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Pilote a compresión</Titulo>
     <Opciones opciones={[['excavado', 'Excavado'], ['hincado', 'Hincado']]} valor={datos.instalacion}
@@ -188,5 +188,5 @@ export default function Pilote(props) {
       </>}
       <Mensajes mensajes={salida.notas} />
     </>}
-  </Distribucion>;
+  </PanelZapata>;
 }
