@@ -15,6 +15,8 @@ Cada obra de la app usa `PanelDiseno` con las pestañas **3D**, **Planta**, **Pe
 - `cajon`: 3D del cajón con cabezales si la lámina los tiene, planta y perfil hidráulico. `estructura`: 3D armado, planta y corte. `cuneta`: 3D del tramo, planta y sección con el tirante.
 - Conserva el almacén que enlaza el cajón hidráulico con el estructural.
 
+El tamaño de letra y el recorte de «Planta» y «Perfil» los corrige la tarea 172 dentro de `svgGrupo`: usa esa función y no lo resuelvas aparte.
+
 ## 2. Mapas (`src/draw/mapasVial.js`)
 
 Exporta `mapasVial(tipo, caso)`, con el mismo contrato que `mapasZapata`: lista de mapas para `mapaIsovalores`; `[]` si el caso no es válido.
@@ -36,7 +38,7 @@ Después de «Verificaciones» y antes de «Observaciones», las secciones **«E
 - Estructura: diagramas de momento y cortante de cada elemento con los valores del motor, y presiones de carga en el marco.
 - Cuneta: capacidad contra tirante, con el tirante de diseño y el disponible.
 
-Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. Las secciones, tablas y números actuales no cambian.
+Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. En el «Esquema de diseño» las letras impresas miden 1.8 mm o más: apila las vistas o recorta sus márgenes, porque tres en una fila quedaron ilegibles en Zapata. Las secciones, tablas y números actuales no cambian.
 
 ## Pruebas
 

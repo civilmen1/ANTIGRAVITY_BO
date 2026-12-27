@@ -132,7 +132,12 @@ const MAPAS = {
   },
 };
 
+MAPAS.mezclas = {
+  diseno: [{ id: 'cemento', x: 'fc', y: 'reduccionAgua', valor: (r, d) => r.dosificaciones[d.regla]?.cemento }, { id: 'arena', x: 'fc', y: 'moduloFinura', valor: (r, d) => r.dosificaciones[d.regla]?.arenaSeca }],
+  asfalto: [{ id: 'va', campo: true }, { id: 'vma', campo: true }, { id: 'vfa', campo: true }],
+};
 const motores = {
+  mezclas: () => ({ diseno: de('mezclas', 'calc/mezcla').calcularMezcla, asfalto: de('mezclas', 'calc/asfalto').calcularAsfalto }),
   muro: () => ({ ...Object.fromEntries(['Voladizo', 'Gravedad', 'Gavion', 'Talud', 'Armado'].map((n) => [n.toLowerCase(), de('muro', 'calc/' + n.toLowerCase())['calcular' + n]])), circulo: de('muro', 'calc/talud').calcularCirculo }),
   columna: () => ({ diagrama: de('columna', 'calc/diagrama').calcularDiagrama, verificar: de('columna', 'calc/verificar').verificarColumna, esbeltez: de('columna', 'calc/esbeltez').calcularEsbeltez,
     transversal: de('columna', 'calc/transversal').calcularTransversal, 'acero-armada': de('columna', 'calc/compresionAcero').calcularAcero, madera: de('columna', 'calc/madera').calcularMadera }),
@@ -180,6 +185,10 @@ const ENTRADAS = {
 };
 const plano = (app) => (t) => { const entrada = ENTRADAS[app][t], r = motores[app]()[t](entrada); return { ok: r.ok, errores: r.errores, entrada, resultado: r }; };
 const casos = {
+  mezclas: (t) => {
+    if (t === 'asfalto') { const { ejemploAsfalto, entradaAsfalto } = de('mezclas', 'ui/datosAsfalto'), entrada = entradaAsfalto(ejemploAsfalto); return { entrada, ...motores.mezclas().asfalto(entrada) }; }
+    const entrada = de('mezclas', 'ui/datos').ejemplo; return { entrada, ...motores.mezclas().diseno(entrada) };
+  },
   canal: plano('canal'), agua: plano('agua'),
   muro: (t) => { const d = de('muro', 'ui/datos'); return t === 'armado' ? d.calcular(t, d.inicial.armado, de('muro', 'calc/armado').calcularArmado) : d.calcular(t, d.inicial[t]); },
   columna: (t) => { const d = de('columna', 'ui/datos'); return d.calcular(t, t === 'verificar' ? { ...d.inicial.verificar, Muy: 40 } : d.inicial[t]); },
@@ -202,7 +211,7 @@ function valorEn(app, tipo, m, caso, x, y) {
 }
 module.exports = { MAPAS, casos, motores, valorEn };
 
-const CAMPOS = { 'muro-talud-centros': centros, 'agua-red-presion': presiones, 'agua-sanitario-llenado': llenado, 'agua-pluvial-llenado': llenado, 'agua-pluvial-intensidad': intensidad };
+const CAMPOS = { 'mezclas-asfalto-va': marshall, 'mezclas-asfalto-vma': marshall, 'mezclas-asfalto-vfa': marshall, 'muro-talud-centros': centros, 'agua-red-presion': presiones, 'agua-sanitario-llenado': llenado, 'agua-pluvial-llenado': llenado, 'agua-pluvial-intensidad': intensidad };
 if (require.main === module) {
   const { mapaIsovalores } = require(path.join(raiz, 'frava-canal/src/draw/isovalores'));
   const { revisarMapa } = require('./revisar_mapa');
@@ -315,4 +324,15 @@ function intensidad({ resultado: r }, mapa, falla) {
     const v = intensidadIDF({ estacion, ecuacion, f, t, factorClimatico }).i;
     if (!(Math.abs(v - mapa.valores[j][i]) < 1e-6 * v)) if (!malos++) falla(`intensidad: en (${t} min, ${f} años) el mapa dice ${mapa.valores[j][i]} y la IDF ${v}`);
   }));
+}
+// Vacíos en función de Pb (x) y Gmb (y), con Gsb, Gse y Gb del ensayo (UN-05, diap. 24-33).
+function marshall({ entrada: d, resultado: r }, mapa, falla) {
+  let malos = 0;
+  mapa.ys.forEach((gmb, j) => mapa.xs.forEach((pb, i) => {
+    const gmm = 100 / ((100 - pb) / r.gse + pb / d.gb), va = 100 * (gmm - gmb) / gmm, vma = 100 - gmb * (100 - pb) / r.gsb;
+    const v = gmb > gmm ? null : { va, vma, vfa: 100 * (vma - va) / vma }[mapa.id], w = mapa.valores[j][i];
+    if ((v == null) !== (w == null) || v != null && Math.abs(v - w) > 1e-6) if (!malos++) falla(`${mapa.id}: en (Pb ${pb}, Gmb ${gmb}) el mapa dice ${w} y la definición ${v}`);
+  }));
+  const { pb, gmb } = r.diseno;
+  if (!mapa.punto || Math.abs(mapa.punto.x - pb) > 1e-9 || Math.abs(mapa.punto.y - gmb) > 1e-9) falla(`${mapa.id}: el punto de diseño debe ser (${pb}, ${gmb})`);
 }

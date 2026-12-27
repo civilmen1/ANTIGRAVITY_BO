@@ -1,5 +1,6 @@
 """Validador independiente del diseño Marshall (tarea 171). Lo mantiene Claude; Codex no lo modifica.
 Fuente: codex/fuentes/mezclas-asfalticas-marshall.md. Se corre desde apps/frava-mezclas."""
+from pathlib import Path
 import json, math, random, subprocess, sys
 
 FACTORES = [(406, 1.47), (421, 1.39), (432, 1.32), (444, 1.25), (457, 1.19), (471, 1.14), (483, 1.09), (496, 1.04), (509, 1.00),
@@ -13,6 +14,10 @@ CRUDO = {3.5: [(1240.6, 726.4, 1246.3, 2440, 8), (1238.7, 723.3, 1242.6, 2420, 7
          5.0: [(1256.7, 739.8, 1257.6, 2290, 9), (1258.7, 742.7, 1259.3, 2190, 8), (1258.4, 737.5, 1259.1, 2240, 9)],
          5.5: [(1263.8, 742.6, 1264.3, 2210, 9), (1258.8, 741.4, 1259.4, 2300, 10), (1259.0, 742.5, 1259.5, 2210, 9)]}
 
+
+if not (Path(__file__).resolve().parents[1] / 'src/calc/asfalto.js').exists():
+    print('sin comprobar: el módulo asfalto todavía no está integrado')
+    sys.exit(0)
 
 def ejemplo(escala=1.0, transito='pesado', gb=1.03, gse=2.717, gsb=2.674, des=0.0):
     return {'criterio': 'ms2', 'transito': transito, 'gb': gb, 'gse': gse,
@@ -123,6 +128,13 @@ base = correr([ejemplo()])[0]['resultado']
 for k, v in dict(pb4=4.77, pba=.61, tmn=19).items():
     comparar('ejemplo ' + k, base[k], v, .005)
 comparar('contenido inicial', base['inicial']['pb'], 5.42, .002)
+
+# TMN: el tamiz superior al primero con retenido ACUMULADO mayor que 10 % (AASHTO M 323: la banda de 12.5 mm
+# exige 90-100 % que pasa en 12.5 mm y menos de 90 % en 9.5 mm).
+d = ejemplo()
+for a in d['aridos']:
+    a['pasa'] = {t: {19: 100, 12.5: 94, 9.5: 87}.get(float(t), v) for t, v in a['pasa'].items()}
+comparar('TMN con retenido acumulado', correr([d])[0]['resultado']['tmn'], 12.5, 1e-9)
 
 malos = []
 for cambio in ('gse', 'negativo', 'pocos', 'volumen', 'proporcion', 'pasa'):

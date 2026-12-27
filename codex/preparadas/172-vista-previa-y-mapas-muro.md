@@ -1,6 +1,7 @@
 # 172 · Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño
 Agente: codex
 Archivos: apps/frava-muro/App.js, apps/frava-muro/src/draw/, apps/frava-muro/src/ui/, apps/frava-muro/test/
+También: apps/frava-canal/src/draw/vista3d.js (solo `svgGrupo`), apps/frava-canal/test/isovalores.test.js, apps/frava-zapata/src/draw/documentoZapata.js (solo el tamaño del «Esquema de diseño») y el hash de sus pruebas si cambia
 Depende de: 170 (ya integrada)
 Pruebas: `codex/tareas/172.pruebas.sh`
 
@@ -15,6 +16,8 @@ Cada obra de la app usa `PanelDiseno` con las pestañas **3D**, **Planta**, **Pe
 - `voladizo`, `gravedad`, `gavion`: 3D y planta con el relleno en transparencia o cortado; perfil con el empuje y la presión de contacto.
 - `armado`: 3D del acero, planta de la zapata y perfil armado.
 - `talud` (y círculo): 3D extruido del talud con la superficie de falla, y perfil con el círculo crítico y las dovelas. Sin planta.
+
+**Corrección de la base (solo esta tarea):** en el celular, a 300 px de ancho, las cotas de «Planta» y «Perfil» de Zapata miden unos 5 px y el dibujo ocupa una parte pequeña. Haz que `svgGrupo` recorte el `viewBox` al contenido real y que sus textos midan 9 px o más a 300 px de ancho, sin encimarse (separa o quita el título y la escala, que ya da la pestaña). Es solo para la vista previa y la figura de la memoria: la lámina no cambia. Las demás apps la heredan. Prueba unitaria incluida.
 
 ## 2. Mapas (`src/draw/mapasMuro.js`)
 
@@ -37,7 +40,7 @@ Después de «Verificaciones» y antes de «Observaciones», las secciones **«E
 - Armado: momento y cortante de la pantalla con la altura, contra φMn y φVc.
 - Talud: perfil con círculo y dovelas; barras de la fuerza motora y resistente por dovela.
 
-Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. Las secciones, tablas y números actuales no cambian.
+Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotulados, letra de 9 o más y ningún texto encima de otro; se lee impresa en blanco y negro; una sola escala vertical. Los valores rotulados coinciden con los de la memoria. Ninguna figura se parte entre páginas. En el «Esquema de diseño» las letras impresas miden 1.8 mm o más: apila las vistas o recorta sus márgenes, porque tres en una fila quedaron ilegibles en Zapata. Las secciones, tablas y números actuales no cambian.
 
 ## Pruebas
 
