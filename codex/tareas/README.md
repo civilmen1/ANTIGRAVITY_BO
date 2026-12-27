@@ -183,6 +183,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | En curso |
 | 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | En curso |
 | 174 | Viga: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-viga | En curso |
+| 175 | Losa: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-losa | En curso |
 
 ## Ciclo automático
 
