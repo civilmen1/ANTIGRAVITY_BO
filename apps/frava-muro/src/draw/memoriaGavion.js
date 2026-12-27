@@ -1,5 +1,6 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoMuro, filasMuro } = require('./documentoMuro');
+const { documentoConGraficas } = require('./graficasMuro');
+const { filasMuro } = require('./documentoMuro');
 const { coulomb } = require('./memoriaGravedad');
 
 function memoriaGavionHtml(d, r, meta) {
@@ -11,7 +12,7 @@ function memoriaGavionHtml(d, r, meta) {
       [prefijo + 'cortante máximo', num(j.tauMax, 1), 'kPa'],
       [prefijo + 'cortante admisible', num(j.tauAdm, 1), 'kPa']);
   }
-  return documentoMuro('gavion', d, r, meta, [
+  return documentoConGraficas('gavion', d, r, meta, [
     ...coulomb,
     d.gammaGavion == null && 'MAN-4 p. 5, ec. 5.8. γg = γpiedra(1 − n).',
     'Juntas en estática (MAN-4 p. 7–10 y 24). Para el bloque superior, X = (0.5B − e)/0.4, σmax = N/(0.8X), T = Hh cos α − V sen α, τmax = T/B.',

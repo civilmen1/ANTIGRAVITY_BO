@@ -1,7 +1,7 @@
 const { componerLamina, elegirEscala, laminaA3Html, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { escenaDatos, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { svgGrupo, escenaDatos, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { RAD } = require('../calc/empujes');
 const { inicial } = require('../ui/datos');
@@ -54,10 +54,9 @@ function achurar(v, borde, sentido) {
   }
 }
 
-function sueloMuro(v, p, d, piezas, terreno) {
+function sueloMuro(v, p, d, piezas, terreno, trasdos) {
   const [a, b] = terreno.map(p);
   const pie = piezas[0][1];
-  const trasdos = d.hiladas ? piezas.flatMap(c => [c[1], c[2]]) : piezas[0].slice(1, d.espesorZapata ? 5 : 3);
   const base = p(pie);
   achurar(v, [...trasdos.map(p), b, [b[0], base[1]]], 1);
   const izq = p([0, 0]);
@@ -73,6 +72,10 @@ function sueloMuro(v, p, d, piezas, terreno) {
   v.texto(fin[0] - 6, base[1] - 11, 'Fundación');
 }
 
+function fraccionContacto(e, B) {
+  return Math.min(1, 3 * (.5 - Math.abs(e) / B));
+}
+
 function diagramas(d, r) {
   const v = grupo([77, -54], .01, 'PRESIONES ESTÁTICAS', 70);
   v.ancho = 108;
@@ -80,7 +83,7 @@ function diagramas(d, r) {
   const { sigmaMax, sigmaMin, e } = r.estatico;
   const q0 = r.Ka * (d.q ?? 0), q1 = q0 + r.Ka * d.gamma * (r.Hv ?? d.H);
   const ancho = 24 * q0 / q1;
-  const contacto = Math.min(1, 3 * (.5 - Math.abs(e) / d.B));
+  const contacto = fraccionContacto(e, d.B);
   const x = f => e >= 0 ? 3 + f * 42 : 45 - f * 42;
   const y = 11 - 26 * sigmaMin / sigmaMax;
   v.linea([[-43, 12], [-43 + ancho, 12], [-19, -15], [-43, -15], [-43, 12]], FINO);
@@ -118,18 +121,19 @@ function hiladas(d) {
   return v;
 }
 
-function perfilMuro(tipo, d, r) {
+function perfilMuro(tipo, d, r, previa = false) {
   const { H, B, piezas, borde } = geometriaMuro(tipo, d);
   const gavion = tipo === 'gavion', armado = tipo === 'armado', voladizo = armado || tipo === 'voladizo';
   const pendiente = Math.tan((d.i ?? 0) * RAD);
   const fin = Math.max(B, borde[0]) + .4 * H;
   const terreno = [borde, [fin, borde[1] + (fin - borde[0]) * pendiente]];
+  const trasdos = gavion ? piezas.flatMap(c => [c[1], c[2]]) : piezas[0].slice(1, voladizo ? 5 : 3);
   const datos = armado ? datosArmado(d, r) : datosEstabilidad(d, r, gavion, voladizo);
   return {
-    H, piezas, terreno, limites: [...piezas.flat(), ...terreno],
+    H, piezas, terreno, trasdos, limites: [...piezas.flat(), ...terreno],
     ...datos,
     dibujar(v, p) {
-      sueloMuro(v, p, d, piezas, terreno);
+      sueloMuro(v, p, d, piezas, terreno, trasdos);
       for (const pieza of piezas) {
         v.linea(pieza.map(p), 'C-CANL-HTCH', undefined, '#DDE3E7');
         v.linea(pieza.map(p), gavion ? 'C-WALL-GABN' : 'S-CONC');
@@ -166,12 +170,14 @@ function perfilMuro(tipo, d, r) {
       horizontal(p([borde[0] - corona, H])[0], p(borde)[0], h, 7, fijo(corona));
       if (!voladizo) return;
       const [u, z] = p([d.puntera, d.espesorZapata]), w = p(borde)[0];
-      dimension(v, [y, b + 7], [z, b + 7], fijo(d.espesorZapata), true, 4);
+      dimension(v, [y, b + 7], [z, b + 7], fijo(d.espesorZapata), true, previa ? 10 : 4);
       for (const t of [y, z]) v.linea([[b, t], [b + 8, t]], FINO);
-      for (const [a, fin] of [[x, u], [u, w], [w, b]]) horizontal(a, fin, y, -7, '');
-      v.texto(u - x >= 10 ? (x + u) / 2 : x - 10, y - 12, fijo(d.puntera));
-      v.texto((u + w) / 2, y - 12, fijo(d.espesorBase));
-      v.texto(b - w >= 10 ? (b + w) / 2 : b + 10, y - 12, fijo(r.talon));
+      if (!previa) {
+        for (const [a, fin] of [[x, u], [u, w], [w, b]]) horizontal(a, fin, y, -7, '');
+        v.texto(u - x >= 10 ? (x + u) / 2 : x - 10, y - 12, fijo(d.puntera));
+        v.texto((u + w) / 2, y - 12, fijo(d.espesorBase));
+        v.texto(b - w >= 10 ? (b + w) / 2 : b + 10, y - 12, fijo(r.talon));
+      }
       if (armado) return dibujarArmado(v, p, d, r);
 
     },
@@ -218,13 +224,13 @@ function cuadroEstabilidad(tipo, entrada, { estatico, sismo }) {
   return v;
 }
 
-function isometrica({ piezas, H, traza }, acero) {
+function isometrica({ piezas, H, traza, terreno, trasdos }, acero, opciones) {
   const alto = traza || acero ? 178 : 102;
   const v = grupo([77, traza || acero ? 0 : 38], .01, 'VISTA ISOMÉTRICA', alto);
   v.ancho = 104;
   v.texto(0, alto / 2 - 11, 'Sin escala');
   const caras = piezas.flatMap(pieza => extruir(pieza, 0, H * .75, { relleno: traza ? '#D8BE98' : '#CED9E1' }));
-  if (acero) return proyectarArmado(v, caras, acero);
+  if (acero) return proyectarArmado(v, caras, acero, opciones);
   // En perfiles cóncavos la profundidad media de una tapa puede ocultar la
   // plataforma superior. Dibujar la tapa posterior antes de las caras laterales.
   if (traza) {
@@ -232,7 +238,17 @@ function isometrica({ piezas, H, traza }, acero) {
     caras.at(-2).orden = 1;
   }
   const lineas = traza ? [{ puntos3d: traza.map(([x, y]) => [0, x, y]), orden: 2 }] : [];
-  const escena = escenaDatos(caras, { ancho: 104, alto: alto - 16, margen: 4, lineas });
+  if (opciones && traza) {
+    // Dos bordes de la superficie cilíndrica y sus generatrices.
+    lineas.push({ puntos3d: traza.map(([x, y]) => [.75 * H, x, y]), orden: 2 });
+    for (const [x, y] of traza.filter((_, i) => i % 12 === 0)) {
+      lineas.push({ puntos3d: [[0, x, y], [.75 * H, x, y]], orden: 2 });
+    }
+  } else if (opciones) {
+    const b = terreno[1], pie = piezas[0][1];
+    caras.push(...extruir([...trasdos, b, [b[0], pie[1]]], .48 * H, .75 * H, { relleno: '#E5D5B8' }));
+  }
+  const escena = escenaDatos(caras, { ancho: 104, alto: alto - 16, margen: 4, lineas, ...opciones });
   for (const { puntos, relleno } of escena.poligonos) {
     const pts = puntos.map(([x, y]) => [x - 52, alto / 2 - 16 - y]);
     if (relleno) {
@@ -294,6 +310,61 @@ function figura(v, P) {
     return `<${corte ? 'polygon' : 'polyline'} points="${pts}" fill="none" stroke="${color}" stroke-width="${grosor}"/>`;
   });
   return dibujo.join('') + render({ ...v, trazos: v.trazos.filter(t => t.capa === FINO) }, P);
+}
+
+// Proyección horizontal del mismo tramo representativo de la isométrica.
+function plantaMuro({ piezas, H, terreno }) {
+  const v = grupo([0, 0], 1, 'PLANTA', 120);
+  const k = 100 / Math.max(terreno[1][0], .75 * H);
+  const largo = .75 * H * k;
+  function franja(a, b, y, color) {
+    const puntos = [[a * k, y], [b * k, y], [b * k, largo], [a * k, largo]];
+    v.linea(puntos, 'C-CANL-HTCH', undefined, color);
+    v.linea(puntos, 'S-CONC');
+  }
+  for (const pieza of piezas) {
+    const xs = pieza.map(p => p[0]);
+    franja(Math.min(...xs), Math.max(...xs), 0, '#E2E9EC');
+    const cima = pieza.length === 4 ? pieza.slice(2) : pieza.filter(p => p[1] === H);
+    franja(cima.at(-1)[0], cima[0][0], 0, '#A8BDCA');
+  }
+  franja(terreno[0][0], terreno[1][0], .48 * H * k, '#E5D5B8');
+  v.texto(terreno[1][0] * k / 2, largo + 5, 'Tramo de ' + fijo(.75 * H) + ' m');
+  dimension(v, [0, -6], [piezas[0][1][0] * k, -6], fijo(piezas[0][1][0]) + ' m', false, -5);
+  return v;
+}
+
+function vistaMuro(tipo, caso, vista, opciones = {}) {
+  if (!caso?.ok) return '';
+  const { entrada: d, resultado: r } = caso;
+  const talud = tipo === 'talud' || tipo === 'circulo';
+  const perfil = (talud ? perfilTalud : perfilMuro)(tipo, d, r, true);
+  if (vista === 'planta' && talud) return '';
+  const corte = vista === 'perfil' || perfil.armado ? seccion(perfil) : null;
+  if (vista === '3d') return svgGrupo(isometrica(perfil, corte?.acero, opciones), figura);
+  if (vista === 'planta') return svgGrupo(perfil.armado ? plantaArmada(d, corte.acero) : plantaMuro(perfil), figura);
+  // Las llamadas extensas del plano se abrevian en el panel de teléfono.
+  for (const t of corte.rotulos) {
+    if (/^(Pantalla|Horizontal|Talón|Temperatura)/.test(t.valor)) t.p[0] += 13;
+    t.valor = t.valor.replace(/^N.T. · Relleno.*/, 'Relleno').replace('Altura sin girar', 'H')
+      .replace(/ · (cara|dos capas|una capa).*/, '').replace('Pantalla ', 'Vert. ').replace('Horizontal ', 'H. ').replace('Temperatura ', 'Temp. ');
+  }
+  if (r.estatico) {
+    const { sigmaMax, sigmaMin, e } = r.estatico;
+    const B = d.B ?? d.hiladas[0].ancho;
+    const [x, y] = corte.origen;
+    const ancho = B / corte.factor;
+    const base = y - (d.hiladas ? 14 + Math.abs(perfil.piezas[0][1][1]) / corte.factor : 33);
+    const X = f => x + ancho * (e >= 0 ? f : 1 - f);
+    const fin = X(fraccionContacto(e, B));
+    corte.linea([[x, base], [x + ancho, base]], FINO);
+    const presion = [[X(0), base], [X(0), base - 10], [fin, base - 10 * sigmaMin / sigmaMax], [fin, base]];
+    corte.linea(presion, 'C-CANL-HTCH', undefined, '#D8EAF6');
+    corte.linea(presion, FINO);
+    corte.texto(x + ancho / 2, base - 17, 'σ · ' + [sigmaMax, sigmaMin].map(q => num(q, 1)).join(' / ') + ' kPa');
+  }
+  corte.rotulos = corte.rotulos.filter(t => !/^(Fundación|Inclinación α)/.test(t.valor));
+  return svgGrupo(corte, figura);
 }
 
 function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
@@ -368,4 +439,4 @@ function planoMuroDxf(...args) {
       });
 }
 
-module.exports = { datosPlanoMuro, planoMuroHtml, planoMuroDxf };
+module.exports = { vistaMuro, fraccionContacto, datosPlanoMuro, planoMuroHtml, planoMuroDxf };

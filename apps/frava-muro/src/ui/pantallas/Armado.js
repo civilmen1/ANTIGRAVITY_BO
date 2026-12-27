@@ -1,15 +1,14 @@
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelMuro from '../PanelMuro';
 import React from 'react';
 import { Text } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
-import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
+import { useTema, F } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
-import { armaduras, croquisArmado } from '../../draw/croquisArmado';
+import { armaduras } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento } from '../../draw/memoriaArmado';
 import { calcularArmado } from '../../calc/armado';
 import { calcular, inicial, campos, geometria, suelo } from '../datos';
@@ -24,7 +23,7 @@ export default function Armado(props) {
   const { entrada, resultado: r } = salida;
   const titulo = OBRAS.find(o => o.id === 'armado').titulo;
   const inputs = lista => <DatosNumericos campos={lista} etiquetas={campos} d={d} set={set} />;
-  return <Distribucion datos={<>
+  return <PanelMuro tipo="armado" caso={salida} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
@@ -40,7 +39,6 @@ export default function Armado(props) {
     <Mensajes mensajes={salida.errores} error />
     {salida.ok && <>
       <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
-      <SvgXml style={papelDibujo} xml={croquisArmado(entrada, r)} width="100%" height={260} />
       {armaduras(entrada, r).map(({ nombre, e, rotulo }) => {
         const cumple = e.cumple ?? e.cumpleSeparacion;
         return <React.Fragment key={nombre}>
@@ -62,5 +60,5 @@ export default function Armado(props) {
     {salida.ok && <BotonesPlano {...props} accion="armado" titulo={titulo}
       generarHtml={meta => planoMuroHtml('armado', salida, meta)} generarDxf={meta => planoMuroDxf('armado', salida, meta)}
       nombreDxf={() => nombreDxf('Muro', 'armado', new Date())} />}
-  </Distribucion>;
+  </PanelMuro>;
 }

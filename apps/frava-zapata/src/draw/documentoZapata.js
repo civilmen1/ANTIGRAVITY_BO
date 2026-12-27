@@ -43,11 +43,11 @@ function graficas(tipo, caso, curvas) {
   const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
   const { vistaZapata } = require('./planosZapata');
   const vistas = tipo === 'pilote' ? ['3d'] : tipo === 'cabezal' ? ['perfil','3d'] : ['planta','perfil','3d'];
-  const esquema = vistas.map(id => vistaZapata(caso,id).replace('<svg ', `<svg width="${id==='perfil'?39:29}%" height="260" `)).join('');
+  const esquema = vistas.map(id => `<figure>${vistaZapata(caso,id).replace('<svg ', '<svg width="440" height="310" ')}</figure>`).join('');
   const figuras = mapasZapata(tipo,caso).map(m =>
     `<figure><h3>${esc(m.titulo)}</h3>${mapaIsovalores(m).replace('<svg ', '<svg width="470" ')}
     <figcaption>${esc(m.nota)}</figcaption></figure>`).join('');
-  return `<section><figure><h3>Esquema de diseño</h3>${esquema}</figure>
+  return `<section><h3>Esquema de diseño</h3>${esquema}
     <h3>Gráficas de diseño</h3>${figuras}${curvas}</section>`;
 }
 
