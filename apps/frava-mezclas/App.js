@@ -13,6 +13,7 @@ import { useTema, crearEstilos, ProveedorTema, F } from '../frava-canal/src/ui/t
 import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, abrir, estadoInicial, recientes, volver, TRAZOS } from './src/ui/menu';
 import Mezclas from './src/ui/Mezclas';
+import Asfalto from './src/ui/Asfalto';
 import { inicial } from './src/ui/datos';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
@@ -63,6 +64,7 @@ function ProyectoMezclas() {
       navegar(abrir(tipo, id));
     }} />;
 
+  const Pantalla = tipo === 'asfalto' ? Asfalto : Mezclas;
   const meta = p => ({ proyecto: p?.proyecto || 'Mezclas', usuario: p?.nombre || '',
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '), fecha: fecha(), version: APP_VERSION, ...revision });
   async function generar({ abrirArchivo, accion }, persona, previa = false) {
@@ -81,7 +83,7 @@ function ProyectoMezclas() {
   }
   return <>
     <Barra titulo={obra.titulo} onInicio={() => navegar(volver(tipo))} />
-    <Mezclas obra={obra} form={form} set={k => v => editar(prev => ({ ...prev, [k]: v }))}
+    <Pantalla obra={obra} form={form} set={k => v => editar(prev => ({ ...prev, [k]: v }))}
       acento={acento} meta={meta(perfil)} ocupado={ocupado}
       pedirDescarga={(abrirArchivo, accion) => perfil ? generar({ abrirArchivo, accion }, perfil) : pedir({ abrirArchivo, accion })}
       verMemoria={abrirArchivo => generar({ abrirArchivo }, perfil, true)}>
@@ -91,7 +93,7 @@ function ProyectoMezclas() {
         if (siguiente.error) return siguiente.error;
         guardarDato('revision', siguiente);
       }} />
-    </Mezclas>
+    </Pantalla>
     <Registro visible={!!pedido} depto={depto} acento={acento} onCerrar={() => pedir(null)} onListo={p => {
       if (!pedido || bloqueo.current) return;
       guardarDato('perfil', p);

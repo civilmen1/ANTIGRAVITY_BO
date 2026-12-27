@@ -1,4 +1,5 @@
-import Distribucion from '../../../frava-canal/src/ui/Distribucion';
+import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
+import { vistasMezclas } from '../draw/vistasMezclas';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Campo, Opciones, Boton, Titulo } from '../../../frava-canal/src/ui/piezas';
@@ -97,7 +98,8 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
     const nombre = multiple ? 'mezcla-catalogo.csv' : 'mezcla-h' + casos[0].entrada.fc + '-dosificacion.csv';
     return compartir(escribirTexto(nombre, planilla(casos)), { nombre, mimeType: 'text/csv', titulo: obra.titulo });
   }
-  return <Distribucion datos={<>
+  return <PanelDiseno acento={props.acento} valido={ok} vistas={ok ? vistasMezclas(obra.id, casos) : []}
+    datos={<>
     {children}
     <Titulo n="01">Datos de entrada</Titulo>
     <Text style={s.texto}>El diseño y la tabla comparten materiales. Sustituya el ejemplo por los datos de laboratorio.</Text>
@@ -119,7 +121,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
       generar={meta => documentoMezclas(casos, meta)} />
     <Boton texto="Descargar planilla (CSV)" acento={props.acento} deshabilitado={!ok || props.ocupado}
       onPress={() => props.pedirDescarga(descargar, 'csv-' + obra.id)} />
-  </Distribucion>;
+  </PanelDiseno>;
 }
 
 const estilos = crearEstilos((C) => ({

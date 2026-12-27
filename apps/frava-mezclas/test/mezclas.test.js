@@ -68,7 +68,8 @@ test('catálogo comparte los áridos, respeta la regla y exporta los nueve grado
 
 test('memoria con barras, historial y datos escapados', () => {
   const html = documentoMezclas(calcularObra('diseno', ejemplo).casos, { proyecto: '<obra>', revision: 2 });
-  assert.equal((html.match(/<rect /g) || []).length, 15);
+  const barras = html.split('Volúmenes absolutos en L por m³')[1].split('</svg>')[0];
+  assert.equal(barras.match(/<rect /g).length, 15);
   for (const texto of ['&lt;obra&gt;', 'Rev. 2', 'Historial de revisiones', 'Cálculo: FRAVA Mezclas v1.0.0'])
     assert.ok(html.includes(texto));
 });

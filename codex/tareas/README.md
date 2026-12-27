@@ -179,16 +179,20 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 168 | Cámaras de aire con destino tanque y campos que no se vacían | codex | apps/frava-agua (src/calc/camarasPurga.js, src/ui, src/draw, test) | ACEPTADA · integrada (1 ronda) |
 | 169 | DXF legibles sobre fondo oscuro y sobre papel | codex | plantilla y dxfLamina.js de Canal; src/draw de las apps con planos | ACEPTADA · integrada (1 ronda) |
 | 170 | Vista previa 3D, planta y perfil, y mapas de isovalores: base común y Zapata | codex | apps/frava-canal (isovalores.js, vista3d.js, panelEsquema.js), apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 171 | Mezclas asfálticas en caliente por el método Marshall | codex | apps/frava-mezclas | CAMBIOS · sigue en la 180 |
+| 171 | Mezclas asfálticas en caliente por el método Marshall | codex | apps/frava-mezclas | Integrada con la 180 |
 | 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | En curso |
 | 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | En curso |
 | 174 | Viga: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-viga | En curso |
 | 175 | Losa: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-losa | En curso |
 | 176 | Pavimento: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-pavimento | En curso |
 | 177 | Vial: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-vial | En curso |
+<<<<<<< HEAD
 | 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | En curso |
 | 178 | Canal: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-canal | En curso |
 | 179 | Agua: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-agua | En curso |
+=======
+| 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
+>>>>>>> verif180
 
 ## Ciclo automático
 
