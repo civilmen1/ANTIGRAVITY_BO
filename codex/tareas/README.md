@@ -182,6 +182,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 171 | Mezclas asfálticas en caliente por el método Marshall | codex | apps/frava-mezclas | CAMBIOS · sigue en la 180 |
 | 172 | Muro: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-muro | En curso |
 | 173 | Columna: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-columna | En curso |
+| 174 | Viga: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-viga | En curso |
 
 ## Ciclo automático
 
