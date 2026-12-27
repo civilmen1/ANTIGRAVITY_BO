@@ -1,9 +1,9 @@
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { svgGrupo, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
-const { estado } = require('./documentoViga');
+const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { version } = require('../../app.json').expo;
 
 const CONC = 'S-CONC', ACERO = 'S-CONC-RBAR', ISO = 'C-ANNO-ISOM', COTA = 'C-ANNO-DIMS';
@@ -24,7 +24,7 @@ function perfilViga({ forma, b, bf = b, h, hf }) {
   return { puntos, izq, der, x, y };
 }
 
-function seccion({ d, rec, f, c, n1, n2 }, perfil) {
+function seccion({ d, rec, f, c, n1, n2, superior }, perfil) {
   const ala = d.forma && d.forma !== 'rectangular';
   const escala = elegirEscala(Math.max((d.bf ?? d.b) / 86, d.h / 60));
   const v = grupo([-50, -35], escala / 1000, 'SECCIÓN', 114);
@@ -37,12 +37,13 @@ function seccion({ d, rec, f, c, n1, n2 }, perfil) {
     const a = izq + r, b = der - r, z = y - r;
     v.linea([[a, -z], [b, -z], [b, z], [a, z], [a, -z]], ACERO);
   }
+  const signo = superior ? -1 : 1;
   const columna = i => izq + (d.cc + d.diametro / 2 + i * f.separacion) / escala;
-  for (let i = 0; i < n1; i++) v.linea([[columna(i), y - d.d / escala]], ACERO);
+  for (let i = 0; i < n1; i++) v.linea([[columna(i), signo * (y - d.d / escala)]], ACERO);
   for (let i = 0; i < n2; i++) {
     // Alternar las esquinas hacia el centro, siempre sobre una barra inferior.
     const j = i % 2 ? n1 - 1 - Math.floor(i / 2) : i / 2;
-    v.linea([[columna(j), y - d.d2 / escala]], ACERO);
+    v.linea([[columna(j), signo * (y - d.d2 / escala)]], ACERO);
   }
   for (const a of [izq, der]) v.linea([[a, -y - 1], [a, -y - 7]], COTA);
   for (const z of [-y, y]) v.linea([[(z < 0 ? der : x) + 1, z], [x + 7, z]], COTA);
@@ -58,7 +59,11 @@ function seccion({ d, rec, f, c, n1, n2 }, perfil) {
     dimension(v, [-x, y + 5], [-x + r, y + 5], '');
     v.texto(-x + r / 2, y + 9, 'Rec. ' + rec + ' mm');
   }
-  const px = columna(0), py = y - d.d / escala;
+  if (!n1) {
+    v.texto(0, -y - 16, c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : 'Sin armado longitudinal definido');
+    return v;
+  }
+  const px = columna(0), py = signo * (y - d.d / escala);
   v.linea([[px, py], [izq - 6, py - 2]], COTA);
   v.texto(izq - 9, py - 3, 'P1');
   if (c.s) {
@@ -67,33 +72,46 @@ function seccion({ d, rec, f, c, n1, n2 }, perfil) {
   }
   const capas = n2 ? ` · ${n1} + ${n2} en dos capas` : '';
   v.texto(0, -y - 16, 'P1 · ' + (n1 + n2) + ' Ø' + d.diametro + capas, 2.8);
-  const estribos = c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : 'Sin estribos por cálculo';
+  const estribos = c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : c.s === null ? 'Sin estribos por cálculo' : 'Estribos sin dimensionar';
   v.texto(0, -y - 22, (c.s ? 'P2 · ' : '') + estribos + (ala ? ` · Rec. ${rec} mm` : ''));
   return v;
 }
 
-function alzado({ luz, d, n2, c, rec, cantidad }) {
-  const escala = elegirEscala(Math.max(luz * 1000 / 264, d.h / 32));
-  const v = grupo([0, 57], escala / 1000, 'ALZADO', 68);
+function alzado({ luz, d, n1, n2, c, rec, cantidad, superior }, planta, deformada) {
+  const alto = planta ? d.bf ?? d.b : d.h;
+  const escala = elegirEscala(Math.max(luz * 1000 / 264, alto / 32));
+  const v = grupo([0, 57], escala / 1000, planta ? 'PLANTA' : 'ALZADO', deformada ? 100 : 68);
   v.ancho = 272;
   v.texto(0, 23, 'Escala 1:' + escala);
-  const x = luz * 500 / escala, y = d.h / (2 * escala);
+  const x = luz * 500 / escala, y = alto / (2 * escala);
   contorno(v, x, y, CONC);
-  for (const profundidad of n2 ? [d.d, d.d2] : [d.d]) {
-    const eje = y - profundidad / escala;
-    v.linea([[-x, eje], [x, eje]], ACERO);
+  if (planta) {
+    // Proyectar sobre la planta las mismas barras de la isométrica.
+    for (const barra of planta) {
+      v.linea(barra.map(([u, a]) => [u * 1000 / escala - x, a * 1000 / escala]), ACERO);
+    }
+  } else {
+    for (const profundidad of !n1 ? [] : n2 ? [d.d, d.d2] : [d.d]) {
+      const eje = (superior ? -1 : 1) * (y - profundidad / escala);
+      v.linea([[-x, eje], [x, eje]], ACERO);
+    }
+    const extremo = y - rec / escala;
+    for (let i = 0; i < cantidad; i++) {
+      const a = (i - (cantidad - 1) / 2) * c.s / escala;
+      v.linea([[a, -extremo], [a, extremo]], ACERO);
+    }
   }
-  const extremo = y - rec / escala;
-  for (let i = 0; i < cantidad; i++) {
-    const a = (i - (cantidad - 1) / 2) * c.s / escala;
-    v.linea([[a, -extremo], [a, extremo]], ACERO);
+  if (deformada) {
+    v.linea(deformada.map(([t, f]) => [x * (2 * t - 1), -y - 20 * f]), ACERO);
+    return v;
   }
   for (const a of [-x, x]) v.linea([[a, -y - 1], [a, -y - 8]], COTA);
   dimension(v, [-x, -y - 7], [x, -y - 7], luz.toFixed(2), false, -5);
   return v;
 }
 
-function isometrica({ luz, c, cantidad }, perfil, corte) {
+function isometrica(armado, perfil, corte, camara) {
+  const { luz } = armado;
   const v = grupo([119, -35], .01, 'VISTA ISOMÉTRICA', 114);
   // Reservar la esquina superior derecha para el total de la planilla.
   v.rotulos[0].p[0] -= 40;
@@ -106,6 +124,10 @@ function isometrica({ luz, c, cantidad }, perfil, corte) {
     if (cara.puntos3d.every(([x]) => x === 0)) cara.orden = 2;
   }
   v.ancho = 244;
+  return proyectarArmado(v, caras, barrasViga(armado, corte), { alto: 84, cima: 29, ...camara });
+}
+
+function barrasViga({ luz, cantidad, c }, corte) {
   const barras = [];
   for (const t of corte.trazos.filter(t => t.capa === ACERO)) {
     const perfilBarra = t.puntos.map(p => p.map((u, j) => (u - corte.centro[j]) * corte.factor));
@@ -115,7 +137,20 @@ function isometrica({ luz, c, cantidad }, perfil, corte) {
       barras.push(perfilBarra.map(p => [x, ...p]));
     }
   }
-  return proyectarArmado(v, caras, barras, { alto: 84, cima: 29 });
+  return barras;
+}
+
+function vistaViga(armado, id, camara, deformada) {
+  const perfil = perfilViga(armado.d);
+  const corte = seccion(armado, perfil);
+  let v = corte;
+  if (id === '3d') v = isometrica(armado, perfil, corte, camara);
+  if (id === 'planta') v = alzado(armado, barrasViga(armado, corte));
+  if (id === 'perfil') v = alzado(armado, null, deformada);
+  // La escala de papel de la lámina no aplica al visor ni a la memoria.
+  v.rotulos.splice(0, 2);
+  if (deformada) v.texto(0, -43, 'Flecha máxima ' + armado.f.flechaTotal.toFixed(2) + ' mm · exagerada', 3.5);
+  return svgGrupo(v, (g, P) => figura(g, P, armado.d.diametro / 2000));
 }
 
 function figura(v, P, radio) {
@@ -188,4 +223,4 @@ function planoVigaDxf(armado, meta) {
   });
 }
 
-module.exports = { datosPlanoViga, planoVigaHtml, planoVigaDxf };
+module.exports = { perfilViga, vistaViga, datosPlanoViga, planoVigaHtml, planoVigaDxf };

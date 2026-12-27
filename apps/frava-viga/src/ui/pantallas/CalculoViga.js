@@ -1,5 +1,5 @@
 import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
-import Distribucion from '../../../../frava-canal/src/ui/Distribucion';
+import PanelViga from '../PanelViga';
 import React from 'react';
 import { Text } from 'react-native';
 import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -18,7 +18,7 @@ export default function CalculoViga({ memoria, children, ...props }) {
   const { entrada, resultado, ok, errores, avisos, notas } = salida;
   const texto = { barras: '', ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) };
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  return <Distribucion datos={<>
+  return <PanelViga tipo={tipo} caso={salida} acento={props.acento} datos={<>
     <Text style={{ fontFamily: F.textoB, color: C.tinta, marginBottom: E.medio }}>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
@@ -41,5 +41,5 @@ export default function CalculoViga({ memoria, children, ...props }) {
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => html(entrada, resultado, meta)} />
-  </Distribucion>;
+  </PanelViga>;
 }
