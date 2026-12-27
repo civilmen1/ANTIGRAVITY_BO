@@ -1,9 +1,9 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { Text } from 'react-native';
 import { calcularDesarenador } from '../../calc/desarenador';
 import { memoriaDesarenadorHtml, resultadosDesarenador, seccionDesarenador, METODOS_LONGITUD } from '../../draw/memoriaDesarenador';
-import { svgPlantaDesarenador, laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
-import { vista3dDesarenador } from '../../draw/vista3d';
+import { laminaDesarenadorHtml, dxfDesarenador } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -52,9 +52,9 @@ export default function Desarenador(props) {
   const { d, r, set, setD } = useHerramienta(INICIAL, calcular);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dDesarenador(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaDesarenador(r) },
+      ...vistasCanal('desarenador', r),
       { id: 'seccion', etiqueta: 'Sección', generar: () => seccionDesarenador(r) },
+      ...vistasMapas('desarenador', r),
     ]} datos={<>
       <Titulo n="01">Datos del desarenador</Titulo>
       <DatosNumericos campos={DATOS} etiquetas={ETIQUETAS} d={d} set={set} />

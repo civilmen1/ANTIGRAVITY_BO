@@ -1,15 +1,15 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { Text } from 'react-native';
 import { memoriaTomaHtml } from '../../draw/memoriaToma';
-import { svgPlantaToma, laminaTomaHtml, dxfToma } from '../../draw/planos';
-import { vista3dToma } from '../../draw/vista3d';
+import { laminaTomaHtml, dxfToma } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
 import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
   INICIAL_TOMA_POR_TIPO, TIPOS_CAPTACION, TIPOS_TOMA } from '../herramientas';
 import { Opciones, Titulo } from '../piezas';
-import { PanelDiseno, svgDeMemoria } from '../panelEsquema';
+import { PanelDiseno } from '../panelEsquema';
 import { useTema, crearEstilos, F } from '../tema';
 import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
@@ -138,14 +138,13 @@ export function ResultadosObra({ r, obtenerValores }) {
 
 export default function Tomas(props) {
   const { s } = useTema(estilos);
-  const { acento, cabecera, meta } = props;
+  const { acento, cabecera } = props;
   const { d, r, set, setD } = useHerramienta(INICIAL_TOMA_POR_TIPO.lateral, calcularTomaUI);
   const generar = (datos) => memoriaTomaHtml(r, datos);
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dToma(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaToma(r) },
-      { id: 'seccion', etiqueta: 'Sección', generar: () => svgDeMemoria(generar(meta)) },
+      ...vistasCanal('tomas', r),
+      ...vistasMapas('tomas', r),
     ]} datos={<>
       <Titulo n="01">Datos de la toma</Titulo>
       <Opciones acento={acento} valor={d.tipo} opciones={TIPOS_TOMA}

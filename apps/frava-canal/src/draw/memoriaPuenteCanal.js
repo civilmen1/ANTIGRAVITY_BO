@@ -1,8 +1,8 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloPuenteCanal } = require('./desarrolloObras');
 const { TIPOS_PERDIDA } = require('../calc/transiciones');
 const { svgSeccion } = require('./seccion');
-const { vista3dPuenteCanal, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { esc, num, fila, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosPuenteCanal(r, memoria = false) {
   const decimales = memoria ? 3 : 4;
@@ -31,7 +31,7 @@ function memoriaPuenteCanalHtml(r, meta = {}) {
   const tabla = (filas) => `<table>${filas.map((datos) => fila(...datos)).join('')}</table>`;
   const lista = (items) => `<ul>${items.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>`;
   const e = r.entrada;
-  return documentoHtml({ titulo, subtitulo: 'Acueducto rectangular en régimen subcrítico', codigo, meta,
+  return documentoCanal('puenteCanal', r, { titulo, subtitulo: 'Acueducto rectangular en régimen subcrítico', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos,
     valido: r.ok,
@@ -66,7 +66,7 @@ function memoriaPuenteCanalHtml(r, meta = {}) {
       ${r.secciones.map(({ numero, x, fondo, y, Fr }) => `<tr><td>${numero}</td><td>${num(x, 3)}</td>
         <td>${num(fondo)}</td><td>${num(fondo + y)}</td><td>${num(Fr, 3)}</td></tr>`).join('')}</table>
     <figure>${seccionPuenteCanal(r)}<figcaption>Sección del conducto al tirante máximo</figcaption></figure>
-    ${figuraIsometrica(vista3dPuenteCanal(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+    ` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
 

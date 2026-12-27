@@ -1,6 +1,6 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloTomaCanal } = require('./desarrolloObras');
-const { vista3dTomaCanal, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { esc, num, fila, control, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosTomaCanal(r, memoria = false) {
   return [
@@ -31,7 +31,7 @@ function memoriaTomaCanalHtml(r, meta = {}) {
     ['Pendiente S', num(S, 4), 'm/m'], ['Manning n', num(n, 4)],
   ];
   const e = r.entrada;
-  return documentoHtml({ titulo, subtitulo: 'Regulador de cabecera · Villón, cap. 10 · criterios USBR', codigo, meta,
+  return documentoCanal('tomaCanal', r, { titulo, subtitulo: 'Regulador de cabecera · Villón, cap. 10 · criterios USBR', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos,
     valido: r.ok,
@@ -60,7 +60,7 @@ function memoriaTomaCanalHtml(r, meta = {}) {
     <p>Longitud de salida = máx((T₂ − D)/(2·tan 22.5°), 1.525 m). Se verifica |cota D − cota E|/longitud ≤ 1/4.
     Los muros se obtienen con el bordo libre USBR. Caja: SLAC − cota C + BL₁. Salida: y₂ + BL₂.</p>
     ${desarrolloTomaCanal(r)}
-    <h2>Resultados</h2>${tabla(resultadosTomaCanal(r, true))}${figuraIsometrica(vista3dTomaCanal(r))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+    <h2>Resultados</h2>${tabla(resultadosTomaCanal(r, true))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
 

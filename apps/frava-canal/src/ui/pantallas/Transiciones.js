@@ -1,11 +1,11 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { geom } from '../../calc/canal';
 import { svgSeccion } from '../../draw/seccion';
 import { calcularTransicion, TIPOS_PERDIDA } from '../../calc/transiciones';
 import { memoriaTransicionHtml, COLUMNAS_SECCIONES } from '../../draw/memoriaTransicion';
-import { svgPlantaTransicion, laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
-import { vista3dTransicion } from '../../draw/vista3d';
+import { laminaTransicionHtml, dxfTransicion } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -81,9 +81,9 @@ export default function Transiciones(props) {
   };
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dTransicion(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaTransicion(r) },
+      ...vistasCanal('transiciones', r),
       { id: 'seccion', etiqueta: 'Corte', generar: corte },
+      ...vistasMapas('transiciones', r),
     ]} datos={<>
       <Titulo n="01">Datos de la transición</Titulo>
       <Opciones acento={acento} valor={d.tipo}

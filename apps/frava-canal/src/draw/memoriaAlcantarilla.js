@@ -1,7 +1,7 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloAlcantarilla } = require('./desarrolloCruces');
 const { DECISIONES_ALCANTARILLA, TIPOS_CRUCE } = require('../calc/alcantarilla');
-const { vista3dAlcantarilla, figuraIsometrica } = require('./vista3d');
-const { esc, num, fila, documentoHtml, control, deDetalle, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { esc, num, fila, control, deDetalle, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 function resultadosAlcantarilla(r, memoria = false) {
   return [
@@ -36,7 +36,7 @@ function memoriaAlcantarillaHtml(r, meta = {}) {
     perdidas[1] += ' (' + num(1000 * r.hT2, 2) + ' mm)';
     perdidas[2] += ' (' + num(1000 * r.hT1, 2) + ' mm)';
   }
-  return documentoHtml({ titulo, subtitulo: 'Cruce bajo camino · Villón, cap. 9 · criterios USBR', codigo, meta,
+  return documentoCanal('alcantarilla', r, { titulo, subtitulo: 'Cruce bajo camino · Villón, cap. 9 · criterios USBR', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,
     avisos: r.avisos,
     valido: r.ok,
@@ -61,7 +61,7 @@ function memoriaAlcantarillaHtml(r, meta = {}) {
     <p>La longitud se redondea al múltiplo comercial superior. Se comparan las pérdidas reales de la ec. 9.2 con las supuestas de la ec. 9.1.
     El desarrollo también las expresa en milímetros para distinguir diferencias menores de 0.001 m. El talud longitudinal mínimo es 4H:1V.</p>
     ${desarrolloAlcantarilla(r)}
-    <h2>Resultados</h2>${tabla(resultadosAlcantarilla(r, true))}${figuraIsometrica(vista3dAlcantarilla(r))}
+    <h2>Resultados</h2>${tabla(resultadosAlcantarilla(r, true))}
     <h2>Decisiones sobre la fuente</h2>${lista(DECISIONES_ALCANTARILLA)}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
