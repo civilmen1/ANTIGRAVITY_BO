@@ -157,4 +157,4 @@ function origenLosa(tipo, k, valor) {
   return valor === defecto ? fuentes[tipo][k] : 'Usuario';
 }
 
-module.exports = { camposPca, inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };
+module.exports = { motores, camposPca, inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };

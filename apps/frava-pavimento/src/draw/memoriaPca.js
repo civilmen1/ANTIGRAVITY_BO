@@ -39,19 +39,9 @@ function seccionPca(e, r) {
     <text x="20" y="${26 + h + s}">Apoyo · k = ${decimal(r.kDiseno)} MN/m³</text>`);
 }
 
+const { curvaEspesor } = require('./seriesPavimento');
 function curvaPca(r) {
-  const x = h => 56 + (h - 100) * 1.05;
-  const y = d => 167 - Math.min(200, d) * 0.62;
-  return svg(220, `<text x="44" y="18" fill="${colores.fatiga}">━ Fatiga</text>
-    <text x="150" y="18" fill="${colores.erosion}">━ Erosión</text>
-    ${[0, 100, 200].map(d => `<text x="51" y="${y(d) + 4}" text-anchor="end">${d === 200 ? '≥' : ''}${d}%</text>
-      <path d="M56 ${y(d)}H326" stroke="${d === 100 ? '#364957' : '#a9bbc5'}" stroke-dasharray="4 3"/>`).join('')}
-    ${[110, 170, 230, 290, 350].map(h => `<text x="${x(h)}" y="186" text-anchor="middle">${h}</text>`).join('')}
-    <text x="180" y="209" text-anchor="middle">Espesor (mm)</text>
-    ${r.h == null ? '' : `<path d="M${x(r.h)} 32V167" stroke="#405565"/>`}
-    ${Object.entries(colores).map(([k, color]) => `<polyline fill="none" stroke="${color}" stroke-width="2.5"
-      points="${r.curva.map(p => x(p.h) + ',' + y(p[k])).join(' ')}"/>
-      ${r.h == null ? '' : `<circle cx="${x(r.h)}" cy="${y(r[k])}" r="4" fill="${color}"/>`}`).join('')}`);
+  return curvaEspesor(r, true);
 }
 
 function entradaPca(e) {
@@ -92,7 +82,7 @@ function detallePca(e, r) {
 const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1).replace('.', ',');
 
 function memoriaPcaHtml(e, r, meta) {
-  const detalle = detallePca(e, r) + '<h3>Daño según el espesor</h3>' + curvaPca(r)
+  const detalle = detallePca(e, r) + '<h3>Daño según el espesor</h3>'
     + tablaVial(r.curva.map(p => [p.h, danoTabla(p.fatiga), danoTabla(p.erosion)]), ['h (mm)', 'Fatiga %', 'Erosión %'], 'desempeno');
   return documentoPavimento('pca', e, r, meta, [
     e.subbase && 'MUST. Se interpola k combinado entre las filas de k de subrasante y columnas de espesor de subbase. Se toma 100 mm como 4 pulgadas.',

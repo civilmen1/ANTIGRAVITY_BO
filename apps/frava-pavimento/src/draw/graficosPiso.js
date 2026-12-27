@@ -3,13 +3,18 @@ const { svg } = require('./documentoPavimento');
 
 const altoPlanta = cargas => 76 * Math.ceil(cargas.length / 4);
 
+function posicionesPiso(ubicacion, apoyos) {
+  const x = ubicacion === 'esquina' ? 7 : 40;
+  const y = ['borde', 'esquina'].includes(ubicacion) ? 8 : 26;
+  const puntos = apoyos === 4 ? [[28, 17], [52, 17], [28, 35], [52, 35]]
+    : apoyos === 2 ? [[27, y], [53, y]] : [[x, y]];
+  return { y, puntos };
+}
+
 // Un paño por hipótesis independiente. El número remite a la tabla.
 function plantaPiso(cargas) {
   return svg(altoPlanta(cargas), cargas.map(({ ubicacion, tipo, apoyos }, i) => {
-    const x = ubicacion === 'esquina' ? 7 : 40;
-    const y = ['borde', 'esquina'].includes(ubicacion) ? 8 : 26;
-    const puntos = apoyos === 4 ? [[28, 17], [52, 17], [28, 35], [52, 35]]
-      : apoyos === 2 ? [[27, y], [53, y]] : [[x, y]];
+    const { y, puntos } = posicionesPiso(ubicacion, apoyos);
     const carga = tipo === 'uniforme' ? '<rect x="13" y="13" width="54" height="26" fill="#559bb4"/>'
       : tipo === 'lineal' ? `<path d="M15 ${y}h50" stroke="#005c88" stroke-width="5"/>`
       : puntos.map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4" fill="#005c88"/>`).join('');
@@ -33,17 +38,9 @@ function seccionPiso(e, r) {
     <text x="10" y="${57 + alto}">Suelo · ${r.pasador ? 'Pasadores Ø' + e.junta.pasador + ' cada ' + (e.junta.separacion ?? 300) + ' mm' : 'Sin pasadores'}</text>`);
 }
 
+const { curvaEspesor } = require('./seriesPavimento');
 function curvaPiso(r) {
-  const x = h => 44 + (h - 150) * 1.1;
-  const y = v => 160 - 68 * Math.min(2, v);
-  const puntos = r.curva.map((p, i) => p.relacion == null ? '' :
-    `<circle cx="${x(p.h)}" cy="${y(p.relacion)}" r="2.5" fill="#005c88"/>
-    ${r.curva[i - 1]?.relacion == null ? '' : `<path d="M${x(p.h - 10)} ${y(r.curva[i - 1].relacion)}L${x(p.h)} ${y(p.relacion)}" stroke="#005c88" stroke-width="2"/>`}`).join('');
-  return svg(210, `${[0, 1, 2].map(v => `<text x="36" y="${y(v) + 4}" text-anchor="end">${v === 2 ? '≥2' : v}</text>
-    <path d="M44 ${y(v)}H319" stroke="${v === 1 ? '#af4014' : '#a9bbc5'}" stroke-dasharray="4 3"/>`).join('')}
-    ${[150, 200, 250, 300, 350, 400].map(h => `<text x="${x(h)}" y="180" text-anchor="middle">${h}</text>`).join('')}
-    <text x="180" y="202" text-anchor="middle">Espesor (mm)</text>${puntos}
-    ${r.h == null ? '' : `<circle cx="${x(r.h)}" cy="${y(r.relacionMaxima)}" r="5" fill="#af4014"/>`}`);
+  return curvaEspesor(r, false);
 }
 
-module.exports = { altoPlanta, plantaPiso, seccionPiso, curvaPiso };
+module.exports = { posicionesPiso, altoPlanta, plantaPiso, seccionPiso, curvaPiso };

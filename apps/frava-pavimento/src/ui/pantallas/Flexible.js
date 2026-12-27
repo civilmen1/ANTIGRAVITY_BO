@@ -1,3 +1,4 @@
+import { viaInicial } from '../../draw/vistasPavimento';
 import React from 'react';
 import { View } from 'react-native';
 import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -17,9 +18,13 @@ const camposVia = [
   ['bombeo', 'Bombeo', '%'], ['berma', 'Ancho de berma', 'm'],
 ];
 
-export function PlanoPavimento({ tipo, calculo, ...props }) {
-  const [datos, cambiar] = React.useState({ carriles: '2', anchoCarril: '3.50', bombeo: '2', berma: '1.00' });
+export function useVia() {
+  const [datos, cambiar] = React.useState(viaInicial);
   const via = valoresNumericos(datos, camposVia.map(([k]) => k));
+  return { datos, cambiar, via };
+}
+
+export function PlanoPavimento({ tipo, calculo, datos, cambiar, via, ...props }) {
   const error = errorVia(via);
   const caso = { tipo, via, entrada: calculo.entrada, resultado: calculo.resultado };
   const csv = () => {
@@ -51,7 +56,8 @@ function detalle(r) {
 
 export default function Flexible(props) {
   const { d, cambiar, calculo } = usePavimento('flexible', props.transito);
-  return <CalculoPavimento {...props} tipo="flexible" calculo={calculo} filas={filasFlexible}
+  const carretera = useVia();
+  return <CalculoPavimento {...props} via={carretera.via} tipo="flexible" calculo={calculo} filas={filasFlexible}
     memoria={memoriaFlexibleHtml} detalle={detalle}>
     <Texto>Ejemplo inicial · Guayaramerín, tramo 1 (GUAY p. 1)</Texto>
     <Diseno d={d} cambiar={cambiar} acento={props.acento} />
@@ -70,6 +76,6 @@ export default function Flexible(props) {
         <Campos {...capa} lista={['a', 'm']} />
       </View>;
     })}
-    <PlanoPavimento {...props} tipo="flexible" calculo={calculo} />
+    <PlanoPavimento {...props} {...carretera} tipo="flexible" calculo={calculo} />
   </CalculoPavimento>;
 }
