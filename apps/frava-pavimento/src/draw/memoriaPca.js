@@ -7,7 +7,7 @@ const { P0, KIP } = require('../calc/pca');
 const colores = { fatiga: '#005c88', erosion: '#af4014' };
 const nombres = { fatiga: 'Fatiga', erosion: 'Erosión', simple: 'Simple', tandem: 'Tándem', tridem: 'Trídem' };
 const decimal = (n, d = 1) => (Math.abs(n) >= 1e10 || (n > 0 && n < 0.5 * 10 ** -d)
-  ? n.toExponential(2) : num(n, d));
+  ? n.toExponential(2) : num(n, d)).replace('.', ',');
 const porcentaje = n => decimal(n, 2);
 const admisible = n => n == null ? 'ilimitado' : decimal(n, 0);
 
@@ -36,7 +36,7 @@ function seccionPca(e, r) {
     ${s ? `<rect x="10" y="${6 + h}" width="320" height="${s}" fill="#ebd6a9"/>
       <text x="20" y="${11 + h + s / 2}">Subbase ${e.subbase.tipo === 'cemento' ? 'tratada con cemento' : 'granular'} · ${e.subbase.espesor} mm</text>` : ''}
     <path d="M10 ${6 + h + s}h320" stroke="#142836" stroke-width="2"/>
-    <text x="20" y="${26 + h + s}">Apoyo · k = ${decimal(r.kDiseno)} MN/m³</text>`);
+    <text x="20" y="${26 + h + s}">Apoyo · k = ${num(r.kDiseno, 1)} MN/m³</text>`);
 }
 
 const { curvaEspesor } = require('./seriesPavimento');
