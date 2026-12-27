@@ -51,7 +51,7 @@ function escenaObra(r, opciones, generar) {
 }
 
 function vista3dAgua(r, { zoom = 1, ...opciones } = {}) {
-  if (!r.ok) return '';
+  if (!r.ok && !Number.isFinite(r.alturaTotal)) return '';
   const ancho = 520, alto = 280;
   const svg = escenaObra(r, { ancho, alto, ...opciones }, escena);
   const factor = Math.max(1, Math.min(6, zoom));

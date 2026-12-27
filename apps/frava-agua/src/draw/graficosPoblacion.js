@@ -24,17 +24,19 @@ function svgProyeccion(r, acento = '#0E7C4A') {
       const nivel = maximo * fraccion;
       return linea(78, y(nivel), 374, y(nivel)) + texto(73, y(nivel) + 4, habitantes(nivel), { ancla: 'end' });
     }).join('')
-    + texto(78, 155, anio(0), { ancla: 'middle' })
-    + texto(374, 155, anio(t), { ancla: 'middle' })
-    + texto(226, 155, baseValida ? 'Año' : 'Años desde el inicio', { ancla: 'middle' })
-    + texto(12, 16, 'Población (hab)');
+    + texto(78, 159, anio(0), { ancla: 'middle' })
+    + texto(374, 159, anio(t), { ancla: 'middle' })
+    + texto(226, 159, baseValida ? 'Año' : 'Años desde el inicio', { ancla: 'middle' })
+    + texto(12, 16, 'Población (hab)') + texto(380, 16, 'Máx. ' + habitantes(maximo) + ' hab', { ancla: 'end' });
   const trazos = series.map(([id, valores], indice) => {
+    const patron = ['', '7 3', '2 3', '8 3 2 3'][indice % 4];
     const color = id === metodo ? acento : COLORES[indice];
     const d = valores.map(({ anio: paso, Pf }, j) => `${j === 0 ? 'M' : 'L'}${x(paso)} ${y(Pf)}`).join(' ');
-    const leyendaX = 12 + (indice % 2) * 197;
+    const leyendaX = 6 + (indice % 2) * 199;
     const leyendaY = 177 + Math.floor(indice / 2) * 17;
-    return `<path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="${id === metodo ? 3.5 : 1.5}"/>`
-      + texto(leyendaX, leyendaY, `${NOMBRES_METODOS[id]} · ${habitantes(valores.at(-1).Pf)} hab`, { color });
+    return `<path d="${d}" fill="none" stroke="${esc(color)}" stroke-width="${id === metodo ? 3.5 : 1.5}" stroke-dasharray="${patron}"/>`
+      + `<line x1="${leyendaX}" y1="${leyendaY - 4}" x2="${leyendaX + 16}" y2="${leyendaY - 4}" stroke="${esc(color)}" stroke-width="2" stroke-dasharray="${patron}"/>`
+      + texto(leyendaX + 20, leyendaY, `${NOMBRES_METODOS[id]} · ${habitantes(valores.at(-1).Pf)} hab`, { color, tamano: 10 });
   });
   const adicional = r.curvaElegida
     ? `<polyline points="${r.curvaElegida.map(({ anio: paso, Pf }) => `${x(paso)},${y(Pf)}`).join(' ')}"

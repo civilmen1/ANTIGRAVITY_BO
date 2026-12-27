@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React from 'react';
@@ -8,8 +9,7 @@ import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { ROTULO, DIAMETROS, calcularVertiente, calcularTomaRio } from '../../calc/captacion';
 import { TITULO_CAPTACION, memoriaCaptacionHtml } from '../../draw/memoriaCaptacion';
-import { dxfCaptacion, laminaCaptacionHtml, vistaCaptacion } from '../../draw/planosCaptacion';
-import { vista3dCaptacion } from '../../draw/vista3dCaptacion';
+import { dxfCaptacion, laminaCaptacionHtml } from '../../draw/planosCaptacion';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
 import { valoresNumericos } from '../datosPoblacion';
 import { variablesCaptacion } from '../variablesDiseno';
@@ -72,11 +72,7 @@ export default function Captacion(props) {
   const codigo = rio ? 'TO-01' : 'CV-01';
   return (
     <PanelDiseno avisoInicial="Completa el caudal de diseño y los datos de la fuente para ver la captación."
-      cabecera={cabecera} acento={acento} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCaptacion(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => vistaCaptacion(r, 'planta') },
-      { id: 'corte', etiqueta: 'Corte', generar: () => vistaCaptacion(r, 'corte') },
-    ]} datos={<>
+      cabecera={cabecera} acento={acento} valido={r.ok || Number.isFinite(r.alturaTotal)} vistas={vistasAgua('captacion', r, {})} datos={<>
       {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Opciones opciones={TIPOS} valor={d.tipo} onChange={set('tipo')} acento={acento} />

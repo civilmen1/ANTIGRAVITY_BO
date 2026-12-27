@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useMemo, useState } from 'react';
@@ -8,8 +9,8 @@ import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { ROTULO, NOTA_CLIMA, CLIMA, IDF, SUPERFICIES, RETORNOS, KERBY, SCS, MATERIALES, DIAMETROS,
   calcularPluvial } from '../../calc/pluvial';
-import { caminoColector, dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
-import { PROYECTO_PLUVIAL, vistaPlantaPluvial, vistaPerfilPluvial, curvaIdfSvg } from '../../draw/esquemasPluvial';
+import { dxfColector, laminaColectorHtml, particionarColector } from '../../draw/laminaColector';
+import { PROYECTO_PLUVIAL, curvaIdfSvg } from '../../draw/esquemasPluvial';
 import { entradaMemoria, tablaTrazabilidad } from '../../draw/documentoAgua';
 import { TITULO_PLUVIAL, memoriaPluvialHtml, CITAS as CITAS_MEMORIA } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
@@ -115,12 +116,9 @@ export default function Pluvial(props) {
   const curva = IDF.find(({ id }) => id === d.estacion);
   return (
     <PanelDiseno avisoInicial="Completa la lluvia de diseño y los puntos de la red para ver el esquema."
-      acento={acento} cabecera={cabecera} valido={r.ok || Number(d.f) > 0} vistas={[
+      acento={acento} cabecera={cabecera} valido={r.ok || Number(d.f) > 0} vistas={vistasAgua('pluvial', r, { inicio }, [
       { id: 'idf', etiqueta: 'Curva IDF', generar: () => curvaIdfSvg(entrada) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => r.ok ? vistaPlantaPluvial(r) : '' },
-      { id: 'perfil', etiqueta: 'Perfil', generar: () => r.ok
-        ? vistaPerfilPluvial({ ...r, tramos: caminoColector(r, inicio) }) : '' },
-    ]} datos={<>
+    ])} datos={<>
       {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Intensidad y período de retorno</Titulo>

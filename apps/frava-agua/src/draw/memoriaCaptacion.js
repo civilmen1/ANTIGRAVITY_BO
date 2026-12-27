@@ -39,7 +39,7 @@ function memoriaCaptacionHtml(r, meta = {}) {
   const d = r.entrada;
   const codigo = codigoDocumento(r.requisitos ? 'TR' : 'CV', r.requisitos ?? d);
   if (r.requisitos) return memoriaRio(r, meta, codigo);
-  return documentoAgua({ titulo: TITULO_CAPTACION, subtitulo: ROTULO, codigo, meta,
+  return documentoAgua({ diseno: ['captacion', r], titulo: TITULO_CAPTACION, subtitulo: ROTULO, codigo, meta,
     avisos: [...r.errores, ...r.avisos],
     resumen: [['Altura adoptada', fmt(r.alturaTotal), 'm'], ['Lado interior', fmt(r.lado), 'm'], ['Rebose', r.Drebose, 'mm']],
     controles: [control('Estiaje · Reg. 3.4', d.Qdis, d.QminFuente, 'L/s', d.Qdis <= d.QminFuente),

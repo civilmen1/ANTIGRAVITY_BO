@@ -1,3 +1,4 @@
+const { svgGrupo } = require('../../../frava-canal/src/draw/vista3d');
 const { elegirEscala, ORIGEN_VISTAS } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { laminaTomaHtml, dxfToma, svgPlantaToma } = require('../../../frava-canal/src/draw/planos');
@@ -95,6 +96,7 @@ function corteVertiente(v, r, k, longitudinal) {
   ];
   let macizoDesde = fondo;
   for (const [nombre, y, D, fila] of tuberias) {
+    if (!D) continue;
     const alto = D * k / 1000;
     macizo(derecha, macizoDesde, muro, y - macizoDesde);
     macizoDesde = Math.max(macizoDesde, y + alto);
@@ -142,9 +144,13 @@ function corteVertiente(v, r, k, longitudinal) {
   }
 }
 
+function escalaVertiente(r) {
+  return elegirEscala(Math.max(20, (r.lado + 0.40) * 1000 / 78, r.Lcan * 1000 / 42, (r.alturaTotal + 0.40) * 1000 / 49));
+}
+
 function datosLaminaCaptacion(r, meta = {}) {
   if (!r.ok || r.requisitos) throw new RangeError('Calcula una vertiente válida antes de generar la lámina.');
-  const escala = elegirEscala(Math.max(20, (r.lado + 0.40) * 1000 / 78, r.Lcan * 1000 / 42, (r.alturaTotal + 0.40) * 1000 / 49));
+  const escala = escalaVertiente(r);
   const k = 1000 / escala;
   const vistas = vistasEstructura(escala);
   const [planta, iso, longitudinal, transversal] = vistas;
@@ -177,11 +183,11 @@ function vistaCaptacion(r, tipo) {
     return corte ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 127} ${y - 17} 254 64">${rotularAgua(corte)}</svg>` : '';
   }
   const alto = tipo === 'planta' ? 112 : 74;
-  const k = 1000 / datosLaminaCaptacion(r).escala;
+  const k = 1000 / escalaVertiente(r);
   const v = grupo([0, 0], 1 / k, tipo === 'planta' ? 'PLANTA' : 'CORTE A-A', alto);
   if (tipo === 'planta') plantaVertiente(v, r, k);
   else corteVertiente(v, r, k, true);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 ${alto}">${render(v, (x, y) => [63 + x, alto / 2 - y])}</svg>`;
+  return svgGrupo(v, render);
 }
 
 const tomaRotulada = (r) => ({ ...r, avisos: [ROTULO, ...r.avisos] });

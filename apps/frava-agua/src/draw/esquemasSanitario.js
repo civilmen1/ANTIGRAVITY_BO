@@ -14,12 +14,32 @@ const linea = (puntos, color = FONDO) =>
 const svg = (cuerpo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 250">
   ${texto(240, 16, ROTULO, 'middle', 10)}${cuerpo}</svg>`;
 
+// Los valores completos permanecen en los cuadros de tramos. En redes densas
+// se da prioridad a los identificadores de cámara sobre las cotas de tubería.
+function rotulador() {
+  const ocupadas = [];
+  return (x, y, valor, ancla) => {
+    const ancho = String(valor).length * 4.7;
+    const izq = x - (ancla === 'middle' ? ancho / 2 : ancla === 'end' ? ancho : 0);
+    const der = izq + ancho;
+    if (izq < 2 || der > 478 || ocupadas.some(c => Math.abs(y - c.y) < 11 && izq < c.der + 2 && der > c.izq - 2)) return '';
+    ocupadas.push({ y, izq, der });
+    return texto(x, y, valor, ancla);
+  };
+}
+
 function vistaPlantaSanitario(r) {
+  const rotular = rotulador();
   if (!r.camaras.length) return '';
   const xs = r.camaras.map((c) => c.x), ys = r.camaras.map((c) => c.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const k = Math.min(370 / Math.max(1, Math.max(...xs) - x0), 146 / Math.max(1, Math.max(...ys) - y0));
   const puntos = new Map(r.camaras.map((c) => [c.id, [55 + (c.x - x0) * k, 197 - (c.y - y0) * k]]));
+  const camaras = r.camaras.map((c) => {
+    const [x, y] = puntos.get(c.id);
+    return `<circle cx="${x}" cy="${y}" r="3.5" fill="${c.caida ? CAIDA : FONDO}"/>` +
+      rotular(x, y - 6, c.id, 'middle') + (c.caida ? rotular(x, y + 15, c.tipoCaida, 'middle') : '');
+  });
   const tramos = r.tramos.map((t) => {
     const a = puntos.get(t.a), b = puntos.get(t.b);
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -27,13 +47,8 @@ function vistaPlantaSanitario(r) {
     const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
     return linea([a, b], AGUA) + linea([[x - 7 * ux - 3 * uy, y - 7 * uy + 3 * ux],
       [x, y], [x - 7 * ux + 3 * uy, y - 7 * uy - 3 * ux]], AGUA) +
-      texto(x - uy * 8, y + ux * 10, `Ø ${fmt(t.D * 1000, 0)} mm · ${fmt(t.S * 1000)} ‰ · ${fmt(t.L, 1)} m`,
+      rotular(x - uy * 8, y + ux * 10, `Ø ${fmt(t.D * 1000, 0)} mm · ${fmt(t.S * 1000)} ‰ · ${fmt(t.L, 1)} m`,
         Math.abs(uy) > Math.abs(ux) ? (uy > 0 ? 'end' : 'start') : 'middle');
-  });
-  const camaras = r.camaras.map((c) => {
-    const [x, y] = puntos.get(c.id);
-    return `<circle cx="${x}" cy="${y}" r="3.5" fill="${c.caida ? CAIDA : FONDO}"/>` +
-      texto(x, y - 6, c.id, 'middle') + (c.caida ? texto(x, y + 15, c.tipoCaida, 'middle') : '');
   });
   return svg(tramos.join('') + camaras.join(''));
 }
@@ -54,6 +69,7 @@ function colectorPrincipal(tramos) {
 }
 
 function vistaPerfilSanitario(r) {
+  const rotular = rotulador();
   const camino = colectorPrincipal(r.tramos);
   if (!camino.length || !r.camaras.length) return '';
   const camaras = new Map(r.camaras.map((c) => [c.id, c]));
@@ -72,16 +88,16 @@ function vistaPerfilSanitario(r) {
     partes.push(linea([[x, y(a.terreno)], [fin, y(b.terreno)]], TERRENO),
       linea([[x, y(t.fondoA + t.D)], [fin, y(t.fondoB + t.D)]], AGUA),
       linea([[x, y(t.fondoA)], [fin, y(t.fondoB)]]),
-      linea([[x, y(a.terreno)], [x, y(a.fondo)]]), texto(x, y(a.terreno) - 5, a.id, 'middle'));
+      linea([[x, y(a.terreno)], [x, y(a.fondo)]]), rotular(x, y(a.terreno) - 5, a.id, 'middle'));
     const caida = b.caidas.find((c) => c.tramo === t.id);
     if (caida?.caida) {
       partes.push(linea([[fin, y(t.fondoB)], [fin, y(t.fondoB - caida.caida)]], CAIDA),
-        texto(fin, y(b.fondo) + 13, `${fmt(caida.caida)} m · ${caida.tipoCaida}`, 'end'));
+        rotular(fin, y(b.fondo) + 13, `${fmt(caida.caida)} m · ${caida.tipoCaida}`, 'end'));
     }
     x = fin;
   }
   const salida = nodos.at(-1);
-  partes.push(linea([[x, y(salida.terreno)], [x, y(salida.fondo)]]), texto(x, y(salida.terreno) - 5, salida.id, 'middle'));
+  partes.push(linea([[x, y(salida.terreno)], [x, y(salida.fondo)]]), rotular(x, y(salida.terreno) - 5, salida.id, 'middle'));
   return svg(partes.join(''));
 }
 

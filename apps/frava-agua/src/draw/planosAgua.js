@@ -1,8 +1,8 @@
+const { svgGrupo, escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { datosRevision, esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { formatoBO: fmt } = require('./perfilAduccion');
-const { escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { contornoAgua, proyeccionAgua } = require('./vista3dAgua');
 
 const TEXTOS = {
@@ -243,16 +243,16 @@ function datosPlanoAgua(r, meta = {}) {
 
 function vistaOrtogonalAgua(r, tipo) {
   if (r.obra === 'camarasPurga' && r.ok) {
-    const v = datosPlanoAgua(r).grupos[tipo === 'planta' ? 0 : 2];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${v.ancho} ${v.alto}">` + render(v, (x, y) => [v.ancho/2 + x - v.centro[0], v.alto/2 - y + v.centro[1]]) + '</svg>';
+    const v = require('./planoPurga').planoPurga(r, {}, tipo);
+    return svgGrupo(v, render);
   }
-  if (!r.ok) return '';
+  if (!r.ok && !Number.isFinite(r.alturaTotal)) return '';
   const factor = escalaObra(r) / 1000;
   const alto = tipo === 'planta' ? ALTO_PLANTA : ALTO_CORTE;
   const v = grupo([0, 0], factor, tipo === 'planta' ? 'PLANTA' : 'CORTE A-A', alto);
   if (tipo === 'planta') planta(v, r, 1 / factor);
   else corte(v, r, 1 / factor, true);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${alto}">${render(v, (x, y) => [x + ANCHO / 2, alto / 2 - y])}</svg>`;
+  return svgGrupo(v, render);
 }
 
 // Mantener el formato local de las pantallas y usar punto en las dos exportaciones.

@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React from 'react';
@@ -8,7 +9,7 @@ import { BotonOptimizar } from '../../../../frava-canal/src/ui/optimizar';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { calcularSumidero, tipoSumidero } from '../../calc/sumideros';
 import { ROTULO } from '../../calc/pluvial';
-import { PROYECTO_PLUVIAL, CODIGO_SUMIDERO, seccionCuneta, vista3dSumidero, plantaEspaciamiento,
+import { PROYECTO_PLUVIAL, CODIGO_SUMIDERO, seccionCuneta, plantaEspaciamiento,
   laminaSumideroHtml, dxfSumidero } from '../../draw/esquemasPluvial';
 import { TITULO_SUMIDERO, memoriaSumideroHtml } from '../../draw/memoriaPluvial';
 import { formatoBO as fmt } from '../../draw/perfilAduccion';
@@ -41,11 +42,10 @@ export default function Sumidero(props) {
   const tipo = d.ubicacion === 'bajo' ? d.tipoBajo : tipoSumidero(r.entrada.I);
   return (
     <PanelDiseno avisoInicial="Completa los datos de la cuneta y la lluvia para ver el sumidero."
-      acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
+      acento={acento} cabecera={cabecera} valido={r.ok} vistas={vistasAgua('sumidero', r, {}, [
       { id: 'seccion', etiqueta: 'Sección de cuneta', generar: () => seccionCuneta(r) },
-      { id: '3d', etiqueta: '3D sumidero', generar: (opciones) => vista3dSumidero(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => plantaEspaciamiento(r) },
-    ]} datos={<>
+      { id: 'distancias', etiqueta: 'Separación', generar: () => plantaEspaciamiento(r) },
+    ])} datos={<>
       {controlEjemplo}
       <Mensajes mensajes={[ROTULO]} />
       <Titulo>Cuneta y lluvia</Titulo>

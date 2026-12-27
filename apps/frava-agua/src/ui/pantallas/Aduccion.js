@@ -1,3 +1,4 @@
+import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, publicable } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -10,9 +11,8 @@ import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal
 import { useTema, crearEstilos, F } from '../../../../frava-canal/src/ui/tema';
 import { calcularAduccion, CITAS } from '../../calc/aduccion';
 import { MATERIALES, DIAMETROS_PVC, C_ANCLAJE_CONTINUO } from '../../calc/tuberias';
-import { progresiva, svgPerfilAduccion, svgPresionesAduccion } from '../../draw/perfilAduccion';
+import { progresiva, svgPresionesAduccion } from '../../draw/perfilAduccion';
 import { codigoHoja, dxfAduccion, laminaAduccionHtml, particionar } from '../../draw/laminaAduccion';
-import { vista3dAduccion } from '../../draw/vista3dAduccion';
 import { TITULO_MEMORIA, controlesAduccion, memoriaAduccionHtml } from '../../draw/memoriaAduccion';
 import { entradaMemoria } from '../../draw/documentoAgua';
 import { valoresNumericos } from '../datosPoblacion';
@@ -90,11 +90,9 @@ export default function Aduccion(props) {
   };
   return (
     <PanelDiseno avisoInicial="Añade los puntos de la aducción para ver el perfil."
-      acento={acento} cabecera={cabecera} valido={r.puntos.length > 1} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dAduccion(r, opciones) },
-      { id: 'perfil', etiqueta: 'Perfil', generar: () => svgPerfilAduccion(r) },
+      acento={acento} cabecera={cabecera} valido={r.puntos.length > 1} vistas={vistasAgua('aduccion', r, { tabla }, [
       { id: 'presiones', etiqueta: 'Presiones', generar: () => svgPresionesAduccion(r) },
-    ]} datos={<>
+    ])} datos={<>
       {controlEjemplo}
       <Titulo n="01">Perfil y caudal</Titulo>
       <TablaPuntos {...props} tipo="aduccion" filas={d.filas} onChange={set('filas')} tabla={tabla}
@@ -160,7 +158,7 @@ export default function Aduccion(props) {
         }} />
       <BotonesMemoria {...props} accion="memoria-aduccion" titulo={TITULO_MEMORIA}
         deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml({
-          ...r, notas: [...r.notas, ...perfil.rotulos.map(({ progresiva: distancia, texto }) =>
+          ...r, tabla, notas: [...r.notas, ...perfil.rotulos.map(({ progresiva: distancia, texto }) =>
             `Punto ${progresiva(distancia)} · ${texto}`)],
         }, meta, datosMemoria())} />
       {hojas.length > 0 && <>
