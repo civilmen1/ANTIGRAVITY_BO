@@ -1,3 +1,4 @@
+import { vistasCanal, vistasMapas } from './src/draw/disenoCanal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +9,6 @@ import { VARIABLES_DISENO } from './src/ui/variablesDiseno';
 import { calcularCanal, pendienteDesdeMm } from './src/calc/canal';
 import { REVESTIMIENTOS, SECCIONES, SUELOS } from './src/calc/revestimientos';
 import { svgSeccion, laminaHtml, dxfSeccion } from './src/draw/seccion';
-import { svgPlantaCanal } from './src/draw/planos';
-import { vista3dCanal } from './src/draw/vista3d';
 import { memoriaHtml } from './src/draw/memoria';
 import { REGIONES, regionDe } from './src/data/region';
 import { leer, guardar } from './src/data/almacen';
@@ -220,9 +219,9 @@ function Pantalla() {
 
   const contenidoCanal = visitadas.includes('canal') && (
     <PanelDiseno acento={C.agua} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dCanal(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaCanal(r) },
+      ...vistasCanal('canal', r),
       { id: 'seccion', etiqueta: 'Sección', generar: () => svgSeccion(r, { ancho: 360, alto: 200 }) },
+      ...vistasMapas('canal', r),
     ]} datos={<>
       <Titulo n="01">Tipo de sección</Titulo>
       <Opciones acento={C.agua} valor={d.seccion} onChange={set('seccion')}

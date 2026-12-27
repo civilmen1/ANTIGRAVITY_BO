@@ -1,8 +1,8 @@
+import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { svgPerfil, memoriaRemansoHtml } from '../../draw/perfilRemanso';
-import { svgPlantaRemanso, laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
-import { vista3dRemanso } from '../../draw/vista3d';
+import { laminaRemansoHtml, dxfRemanso } from '../../draw/planos';
 import { BotonOptimizar } from '../optimizar';
 import { VARIABLES_DISENO } from '../variablesDiseno';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../documento';
@@ -59,9 +59,8 @@ export default function Remanso(props) {
   }));
   return (
     <PanelDiseno acento={acento} cabecera={cabecera} valido={r.ok} vistas={[
-      { id: '3d', etiqueta: '3D', generar: (opciones) => vista3dRemanso(r, opciones) },
-      { id: 'planta', etiqueta: 'Planta', generar: () => svgPlantaRemanso(r) },
-      { id: 'seccion', etiqueta: 'Perfil', generar: () => svgPerfil(r) },
+      ...vistasCanal('remanso', r, svgPerfil),
+      ...vistasMapas('remanso', r),
     ]} datos={<>
       <Titulo n="01">Datos de remanso</Titulo>
       <Opciones acento={acento} valor={d.seccion} onChange={set('seccion')} opciones={SECCIONES} />

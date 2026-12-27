@@ -1,10 +1,10 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloAforo } = require('./desarrolloAforo');
 /* Memoria de aforo A4 (HTML para expo-print). */
-const { vista3dAforo, figuraIsometrica } = require('./vista3d');
 const { G, DATOS_MURO_USBR } = require('../calc/canal');
 
 const {
-  esc, num, fila, documentoHtml, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  esc, num, fila, control, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 const EXTREMO_ARRIBA_VILLON = [['Q0', 'Caudal aguas arriba Q₀', 'm³/s'], ['y0', 'Tirante aguas arriba y₀', 'm']];
@@ -223,10 +223,9 @@ function memoriaAforoHtml(r, meta = {}) {
     ${perfil}
     ${dimensiones}
     <figure>${esquema(r, estructura)}<figcaption>Esquema sin escala</figcaption></figure>
-    ${['orificio', 'compuerta', 'francis', 'thomson', 'parshall'].includes(r.tipo)
-      ? figuraIsometrica(vista3dAforo(r)) : ''}` : '';
+    ` : '';
 
-  return documentoHtml({ titulo: 'Memoria de aforo', subtitulo: estructura ? estructura.nombre : 'Medición de caudales',
+  return documentoCanal('caudales', r, { titulo: 'Memoria de aforo', subtitulo: estructura ? estructura.nombre : 'Medición de caudales',
       codigo, meta: { ...meta, proyecto: meta.proyecto || 'Medición de caudales' },
     css: `figure{margin:12px 0 0;border:1px solid #C5D1CF;text-align:center}
     svg{display:block;width:100%;height:145px}

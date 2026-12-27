@@ -1,6 +1,6 @@
 const { desarrolloInfiltracion } = require('./desarrolloInfiltracion');
 const { comparar, DECISIONES_INFILTRACION, METODOS_INFILTRACION } = require('../calc/infiltracion');
-const { control, esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
+const { control, esc, num, fila, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 const unidadP = 'm³/s por km';
 const formato = (valor, unidad) => {
@@ -43,13 +43,14 @@ function filasComparacion(comparacion, mostrar = formatoPantalla) {
 }
 
 function memoriaInfiltracionHtml(r, meta = {}, comparacion = r.ok ? comparar(r.entrada) : []) {
+  const { documentoCanal } = require('./disenoCanal');
   const titulo = 'Memoria de pérdidas por infiltración';
   const codigo = meta.codigo || codigoDocumento('INF', r.entrada ?? {});
   const e = r.entrada;
   const rev = r.revestimiento;
   const avisos = [...new Set([...r.avisos, ...comparacion.flatMap(({ nombre, avisos, errores }) =>
     [...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`)])])];
-  return documentoHtml({ titulo, subtitulo: 'Canal trapezoidal · Villón, cap. 2', codigo, meta,
+  return documentoCanal('infiltracion', r, { titulo, subtitulo: 'Canal trapezoidal · Villón, cap. 2', codigo, meta,
     avisos, notas: DECISIONES_INFILTRACION,
     valido: r.ok,
     controles: r.ok ? [control('Davis · Villón p. 39', r.tasa, 0.46, 'm/día', r.revestir ? 'Aviso' : 'Cumple', false, 4)] : [],
@@ -89,7 +90,7 @@ function memoriaInfiltracionHtml(r, meta = {}, comparacion = r.ok ? comparar(r.e
     <h2>Comparación</h2>
     <table><thead><tr>${ENCABEZADOS_COMPARACION.map((titulo) => `<th scope="col">${esc(titulo)}</th>`).join('')}</tr></thead>
       <tbody>${filasComparacion(comparacion, formato).map((datos) => `<tr>${datos.map((dato, i) => `<td${i ? ' class="n"' : ''}>${esc(dato)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
-  });
+  }, undefined, comparacion);
 }
 
 module.exports = {

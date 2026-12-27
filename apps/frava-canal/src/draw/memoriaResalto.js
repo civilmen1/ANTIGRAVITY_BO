@@ -1,10 +1,10 @@
+const { documentoCanal } = require('./disenoCanal');
 const { desarrolloResalto } = require('./desarrolloFlujo');
 /* Esquema longitudinal SVG y memoria A4 para expo-print. */
-const { vista3dResalto, figuraIsometrica } = require('./vista3d');
 const { NOMBRES_SECCION } = require('./seccion');
 
 const {
-  esc, num, fila, documentoHtml, codigoDocumento, tablaTrazabilidad, seccionValidacion,
+  esc, num, fila, codigoDocumento, tablaTrazabilidad, seccionValidacion,
 } = require('./controlDocumento');
 
 function svgResalto(r) {
@@ -101,15 +101,13 @@ function memoriaResaltoHtml(r, meta = {}) {
     <tbody>${pares.map(([nombre, a, b]) =>
       `<tr><th scope="row">${nombre}</th><td>${num(a)}</td><td class="n">${num(b)}</td></tr>`).join('')}</tbody></table>
     <table>${resultados.map(([nombre, valor, u]) => fila(nombre, num(valor), u)).join('')}</table>
-    <figure>${svgResalto(r)}</figure>
-    ${figuraIsometrica(vista3dResalto(r))}
     ${r.fuenteL ? `<p>${esc(r.estadoL)} · ${esc(r.fuenteL)} · verificar</p>` : ''}`;
     adicionales = `${tablaTrazabilidad(items)}
     ${seccionValidacion('RES')}
     <h2>Alcance y limitaciones</h2>
     <p>Resalto hidráulico en canal prismático. Verificar la longitud con bibliografía específica o ensayo.</p>`;
   }
-  return documentoHtml({ titulo: 'Memoria de resalto hidráulico', codigo, meta,
+  return documentoCanal('resalto', r, { titulo: 'Memoria de resalto hidráulico', codigo, meta,
     css: `figure{margin:10px 0 0}`,
     avisos: r.avisos,
     valido: r.ok,
@@ -122,7 +120,7 @@ function memoriaResaltoHtml(r, meta = {}) {
     ] : [],
     adicionales,
     secciones: contenido,
-  });
+  }, svgResalto);
 }
 
 module.exports = { svgResalto, memoriaResaltoHtml };
