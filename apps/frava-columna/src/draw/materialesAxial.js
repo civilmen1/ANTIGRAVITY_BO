@@ -38,6 +38,15 @@ function despieceAxial(caso) {
   if (!ok) throw new Error(errores.join(' '));
   const error = errorAxial(altura, r);
   if (error) throw new Error(error);
+  return piezasAxiales(caso, r);
+}
+
+// El perfil y los tramos se conocen incluso sin resistencia calculada.
+function piezasAxiales(caso, r, soloSeccion = false) {
+  const { datos: d, tipo, altura } = caso;
+  const madera = tipo === 'madera';
+  const caras = r.caras ?? r.tramos ?? [];
+  const caben = !soloSeccion && caras.every(c => altura * 1000 > 2 * c.lineas);
   const [nombre, cantidad] = madera
     ? [d.seccion === 'circular' ? `Madera Ø${d.diametro}` : `Madera ${d.b} × ${d.h}`, 1]
     : {
@@ -46,7 +55,7 @@ function despieceAxial(caso) {
       cajon: [`Cajón ${d.ancho} × ${d.alto} × ${d.espesor}`, 1],
       'i-soldada': [`I soldada ${d.alto} × ${d.ancho}`, 1],
     }[d.forma];
-  return { r, madera, nombre, cantidad, caras: reparto(caso, r) };
+  return { r, madera, nombre, cantidad, caras: caben ? reparto(caso, { caras }) : [] };
 }
 
 function filasMateriales(caso, piezas) {
@@ -71,4 +80,4 @@ function materialesCsv(caso) {
   return filasMateriales(caso, despieceAxial(caso)).map(f => f.join(',')).join('\n') + '\n';
 }
 
-module.exports = { esAxial, errorAxial, despieceAxial, filasMateriales, materialesCsv };
+module.exports = { piezasAxiales, esAxial, errorAxial, despieceAxial, filasMateriales, materialesCsv };
