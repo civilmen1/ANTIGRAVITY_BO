@@ -44,6 +44,7 @@ Toda gráfica lleva ejes con unidad, valores con decimales fijos, máximos rotul
 ## Pruebas
 
 - `node tools/validar_mapas.js canal`: 0 fallas. No lo modifiques; si crees que se equivoca, dilo en el mensaje final.
+- Las pruebas de Canal no cargan código de otras apps: al publicarse solo tiene sus propias dependencias.
 - Unitarias de los mapas y las gráficas, con un caso que cumple y otro que no.
 - Láminas PDF y DXF iguales a las actuales.
 - `bash codex/tareas/178.pruebas.sh` termina con código 0. Pega su salida.

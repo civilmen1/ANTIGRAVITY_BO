@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { isolineas, nivelesRedondos, mapaIsovalores } = require('../src/draw/isovalores');
-const { svgGrupo, AGUA, OBRA, LINEA } = require('../src/draw/vista3d');
+const { AGUA, OBRA, LINEA } = require('../src/draw/vista3d');
 
 const eje = {
   nombre: 'x',
@@ -56,15 +56,5 @@ test('Constante, signos, límites, malla sin datos e interpolación bilineal', (
   for (const [a, b] of [[-6, 5], [.0008, .0012], [1234, 9876]]) {
     const niveles = nivelesRedondos(a, b);
     assert.ok(niveles.length >= 4 && niveles.length <= 12 && niveles.every(v => a <= v && v <= b));
-  }
-});
-
-test('El grupo común reproduce las vistas de las cámaras de purga de Agua', () => {
-  const { casosPurga } = require('../../frava-agua/tools/casos_agua');
-  const { datosPlanoAgua, vistaOrtogonalAgua, render } = require('../../frava-agua/src/draw/planosAgua');
-  for (const [, motor, datos] of casosPurga) {
-    const r = motor(datos), { grupos } = datosPlanoAgua(r);
-    assert.equal(svgGrupo(grupos[0], render), vistaOrtogonalAgua(r, 'planta'));
-    assert.equal(svgGrupo(grupos[2], render), vistaOrtogonalAgua(r, 'corte'));
   }
 });
