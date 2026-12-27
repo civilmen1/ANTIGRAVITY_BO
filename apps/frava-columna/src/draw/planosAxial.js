@@ -4,7 +4,7 @@ const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { dimensionesAxiales } = require('./croquisAxial');
 const { controlesAxiales } = require('./memoriaAxial');
 const { estado } = require('./documentoColumna');
-const { despieceAxial, filasMateriales } = require('./materialesAxial');
+const { despieceAxial, piezasAxiales, filasMateriales } = require('./materialesAxial');
 
 const FINO = 'C-ANNO-DIMS', BRAC = 'S-STEL-BRAC';
 const rect = (x, y, b, h) => [[x,y], [x+b,y], [x+b,y+h], [x,y+h]];
@@ -69,7 +69,7 @@ function seccionAxial(d, { b, h, perfiles }, { nombre, cantidad }, capa) {
   return v;
 }
 
-function elevacion(caso, perfil, capa, cara, centro, ancho) {
+function elevacion(caso, perfil, capa, cara, centro, ancho, previa = false) {
   const H = caso.altura * 1000;
   const B = cara?.eje === 'X' ? perfil.h : perfil.b;
   const e = elegirEscala(Math.max(H / (cara ? 93 : 152), B / (ancho - 30)));
@@ -86,6 +86,7 @@ function elevacion(caso, perfil, capa, cara, centro, ancho) {
   if (!cara) return [v];
   for (const p of [...cara.placas, ...cara.diagonales]) v.linea(transformar(p), BRAC);
 
+  if (previa) return [v];
   const { w, tramo, paso, largo, angulo } = cara;
   const escala = elegirEscala(Math.max(B/42, (w + 2*tramo)/23));
   const det = grupo([centro,-57], escala/1000, 'EXTREMO · CARA ' + cara.eje, 68);
@@ -113,7 +114,7 @@ function elevacion(caso, perfil, capa, cara, centro, ancho) {
   return [v,det];
 }
 
-function escenaAxial({ datos: d, altura }, { b, h, solidos }, { madera, caras }) {
+function escenaAxial({ datos: d, altura }, { b, h, solidos }, { madera, caras }, opciones) {
   const material = { relleno: madera ? '#DAAC75' : '#B6CAD5' };
   const H = Math.min(altura*1000, caras.length ? Math.max(...caras.map(c => c.w + 3*c.tramo)) : 1.75*Math.max(b,h));
   const circular = d.seccion === 'circular';
@@ -160,7 +161,7 @@ function escenaAxial({ datos: d, altura }, { b, h, solidos }, { madera, caras })
   const iso = grupo([198,-36], .01, 'VISTA ISOMÉTRICA', 122);
   iso.ancho = 114;
   iso.texto(0,49,'Tramo representativo · Sin escala');
-  const { poligonos } = escenaDatos(escena, { ancho: 110, alto: 104, margen: 8, lineas });
+  const { poligonos } = escenaDatos(escena, { ancho: 110, alto: 104, margen: 8, lineas, ...opciones });
   for (const { puntos, relleno } of poligonos) {
     const pts = puntos.map(([x,y]) => [x-55,45-y]);
     if (relleno) iso.linea(pts, 'C-ANNO-ISOM', undefined, relleno);
@@ -305,4 +306,13 @@ function planoAxial(caso) {
     subtitulo: 'Sección y elevación · Compresión axial centrada', grupos, filas, notas };
 }
 
-module.exports = { planoAxial };
+function vistaAxial(caso, vista, opciones) {
+  const perfil = perfilAxial(caso.datos);
+  const piezas = piezasAxiales(caso, caso.resultado, vista === 'planta');
+  const capa = piezas.madera ? 'S-WOOD' : 'S-STEL';
+  if (vista === 'planta') return seccionAxial(caso.datos, perfil, piezas, capa);
+  if (vista === 'perfil') return elevacion(caso, perfil, capa, piezas.caras[0], 0, 78, true)[0];
+  return escenaAxial(caso, perfil, piezas, opciones);
+}
+
+module.exports = { planoAxial, vistaAxial };

@@ -1,7 +1,7 @@
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
-const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
+const { proyectarArmado, extruir, svgGrupo } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
 const { completar, inicial } = require('../ui/datos');
 const { dimensionesColumna } = require('../calc/seccion');
@@ -9,20 +9,30 @@ const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
 const { despiece, errorObra } = require('./acerosColumna');
 const { esAxial } = require('./materialesAxial');
-const { planoAxial } = require('./planosAxial');
+const { planoAxial, vistaAxial } = require('./planosAxial');
 const { version } = require('../../app.json').expo;
 
 const CONC = 'S-CONC', ACERO = 'S-CONC-RBAR', ISO = 'C-ANNO-ISOM';
 const GRAF = 'C-ANNO-GRAF', FINO = 'C-ANNO-DIMS';
 const nominal = '#536679', diseno = '#076958', rojo = '#B42318';
 
+function refuerzo(caso) {
+  if (caso.tipo !== 'transversal') return despiece(caso);
+  const d = caso.datos;
+  const { b, h } = dimensionesColumna(d);
+  // Sin recubrimiento especificado, dejar un margen solo para distinguir los contornos.
+  return { cantidad: 0, barrasY: 0, estribo: d.diametroTransversal, diametro: d.diametroLongitudinal,
+    recubrimiento: d.recubrimiento ?? Math.min(b, h) / 10, espiral: d.refuerzoTransversal === 'espiral', piezas: 5 };
+}
+
 function seccion(caso) {
   const { b, h, circular } = dimensionesColumna(caso.datos);
-  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral } = despiece(caso);
+  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral } = refuerzo(caso);
   const escala = elegirEscala(Math.max(b / 70, h / 60));
   const v = grupo([-78, 38], escala / 1000, 'SECCIÓN', 106);
   v.ancho = 100;
-  v.texto(0, 43, 'Escala 1:' + escala);
+  const ilustrativo = caso.tipo === 'transversal' && caso.datos.recubrimiento == null;
+  v.texto(0, 43, ilustrativo ? 'Posición ilustrativa del estribo' : 'Escala 1:' + escala);
   const x = b / (2 * escala), y = h / (2 * escala), rec = recubrimiento / escala;
   const radio = diametro / (2 * escala);
   const d = rec + estribo / escala + radio;
@@ -36,8 +46,8 @@ function seccion(caso) {
       barra((x - d) * Math.sin(angulo), (x - d) * Math.cos(angulo));
     }
     dimension(v, [-x, -y - 5], [x, -y - 5], 'D = ' + (b / 1000).toFixed(2), false, -4);
-    if (espiral) v.texto(0, 37, '1,5 vueltas adicionales por extremo (C.7.10.4.4)', 2);
-    v.texto(0, y + 4, 'Recubrimiento ' + recubrimiento + ' mm');
+    if (espiral) v.texto(0, 37, (caso.tipo === 'transversal' ? '1.5' : '1,5') + ' vueltas adicionales por extremo (C.7.10.4.4)', 2);
+    if (!ilustrativo) v.texto(0, y + 4, 'Recubrimiento ' + recubrimiento + ' mm');
   } else {
     for (const [a, z, capa] of [[x, y, CONC], [x - rec, y - rec, ACERO]]) {
       v.linea([[-a, -z], [a, -z], [a, z], [-a, z]], capa);
@@ -52,17 +62,19 @@ function seccion(caso) {
     }
     dimension(v, [-x, -y - 5], [x, -y - 5], (b / 1000).toFixed(2), false, -4);
     dimension(v, [-y, x + 5], [y, x + 5], (h / 1000).toFixed(2), true, 4);
-    dimension(v, [-x, y + 4], [-x + rec, y + 4], '');
-    v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
+    if (!ilustrativo) {
+      dimension(v, [-x, y + 4], [-x + rec, y + 4], '');
+      v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
+    }
   }
-  v.texto(0, -y - 15, 'P1 · ' + cantidad + ' Ø' + diametro);
+  if (cantidad) v.texto(0, -y - 15, 'P1 · ' + cantidad + ' Ø' + diametro);
   const transversal = espiral ? `Espiral Ø${estribo} paso `
     : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
   v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm');
   return v;
 }
 
-function isometrica(caso, escena, corte) {
+function isometrica(caso, escena, corte, opciones) {
   const { datos, altura, tipo } = caso;
   const { b, h, circular } = tipo === 'madera' ? { b: datos.diametro, circular: !!datos.diametro }
     : escena ? {} : dimensionesColumna(datos);
@@ -86,8 +98,8 @@ function isometrica(caso, escena, corte) {
     const x = b / 2000, y = h / 2000;
     caras = extruir([[-y, 0], [y, 0], [y, altura], [-y, altura]], -x, x, material);
   }
-  if (!corte) return proyectarArmado(v, caras, []);
-  const { estribo, recubrimiento, espiral, piezas } = despiece(caso);
+  if (!corte) return proyectarArmado(v, caras, [], opciones);
+  const { estribo, recubrimiento, espiral, piezas } = refuerzo(caso);
   const e = (recubrimiento + estribo / 2) / 1000;
   const x = b / 2000 - e, y = h / 2000 - e;
   const barras = corte.trazos.filter(t => t.capa === ACERO).slice(1).map(({ puntos: [a, b] }) => {
@@ -109,7 +121,7 @@ function isometrica(caso, escena, corte) {
     barras.push(circular ? Array.from({ length: 25 }, (_, j) => anillo(j, z))
       : [[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[-x,-y,z]]);
   }
-  proyectarArmado(v, caras, barras);
+  proyectarArmado(v, caras, barras, opciones);
   const local = p => p.map((u, i) => u - v.centro[i]);
   const limites = v.trazos.filter(t => t.relleno).flatMap(t => t.puntos.map(local));
   const extremos = limites.map(p => p[1]);
@@ -141,7 +153,7 @@ function isometrica(caso, escena, corte) {
 
 function elevacionArmada(caso, corte) {
   const { b } = dimensionesColumna(caso.datos);
-  const { recubrimiento, diametro, estribo, espiral, piezas } = despiece(caso);
+  const { recubrimiento, diametro, estribo, espiral, piezas } = refuerzo(caso);
   const paso = caso.separacionEstribos;
   const largo = Math.min(caso.altura * 1000, 4 * paso);
   const escala = elegirEscala(Math.max(b / 60, largo / 48));
@@ -163,7 +175,7 @@ function elevacionArmada(caso, corte) {
     const z = (i - (n - (espiral ? 0 : 1)) / 2) * paso / escala - 5;
     linea([[-a, z], [a, z + (espiral ? paso / (2 * escala) : 0)]]);
   }
-  v.texto(-a - 6, -6, 'P1');
+  if (ejes.length) v.texto(-a - 6, -6, 'P1');
   v.texto(a + 5, -3, 'P2');
   return v;
 }
@@ -317,4 +329,58 @@ function planoColumnaDxf(...args) {
   });
 }
 
-module.exports = { datosPlanoColumna, planoColumnaHtml, planoColumnaDxf };
+function perfilEsbeltez(d) {
+  const v = grupo([0, 0], 1, 'DEFORMADA ESQUEMÁTICA', 110);
+  v.ancho = 100;
+  const { b } = dimensionesColumna(d);
+  const x = Math.min(16, 36 * b / d.lu);
+  v.linea([[-x,-36],[x,-36],[x,36],[-x,36]], CONC);
+  v.linea([[0,-36],[0,36]], FINO, [2, 1]);
+  v.linea(Array.from({ length: 49 }, (_, i) => {
+    const t = i / 48;
+    return [24 * Math.sin(Math.PI * t * (d.M1 < 0 ? 2 : 1)), 72 * t - 36];
+  }), GRAF);
+  dimension(v, [-36, 33], [36, 33], 'lu = ' + (d.lu / 1000).toFixed(2) + ' m', true, 4);
+  v.texto(0, 40, 'M2 = ' + d.M2.toFixed(1) + ' kN·m', 3);
+  v.texto(0, -43, 'M1 = ' + d.M1.toFixed(1) + ' kN·m', 3);
+  return v;
+}
+
+function vistaColumna(tipo, caso, vista, opciones = {}) {
+  if (!caso?.ok) return '';
+  const d = caso.entrada;
+  const obra = { ...caso, tipo, datos: d };
+  if (tipo !== 'esbeltez' && tipo !== 'transversal' && Object.hasOwn(caso, 'altura') && !(Number.isFinite(caso.altura) && caso.altura > 0)) return '';
+  if (d.armado && Object.hasOwn(caso, 'separacionEstribos') && errorObra(caso)) return '';
+  if (esAxial(tipo)) {
+    obra.altura ??= (d.L ?? d.longitudFisica ?? Math.max(d.Lx, d.Ly)) / 1000;
+    return svgGrupo(vistaAxial(obra, vista, opciones), figura);
+  }
+  if (tipo === 'esbeltez') {
+    if (vista === 'planta') return '';
+    obra.altura = d.lu / 1000;
+    return svgGrupo(vista === 'perfil' ? perfilEsbeltez(d) : isometrica(obra, null, null, opciones), figura);
+  }
+  if (tipo === 'transversal') {
+    // Tramo de cuatro pasos. No se conoce el número de longitudinales.
+    obra.altura = 4 * d.separacion / 1000;
+    obra.separacionEstribos = d.separacion;
+  }
+  obra.altura ??= 3;
+  obra.separacionEstribos ??= 150;
+  const corte = seccion(obra);
+  if (vista === 'planta') return svgGrupo(corte, figura);
+  if (vista === '3d') {
+    // Acotar el detalle de jaulas muy densas durante la edición del paso.
+    const tramo = obra.altura * 1000 / obra.separacionEstribos > 200;
+    if (tramo) obra.altura = 200 * obra.separacionEstribos / 1000;
+    const iso = isometrica(obra, null, corte, opciones);
+    if (tramo) iso.rotulos[1].valor = 'Tramo representativo · Sin escala';
+    return svgGrupo(iso, figura);
+  }
+  const perfil = elevacionArmada(obra, corte);
+  perfil.texto(0, -34, 'P2 · ' + obra.separacionEstribos.toFixed(2) + ' mm');
+  return svgGrupo(perfil, figura);
+}
+
+module.exports = { vistaColumna, datosPlanoColumna, planoColumnaHtml, planoColumnaDxf };

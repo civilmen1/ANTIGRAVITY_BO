@@ -1,3 +1,4 @@
+const { graficasColumna } = require('./graficasColumna');
 const { desarrolloColumna } = require('./desarrolloColumna');
 const { desarrolloAxial } = require('./desarrolloAxial');
 const { esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -68,14 +69,17 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
     if (r.phiPn != null) datosResumen.push(['Resistencia φPn', num(r.phiPn, 1), 'kN']);
     datosResumen.push(['Peso total', num(r.pesoTotal, 1), 'kg']);
   }
+  const perfiles = [];
+  const desarrollo = d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r, perfiles);
+  const caso = { ok: true, entrada: d, resultado: r, ...datos?.medidas };
   return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo: tipo === 'acero-armada' ? 'acero' : tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
-    css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}',
+    css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}.esquema svg{max-height:190mm}figcaption{break-after:auto}',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
     <h2>Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodoHtml(metodo)}
-    ${d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r)}
-    <h2>Resultados</h2>${tablaVial(filas)}${detalle}` });
+    ${desarrollo}
+    <h2>Resultados</h2>${tablaVial(filas)}${detalle}` }).replace(/<h2>\d+\. Observaciones<\/h2>/, titulo => graficasColumna(tipo, caso, perfiles) + titulo);
 }
 
 module.exports = { documentoColumna, metodoSeccion, filasSeccion, estado };
