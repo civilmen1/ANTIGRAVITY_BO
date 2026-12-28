@@ -2,12 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { svgGrupo } = require('../../frava-canal/src/draw/vista3d');
 
-test('El grupo común reproduce las vistas de las cámaras de purga de Agua', () => {
+test('El grupo común dibuja la vista previa de las cámaras de purga de Agua', () => {
   const { casosPurga } = require('../tools/casos_agua');
-  const { datosPlanoAgua, vistaOrtogonalAgua, render } = require('../src/draw/planosAgua');
+  const { vistaOrtogonalAgua, render } = require('../src/draw/planosAgua');
+  const { planoPurga } = require('../src/draw/planoPurga');
   for (const [, motor, datos] of casosPurga) {
-    const r = motor(datos), { grupos } = datosPlanoAgua(r);
-    assert.equal(svgGrupo(grupos[0], render), vistaOrtogonalAgua(r, 'planta'));
-    assert.equal(svgGrupo(grupos[2], render), vistaOrtogonalAgua(r, 'corte'));
+    const r = motor(datos);
+    for (const vista of ['planta', 'corte']) {
+      assert.equal(svgGrupo(planoPurga(r, {}, vista), render), vistaOrtogonalAgua(r, vista));
+    }
   }
 });

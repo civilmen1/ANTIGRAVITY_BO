@@ -125,7 +125,7 @@ function planoPurga(r, meta, vista) {
       const u = lado*(s+margen);
       for (const j of [a,h]) corte.linea([[lado*s,Y(j)],[u+lado,Y(j)]],fino);
       dimension(corte,[Y(a),u],[Y(h),u],'',true);
-      corte.texto(u+lado*(lado < 0 ? 27 : 33),Y((a+h)/2)-1.5,nombre);
+      corte.texto(u+lado*(lado < 0 ? 28.5 : 34.5),Y((a+h)/2)-1.5,nombre);
     }
     if (!aire) {
       const y = Y(inferior)-5;

@@ -59,7 +59,7 @@ const parametros = {
     ejeY: eje('Retención', 'min'), nota: 'Altura y tuberías fijas. Cada línea identifica un mismo volumen de cámara.' } },
   camarasPurga: { vaciado: { motor: calcularCamarasPurga, x: 'D', y: 'L1', ejeX: diametro, ejeY: eje('Longitud del ramal 1', 'm'),
     ex: .001, titulo: 'Tiempo de vaciado', magnitud: 't', unidad: 'min', valor: r => r.vaciado.tiempo / 60,
-    limite: { valor: 30, texto: 'Máx' }, nota: 'Desniveles, descarga y espesor de pared fijos. De varía con D para conservar De − D. Los tiempos mayores de 30.00 min exceden el límite.' } },
+    limite: { valor: 30, texto: 'Máx' }, nota: 'Desniveles, descarga y espesor de pared fijos. De varía con D para conservar De − D. Con válvula automática, el tiempo baja donde su diámetro comercial aumenta. Los tiempos mayores de 30.00 min exceden el límite.' } },
   sumidero: {
     captacion: { ...cuneta, y: 'y', ejeY: eje('Tirante', 'cm'), ey: .01, titulo: 'Captación admisible',
       magnitud: 'Q', unidad: 'L/s', valor: r => 1000 * r.captacion, nota: 'Sección y rugosidad fijas. Lea el caudal captado para cada tirante.' },
