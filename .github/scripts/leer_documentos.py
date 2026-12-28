@@ -70,14 +70,16 @@ def main():
     tema, requisitos, dudas, avisos = pedido['tema'], [], [], []
     rechazadas = 0
     for doc in pedido['documentos']:
-        assert doc['url'].startswith('https://'), 'solo documentos publicados por https'
-        archivo = '/tmp/' + re.sub(r'\W+', '_', doc['nombre']) + '.pdf'
-        try:
-            pet = urllib.request.Request(doc['url'], headers={'User-Agent': 'Mozilla/5.0'})
-            open(archivo, 'wb').write(urllib.request.urlopen(pet, timeout=120).read())
-        except OSError as e:
-            avisos.append(f"No se pudo descargar {doc['nombre']}: {e}")
-            continue
+        archivo = doc.get('archivo')  # PDF privado: solo fuera de GitHub, con el pedido y la salida fuera del repositorio
+        if not archivo:
+            assert doc['url'].startswith('https://'), 'solo documentos publicados por https'
+            archivo = '/tmp/' + re.sub(r'\W+', '_', doc['nombre']) + '.pdf'
+            try:
+                pet = urllib.request.Request(doc['url'], headers={'User-Agent': 'Mozilla/5.0'})
+                open(archivo, 'wb').write(urllib.request.urlopen(pet, timeout=120).read())
+            except OSError as e:
+                avisos.append(f"No se pudo descargar {doc['nombre']}: {e}")
+                continue
         paginas = {}
         for n in rango(doc['paginas']):
             t = subprocess.run(['pdftotext', '-layout', '-f', str(n), '-l', str(n), archivo, '-'], capture_output=True, text=True).stdout
