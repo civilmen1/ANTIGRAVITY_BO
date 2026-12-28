@@ -10,6 +10,8 @@ const CITAS = {
   piezo: 'Reglamento de la NB 689, 3.5.11, p. 151',
   recubrimiento: 'NB 689, 6.5.1, p. 49',
   pendiente: 'Reglamento de la NB 689, 3.5.7, p. 144, y NB 689, 9.5.13, p. 77',
+  quiebres: 'Reglamento de válvulas, 2.4.5.3 (1), p. 329',
+  desague: 'Para D ≤ 100 mm se conserva D. La igualdad a 100 mm es criterio del proyectista porque la NB 689, 6.5.2, p. 50 y el Reglamento, 5.2.3 (5), p. 169 no la definen.',
   valvulas: 'NB 689, 6.5.2, pp. 49–50; Reglamento, 5.2.2–5.2.3, pp. 167–169',
   camaras: 'NB 689, 6.4.8, pp. 48–49; Reglamento, 6.1.2, pp. 171–172',
   hw: 'Reglamento de la NB 689, 3.5.8.3 y Tabla 13, pp. 148–149',
@@ -94,9 +96,15 @@ function perfilHidraulico(entrada, tramos, limite) {
   return { puntos, camaras, margen: Math.min(...desniveles) };
 }
 
+function diametroDesague(D) {
+  if (D <= 0.1) return { conserva: true, referencia: D, inferior: D };
+  return { conserva: false, referencia: Math.max(D / 3, 0.075), inferior: Math.max(D / 4, 0.075) };
+}
+
 function valvulasDePerfil(puntos, entrada) {
   const valvulasAire = [];
   const purgas = [];
+  const extremosLocales = new Set();
   const nodos = puntos.filter((p, i) => i === 0 || p.x > puntos[i - 1].x);
   for (let i = 1; i < nodos.length - 1; i++) {
     const p = nodos[i];
@@ -107,16 +115,35 @@ function valvulasDePerfil(puntos, entrada) {
     const antes = nodos[i - 1].tubo;
     const despues = nodos[siguiente].tubo;
     const DN = p.D * 1000;
+    if ((antes - p.tubo) * (despues - p.tubo) > 0) {
+      extremosLocales.add(p.x);
+      extremosLocales.add(nodos[siguiente - 1].x);
+    }
     if (antes < p.tubo && despues < p.tubo) {
       const bajoNivelDinamico = nodos.slice(i, siguiente).every((n) => n.pDin - n.D >= 10);
       if (entrada.destino !== 'tanque' || entrada.llegada >= p.tubo || !bajoNivelDinamico) {
         valvulasAire.push({ x: p.x, cota: p.tubo, D: Math.max(p.D / 4, DN <= 100 ? 0.05 : 0.075) });
       }
     } else if (antes > p.tubo && despues > p.tubo) {
-      purgas.push({ x: p.x, cota: p.tubo, D: DN <= 100 ? p.D : Math.max(p.D / 3, 0.075) });
+      purgas.push({ x: p.x, cota: p.tubo, D: diametroDesague(p.D).referencia });
     }
   }
-  return { valvulasAire, purgas };
+  // Dentro de cada tramo la solera es paralela al terreno. Un cambio de
+  // diámetro o una cámara interpolada no introduce una pendiente nueva.
+  const { perfil } = entrada;
+  const cotas = new Map(nodos.map(p => [p.x, p.tubo]));
+  const quiebres = [];
+  for (let i = 1; i < perfil.length - 1; i++) {
+    const [x, z] = perfil[i];
+    if (extremosLocales.has(x) || !cotas.has(x)) continue;
+    const [x0, z0] = perfil[i - 1], [x1, z1] = perfil[i + 1];
+    const antes = 100 * (z - z0) / (x - x0);
+    const despues = 100 * (z1 - z) / (x1 - x);
+    if (antes - despues > EPS && antes * despues >= 0)
+      quiebres.push({ x, cota: cotas.get(x), antes, despues });
+  }
+  quiebres.sort((a, b) => (b.antes - b.despues) - (a.antes - a.despues));
+  return { valvulasAire, purgas, quiebres: quiebres.slice(0, 3) };
 }
 
 function calcularAduccion(d = {}) {
@@ -139,7 +166,7 @@ function calcularAduccion(d = {}) {
   const avisos = [];
   const notas = [ESTIAJE, ...(D == null || d.nominal ? [DIAMETRO_NOMINAL] : [])];
   const rechazo = { notas, ok: false, errores, avisos, entrada, D: null, tramos: [], puntos: [], camaras: [],
-    valvulasAire: [], purgas: [], celeridad: null, tiempoCritico: null, citas: CITAS };
+    valvulasAire: [], purgas: [], quiebres: [], celeridad: null, tiempoCritico: null, citas: CITAS };
   const positivo = (n) => Number.isFinite(n) && n > 0;
   if (!Array.isArray(perfil) || perfil.length < 2 || perfil.length > 200 || perfil.some((p, i) =>
     !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) || (i > 0 && p[0] <= perfil[i - 1][0]))) {
@@ -255,10 +282,15 @@ function calcularAduccion(d = {}) {
   }) : [];
   if (e != null && !positivo(E)) avisos.push(`Ingresa el módulo de elasticidad del fabricante. ${CITAS.celeridad}.`);
   const Tr = ariete.length ? ariete.reduce((suma, t) => suma + t.tiempoCritico, 0) : null;
+  const accesorios = valvulasDePerfil(puntos, entrada);
+  if (accesorios.quiebres.length) {
+    const progresivas = accesorios.quiebres.map(p => p.x.toFixed(2) + ' m').join(', ');
+    avisos.push(`Revisar los cambios de pendiente en las progresivas ${progresivas}. El proyectista debe determinar cuáles son importantes y requieren ventosa. ${CITAS.quiebres}.`);
+  }
   return {
     ...rechazo, ok: !errores.length, D: tramos[0].D, tramos, puntos, camaras, combinacion,
-    ...valvulasDePerfil(puntos, entrada), verificaciones, ariete, celeridad: Tr ? 2 * L / Tr : null, tiempoCritico: Tr,
+    ...accesorios, verificaciones, ariete, celeridad: Tr ? 2 * L / Tr : null, tiempoCritico: Tr,
   };
 }
 
-module.exports = { calcularAduccion, leerPerfil, CITAS, DIAMETRO_NOMINAL, ESTIAJE };
+module.exports = { calcularAduccion, diametroDesague, leerPerfil, CITAS, DIAMETRO_NOMINAL, ESTIAJE };

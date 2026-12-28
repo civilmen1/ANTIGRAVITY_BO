@@ -1,10 +1,11 @@
 const { G } = require('../../../frava-canal/src/calc/canal');
 const { MATERIALES, DIAMETROS_PVC, perdidaHW, velocidad } = require('./tuberias');
-const { CITAS } = require('./aduccion');
+const { CITAS, diametroDesague } = require('./aduccion');
 const { positivo, DISENO_ESTRUCTURAL } = require('./tanque');
 
 const citas = {
-  hw: CITAS.hw,
+  hw: CITAS.hw, desague: CITAS.desague,
+  empuje: 'Reglamento, 5.2.2 (14) b), p. 168',
   aire: 'Reglamento, 5.2.2 (6)–(7), p. 167', lodos: 'Reglamento, 5.2.3 (5), p. 169',
   alto: 'Reglamento, 5.2.2 (1), p. 167', bajo: 'Reglamento, 5.2.3 (1)–(2), pp. 168–169',
   tiempo: 'Reglamento, 5.2.2 (11), p. 168', corte: 'Reglamento, 5.2.2 (12), p. 168',
@@ -201,6 +202,8 @@ function calcularCamarasPurga(datos = {}) {
         return r;
       }
     }
+    if (!aduccion && e.recubrimiento < .6)
+      avisos.push('Recubrimiento menor de 0.60 m. Justificar el valor y proteger la tubería. ' + CITAS.recubrimiento + '.');
     const g = geometriaCamara(e);
     Object.assign(r, g, { ventilacion: e.nivelAgua + 1, terreno: p.cota + D / 2 + e.profundidadEje,
       piso: p.cota + D / 2 - g.ejePiso });
@@ -210,8 +213,9 @@ function calcularCamarasPurga(datos = {}) {
       verificaciones.push({ criterio, valor, limite, unidad, minimo, cita, ok });
       if (!ok) avisos.push('No cumple · ' + criterio + '. ' + cita + '.');
     };
-    const minimo = aire ? Math.max(D / 4, D <= .1 ? .05 : .075) : D < .1 ? D : Math.max(D / 3, .075);
-    const inicial = !aire && D < .1 ? D : catalogo.find(x => x >= minimo) ?? D;
+    const desague = diametroDesague(D);
+    const minimo = aire ? Math.max(D / 4, D <= .1 ? .05 : .075) : desague.referencia;
+    const inicial = !aire && desague.conserva ? D : catalogo.find(x => x >= minimo) ?? D;
     let d = e.d ?? inicial;
     const motivos = new Set();
     if (!aire) {
@@ -230,6 +234,11 @@ function calcularCamarasPurga(datos = {}) {
       if (cambios === manual && v.tiempo > 1800 &&
           (d === D || vaciarTramo({ ...e, d: D }).tiempo > 1800)) {
         r.distanciasCorte = cortes({ ...e, d: D });
+        r.desnivelCorte = r.distanciasCorte.map((x, i) => nivel(e.ramales[i], x) - p.cota);
+        r.empujeCorte = r.desnivelCorte.map(dz => G * (presionEstatica - dz) * v.A);
+        notas.push('Preferir tramos ascendentes para las válvulas de corte. ' + citas.corte + '. En un tramo descendente, revisar el paso lateral si la apertura puede dañar la válvula. Reglamento, 5.2.2 (14) a), p. 168.');
+        if (r.empujeCorte.some(f => f > 20))
+          avisos.push('Con empuje superior a 20 kN, la válvula de compuerta necesita paso lateral con su propia válvula de cierre. ' + citas.empuje + '.');
         avisos.push('Válvulas de corte a un máximo de ' + r.distanciasCorte.map(x => x.toFixed(2)).join(' y ') + ' m. ' + citas.corte + '.');
       }
       if (v.sinDescarga) avisos.push('Ramales sin descarga en el primer minuto: ' + v.sinDescarga + '.');
@@ -242,9 +251,9 @@ function calcularCamarasPurga(datos = {}) {
     if (e.presionNominal != null) verificar('Presión estática ≤ nominal de la válvula', presionEstatica, e.presionNominal, 'm.c.a.', false, citas.criterio);
     // Para la selección se usa el extremo superior del intervalo del artículo.
     // Un diámetro manual dentro del intervalo también es admisible.
-    const inferior = aire ? Math.max(D / 6, D <= .1 ? .05 : .075) : D < .1 ? D : Math.max(D / 4, .075);
+    const inferior = aire ? Math.max(D / 6, D <= .1 ? .05 : .075) : desague.inferior;
     verificar('Diámetro mínimo de válvula', d * 1000, inferior * 1000, 'mm', true, citas[tipo]);
-    if (!aire && D < .1) verificar('Desagüe igual al diámetro de aducción', d * 1000, D * 1000, 'mm', false, citas.lodos);
+    if (!aire && desague.conserva) verificar('Desagüe igual al diámetro de aducción', d * 1000, D * 1000, 'mm', false, citas.lodos);
     else if (!aire && d > D) avisos.push('La descarga supera el diámetro de la aducción. ' + citas.lodos + '.');
     if (e.d != null && d > inicial) avisos.push('El diámetro indicado supera el comercial de referencia. ' + citas[tipo] + '.');
     sugerencias.d = inicial;

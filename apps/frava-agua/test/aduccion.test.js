@@ -106,3 +106,27 @@ test('la memoria limita la precisión visible y muestra trazabilidad del método
   assert.match(dw, /Pérdida por Darcy-Weisbach<\/th><td class="n">[\d.,]+<\/td><td>m<\/td>/);
   assert.doesNotMatch(dw, /Pérdida por Hazen-Williams/);
 });
+
+test('Prioriza tres quiebres sin instalar ventosas y muestra pendientes con signo', () => {
+  const perfil = [[0,100],[100,99],[200,97],[300,90],[400,81],[500,69]];
+  const r = calcularAduccion({ ...base, perfil, Q: 1 });
+  assert.ok(r.ok, r.errores.join());
+  assert.deepEqual(r.quiebres.map(p => p.x), [200,400,300]);
+  assert.deepEqual(r.quiebres[0], { x: 200, cota: r.puntos[2].tubo, antes: -2, despues: -7 });
+  assert.equal(r.valvulasAire.length, 0);
+  const avisos = r.avisos.filter(a => a.includes('2.4.5.3 (1)'));
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /200.*400.*300/);
+  assert.match(memoriaAduccionHtml(r), /Cambios de pendiente a revisar[\s\S]*Antes \(%\)[\s\S]*Después \(%\)/);
+  assert.deepEqual(calcularAduccion(base).quiebres, []);
+  assert.doesNotMatch(calcularAduccion(base).avisos.join(), /2\.4\.5\.3/);
+});
+
+test('Detecta la subida que se suaviza y excluye ambos extremos de una meseta alta', () => {
+  const perfil = [[0,100],[100,80],[200,86],[300,88],[400,88],[500,60]];
+  const r = calcularAduccion({ ...base, perfil, destino: 'red' });
+  assert.deepEqual(r.valvulasAire.map(p => p.x), [300]);
+  assert.deepEqual(r.quiebres.map(p => [p.x,p.antes,p.despues]), [[200,6,2]]);
+  assert.equal(r.purgas[0].D, .1);
+  assert.match(memoriaAduccionHtml(r), /100 mm es criterio del proyectista/);
+});

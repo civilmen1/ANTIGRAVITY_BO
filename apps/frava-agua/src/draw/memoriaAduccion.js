@@ -95,6 +95,10 @@ function memoriaAduccionHtml(r, meta = {}, entrada) {
     <h2>Cámaras y válvulas</h2><p>${esc(r.citas.camaras)}. ${esc(r.citas.valvulas)}.</p>
     ${accesorios.length ? tabla(['Accesorio', 'Progresiva (m)', 'Cota (m)', 'D (mm)'],
       accesorios.map(([tipo, p]) => [tipo, progresiva(p.x), formato(p.cota), p.D == null ? '—' : formato(p.D * 1000)])) : '<p>Sin accesorios en el perfil calculado.</p>'}
+    ${r.purgas.length ? '<p>' + esc(r.citas.desague) + '</p>' : ''}
+    ${r.quiebres.length ? '<h3>Cambios de pendiente a revisar</h3>' +
+      tabla(['Progresiva (m)', 'Solera (m)', 'Antes (%)', 'Después (%)'],
+        r.quiebres.map(p => [progresiva(p.x), formato(p.cota), formato(p.antes, 4), formato(p.despues, 4)])) : ''}
     <h2>Golpe de ariete</h2>
     <p>a = √(K·9.80665/ρ)/√(1 + K·D·c/(E·e)). K y E en kgf/m². Tr = 2L/a. ${esc(r.citas.celeridad)}.</p>
     ${r.ariete.length ? `<p>e = ${formato(e.e * 1000)} mm · E = ${formato(e.E)} kgf/m² · c = ${formato(e.c)} · ρ = 1000 kg/m³.</p>

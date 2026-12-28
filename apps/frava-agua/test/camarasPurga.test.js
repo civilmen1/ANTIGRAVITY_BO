@@ -8,7 +8,7 @@ const { dxfAduccion } = require('../src/draw/laminaAduccion');
 const { aduccionEpanet } = require('../src/draw/exportaciones');
 const { leerTablaPuntos } = require('../src/calc/tablaPuntos');
 const { casosPurga, ESTE, NORTE } = require('../tools/casos_agua');
-const { memoriaCamarasPurgaHtml: memoria } = require('../src/draw/purga');
+const { memoriaCamarasPurgaHtml: memoria, desarrolloPurga } = require('../src/draw/purga');
 const { componerAgua, datosPlanoAgua, laminaAguaHtml, dxfAgua } = require('../src/draw/planosAgua');
 const { vista3dAgua } = require('../src/draw/vista3dAgua');
 const { revisar } = require('../../frava-canal/test/desarrollo');
@@ -284,4 +284,39 @@ test('Vaciado conserva la malla al aumentar D y el tiempo de diseño', () => {
   const [mapa] = mapasAgua('camarasPurga', casoAgua(r));
   assert.ok(mapa.valores.flat().every(Number.isFinite));
   assert.equal(mapa.valores[mapa.ys.indexOf(mapa.punto.y)][mapa.xs.indexOf(mapa.punto.x)], r.vaciado.tiempo/60);
+});
+
+test('El desagüe conserva 100 mm y admite reducción por encima del límite', () => {
+  const datos = { ...lodos, L1: 200, L2: 200, dz1: 20, dz2: 20 };
+  const r = calcular({ ...datos, D: .1 });
+  assert.equal(r.d, .1);
+  assert.match(memoria(r), /100 mm es criterio del proyectista/);
+  assert.equal(calcular({ ...datos, D: .1016 }).d, .0762);
+  assert.match(calcular({ ...datos, D: .1, d: .0762 }).avisos.join(), /Diámetro mínimo/);
+});
+
+test('El recubrimiento reducido requiere justificación sin impedir el cálculo', () => {
+  for (const datos of [aire, lodos]) {
+    const r = calcular({ ...datos, recubrimiento: .2 });
+    assert.ok(r.ok);
+    assert.match(r.avisos.join(), /Justificar.*proteger.*6\.5\.1, p\. 49/);
+    assert.doesNotMatch(calcular({ ...datos, recubrimiento: .6 }).avisos.join(), /6\.5\.1/);
+  }
+});
+
+test('Empuje de cada corte según su desnivel y paso lateral por encima de 20 kN', () => {
+  const ramales = [[[0,100],[100,102],[9000,130]], [[0,100],[9000,145]]];
+  for (const presionEstatica of [90, 25]) {
+    const r = calcular({ tipo: 'lodos', D: .3, ramales, presionEstatica });
+    const [a,b] = r.distanciasCorte;
+    assert.ok(a > 100);
+    const dz = [2 + 28 * (a - 100) / 8900, 45 * b / 9000];
+    dz.forEach((z,i) => cerca(r.empujeCorte[i], 9.81 * (presionEstatica - z) * Math.PI * .3 ** 2 / 4, 1e-9));
+    assert.equal(r.avisos.some(a => a.includes('5.2.2 (14) b)')), presionEstatica === 90);
+    assert.match(r.notas.join(), /ascendentes.*descendente.*5\.2\.2 \(14\) a\)/);
+    const html = desarrolloPurga(r);
+    assert.match(html, /F = 9\.81·\(presionEstatica − dz\)·π·D²\/4/);
+    assert.ok(html.includes('class="sustitucion">9.81·(' + presionEstatica + ' − '));
+    assert.match(html, /Empuje de corte del ramal 2[\s\S]*kN/);
+  }
 });

@@ -35,7 +35,7 @@ function desarrolloPurga(r) {
   p('Abertura sobre terreno', 'Hv = nivelAgua + 1', r.ventilacion, 'm', c.ventilacion);
   if (r.tipo === 'aire') {
     p('Referencia de ventosa', e.D <= .1 ? 'dr = máx(D/4; 0.05)' : 'dr = máx(D/4; 0.075)', r.minimo, 'm', c.aire);
-  } else if (e.D >= .1) {
+  } else if (r.minimo !== e.D) {
     p('Referencia de purga', 'dr = máx(D/3; 0.075)', r.minimo, 'm', c.lodos);
   }
   p('Diámetro adoptado', 'dn = 1000·d', 1000 * r.d, 'mm', c[r.tipo]);
@@ -59,6 +59,10 @@ function desarrolloPurga(r) {
     q('Carga comprobada', 'hc = hf + (Q/1000/Ad/Cd)²/(2·g)', i.h, 'm');
     q('Mínimo activo en 60 s', 'vmin = qmin/A', v.vPrimerMinuto, 'm/s', c.velocidad);
     q('Tiempo integrado en minutos', 'T = t/60', v.tiempo / 60, 'min', c.tiempo);
+    r.empujeCorte?.forEach((empuje, j) => {
+      x.dz = r.desnivelCorte[j];
+      q('Empuje de corte del ramal ' + (j + 1), 'F = 9.81·(presionEstatica − dz)·π·D²/4', empuje, 'kN', c.empuje);
+    });
   } else if (r.vecinas) {
     const [a, b] = r.vecinas;
     Object.assign(x, { Va: a.volumen, Vb: b?.volumen ?? 0, Qa1: a.Qinicial, Qa2: b?.Qinicial ?? 0 });
@@ -81,13 +85,13 @@ function memoriaCamarasPurgaHtml(r, meta = {}) {
     if (k === 'alturaEquipo' && !e[k]) datos.push([nombre, 'Por confirmar con el catálogo', '', '']);
     else datos.push([nombre, f(e[k], 4), u, k === 'De' && r.deInferido ? 'Igual al diámetro interior' : fuente(k)]);
   }
-  datos.push(['Válvula', f(r.d * 1000), 'mm', (e.d ? 'Ingresado' : 'Selección comercial') + ' · ' + c[r.tipo]]);
+  datos.push(['Válvula', f(r.d * 1000), 'mm', (e.d ? 'Ingresado' : v && r.minimo === e.D ? 'Igual a la aducción' : 'Selección comercial') + ' · ' + c[r.tipo]]);
   const perfil = v ? tabla(['Ramal', 'Distancia (m)', 'Solera (m)', 'Fuente'], e.ramales.flatMap((a, i) =>
     a.map(([s, z]) => [i + 1, f(s), f(z), r.camaras.length ? 'Aducción calculada' : 'Ingresado']))) : '';
   const metodo = ['B y altura libres para trabajar con herramientas. Tapa de 0.60 × 0.60 m y drenaje. ' + c.criterio + '.',
-    (e.d ? 'Se verifica el diámetro ingresado sin modificarlo.' : 'Se redondea al siguiente diámetro comercial disponible a partir del extremo superior del intervalo.') + ' ' + c[r.tipo] + '.',
+    (e.d ? 'Se verifica el diámetro ingresado sin modificarlo.' : v && r.minimo === e.D ? 'Se adopta el diámetro de la aducción.' : 'Se redondea al siguiente diámetro comercial disponible a partir del extremo superior del intervalo.') + ' ' + c[r.tipo] + '.',
     'Holgura bajo el tubo de ' + f(r.holgura) + ' m. ' + c.criterio + '.',
-    ...(v ? ['Desagüe de D/4 a D/3, mínimo 75 mm. Para DN menor de 100 mm se conserva D. ' + c.lodos + '.',
+    ...(v ? ['Para D > 100 mm, desagüe de D/4 a D/3, mínimo 75 mm. ' + c.lodos + '.', c.desague,
       'Vaciado cuasi permanente con aire atmosférico. En cada paso se resuelve por bisección ΣQi = Q con Hazen–Williams. ' + c.hw + '.',
       'h = Q²/(2g·Cd²·Ad²) + Ld·[Q/(0.2785·C·d^2.63)]^(1/0.54). Se usa Q en m³/s y g = 9.81 m/s².',
       'Qi = 0.2785·C·D^2.63·[máx(0, zi − zsalida − h)/Li]^0.54. La carga h incluye la pérdida en la descarga y la salida por orificio.',
@@ -101,7 +105,10 @@ function memoriaCamarasPurgaHtml(r, meta = {}) {
     resultados.push(['Volumen', f(v.volumen, 3), 'm³'], ['Tiempo de descarga', f(v.tiempo / 60), 'min'],
       ['Ramales sin aporte en 60 s', v.sinDescarga, ''], ['Velocidad mínima', f(v.vPrimerMinuto, 3), 'm/s']);
     resultados.push(['Carga inicial', f(v.inicial.h, 3), 'm'], ['Caudal inicial', f(v.Qinicial*1000, 3), 'L/s']);
-    r.distanciasCorte?.forEach((distancia, i) => resultados.push(['Corte del ramal ' + (i + 1), f(distancia), 'm']));
+    r.distanciasCorte?.forEach((distancia, i) => resultados.push(
+      ['Corte del ramal ' + (i + 1), f(distancia), 'm'],
+      ['Desnivel sobre el punto bajo del ramal ' + (i + 1), f(r.desnivelCorte[i]), 'm'],
+      ['Empuje de corte del ramal ' + (i + 1), f(r.empujeCorte[i]), 'kN']));
     detalle = '<h3>Integración del vaciado</h3>' + tabla(['Tiempo (s)', ...e.ramales.map((_, i) => 'Nivel ' + (i + 1) + ' (m)'), 'Caudal (L/s)'],
       v.tabla.map(a => [f(a.tiempo), ...a.z.map(z => f(z)), f(a.Q * 1000, 3)]));
   } else if (r.vecinas) {
