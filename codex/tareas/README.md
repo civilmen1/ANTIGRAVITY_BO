@@ -189,6 +189,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 178 | Canal: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-canal | ACEPTADA · integrada (1 ronda) |
 | 179 | Agua: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
+| 182 | Portada: Mezclas también diseña asfalto | antigravity | web/inicio | Lista para lanzar en Antigravity |
 
 ## Ciclo automático
 
