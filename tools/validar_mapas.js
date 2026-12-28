@@ -83,7 +83,7 @@ const MAPAS = {
       { id: 'esfuerzo', x: 'k', y: 'h', valor: (r) => mayor(r.borde.sigma, r.esquina.sigma, r.interior.sigma) / 1000 },
       { id: 'deflexion', x: 'k', y: 'h', valor: (r) => r.esquina.delta },
     ],
-    juntas: [{ id: 'abertura', x: 'L', y: 'dT', valor: (r) => r.abertura }],
+    juntas: [{ id: 'abertura', x: 'L', y: 'dT', valor: (r) => r.abertura, limite: 1 }],
     pasadores: [{ id: 'aplastamiento', x: 'k', y: 'P', valor: (r) => r.esfuerzo, limite: (d, r) => r.admisible }],
     amarre: [{ id: 'acero', x: 'W', y: 'h', valor: (r) => r.Ar }],
     piso: [{ id: 'uso', x: 'k', y: 'h', valor: (r) => r.relacionMaxima, limite: 1 }],
@@ -124,7 +124,9 @@ const MAPAS = {
     aduccion: [{ id: 'presion', x: 'D', y: 'Q', valor: (r) => r.puntos.at(-1).pDin }, { id: 'velocidad', x: 'D', y: 'Q', valor: (r) => mayor(...r.tramos.map((t) => t.v)) }],
     tanque: [{ id: 'volumen', x: 'Qmaxd', y: 'C', valor: (r) => r.volumen }],
     rompePresion: [{ id: 'volumen', x: 'Q', y: 'tiempo', valor: (r) => r.volumen }],
-    camarasPurga: [{ id: 'vaciado', x: 'D', y: 'L1', valor: (r) => r.vaciado.tiempo / 60, limite: 30 }],
+    camarasPurga: [{ id: 'vaciado', x: 'D', y: 'L1', valor: (r) => r.vaciado.tiempo / 60, limite: 30,
+      // El espesor de pared se conserva: De acompaña a D.
+      junto: (d, base) => ({ ...d, De: d.D + base.De - base.D }) }],
     red: [{ id: 'presion', campo: true }],
     sanitario: [{ id: 'llenado', campo: true }],
     pluvial: [{ id: 'intensidad', campo: true }, { id: 'llenado', campo: true }],
@@ -203,6 +205,7 @@ function valorEn(app, tipo, m, caso, x, y) {
   let d = m.prepara ? m.prepara(caso.entrada, caso.resultado) : caso.entrada;
   if (m.circulo) d = { ...d, xc: caso.resultado.xc, yc: caso.resultado.yc, R: caso.resultado.R };
   for (const [k, v] of [[m.x, x], [m.y, y]]) { const [a, b] = k.split('.'); d = { ...d, [a]: b ? { ...d[a], [b]: v } : v }; }
+  if (m.junto) d = m.junto(d, caso.entrada);
   if (d.barrasX) delete d.barrasX;
   const s = motores[app]()[m.circulo ? 'circulo' : m.motor ?? tipo](d);
   if (!s.ok) return null;

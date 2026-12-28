@@ -110,6 +110,16 @@ jobs:
           MAX_RONDAS: ${{ github.event.inputs.max_rondas || '5' }}
         run: bash "$RUNNER_TEMP/ciclo.sh" "${{ steps.tarea.outputs.ruta }}"
 
+      - name: Guardar la entrega
+        # Respaldo: si el push falla, el trabajo de Codex no se pierde con la máquina.
+        if: steps.tarea.outputs.ruta != '' && always()
+        run: git format-patch --stdout "origin/$BASE" > "$RUNNER_TEMP/entrega.patch" || true
+      - uses: actions/upload-artifact@v4
+        if: steps.tarea.outputs.ruta != '' && always()
+        with:
+          name: entrega
+          path: ${{ runner.temp }}/entrega.patch
+
       - name: Subir rama y abrir o actualizar PR
         if: steps.tarea.outputs.ruta != '' && always()
         env:
@@ -123,7 +133,9 @@ jobs:
           # La base pudo avanzar durante el ciclo. Se trae su punta para que el push envíe solo los commits del
           # ciclo: si reenviara commits de la base que tocan .github/workflows, GitHub rechazaría el push.
           git fetch -q origin "$BASE" || true
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$RAMA"
+          subir() { git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$RAMA"; }
+          # Si un flujo cambió en la base durante el ciclo, GitHub rechaza el push hasta que la rama lo incluya.
+          subir || { git merge --no-edit "origin/$BASE" && subir; }
           cuerpo="Ciclo automático Codex ↔ Claude para \`$TAREA\`.
 
           **Veredicto de Claude:** $VEREDICTO en $RONDAS ronda(s). Revisión: \`codex/revisiones/$(basename "$TAREA" | cut -d- -f1).md\`.
