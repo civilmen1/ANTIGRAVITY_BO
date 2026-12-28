@@ -160,4 +160,5 @@ def main():
         sys.exit('No se obtuvo ningún requisito')
 
 
-main()
+if __name__ == '__main__':
+    main()
