@@ -264,3 +264,24 @@ test('Las ventosas de ambos orígenes se numeran por progresiva', () => {
   assert.deepEqual(va.map(c => [c.etiqueta, c.x, !!c.agregada]),
     [['VA-01',900,true], ['VA-02',2100,false], ['VA-03',3000,true]]);
 });
+
+test('La vista acorta la ventilación sin perder la medida ni añadir llamadas', () => {
+  const { vistaOrtogonalAgua } = require('../src/draw/planosAgua');
+  const { formatoBO } = require('../src/draw/perfilAduccion');
+  for (const datos of [aire,lodos]) {
+    const r = calcular({ ...datos, nivelAgua: 4 });
+    const planta = vistaOrtogonalAgua(r,'planta'), corte = vistaOrtogonalAgua(r,'corte');
+    assert.doesNotMatch(planta+corte, /Esc\. 1:|>\d+<\/text>/);
+    assert.ok(planta.includes('Muro '+formatoBO(r.entrada.eMuro)+' m'));
+    assert.ok(corte.includes('Ventilación '+formatoBO(r.ventilacion)+' m'));
+    assert.equal(corte.includes('Descarga '), datos === lodos);
+  }
+});
+
+test('Vaciado conserva la malla al aumentar D y el tiempo de diseño', () => {
+  const { mapasAgua, casoAgua } = require('../src/draw/mapasAgua');
+  const r = calcular(lodos);
+  const [mapa] = mapasAgua('camarasPurga', casoAgua(r));
+  assert.ok(mapa.valores.flat().every(Number.isFinite));
+  assert.equal(mapa.valores[mapa.ys.indexOf(mapa.punto.y)][mapa.xs.indexOf(mapa.punto.x)], r.vaciado.tiempo/60);
+});

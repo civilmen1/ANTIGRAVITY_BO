@@ -9,16 +9,31 @@ const fino = 'C-ANNO-DIMS', tubo = 'C-CANL-AGUA';
 const mm = x => f(x*1000,1)+' mm';
 const m = x => f(x)+' m';
 
+function rotura(v,x,h,dy,vertical = false) {
+  const punto = (a,j) => vertical ? [x+j,h+a] : [x+a,h+j];
+  const zig = [[0,-dy],[0,-1],[-1.5,0],[1.5,1],[0,2],[0,dy]];
+  const borde = zig.map(([a,j]) => punto(a,j));
+  const lado = zig.map(([a,j]) => punto(a+1.2,j));
+  v.linea([...borde,...lado.slice().reverse()],fino,undefined,'#FFFFFF');
+  v.linea(borde,fino);
+  v.linea(lado,fino);
+}
+
 function planoPurga(r, meta, vista) {
   const { entrada: e, Hint: H, ejePiso: z, d } = r;
   const aire = r.tipo === 'aire', terreno = r.terreno - r.piso;
   const boca = e.cotaSalida - r.piso;
   const inferior = Math.min(-e.eLosa-e.ePobre, aire ? 0 : boca-d/2-.08);
-  const superior = Math.max(terreno+r.ventilacion, H+e.eTapa) + .035;
+  // En pantalla reservar altura para la cámara y mantener la cota real del tubo.
+  const punta = terreno + r.ventilacion;
+  const tope = vista === 'corte' ? Math.min(punta, Math.max(terreno,H+e.eTapa) + .35*r.exterior) : punta;
+  const superior = Math.max(tope, H+e.eTapa) + .035;
   // Espacio útil en papel después de reservar los márgenes de anotación.
   const escala = elegirEscala(1000*Math.max((superior-inferior)/162,
     r.exterior/70, (r.exterior+2*e.vuelo)/88));
-  const factor = escala/1000, k = 1/factor;
+  const factor = vista === 'planta' ? r.exterior/78
+    : vista === 'corte' ? (superior-inferior)/96 : escala/1000;
+  const k = 1/factor;
   const planta = grupo([-73,40],factor,'PLANTA',116);
   const corte = grupo([63,0],factor,'CORTE A-A',196);
   const iso = grupo([197,-37],factor,'3D sin escala',132);
@@ -27,14 +42,17 @@ function planoPurga(r, meta, vista) {
   corte.ancho = 150;
   cuadro.tabla = true;
   const s = r.exterior*k/2, b = r.B*k/2, u = .3*k;
-  const largo = Math.min(e.longitudDescarga, .32, (68-s)/k-.42);
+  const largo = Math.min(e.longitudDescarga, .32, vista ? Infinity : (68-s)/k-.42);
   const cx = aire ? 0 : -11, X = x => cx+x*k;
   const Y = h => (h-(superior+inferior)/2)*k-1;
   const visible = v => !vista || v === (vista === 'planta' ? planta : corte);
   const posiciones = new Map();
+  let ejeVentilacion;
   const caras = modeloPurga(r, (parte, p, c, material) => {
     const plantaPts = p.map(([x,y]) => [X(x),y*k]);
-    const cortePts = c.map(([x,h]) => [x*k,Y(h)]);
+    const ventila = parte === 'Ventilación' || parte === 'Sombrerete';
+    const cortePts = c.map(([x,h]) => [x*k,Y(ventila && h >= punta && tope < punta ? tope+(h-punta) : h)]);
+    if (parte === 'Ventilación') ejeVentilacion = (cortePts[0][0]+cortePts[2][0])/2;
     const centro = pts => [0,1].map(j => pts.reduce((t,a) => t+a[j],0)/pts.length);
     if (!posiciones.has(parte)) posiciones.set(parte,[centro(plantaPts), centro(cortePts)]);
     const obra = ['Losa','Base','Muro lateral','Muro frontal','Cubierta','Cabezal'].includes(parte);
@@ -59,7 +77,21 @@ function planoPurga(r, meta, vista) {
   }
 
   const izq = -s, der = s, fin = der+largo*k;
-  if (vista !== 'corte') {
+  const piso = Y(0), eje = Y(z), t = Y(terreno);
+  if (vista === 'planta') {
+    // Dejar las cotas fuera de los extremos de la aducción transversal.
+    const y = s + (aire ? 0 : .22*k) + 6;
+    for (const x of [cx-b,cx+b]) planta.linea([[x,s],[x,y+1]],fino);
+    dimension(planta,[cx-b,y],[cx+b,y],'Interior '+m(r.B),false,3);
+    for (const x of [cx-u,cx+u]) planta.linea([[x,-u],[x,-y-1]],fino);
+    dimension(planta,[cx-u,-y],[cx+u,-y],'Boca '+m(2*u/k),false,-6);
+    const x = cx-s-.25*k-5;
+    for (const h of [-s,s]) planta.linea([[x-1,h],[cx-s,h]],fino);
+    dimension(planta,[-s,x],[s,x],'Exterior '+m(r.exterior),true,-3);
+    dimension(planta,[cx+b,y],[cx+s,y],'');
+    planta.linea([[cx+s,s],[cx+s,y],[cx+s+26,y]],fino);
+    planta.texto(cx+s+12,y+3,'Muro '+m(e.eMuro));
+  } else if (!vista) {
     const izquierda = cx-s, derecha = cx+s;
     for (const x of [izquierda,cx-b,cx+b,derecha]) planta.linea([[x,s],[x,s+9]],fino);
     for (const [a,h,t] of [[izquierda,cx-b,m(e.eMuro)],[cx-b,cx+b,'Interior '+m(r.B)],[cx+b,derecha,m(e.eMuro)]])
@@ -79,8 +111,32 @@ function planoPurga(r, meta, vista) {
     }
     planta.texto(0,-51,'Esc. 1:'+escala);
   }
-  const piso = Y(0), eje = Y(z), t = Y(terreno);
-  if (vista !== 'planta') {
+  if (vista === 'corte') {
+    const margen = Math.max(.25,e.vuelo)*k + 5;
+    const x = izq-margen;
+    for (const [a,h] of [[x,izq],[der,der+margen]]) corte.linea([[a,t],[h,t]],'C-TOPO-EXST');
+    // Cotas horizontales a ambos lados para que incluso los tramos cortos admitan texto.
+    for (const [lado, a, h, nombre] of [
+      [-1,0,H,'Interior '+m(H)],
+      [-1,terreno,tope,'Ventilación '+m(r.ventilacion)],
+      [1,z+e.De/2,terreno,'Recubrimiento '+m(e.recubrimiento)],
+      [1,0,z,'Eje '+m(z)],
+    ]) {
+      const u = lado*(s+margen);
+      for (const j of [a,h]) corte.linea([[lado*s,Y(j)],[u+lado,Y(j)]],fino);
+      dimension(corte,[Y(a),u],[Y(h),u],'',true);
+      corte.texto(u+lado*(lado < 0 ? 27 : 33),Y((a+h)/2)-1.5,nombre);
+    }
+    if (!aire) {
+      const y = Y(inferior)-5;
+      for (const u of [der,fin]) corte.linea([[u,Y(inferior)],[u,y-1]],fino);
+      dimension(corte,[der,y],[fin,y],'Descarga '+m(e.longitudDescarga),false,-6);
+    }
+    if (tope < punta) {
+      const y = Y((Math.max(terreno,H+e.eTapa)+tope)/2);
+      rotura(corte,ejeVentilacion,y,r.diametroVentilacion*k/2+2,true);
+    }
+  } else if (!vista) {
     corte.texto(0,-95,'Esc. 1:'+escala);
     for (const [x,a,h,n] of [
       [izq-5,0,H,'Interior '+m(H)],
@@ -126,13 +182,10 @@ function planoPurga(r, meta, vista) {
       if (!visible(v)) continue;
       const x = (der+fin)/2 + (v === planta ? cx : 0);
       const dy = d*k/2+2;
-      const zig = [[x,h-dy],[x,h-1],[x-1.5,h],[x+1.5,h+1],[x,h+2],[x,h+dy]];
-      const lado = zig.map(([a,j]) => [a+1.2,j]);
-      v.linea([...zig,...lado.slice().reverse()],fino,undefined,'#FFFFFF');
-      v.linea(zig,fino);
-      v.linea(lado,fino);
+      rotura(v,x,h,dy);
     }
   }
+  if (vista) return vista === 'planta' ? planta : corte;
 
   // Las dos llamadas y la fila comparten índice y pieza del modelo.
   const filas = [
@@ -175,7 +228,6 @@ function planoPurga(r, meta, vista) {
       v.texto(px,py-.9,numero);
     }
   });
-  if (vista) return vista === 'planta' ? planta : corte;
   const titulo = 'Cámara de purga de ' + r.tipo;
   return { distribucionPropia: true, titulo: titulo.toUpperCase(), subtitulo: r.etiqueta + ' · Niveles y dimensiones en m', escala, grupos: vistas,
     figura: P => vistas.map(v => render(v,P)).join(''),

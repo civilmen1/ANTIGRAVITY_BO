@@ -31,7 +31,7 @@ const mapas = {
       'Carga y contacto fijos. Las bandas más oscuras indican mayor deflexión.'],
   },
   juntas: { abertura: ['Abertura', 'Abertura de la junta', 'mm', r => r.abertura,
-    'Base y retracción fijas. Compare la abertura con 1.00 mm para revisar la trabazón.'] },
+    'Base y retracción fijas. Compare la abertura con 1.00 mm para revisar la trabazón.', () => 1] },
   pasadores: { aplastamiento: ['Apoyo', 'Esfuerzo portante del pasador', 'MPa', r => r.esfuerzo,
     'Diámetro y separación fijos. El límite indica el esfuerzo admisible.', r => r.admisible] },
   amarre: { acero: ['Acero', 'Acero requerido por metro de junta', 'mm²/m', r => r.Ar,

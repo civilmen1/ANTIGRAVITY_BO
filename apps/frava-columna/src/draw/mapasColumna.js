@@ -60,8 +60,12 @@ function mapa(tipo, id, d, r) {
     ejeX = fuerza(kx); ejeY = eje('Longitud libre', 'm');
     campo = 'delta'; magnitud = 'δ'; limite = 1.4;
     titulo = 'Amplificación de momentos';
-    nota = 'Sección, rigidez, apoyos y momentos fijos. Por encima de δ = 1.40 se supera el límite.';
-    xs = muestras(.3 * d.Pu, Math.max(1.3 * d.Pu, .4 * (r.Pc ?? 0)), d.Pu);
+    nota = 'Sección, rigidez, apoyos y momentos fijos. Por encima de δ = 1.400 se supera el límite.';
+    // Despejar Pu en C.10-11 y dejar una muestra por encima del cruce.
+    const critica = r.esbelta ? .75 * r.Pc : Infinity;
+    const cruce = r.esbelta ? critica * (1 - r.Cm / limite) : 0;
+    const fin = Math.max(1.3 * d.Pu, .4 * (r.Pc ?? 0), cruce + (cruce - .3 * d.Pu) / 15);
+    xs = muestras(.3 * d.Pu, Math.min(fin, critica), d.Pu);
   } else if (id === 'separacion') {
     motor = calcularTransversal;
     kx = 'diametroLongitudinal'; ky = 'diametroTransversal';
@@ -97,7 +101,7 @@ function mapa(tipo, id, d, r) {
   // Al acercarse a la inestabilidad, mantener visibles las bandas próximas al límite.
   const niveles = id === 'amplificacion' && valores.some(fila => fila.some(v => v > 5))
     ? [1.1, 1.2, 1.3, 1.6, 2, 3, 5, 10, 20, 50] : undefined;
-  return { id, xs, ys, valores, niveles, punto, ejeX, ejeY, titulo, magnitud, unidad, decimales: 2, nota,
+  return { id, xs, ys, valores, niveles, punto, ejeX, ejeY, titulo, magnitud, unidad, decimales: id === 'amplificacion' ? 3 : 2, nota,
     escala: { x: 1, y: ey, valor: 1 }, limite: { valor: limite, texto: 'Límite' }, contorno };
 }
 

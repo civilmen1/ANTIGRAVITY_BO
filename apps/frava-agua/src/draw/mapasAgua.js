@@ -59,7 +59,7 @@ const parametros = {
     ejeY: eje('Retención', 'min'), nota: 'Altura y tuberías fijas. Cada línea identifica un mismo volumen de cámara.' } },
   camarasPurga: { vaciado: { motor: calcularCamarasPurga, x: 'D', y: 'L1', ejeX: diametro, ejeY: eje('Longitud del ramal 1', 'm'),
     ex: .001, titulo: 'Tiempo de vaciado', magnitud: 't', unidad: 'min', valor: r => r.vaciado.tiempo / 60,
-    limite: { valor: 30, texto: 'Máx' }, nota: 'Desniveles y descarga fijos. Los tiempos mayores de 30.00 min exceden el límite.' } },
+    limite: { valor: 30, texto: 'Máx' }, nota: 'Desniveles, descarga y espesor de pared fijos. De varía con D para conservar De − D. Los tiempos mayores de 30.00 min exceden el límite.' } },
   sumidero: {
     captacion: { ...cuneta, y: 'y', ejeY: eje('Tirante', 'cm'), ey: .01, titulo: 'Captación admisible',
       magnitud: 'Q', unidad: 'L/s', valor: r => 1000 * r.captacion, nota: 'Sección y rugosidad fijas. Lea el caudal captado para cada tirante.' },
@@ -85,6 +85,7 @@ function sensibilidad(tipo, id, d, r) {
   }
   return campo(xs, ys, (a, b) => {
     const entrada = { ...d, [x]: a * ex, [y]: b * ey };
+    if (tipo === 'camarasPurga') entrada.De = entrada.D + (r.entrada.De - r.entrada.D);
     if (tipo === 'camarasPurga' && d.ramales) {
       const [primero, ...otros] = d.ramales;
       entrada.ramales = [primero.map(([l, z]) => [l * b / primero.at(-1)[0], z]), ...otros];
