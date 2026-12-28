@@ -41,3 +41,14 @@ for (const [tipo] of TIPOS_AFORO) {
     assert.ok(graficasCanal('caudales', r)[0].xml.includes(r.Q.toFixed(4)));
   });
 }
+
+test('el mapa de remanso con tramos fijos muestra el tirante final, que sí varía', () => {
+  const { metodoTramosFijos } = require('../src/calc/remanso');
+  const { tipoObra, casoCanal, mapasCanal } = require('../src/draw/mapasCanal');
+  const r = { ok: true, errores: [], ...metodoTramosFijos({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5, n: 0.015,
+    S0: 0.001, y1: 2.5, dx: 20, tramos: 20 }) };
+  const [m] = mapasCanal(tipoObra('remanso', r), casoCanal('remanso', r));
+  assert.equal(m.id, 'tirante');
+  assert.ok(Math.abs(m.valores[6][6] - r.filas.at(-1).y) < 1e-9);
+  assert.ok(new Set(m.valores.flat().filter(Number.isFinite)).size > 50);
+});

@@ -27,8 +27,12 @@ const obras = {
       (d, r) => [r.revestimiento.vMax, 'Velocidad máxima del revestimiento']),
     tirante: salida('Tirante', 'Tirante normal', 'y', r => r.y),
   }],
-  remanso: [d => (d.dx == null ? metodoDirecto : metodoTramosFijos)(d), pendiente('S0'), caudal(), {
+  remanso: [metodoDirecto, pendiente('S0'), caudal(), {
     longitud: salida('Longitud', 'Longitud del perfil', 'L', r => Math.abs(r.L)),
+  }],
+  // Con tramos fijos la longitud es un dato: lo que varía es el tirante al final del perfil.
+  'remanso-tramos': [metodoTramosFijos, pendiente('S0'), caudal(), {
+    tirante: salida('Tirante final', 'Tirante al final del perfil', 'y', r => (r.filas.length > r.entrada.tramos ? r.filas.at(-1).y : null), 'm', undefined, 3),
   }],
   infiltracion: [calcularInfiltracion, eje('L', 'Longitud', 'km'), caudal('Q0'), {
     perdida: salida('Pérdida', 'Pérdida por infiltración', 'Pérdida', r => 100 * (1 - r.eficiencia), '%'),
@@ -71,6 +75,7 @@ const obras = {
 };
 
 function tipoObra(obra, r) {
+  if (obra === 'remanso' && r.entrada.dx != null) return 'remanso-tramos';
   if ((obra === 'tomas' && r.tipo !== 'lateral') || (obra === 'rapidas' && r.tipo !== 'rapida')) return obra + '-' + r.tipo;
   return obra;
 }
@@ -154,7 +159,7 @@ function mapasCanal(tipo, caso, solo) {
     try {
       s = motor(datos);
     } catch (error) {
-      if (tipo !== 'remanso' || !(error instanceof RangeError)) throw error;
+      if (!tipo.startsWith('remanso') || !(error instanceof RangeError)) throw error;
     }
     for (const id of ids) {
       const valor = s && s.ok !== false ? salidas[id].valor(s) : null;
