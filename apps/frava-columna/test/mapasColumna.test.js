@@ -76,3 +76,13 @@ test('Cargas circulares · la espiral usa el paso por cuantía y la interacción
   assert.equal(pm.punto, undefined);
   assert.equal(biaxial.punto.x, -25);
 });
+
+test('Con Cm bajo el mapa cruza el límite a la longitud de diseño', () => {
+  const caso = calcular('esbeltez', { ...inicial.esbeltez, M1: -40, Pu: 100 });
+  const [m] = mapasColumna('esbeltez', caso);
+  const fila = m.valores[m.ys.indexOf(m.punto.y)];
+  assert.equal(m.decimales, 3);
+  assert.ok(m.xs.at(-1) <= .75 * caso.resultado.Pc);
+  assert.ok(fila.some(v => v > m.limite.valor));
+  assert.equal(fila[m.xs.indexOf(100)], caso.resultado.delta);
+});

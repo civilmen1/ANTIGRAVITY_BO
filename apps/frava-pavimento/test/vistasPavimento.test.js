@@ -16,6 +16,7 @@ for (const tipo of Object.keys(inicial)) {
     for (const m of mapas) {
       const i = m.xs.indexOf(m.punto.x), j = m.ys.indexOf(m.punto.y);
       assert.ok(Number.isFinite(m.valores[j][i]));
+      if (tipo === 'juntas') assert.equal(m.limite.valor, 1);
       assert.equal(mapasPavimento(tipo, caso, m.id).length, 1);
     }
     const html = memorias[tipo](entrada, resultado);
