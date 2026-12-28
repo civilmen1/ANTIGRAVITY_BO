@@ -1,7 +1,8 @@
 name: segunda-revision
 
 # Segunda opinión de OpenCode (modelo gratuito) sobre una entrega de Codex. Solo lee y comenta; decide Claude.
-# La llama ciclo-codex-claude.yml al terminar una tarea. A mano: subir codex/segunda-revision.txt con el número de tarea.
+# La llama ciclo-codex-claude.yml al terminar una tarea. A mano: subir codex/segunda-revision.txt con uno
+# o varios números de tarea; en ese caso no comenta en el PR y las opiniones quedan en la corrida.
 # Secreto opcional OPENCODE_API_KEY (cuenta de opencode.ai, sección Zen).
 
 on:
@@ -26,7 +27,29 @@ env:
   MODELO: opencode/deepseek-v4.1-flash-free
 
 jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      nums: ${{ steps.nums.outputs.nums }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: nums
+        env:
+          NUM_LLAMADA: ${{ inputs.num }}
+        run: |
+          texto="${NUM_LLAMADA:-$(cat codex/segunda-revision.txt)}"
+          echo "nums=$(grep -oE '\b[0-9]{3}\b' <<< "$texto" | sort -u | jq -Rsc 'split("\n")|map(select(.!=""))')" >> "$GITHUB_OUTPUT"
+
   revisar:
+    needs: lista
+    if: needs.lista.outputs.nums != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        num: ${{ fromJSON(needs.lista.outputs.nums) }}
     # Este trabajo ejecuta el modelo: sin permiso de escritura ni token de GitHub.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -44,9 +67,8 @@ jobs:
       - name: Preparar la entrega
         id: preparar
         env:
-          NUM_LLAMADA: ${{ inputs.num }}
+          num: ${{ matrix.num }}
         run: |
-          num="${NUM_LLAMADA:-$(tr -d '[:space:]' < codex/segunda-revision.txt)}"
           [[ "$num" =~ ^[0-9]{3}$ ]] || { echo "::error::Número de tarea no válido"; exit 1; }
           rama="$(git branch -r --list "origin/codex/$num-*" --format='%(refname:short)' | head -1)"
           [ -n "$rama" ] || { echo "::error::No hay rama codex/$num-*"; exit 1; }
@@ -105,6 +127,7 @@ jobs:
   comentar:
     # Publica el texto tal cual, sin ejecutar ningún modelo.
     needs: revisar
+    if: inputs.num != ''
     runs-on: ubuntu-latest
     permissions:
       issues: write
