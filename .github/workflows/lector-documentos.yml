@@ -1,0 +1,45 @@
+name: lector-documentos
+
+# OpenCode lee normas PUBLICADAS (por su dirección https) antes de diseñar y saca la lista de requisitos con página y cita.
+# Se lanza al subir un pedido codex/lecturas/NOMBRE.json. El resultado queda en la corrida; Claude lo revisa y lo guarda.
+# El repositorio es público: aquí no van documentos de clientes ni de la biblioteca privada.
+
+on:
+  push:
+    branches: [cl_lfg/exciting-allen-0yl9w5]
+    paths: ['codex/lecturas/*.json']
+
+permissions:
+  contents: read
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Leer
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          npm install -g opencode-ai@1.19.6 > /dev/null
+          sudo apt-get install -y -qq poppler-utils > /dev/null
+          mkdir -p lectura
+          fallo=0
+          for p in $(git diff --diff-filter=AM --name-only "$ANTES" HEAD -- 'codex/lecturas/*.json'); do
+            python3 .github/scripts/leer_documentos.py "$p" "lectura/$(basename "$p" .json).md" || fallo=1
+          done
+          echo "=====LECTURA====="; cat lectura/*.md; echo "=====FIN====="
+          exit $fallo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lectura
+          path: lectura/
