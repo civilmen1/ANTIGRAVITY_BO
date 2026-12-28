@@ -5,7 +5,7 @@ El modelo no navega: recibe cada archivo cambiado ya abierto y responde hallazgo
 Un hallazgo cuya línea no está en el archivo se descarta.
 """
 import subprocess, sys
-from leer_documentos import MODELO, norm, preguntar
+from leer_documentos import MODELO, RESERVA, norm, preguntar
 
 TOPE = 90_000  # caracteres por consulta
 
@@ -58,7 +58,7 @@ def main():
         s.write('OPINIÓN: ' + ('CAMBIOS' if hallazgos else 'INCOMPLETA' if sin_leer else 'SIN OBJECIONES') + '\n\n')
         for i, q in enumerate(hallazgos, 1):
             s.write(f"{i}. `{q['archivo']}`: {q.get('falla', '')} Datos: {q.get('datos', '')}\n   > `{str(q['linea']).strip()[:200]}`\n")
-        s.write(f'\n{len(archivos) - len(sin_leer)} de {len(archivos)} archivos leídos por `{MODELO}`; {descartados} hallazgos descartados porque la línea citada no existe.\n')
+        s.write(f'\n{len(archivos) - len(sin_leer)} de {len(archivos)} archivos leídos por `{MODELO}` (reserva: `{RESERVA}`); {descartados} hallazgos descartados porque la línea citada no existe.\n')
         if sin_leer:
             s.write('Sin leer: ' + ', '.join(sin_leer) + '\n')
 

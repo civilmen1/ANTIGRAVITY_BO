@@ -12,6 +12,8 @@ El modelo propone; este programa comprueba:
 import json, os, re, subprocess, sys, unicodedata, urllib.request
 
 MODELO = os.environ.get('MODELO', 'opencode/deepseek-v4.1-flash-free')
+# Segundo intento. Solo modelos que, según opencode.ai/docs/zen, no guardan los datos ni entrenan con ellos.
+RESERVA = os.environ.get('RESERVA', 'opencode/hy4-flash-free')
 NORMATIVA = re.compile(r'\b(deber?[áa]n?|debe[n]?|m[íi]nim[oa]s?|m[áa]xim[oa]s?|no (?:ser[áa]n? )?(?:menor|mayor|inferior|superior)'
                        r'|se recomienda|recomendable|obligatori\w+|prohib\w+|permit\w+|no se admit\w+)\b', re.I)
 CIFRA = re.compile(r'\d+(?:[.,]\d+)?\s*(?:mm|cm|m|km|l/s|m/s|m3/s|%|h|min|kg/cm2|mca|m\.c\.a\.)(?![\w])', re.I)
@@ -35,12 +37,12 @@ def preguntar(pedido, leer=False):
     env = {k: os.environ[k] for k in ('PATH', 'HOME', 'OPENCODE_API_KEY', 'HTTPS_PROXY', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS') if os.environ.get(k)}
     env.update(OPENCODE_CONFIG_CONTENT=json.dumps({'share': 'disabled', 'permission': permiso}),
                OPENCODE_DISABLE_PROJECT_CONFIG='1', OPENCODE_DISABLE_CLAUDE_CODE='1', OPENCODE_DISABLE_AUTOUPDATE='1')
-    for intento in range(2):
+    for modelo in (MODELO, RESERVA):
         try:
-            r = subprocess.run(['opencode', 'run', '--pure', '-m', MODELO, pedido], env=env, stdin=subprocess.DEVNULL,
+            r = subprocess.run(['opencode', 'run', '--pure', '-m', modelo, pedido], env=env, stdin=subprocess.DEVNULL,
                                capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
-            print('  tiempo agotado', flush=True)
+            print(f'  {modelo}: tiempo agotado', flush=True)
             continue
         filas = []
         for linea in re.sub(r'\x1b\[[0-9;]*m', '', r.stdout).splitlines():
@@ -52,7 +54,7 @@ def preguntar(pedido, leer=False):
                     pass
         if filas or 'NADA' in r.stdout:
             return filas
-        print('  sin respuesta útil:', (r.stderr or r.stdout)[-400:], flush=True)
+        print(f'  {modelo}: sin respuesta útil:', (r.stderr or r.stdout)[-400:], flush=True)
     return None
 
 
@@ -147,7 +149,7 @@ def main():
 
     celda = lambda t: str(t or '').replace('|', '/').replace('\n', ' ')
     with open(sys.argv[2], 'w', encoding='utf8') as s:
-        s.write(f'# Lectura: {tema}\n\nLeído por OpenCode (`{MODELO}`). Cada cita se comprobó contra la página del PDF; la interpretación la revisa Claude.\n\n')
+        s.write(f'# Lectura: {tema}\n\nLeído por OpenCode (`{MODELO}`, con `{RESERVA}` de reserva). Cada cita se comprobó contra la página del PDF; la interpretación la revisa Claude.\n\n')
         s.write(f'{len(requisitos)} requisitos · {rechazadas} descartados porque la cita no estaba en la página · {len(dudas)} frases sin clasificar\n\n')
         s.write('| N.º | Requisito | Condición | Tipo | Fuente | Cita | En el diseño |\n|---|---|---|---|---|---|---|\n')
         for k, q in enumerate(requisitos, 1):

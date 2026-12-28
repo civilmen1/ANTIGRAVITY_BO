@@ -23,7 +23,7 @@ permissions:
 
 env:
   BASE: cl_lfg/exciting-allen-0yl9w5
-  # Sin reemplazo automático por otro modelo: otros gratuitos pueden usar lo que se les envía para entrenar.
+  # La reserva (leer_documentos.py) es otro modelo que tampoco guarda datos ni entrena con ellos.
   MODELO: opencode/deepseek-v4.1-flash-free
 
 jobs:
