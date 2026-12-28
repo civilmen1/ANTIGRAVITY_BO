@@ -9,7 +9,7 @@ El modelo propone; este programa comprueba:
  - toda frase con lenguaje de norma o con cifras y unidades que nadie recogió se vuelve a preguntar y, si
    sigue sin respuesta, queda en la lista «sin clasificar» para que la lea una persona.
 """
-import json, os, re, subprocess, sys, unicodedata, urllib.request
+import json, os, re, signal, subprocess, sys, tempfile, time, unicodedata, urllib.request
 
 MODELO = os.environ.get('MODELO', 'opencode/deepseek-v4.1-flash-free')
 # Segundo intento. Solo modelos que, según opencode.ai/docs/zen, no guardan los datos ni entrenan con ellos.
@@ -30,7 +30,31 @@ def rango(texto):
         yield from range(int(a), int(b or a) + 1)
 
 
+agotado = False  # el límite gratuito es de la cuenta o la red: si se alcanza, insistir solo pierde tiempo
+
+
+def correr(orden, env, limite=600):
+    """Corre OpenCode y devuelve (salida, errores, motivo). Corta en cuanto avisa del límite: por su cuenta se queda esperando."""
+    with tempfile.TemporaryFile('w+') as sal, tempfile.TemporaryFile('w+') as err:
+        p = subprocess.Popen(orden, env=env, stdin=subprocess.DEVNULL, stdout=sal, stderr=err, start_new_session=True)
+        fin, motivo = time.time() + limite, ''
+        while p.poll() is None and not motivo:
+            time.sleep(2)
+            texto = os.pread(err.fileno(), 10_000_000, 0).decode('utf8', 'replace')
+            motivo = 'límite gratuito agotado' if 'usage limit' in texto.lower() else 'tiempo agotado' if time.time() > fin else ''
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        errores = os.pread(err.fileno(), 10_000_000, 0).decode('utf8', 'replace')
+        if 'usage limit' in errores.lower():
+            motivo = 'límite gratuito agotado'
+        return os.pread(sal.fileno(), 10_000_000, 0).decode('utf8', 'replace'), errores, motivo
+
+
 def preguntar(pedido, leer=False):
+    global agotado
+    if agotado:
+        return None
     permiso = {'*': 'deny'}
     if leer:
         permiso.update(read={'*': 'allow', '*.env': 'deny', '*.env.*': 'deny'}, grep='allow', glob='allow', list='allow', external_directory='deny')
@@ -38,23 +62,24 @@ def preguntar(pedido, leer=False):
     env.update(OPENCODE_CONFIG_CONTENT=json.dumps({'share': 'disabled', 'permission': permiso}),
                OPENCODE_DISABLE_PROJECT_CONFIG='1', OPENCODE_DISABLE_CLAUDE_CODE='1', OPENCODE_DISABLE_AUTOUPDATE='1')
     for modelo in (MODELO, RESERVA):
-        try:
-            r = subprocess.run(['opencode', 'run', '--pure', '-m', modelo, pedido], env=env, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, timeout=600)
-        except subprocess.TimeoutExpired:
-            print(f'  {modelo}: tiempo agotado', flush=True)
+        salida, errores, motivo = correr(['opencode', 'run', '--pure', '--print-logs', '--log-level', 'ERROR', '-m', modelo, pedido], env)
+        if motivo:
+            print(f'  {modelo}: {motivo}', flush=True)
+            if 'límite' in motivo:
+                agotado = True
+                return None
             continue
         filas = []
-        for linea in re.sub(r'\x1b\[[0-9;]*m', '', r.stdout).splitlines():
+        for linea in re.sub(r'\x1b\[[0-9;]*m', '', salida).splitlines():
             linea = linea.strip().rstrip(',')
             if linea.startswith('{') and linea.endswith('}'):
                 try:
                     filas.append(json.loads(linea))
                 except ValueError:
                     pass
-        if filas or 'NADA' in r.stdout:
+        if filas or 'NADA' in salida:
             return filas
-        print(f'  {modelo}: sin respuesta útil:', (r.stderr or r.stdout)[-400:], flush=True)
+        print(f'  {modelo}: sin respuesta útil:', (errores or salida)[-400:], flush=True)
     return None
 
 
