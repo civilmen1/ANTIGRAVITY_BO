@@ -104,7 +104,7 @@ def reparto(As, db, smax):
 
 
 def corte(Vu, d, fc):
-    phiVc = 0.75 * 0.17 * math.sqrt(fc) * 1000 * d / 1000
+    phiVc = 0.75 * 0.17 * min(math.sqrt(fc), 8.3) * 1000 * d / 1000  # C.11.1.2: √f´c ≤ 8.3 MPa
     return {'Vu': Vu, 'phiVc': phiVc, 'cumpleCortante': Vu <= phiVc}
 
 
