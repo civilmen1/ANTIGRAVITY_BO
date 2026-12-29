@@ -362,3 +362,19 @@ module.exports = {
   ]
  }
 };
+
+// NSR-10 C.4.3.1, pp. 74 y 76. Se admite en S1 la clase superior S2.
+module.exports.durabilidad = {
+  portland: ['I', 'II', 'III', 'V'],
+  moderada: ['II', 'IP(MS)', 'IS(MS)', 'MS'],
+  alta: ['V', 'IP(HS)', 'IS(HS)', 'HS'],
+  cloruros: { C0: 1, C1: 0.30, C2: 0.15, preesforzado: 0.06 },
+  c3a: { S1: 8, S2: 5 },
+  // C.4.4.1, p. 77. Los valores por TMN ya están en aire.
+  tolerancia: 1.5,
+  // C.4.4.2 y C.4.5.1, p. 78.
+  adiciones: { puzolana: 25, escoria: 50, humo: 10, total: 50, puzolanaHumo: 35 },
+  expansion: { S1: { expansion6: 0.10 }, S2: { expansion6: 0.05, expansion12: 0.10 }, S3: { expansion18: 0.10 } },
+  // C.5.3.3.2, pp. 85–86.
+  probetas: { 100: 3, 150: 2 },
+};

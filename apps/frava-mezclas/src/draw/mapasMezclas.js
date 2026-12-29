@@ -31,7 +31,8 @@ function hormigon(id, d) {
     ejeX: eje('Resistencia especificada', 'MPa'),
     ejeY: cemento ? eje('Reducción de agua', '%') : eje('Módulo de finura', '1'),
     nota: nombres[regla] + ' con materiales, exposición y ensayos fijos. Cada línea une dosificaciones iguales de ' +
-      (cemento ? 'cemento' : 'arena seca') + ' en kg/m³. No hay límite normativo en el mapa.',
+      (cemento ? 'cemento' : 'arena seca') + ' en kg/m³. No hay límite normativo en el mapa.' +
+      (d.pruebas?.length ? ' Las celdas fuera de la curva de laboratorio quedan en blanco.' : ''),
   };
 }
 

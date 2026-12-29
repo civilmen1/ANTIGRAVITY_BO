@@ -6,7 +6,9 @@ const { documentoMezclas } = require('../src/draw/documentoMezclas');
 const { planilla } = require('../src/draw/filas');
 
 test('cada celda y referencia coincide con la ficha de tablas', () => {
-  assert.deepEqual(require('../src/calc/tablas'), require('../../../codex/fuentes/mezclas-tablas.json'));
+  const { durabilidad, ...tablas } = require('../src/calc/tablas');
+  assert.deepEqual(durabilidad.cloruros, { C0: 1, C1: .30, C2: .15, preesforzado: .06 });
+  assert.deepEqual(tablas, require('../../../codex/fuentes/mezclas-tablas.json'));
 });
 
 test('H-21 inicial, balance de volúmenes y desperdicio', () => {

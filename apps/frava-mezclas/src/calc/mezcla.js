@@ -4,7 +4,7 @@ const { nombres, reglas, interpolar, resistenciaMedia } = require('./resistencia
 const T = require('./tablas');
 
 const niveles = [null, 'suave', 'moderada', 'extrema'];
-const minimoAire = { F0: 0, F1: 2, F2: 3, F3: 3 };
+const { intervaloAire, dentroAire, curvaPruebas, durabilidad } = require('./durabilidad');
 const base = { uso: 'estructural', regla: 'aci', ejecucion: 'buenas', ensayos: 30, aireIncorporado: null,
   pesoEspecificoCemento: 3150, reduccionAgua: 0, ajusteGrava: 0, cementoMinimo: 0, volumen: 1,
   desperdicio: 0, metodoArena: 'volumen', formaGrava: 'triturada', ensayo: {}, exposicion: {} };
@@ -14,7 +14,7 @@ const notas = [
   'ACI 318-08 según NSR-10 C.5.3. APNB 1225001 es un anteproyecto. Se leyeron los comentarios R5.3.2 y R5.4.1 de la parte 2 (2016), no el articulado. Consulte la norma vigente en IBNORCA.',
   'De CBH-87 no se tiene el texto. La planilla boliviana CHARCAS declara «Terminología según CBH-87» y usa fcm = 1,35·fck + 15 kg/cm² para condiciones buenas, igual a la fila «buenas» de la UPV. Las otras dos filas vienen de la UPV.',
   'Por simplificación, f’c (cilindro, ACI) y fck (CBH-87) se comparan con el mismo número.',
-  'La durabilidad se toma de NSR-10 C.4.3.1. No se consiguió la tabla de CBH-87 ni la de la APNB. Se verifican resistencia, tamaño y nivel de aire. Revise aparte cementantes y cloruros.',
+  'La durabilidad se toma de NSR-10 C.4.3.1. No se consiguió la tabla de CBH-87 ni la de la APNB.',
   'Las tablas de a/c son para cemento tipo I, cilindros a 28 días y árido de 20 a 25 mm. Un cemento boliviano IP cambia la relación a/c–resistencia. Esta dosificación es el punto de partida de una mezcla de prueba que debe ajustar el laboratorio.',
 ];
 
@@ -32,7 +32,7 @@ function validar(d) {
   }
   exigir(positivo(grava.pesoCompactado) && grava.pesoCompactado < grava.pesoEspecifico,
     'El peso compactado debe ser positivo e inferior al peso específico de la grava.');
-  exigir(reglas.includes(d.regla) && Object.keys(T.cbh).includes(d.ejecucion) && ['simple', 'estructural'].includes(d.uso),
+  exigir(reglas.includes(d.regla) && Object.keys(T.cbh).includes(d.ejecucion) && ['simple', 'estructural', 'preesforzado'].includes(d.uso),
     'Revise la regla, la ejecución y el uso del hormigón.');
   exigir(niveles.includes(d.aireIncorporado) && ['volumen', 'peso'].includes(d.metodoArena) &&
     ['triturada', 'rodada'].includes(d.formaGrava), 'Revise el aire, el método para la arena y la forma de la grava.');
@@ -61,9 +61,11 @@ function limites(d) {
     topes.push(d[k] * factor);
   }
   const tmnMaximo = topes.length ? Math.min(...topes) : null;
-  return { acMaximo, fcMinimo, tmnMaximo, aireMinimo: niveles[minimoAire[exp.F]],
+  const aire = intervaloAire(exp.F, d.tmn, d.fc);
+  return { acMaximo, fcMinimo, tmnMaximo, ...aire,
     cumpleResistencia: d.fc >= fcMinimo, cumpleTmn: tmnMaximo == null || d.tmn <= tmnMaximo + 1e-9,
-    cumpleAire: niveles.indexOf(d.aireIncorporado) >= minimoAire[exp.F] };
+    cumpleAire: niveles.indexOf(d.aireIncorporado) >= niveles.indexOf(aire.aireMinimo) &&
+      (d.ensayo.aire == null || dentroAire(d.ensayo.aire, aire.aireLimites)) };
 }
 
 function dosificar(d, { agua, aire, volumenGrava, acMaximo }, acResistencia, densidadFresca) {
@@ -107,18 +109,31 @@ function mezcla(datos) {
     dosificaciones, motivo, diferenciaCemento, avisos, notas };
   if (!r.cumpleResistencia) avisos.push('La resistencia es menor que el mínimo de ' + r.fcMinimo + ' MPa.');
   if (!r.cumpleTmn) avisos.push('El tamaño máximo supera el límite geométrico.');
-  if (!r.cumpleAire) avisos.push('El nivel de aire incorporado es insuficiente para la exposición.');
+  if (!r.cumpleAire) avisos.push('Revise el aire incorporado · nivel mínimo ' + r.aireMinimo +
+    ', intervalo ' + r.aireLimites.join('–') + ' %, valor obtenido ' + aire + ' %.');
   for (const [k, nombre] of Object.entries({ agua: 'agua', aire: 'aire', ac: 'a/c', volumenGrava: 'volumen de grava' }))
     if (ensayo[k] != null) avisos.push('Se usó el valor de laboratorio de ' + nombre + ' en lugar de la tabla.');
-  const tabla = T.ac[tipo];
+  const curva = curvaPruebas(d, r.aireLimites);
+  r.curvaPruebas = curva;
+  const tabla = curva ?? T.ac[tipo];
+  r.origenAc = curva ? 'pruebas' : ensayo.ac != null ? 'ensayo' : 'tabla';
+  if (curva && d.fc > 35) avisos.push('CR5.3.3 · Considere aumentar la resistencia media requerida con mezclas de laboratorio.');
+  if (r.origenAc === 'tabla' && d.uso !== 'simple') {
+    if (d.fc < 21) avisos.push('C.5.4.1 · Sin registros ni pruebas se requiere aprobación del diseñador y alcanzar f’c + 8.3 = ' +
+      (d.fc + 8.3).toFixed(2) + ' MPa.');
+    if (d.fc > 35) avisos.push('C.5.4.1 · Para f’c mayor de 35 MPa no se admite la tabla sin mezclas de prueba.');
+  }
   for (const k of reglas) {
     const f = r.resistenciaMedia[k];
     dosificaciones[k] = motivo[k] = null;
     if (f == null) motivo[k] = 'Sin registro suficiente, APNB solo se aplica hasta 35 MPa.';
+    else if (curva && (f < curva[0][0] || f > curva.at(-1)[0]))
+      motivo[k] = 'Media de ' + f.toFixed(2) + ' MPa fuera de la curva. Ensaye con a/c ' +
+        (f < curva[0][0] ? 'mayor que ' + curva[0][1] : 'menor que ' + curva.at(-1)[1]) + '.';
     else if (ensayo.ac == null && f > tabla[tabla.length - 1][0])
       motivo[k] = 'Resistencia media fuera de la tabla. Hacen falta mezclas de prueba.';
     else {
-      if (ensayo.ac == null && f < 14) avisos.push(nombres[k] + ' · Por debajo de la tabla se usó la a/c de 14 MPa.');
+      if (r.origenAc === 'tabla' && f < 14) avisos.push(nombres[k] + ' · Por debajo de la tabla se usó la a/c de 14 MPa.');
       const q = dosificaciones[k] = dosificar(d, r, ensayo.ac ?? interpolar(tabla, f), T.densidadFresca[tipo][i]);
       if (!q) motivo[k] = 'La cantidad de arena no es positiva. Revise los materiales.';
       if (q?.rige === 'durabilidad') avisos.push(nombres[k] + ' · Rige la durabilidad.');
@@ -128,7 +143,9 @@ function mezcla(datos) {
     if (k !== 'aci') diferenciaCemento[k] = dosificaciones[k] && dosificaciones.aci
       ? dosificaciones[k].cemento - dosificaciones.aci.cemento : null;
   }
-  r.cumple = r.cumpleResistencia && r.cumpleTmn && r.cumpleAire && !!dosificaciones[d.regla];
+  const controles = durabilidad(d, dosificaciones[d.regla], avisos);
+  Object.assign(r, controles);
+  r.cumple = !Object.values(controles).includes(false) && r.cumpleResistencia && r.cumpleTmn && r.cumpleAire && !!dosificaciones[d.regla];
   return r;
 }
 

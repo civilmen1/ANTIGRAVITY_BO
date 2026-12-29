@@ -22,6 +22,18 @@ function materiales(pasos, d, r, v, tipo, i) {
       'kg/m³', nivel ? 'Videla, tabla 30' : 'ACI 211.1-91, tabla 3');
   }
   p('Volumen de aire', 'Va = aire·1000/100', r.aire * 10, 'L', d.ensayo.aire == null ? T.fuentes.aire : 'Ensayo');
+  if (r.aireLimites) {
+    v.requerido = r.aireRequerido;
+    v.rebaja = d.fc > 35 ? 1 : 0;
+    v.tol = T.durabilidad.tolerancia;
+    p('Aire mínimo', 'amin = requerido − tol − rebaja', r.aireLimites[0], '%', 'NSR-10 C.4.4.1, p. 77');
+    p('Aire máximo', 'amax = requerido + tol', r.aireLimites[1], '%', 'NSR-10 C.4.4.1, p. 77');
+  }
+  if (d.exposicion.F === 'F3' && r.cumpleAdiciones != null) {
+    Object.assign(v, { puz: d.cementante.puzolana ?? 0, esc: d.cementante.escoria ?? 0, humo: d.cementante.humo ?? 0 });
+    p('Suma de adiciones', 'suma = puz + esc + humo', v.puz + v.esc + v.humo, '%', 'NSR-10 C.4.4.2, p. 78');
+    p('Puzolana y humo', 'ph = puz + humo', v.puz + v.humo, '%', 'NSR-10 C.4.4.2, p. 78');
+  }
   const clases = Object.values({ ...exposicionBase, ...d.exposicion });
   const topes = clases.filter(k => T.exposicion[k][0]);
   if (topes.length) {
@@ -69,12 +81,14 @@ function dosificacion(pasos, d, r, k, comun, tipo, catalogo) {
   p('Resistencia media f′cr', 'fcr = ' + regla, f, 'MPa');
   if (!q) return;
   v.acr = q.acResistencia;
-  if (d.ensayo.ac == null && f >= T.ac[tipo][0][0]) {
+  if (r.curvaPruebas) {
+    entrePuntos(p, v, 'a/c de laboratorio', r.curvaPruebas, 'fcr', 'acr', q.acResistencia, 'NSR-10 C.5.3.3.2, pp. 85–86');
+  } else if (d.ensayo.ac == null && f >= T.ac[tipo][0][0]) {
     entrePuntos(p, v, 'a/c por resistencia', T.ac[tipo], 'fcr', 'acr', q.acResistencia, T.fuentes.ac);
   }
   const limite = r.acMaximo == null ? 'acr' : 'mín(acr; acMax)';
   p('Cemento · rige ' + q.rige, 'C = máx(W/' + limite + '; Cmin)', q.cemento, 'kg/m³',
-    d.ensayo.ac != null ? 'a/c de ensayo' : f < 14 ? 'a/c de 14 MPa · ' + T.fuentes.ac : '');
+    d.ensayo.ac != null ? 'a/c de ensayo' : !r.curvaPruebas && f < 14 ? 'a/c de 14 MPa · ' + T.fuentes.ac : '');
   p('a/c adoptada', 'ac = W/C', q.ac);
   if (d.metodoArena === 'peso') p('Arena por peso', 'A = fresca − W − C − G', q.arenaSeca, 'kg/m³', T.fuentes.densidadFresca);
   else p('Arena por volumen', 'A = (1 − W/1000 − C/ρc − G/ρg − aire/100)·ρa', q.arenaSeca, 'kg/m³');
@@ -90,6 +104,14 @@ function dosificacion(pasos, d, r, k, comun, tipo, catalogo) {
   } else {
     p('Agua libre de la arena', 'War = A·(ha − aa)/100', q.arenaSeca * (v.ha - v.aa) / 100, 'L/m³');
     p('Agua por añadir tras corregir la humedad', 'Wa = W − Wg − War', q.aguaCorregida, 'L/m³');
+  }
+  if (r.cloruros.origen === 'componentes') {
+    const cl = d.cloruros;
+    Object.assign(v, { cc: cl.cemento, car: cl.arena, cg: cl.grava, ppm: cl.agua, ad: cl.aditivo ?? 0 });
+    const masa = r.cloruros.valor * q.cemento / 100;
+    p('Cloruros de los componentes', 'Mcl = (cc·C + car·A + cg·G)/100 + ppm·máx(0; Wa)/1000000 + ad',
+      masa, 'kg/m³', 'NSR-10 CR4.3.1, p. 76');
+    p('Porcentaje de cloruros respecto al cemento', 'Cl = 100·Mcl/C', r.cloruros.valor, '%', 'NSR-10 C.4.3.1, p. 74');
   }
   if (catalogo) return;
   const b = grupoPasos(pasos, titulo + ' · dosificación en obra', v);
