@@ -97,6 +97,10 @@ function laminaSismica(a) {
     notas: ['Cotas en mm salvo indicación. Primer estribo a 50 mm de cada cara. Separaciones máximas.',
       'Barras adicionales desplazadas en alzado para lectura. Apoyo hasta ln/4 + d desde la cara.',
       'Criterio de dibujo: longitud de corte por confirmar con el diagrama de momentos.',
+      'Estribos cerrados con ganchos sísmicos de más de 135° y extensión de 6db, no menor de 75 mm (C.2.2).',
+      ...(d.ramas > 2 ? ['Cada rama interior abraza una barra. Alinee con ella las barras de la otra cara (C.7.10.5.3).'] : []),
+      r.empalme ? `Empalmes a más de 2h de la cara. Sup. ${r.empalme.superior.toFixed(0)} · inf. ${r.empalme.inferior.toFixed(0)} mm, con estribos cerrados c/${r.empalme.separacion} mm (C.21.5.2.3).`
+        : 'Sin empalmes por traslapo dentro del nudo (C.21.3.4.5).',
       ...(d.nInfCentro > d.nInfApoyo ? ['Refuerzo inferior adicional en la mitad central de la luz, por confirmar.'] : []),
       'Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
   };

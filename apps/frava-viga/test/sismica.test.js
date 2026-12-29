@@ -70,3 +70,16 @@ test('Entradas vacías y cantidades no enteras no producen planos', () => {
   assert.equal(resultado.totalEstribos, 0);
   assert.ok(avisos.length);
 });
+
+test('Cada rama interior abraza una barra de la cara que más ramas exige en el apoyo', () => {
+  for (const [nSupApoyo, nInfApoyo, ramas] of [[5, 4, 4], [5, 2, 3], [4, 5, 3], [6, 3, 4], [4, 4, 4]]) {
+    const { entrada: d, resultado: r } = caso({ b: 500, h: 700, nSupApoyo, nInfApoyo, nInfCentro: nInfApoyo, ramas });
+    const a = armadoSismico(d, r);
+    const signo = r.superior.ramas >= r.inferior.ramas ? 1 : -1;
+    const ys = a.barras.filter(t => t.signo === signo && t.inicio < 0).map(t => t.y);
+    const interiores = a.aros.slice(1).map(([[y]]) => y);
+    assert.equal(interiores.length, ramas - 2);
+    assert.equal(new Set(interiores).size, ramas - 2);
+    for (const y of interiores) assert.ok(ys.some(u => Math.abs(u - y) < 1e-6));
+  }
+});

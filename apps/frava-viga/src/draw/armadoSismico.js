@@ -32,8 +32,11 @@ function armadoSismico(d, r) {
   }
   const x = b / 2 - rec, z = h / 2 - rec;
   aros.push([[-x, -z], [x, -z], [x, z], [-x, z], [-x, -z]]);
+  // C.7.10.5.3. Las ramas interiores abrazan barras de la cara que más ramas exige en el apoyo.
+  const guia = r.superior.ramas >= r.inferior.ramas ? r.superior : r.inferior;
   for (let j = 1; j < ramas - 1; j++) {
-    const y = x * (2 * j / (ramas - 1) - 1);
+    const parte = j / (ramas - 1), i = Math.round(parte * (guia.apoyo - 1));
+    const y = ramas > guia.apoyo ? x * (2 * parte - 1) : guia.anchoUtil * (i / (guia.apoyo - 1) - 0.5);
     aros.push([[y, -z], [y, z]]);
   }
   if (posiciones.length) {
