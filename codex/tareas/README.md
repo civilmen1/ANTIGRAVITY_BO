@@ -196,7 +196,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 185 | Columna: cortante y separación de estribos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 186 | Columna: requisitos sísmicos de confinamiento | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 187 | Viga: cabida de las barras, anclajes, empalmes y acero de piel | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
-| 188 | Viga: requisitos sísmicos de vigas de pórtico (DMO y DES) | codex | apps/frava-viga | EN CURSO |
+| 188 | Viga: requisitos sísmicos de vigas de pórtico (DMO y DES) | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
