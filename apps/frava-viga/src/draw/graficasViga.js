@@ -114,9 +114,10 @@ function graficasViga(tipo, caso) {
   const esquema = vistas.filter(v => !v.mapa).map(v => {
     const { xml, nota } = v.generar();
     const longitudinal = ['perfil', 'planta'].includes(v.id);
-    const pie = longitudinal ? 'Luz de ' + num(d.L, 2) + ' m.' : v.id === 'seccion' ? 'Cotas en metros salvo indicación.' : nota;
+    const pie = longitudinal ? 'Luz de ' + num(d.L ?? d.ln, 2) + ' m.' : ['seccion', 'centro'].includes(v.id)
+      ? (a.sismica ? 'Cotas en milímetros.' : 'Cotas en metros salvo indicación.') : nota;
     return figura(v.etiqueta, longitudinal ? xml.replace('<svg ', '<svg class="longitudinal" ') : xml,
-      pie, v.id === 'seccion' ? '70%' : '100%');
+      pie, ['seccion', 'centro'].includes(v.id) ? '70%' : '100%');
   }).join('');
   const m = vistas.find(v => v.mapa).generar();
   let graficas = figura(m.titulo, m.xml, m.nota, '76%');

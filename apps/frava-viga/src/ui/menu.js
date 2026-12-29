@@ -8,9 +8,11 @@ const OBRAS = [
   ['flechaT', 'Flecha en T y en voladizo', 'Flecha de una sección T o L, y de un voladizo rectangular'],
   ['alternativas', 'Alternativas hasta 15 m', 'Tabla de soluciones por hormigón y sección para una luz y sus cargas'],
   ['plano', 'Plano de la viga', 'Lámina de armado y planilla de aceros para secciones rectangulares, T y L con una o dos capas', ['Plano', 'DXF', 'Aceros']],
+  ['sismica', 'Viga de pórtico sísmico', 'Disipación moderada o especial, cortante y confinamiento', ['Memoria', 'Plano A3', 'DXF', '3D', 'Aceros']],
 ].map(([id, titulo, descripcion, entregables = ['Memoria']]) => ({ id, titulo, descripcion, grupo: 'Vigas', entregables }));
 
 const TRAZOS = {
+  sismica: 'M3 21 V4 H21 V21 M3 9 H21 M6 4 V9 M8 4 V9 M16 4 V9 M18 4 V9',
   flexionT: 'M2 3 H22 V8 H16 V21 H8 V8 H2 Z M11 18 H13 M11 15 H13',
   flechaT: 'M3 3 V21 M3 7 H22 M3 7 Q16 7 22 17 M19 15 L22 17 V13',
   alternativas: 'M2 4 H22 V20 H2 Z M2 9 H22 M2 14 H22 M9 4 V20',

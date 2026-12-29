@@ -1,3 +1,4 @@
+const { vistaSismica, laminaSismica } = require('./planosSismica');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -165,6 +166,11 @@ function barrasViga({ luz, cantidad, c }, corte) {
 }
 
 function vistaViga(armado, id, camara, deformada) {
+  if (armado.sismica) {
+    const v = vistaSismica(armado, id, camara);
+    v.rotulos.splice(0, id === 'perfil' || id === 'planta' ? 1 : 2);
+    return svgGrupo(v, figura);
+  }
   const perfil = perfilViga(armado.d);
   const corte = seccion(armado, perfil);
   let v = corte;
@@ -195,6 +201,12 @@ function figura(v, P, radio) {
 }
 
 function datosPlanoViga(armado, meta = {}) {
+  if (armado.sismica) {
+    const datos = laminaSismica(armado);
+    datos.cajetin = { proyecto: meta.proyecto, contenido: datos.subtitulo, elaborado: meta.usuario,
+      fecha: meta.fecha, lamina: 'V-01', ...datosRevision({ ...meta, version }) };
+    return componerLamina(datos, figura, require('./acerosViga').acerosVigaCsv(armado));
+  }
   const { d, f, c, Mu, Vu } = armado;
   const { ld, ldh, empalme, piel } = f.detalle;
   const perfil = perfilViga(d);
@@ -240,7 +252,7 @@ function planoVigaDxf(armado, meta) {
   const datos = datosPlanoViga(armado, meta);
   const { dxf } = dxfLaminaComun(datos);
   // El exportador recorre los centros en el mismo orden que los trazos de sección.
-  const centros = datos.grupos[0].trazos.filter(t => t.capa === ACERO && t.puntos.length === 1);
+  const centros = datos.grupos.flatMap(g => g.trazos).filter(t => t.capa === ACERO && t.puntos.length === 1);
   let indice = 0;
   // Conservar los identificadores y la transformación de la plantilla. Los trazos
   // de un punto marcan centros de barras y los contornos repiten el primer vértice.

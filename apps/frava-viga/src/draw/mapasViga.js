@@ -12,6 +12,9 @@ const flecha = {
   nota: 'Cargas, materiales y armado fijos. Por encima de 1.00 se supera el límite de flecha viva o total.',
 };
 const mapas = {
+  sismica: { id: 'corte', etiqueta: 'Mapa', x: 'ln', titulo: 'Cortante requerido en estribos del apoyo',
+    magnitud: 'Vs', unidad: 'kN', decimales: 1, valor: r => r.Vs,
+    nota: 'Armado, ancho y cargas fijos. Lea Vs en función de la luz libre y la altura. En blanco, geometría no calculable.' },
   flexion: acero, flexionT: acero, flecha, flechaT: flecha,
   cortante: {
     id: 'estribos', etiqueta: 'Estribos', x: 'Vu', titulo: 'Cortante nominal requerido de los estribos',
