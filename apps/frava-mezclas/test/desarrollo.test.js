@@ -26,7 +26,9 @@ for (const [nombre, cambios] of Object.entries({
 
 test('La salida para PDF y SVG conserva el contenido aprobado en la tarea 180', () => {
   const meta = { fecha: '04/12/2026' };
-  const html = documentoMezclas(calcularObra('diseno', ejemplo).casos, meta);
+  // La tarea 184 solo corrigió la página de C.4.4.1.
+  const html = documentoMezclas(calcularObra('diseno', ejemplo).casos, meta)
+    .replace('C.4.3.1, PDF pp. 72–75 y C.4.4.1, PDF p. 77', 'C.4.3.1 y C.4.4.1, PDF pp. 72–75');
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
     '55cc2db9ebcd3fd786ce7ea86452e483eb4d7d55d29731ab7f45243e6ce3fb3f');
 });
