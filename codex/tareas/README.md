@@ -194,7 +194,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 183 | Agua: cuatro requisitos de la NB 689 en purgas y ventosas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 184 | Columna: separación, grapas y empalmes de las barras longitudinales | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 185 | Columna: cortante y separación de estribos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
-| 186 | Columna: requisitos sísmicos de confinamiento | codex | apps/frava-columna | En curso |
+| 186 | Columna: requisitos sísmicos de confinamiento | codex | apps/frava-columna | EN CURSO |
 
 ## Ciclo automático
 
