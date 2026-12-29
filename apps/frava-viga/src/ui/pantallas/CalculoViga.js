@@ -9,14 +9,14 @@ import { useTema, E, F } from '../../../../frava-canal/src/ui/tema';
 import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
 import { norma } from '../../calc/observaciones';
 import { estado } from '../../draw/documentoViga';
-import { calcular, inicial, campos } from '../datos';
+import { calcular, inicial, campos, textoViga } from '../datos';
 
 export default function CalculoViga({ memoria, children, ...props }) {
   const { C } = useTema();
   const { tipo, titulo, filas, verificaciones, html } = memoria;
   const { d, set, r: salida } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
   const { entrada, resultado, ok, errores, avisos, notas } = salida;
-  const texto = { barras: '', ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) };
+  const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   return <PanelViga tipo={tipo} caso={salida} acento={props.acento} datos={<>
     <Text style={{ fontFamily: F.textoB, color: C.tinta, marginBottom: E.medio }}>{norma}</Text>
@@ -25,6 +25,7 @@ export default function CalculoViga({ memoria, children, ...props }) {
     <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
     <Titulo>Sección y materiales</Titulo>
     {inputs('b', 'h', 'fc', 'fy', 'recubrimiento', 'estribo', 'diametro')}
+    {tipo === 'flexion' && entrada.h > 900 && inputs('diametroPiel')}
     {children(inputs)}
   </>}>
     <Titulo n="02">Resultados</Titulo>

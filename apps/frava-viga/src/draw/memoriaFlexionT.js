@@ -1,3 +1,4 @@
+const { filasDetalle, metodoDetalle } = require('./memoriaFlexion');
 const { pasosFlexion } = require('./desarrolloViga');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoViga, estado } = require('./documentoViga');
@@ -13,6 +14,7 @@ const flexionT = documentoViga({
     'C.9.3 y C.10.3.5. La deformación se evalúa en la capa extrema dt y el momento en el centroide d. φ pasa de 0.65 a 0.90 entre fy/200000 y 0.005.',
     'C.10.5 (p. 155). El acero mínimo usa el ancho del alma y admite la dispensa con 4/3 del acero requerido.',
     'C.10.6.4 (pp. 156–157). Se verifica la separación de la primera capa con fs = 2·fy/3 y cc = recubrimiento + estribo.',
+    ...metodoDetalle,
   ],
   filas: r => [
     ['Ancho efectivo bf', num(r.bf, 0), 'mm'],
@@ -30,6 +32,7 @@ const flexionT = documentoViga({
     ['Momento resistente de diseño φMn', num(r.phiMn, 1), 'kN·m'],
     ['Separación entre barras', num(r.separacion, 0), 'mm'],
     ['Separación máxima por fisuración', num(r.sMaxFisuracion, 0), 'mm'],
+    ...filasDetalle(r),
   ],
   verificaciones(d, r) {
     if (!r.barras) return [['Armadura suficiente', 'Sin solución', 'Hasta dos capas', estado(false)]];

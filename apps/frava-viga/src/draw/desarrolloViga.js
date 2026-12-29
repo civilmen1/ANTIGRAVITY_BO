@@ -1,9 +1,10 @@
+const { desarrolloBase } = require('../calc/detalle');
 const { Es, areaBarra } = require('../calc/seccion');
 const { seccionT } = require('../calc/seccionT');
 
 function pasosSeccion(datos, r, filas) {
   const { forma, L, alaLibre, separacionCapas = 25, h, recubrimiento = 40, estribo = 10, diametro: db = 16 } = datos;
-  const s = forma ? seccionT(datos) : { bw: datos.b, bf: datos.b, hf: h, d1: r.d };
+  const s = forma ? seccionT(datos) : { bw: datos.b, bf: datos.b, hf: h, d1: r.d, cc: recubrimiento + estribo, nMaxCapa: r.nMaxCapa };
   const { bw, bf, hf, d1, d2, nMaxCapa } = s;
   const ala = (nombre, formula, cuenta, valor) => filas.push(['Ancho efectivo', nombre, 'C.8.12', formula, cuenta, valor, 'mm']);
   if (forma === 'aislada') {
@@ -21,11 +22,12 @@ function pasosSeccion(datos, r, filas) {
   }
   filas.push(['Sección', 'Canto útil', 'Geometría', (forma ? ((r.barras ?? datos.barras)?.[1] === 0 ? 'd = dt' : 'dt') : 'd') + ' = h − rec − de − db/2',
     `${h} − ${recubrimiento} − ${estribo} − ${db}/2`, d1, 'mm']);
-  if (forma) {
-    const barras = r.barras ?? datos.barras;
+  if (forma || r.detalle) {
     filas.push(['Sección', 'Cabida por capa', 'C.7.6', 'nmáx = 1 + ⌊(bw − 2·cc − db)/(db + máx(25; db))⌋',
       `1 + ⌊(${bw} − 2·${s.cc} − ${db})/(${db} + máx(25; ${db}))⌋`, nMaxCapa, '',
       red => 1 + Math.floor((red(bw) - 2 * red(s.cc) - red(db)) / (red(db) + Math.max(25, red(db))))]);
+    if (!forma) return s;
+    const barras = r.barras ?? datos.barras;
     if (!barras) return s;
     const [n1, n2] = barras;
     if (datos.barras) filas.push(['Sección', 'Barras indicadas', 'C.7.6', 'n = n1 + n2', `${n1} + ${n2}`, n1 + n2, '']);
@@ -114,8 +116,31 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
       [detalle, 'Máxima por fisuración', 'C.10-4', 'smáx = mín(380·280/fs − 2.5·cc; 300·280/fs)',
         `mín(380·280/${fs} − 2.5·(${recubrimiento} + ${estribo}); 300·280/${fs})`, r.sMaxFisuracion, 'mm']);
   }
-  if (!forma) filas.push(['Fisuración y anclaje', 'Longitud de desarrollo', 'Tabla C.12.2.2', 'ℓd = máx(300; fy·db/(K·√f′c))',
-    `máx(300; ${fy}·${db}/(${db <= 20 ? 2.1 : 1.7}·√${fc}))`, r.ld, 'mm']);
+  const { K, raiz, l0 } = desarrolloBase({ fc, fy, diametro: db }, r.separacion == null ? db : r.separacion - db);
+  const q = r.detalle;
+  if (!q) {
+    filas.push(['Fisuración y anclaje', 'Longitud de desarrollo', 'Tabla C.12.2.2', 'ℓd = máx(300; fy·db/(K·mín(√f′c; 8.3)))',
+      `máx(300; ${fy}·${db}/(${K}·mín(√${fc}; 8.3)))`, r.ld, 'mm']);
+    return;
+  }
+  const paso = (nombre, cita, formula, cuenta, valor, unidad = 'mm', entero) =>
+    filas.push(['Detalle de barras', nombre, cita, formula, cuenta, valor, unidad, entero]);
+  paso('Separación libre', 'C.7.6.1', 'sl = s − db', `${r.separacion} − ${db}`, r.separacion - db);
+  paso('Separación mínima', 'C.7.6.1', 'smín = máx(db; 25)', `máx(${db}; 25)`, Math.max(db, 25));
+  paso('Raíz limitada', 'C.12.1.2', 'R = mín(√f′c; 8.3)', `mín(√${fc}; 8.3)`, raiz, '√MPa');
+  paso('Desarrollo sin mínimo', 'Tabla C.12.2.2', 'l0 = fy·db/(K·R)', `${fy}·${db}/(${K}·${raiz})`, l0);
+  paso('Longitud de desarrollo', 'C.12.2.2', 'ℓd = máx(300; l0)', `máx(300; ${l0})`, q.ld);
+  paso('Desarrollo superior', 'C.12.2.4', 'ℓds = máx(300; 1.3·l0)', `máx(300; 1.3·${l0})`, q.ldSuperior);
+  paso('Gancho estándar', 'C.12.5.2', 'ℓdh = máx(0.24·fy·db/R; 8·db; 150)', `máx(0.24·${fy}·${db}/${raiz}; 8·${db}; 150)`, q.ldh);
+  paso('Empalme inferior', 'C.12.15.1', 'le = máx(300; 1.3·l0)', `máx(300; 1.3·${l0})`, q.empalme);
+  paso('Empalme superior', 'C.12.15.1', 'les = máx(300; 1.3²·l0)', `máx(300; 1.3²·${l0})`, q.empalmeSuperior);
+  if (q.piel) {
+    const { zona, n, separacion } = q.piel, { h } = datos;
+    paso('Zona de piel', 'C.10.6.7', 'z = h/2 − (h − dt)', `${h}/2 − (${h} − ${d1})`, zona);
+    paso('Barras por cara', 'C.10.6.7', 'np = ⌈z/smáx⌉', `⌈${zona}/${r.sMaxFisuracion}⌉`, n, '',
+      red => Math.ceil(red(zona) / red(r.sMaxFisuracion)));
+    paso('Separación de piel', 'C.10.6.7', 'sp = z/np', `${zona}/${n}`, separacion);
+  }
 }
 
 function pasosFlecha(datos, r, filas, { bw, bf, hf }) {

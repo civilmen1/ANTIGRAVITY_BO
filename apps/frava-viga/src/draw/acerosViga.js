@@ -1,3 +1,4 @@
+const { diametroPielInicial } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { areaBarra, seccionViga } = require('../calc/seccion');
 const { seccionT } = require('../calc/seccionT');
@@ -31,12 +32,13 @@ function armadoViga(luz, flexion, cortante) {
   const rec = d.cc - d.estribo;
   const cantidad = cantidadEstribos(luz, c.s);
   const [n1, n2] = porCapas ? f.barras : [f.barras, 0];
-  return { luz, d, rec, cantidad, n1, n2, f, c, Mu: flexion.entrada.Mu, Vu: cortante.entrada.Vu };
+  return { luz, d, rec, cantidad, n1, n2, f, c, diametroPiel: flexion.entrada.diametroPiel ?? diametroPielInicial, Mu: flexion.entrada.Mu, Vu: cortante.entrada.Vu };
 }
 
-function acerosVigaCsv({ luz, d, rec, cantidad, n1, n2 }) {
+function acerosVigaCsv({ luz, d, rec, cantidad, n1, n2, f, diametroPiel }) {
   const filas = [['Inferior', d.diametro, n1 + n2, luz]];
   if (cantidad) filas.push(['Estribo', d.estribo, cantidad, 2 * (d.b + d.h - 4 * rec) / 1000]);
+  if (f.detalle?.piel) filas.push(['Piel', diametroPiel, 2 * f.detalle.piel.n, luz]);
   const csv = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
   let total = 0;
   for (const [pos, db, n, largo] of filas) {

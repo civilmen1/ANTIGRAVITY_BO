@@ -3,6 +3,7 @@ const { exigir } = require('../../../frava-muro/src/calc/empujes');
 const { resolverViga } = require('./observaciones');
 const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/src/calc/aashto93');
 const { Es, areaBarra, seccionViga } = require('./seccion');
+const { desarrolloBase, detalleFlexion } = require('./detalle');
 
 function momentoNominal({ b, d, fc, fy }, As) {
   // NSR-10 C.10.2.3 y C.10.2.7, McCormac §2.4. Mn en kN·m.
@@ -19,19 +20,18 @@ function momentoNominal({ b, d, fc, fy }, As) {
 
 function verificarFlexion(datos) {
   const seccion = seccionViga(datos);
-  const { b, d, fc, fy, diametro, cc, anchoUtil } = seccion;
+  const { b, d, fc, fy, diametro, nMaxCapa, separacionMinima, sMaxFisuracion, anchoUtil } = seccion;
   const { Mu } = datos;
   exigir(positivo(Mu), 'El momento Mu debe ser positivo.');
-  // NSR-10 C.10-3 y tabla C.12.2.2, caso favorable de la ficha §10.9.
+  // NSR-10 C.10-3.
   const AsMin = Math.max(0.25 * Math.sqrt(fc), 1.4) * b * d / fy;
-  const ld = Math.max(300, fy * diametro / ((diametro <= 20 ? 2.1 : 1.7) * Math.sqrt(fc)));
 
   // Ficha §10.4. Raíz menor de φMn = Mu con φ = 0,90, racionalizada.
   const k = fy / (1.7 * fc * b);
   const demanda = Mu * 1e6 / 0.9 / fy;
   const disc = d ** 2 - 4 * k * demanda;
   if (disc < 0 && datos.barras === undefined) {
-    return { d, AsMin, ld, AsReq: null, As: null, barras: null, cumple: false };
+    return { d, AsMin, ld: desarrolloBase(seccion).ld, AsReq: null, As: null, barras: null, cumple: false };
   }
   const AsReq = disc < 0 ? null : 2 * demanda / (d + Math.sqrt(disc));
   const minimo = AsReq === null ? AsMin : Math.min(AsMin, 4 * AsReq / 3); // C.10.5.3
@@ -44,15 +44,17 @@ function verificarFlexion(datos) {
 
   // NSR-10 C.10.6.4 (C.10-4), separación entre ejes.
   const separacion = anchoUtil / (barras - 1);
-  const fs = 2 * fy / 3;
-  const sMaxFisuracion = Math.min(380 * 280 / fs - 2.5 * cc, 300 * 280 / fs);
+  const separacionLibre = separacion - diametro;
+  const cumpleCabida = barras <= nMaxCapa;
+  const detalle = detalleFlexion(seccion, separacion, datos.diametroPiel);
   const cumpleResistencia = resistencia.phiMn >= Mu;
   const cumpleDuctilidad = resistencia.et >= 0.004; // C.10.3.5
   const cumpleMinimo = AsProvisto >= minimo - 1e-6;
   const cumpleFisuracion = separacion <= sMaxFisuracion;
-  return { d, AsMin, ld, AsReq, As, barras, AsProvisto, ...resistencia, separacion, sMaxFisuracion,
+  return { d, AsMin, ld: detalle.ld, detalle, nMaxCapa, separacionMinima, separacionLibre, cumpleCabida,
+    AsReq, As, barras, AsProvisto, ...resistencia, separacion, sMaxFisuracion,
     cumpleResistencia, cumpleDuctilidad, cumpleMinimo, cumpleFisuracion,
-    cumple: cumpleResistencia && cumpleDuctilidad && cumpleMinimo && cumpleFisuracion };
+    cumple: cumpleCabida && cumpleResistencia && cumpleDuctilidad && cumpleMinimo && cumpleFisuracion };
 }
 
 const calcularFlexion = datos => resolverViga('flexion', datos, verificarFlexion);

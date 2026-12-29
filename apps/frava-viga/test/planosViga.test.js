@@ -88,9 +88,9 @@ test('Las dos salidas comparten la planilla y la jaula calculada', () => {
   }
 });
 
-test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+test('La salida para PDF y SVG incluye la nota de anclaje, gancho y empalme', () => {
   const meta = { fecha: '04/12/2026' };
   const html = planoVigaHtml(ejemplo(), meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    'cf49d3fdeed749f135f0ee676e12e18c12be2cc7f9cd28690d918c6ae1ee34eb');
+    '989a5a856d949a781f016276560c8a4c582eaa04063ce602c9ffb0a883cc2db0');
 });

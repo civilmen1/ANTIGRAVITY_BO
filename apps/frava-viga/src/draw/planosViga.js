@@ -24,7 +24,14 @@ function perfilViga({ forma, b, bf = b, h, hf }) {
   return { puntos, izq, der, x, y };
 }
 
-function seccion({ d, rec, f, c, n1, n2, superior }, perfil) {
+// Desde el eje de la capa inferior hasta media altura, en mm.
+function nivelesPiel({ d, f }) {
+  const piel = f.detalle?.piel;
+  return piel ? Array.from({ length: piel.n }, (_, i) => d.h / 2 - d.d + (i + 1) * piel.separacion) : [];
+}
+
+function seccion(armado, perfil) {
+  const { d, rec, f, c, n1, n2, superior, diametroPiel } = armado;
   const ala = d.forma && d.forma !== 'rectangular';
   const escala = elegirEscala(Math.max((d.bf ?? d.b) / 86, d.h / 60));
   const v = grupo([-50, -35], escala / 1000, 'SECCIÓN', 114);
@@ -44,6 +51,13 @@ function seccion({ d, rec, f, c, n1, n2, superior }, perfil) {
     // Alternar las esquinas hacia el centro, siempre sobre una barra inferior.
     const j = i % 2 ? n1 - 1 - Math.floor(i / 2) : i / 2;
     v.linea([[columna(j), signo * (y - d.d2 / escala)]], ACERO);
+  }
+  for (const nivel of nivelesPiel(armado)) {
+    const margen = (d.cc + diametroPiel / 2) / escala;
+    for (const a of [izq + margen, der - margen]) {
+      v.linea([[a, nivel / escala]], ACERO);
+      v.trazos.at(-1).radio = diametroPiel / 2000;
+    }
   }
   for (const a of [izq, der]) v.linea([[a, -y - 1], [a, -y - 7]], COTA);
   for (const z of [-y, y]) v.linea([[(z < 0 ? der : x) + 1, z], [x + 7, z]], COTA);
@@ -66,9 +80,17 @@ function seccion({ d, rec, f, c, n1, n2, superior }, perfil) {
   const px = columna(0), py = signo * (y - d.d / escala);
   v.linea([[px, py], [izq - 6, py - 2]], COTA);
   v.texto(izq - 9, py - 3, 'P1');
+  const [nivelP3] = nivelesPiel(armado);
   if (c.s) {
-    v.linea([[izq + r, 0], [izq - 6, 2]], COTA);
-    v.texto(izq - 9, 1, 'P2');
+    // Con acero de piel la marca sube para no señalar una de sus barras.
+    const py2 = nivelP3 === undefined ? 0 : y / 2;
+    v.linea([[izq + r, py2], [izq - 6, py2 + 2]], COTA);
+    v.texto(izq - 9, py2 + 1, 'P2');
+  }
+  if (nivelP3 !== undefined) {
+    const px3 = izq + (d.cc + diametroPiel / 2) / escala, py3 = nivelP3 / escala;
+    v.linea([[px3, py3], [izq - 6, py3 + 2]], COTA);
+    v.texto(izq - 9, py3 + 1, c.s ? 'P3' : 'P2');
   }
   const capas = n2 ? ` · ${n1} + ${n2} en dos capas` : '';
   v.texto(0, -y - 16, 'P1 · ' + (n1 + n2) + ' Ø' + d.diametro + capas, 2.8);
@@ -77,7 +99,8 @@ function seccion({ d, rec, f, c, n1, n2, superior }, perfil) {
   return v;
 }
 
-function alzado({ luz, d, n1, n2, c, rec, cantidad, superior }, planta, deformada) {
+function alzado(armado, planta, deformada) {
+  const { luz, d, n1, n2, c, rec, cantidad, superior } = armado;
   const alto = planta ? d.bf ?? d.b : d.h;
   const escala = elegirEscala(Math.max(luz * 1000 / 264, alto / 32));
   const v = grupo([0, 57], escala / 1000, planta ? 'PLANTA' : 'ALZADO', deformada ? 100 : 68);
@@ -95,6 +118,7 @@ function alzado({ luz, d, n1, n2, c, rec, cantidad, superior }, planta, deformad
       const eje = (superior ? -1 : 1) * (y - profundidad / escala);
       v.linea([[-x, eje], [x, eje]], ACERO);
     }
+    for (const z of nivelesPiel(armado)) v.linea([[-x, z / escala], [x, z / escala]], ACERO);
     const extremo = y - rec / escala;
     for (let i = 0; i < cantidad; i++) {
       const a = (i - (cantidad - 1) / 2) * c.s / escala;
@@ -155,11 +179,11 @@ function vistaViga(armado, id, camara, deformada) {
 
 function figura(v, P, radio) {
   const cotas = v.trazos.filter(t => t.capa === COTA);
-  const dibujo = v.trazos.filter(t => t.capa !== COTA).map(({ puntos, capa, relleno }) => {
+  const dibujo = v.trazos.filter(t => t.capa !== COTA).map(({ puntos, capa, relleno, radio: radioBarra }) => {
     const pts = puntos.map(p => P(...p));
     if (puntos.length === 1) {
       const [[x, y]] = pts;
-      return `<circle cx="${x}" cy="${y}" r="${radio / v.factor}" fill="#B52323"/>`;
+      return `<circle cx="${x}" cy="${y}" r="${(radioBarra ?? radio) / v.factor}" fill="#B52323"/>`;
     }
     const serie = pts.map(p => p.join(',')).join(' ');
     if (relleno) return `<polygon points="${serie}" fill="${relleno}"/>`;
@@ -172,6 +196,7 @@ function figura(v, P, radio) {
 
 function datosPlanoViga(armado, meta = {}) {
   const { d, f, c, Mu, Vu } = armado;
+  const { ld, ldh, empalme, piel } = f.detalle;
   const perfil = perfilViga(d);
   const corte = seccion(armado, perfil);
   const grupos = [corte, alzado(armado), isometrica(armado, perfil, corte)];
@@ -189,6 +214,9 @@ function datosPlanoViga(armado, meta = {}) {
     ],
     notas: [
       'Armado de la sección de momento y cortante máximos; el despiece a lo largo de la viga lo define el calculista.',
+      `Barras inferiores (mm) · ld ${ld.toFixed(1)} · Gancho estándar ${ldh.toFixed(1)} · Empalme clase B ${empalme.toFixed(1)}.`,
+      ...(!f.cumpleCabida ? [`No cumple C.7.6.1. Las barras no caben. Máximo ${f.nMaxCapa} por capa.`] : []),
+      ...(piel ? [`Piel por cara · ${piel.n} Ø${armado.diametroPiel} c/${piel.separacion.toFixed(1)} mm. Diámetro no fijado por C.10.6.7, sin aporte a resistencia.`] : []),
       'El acero superior y los portaestribos no se calculan.',
       ...(d.forma && d.forma !== 'rectangular' ? ['Ancho de ala efectivo según C.8.12.'] : []),
       'Cotas en metros salvo indicación. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
@@ -209,14 +237,18 @@ function planoVigaHtml(armado, meta) {
 }
 
 function planoVigaDxf(armado, meta) {
-  const { dxf } = dxfLaminaComun(datosPlanoViga(armado, meta));
+  const datos = datosPlanoViga(armado, meta);
+  const { dxf } = dxfLaminaComun(datos);
+  // El exportador recorre los centros en el mismo orden que los trazos de sección.
+  const centros = datos.grupos[0].trazos.filter(t => t.capa === ACERO && t.puntos.length === 1);
+  let indice = 0;
   // Conservar los identificadores y la transformación de la plantilla. Los trazos
   // de un punto marcan centros de barras y los contornos repiten el primer vértice.
   return personalizar(dxf).replace(/^  0\nLWPOLYLINE\n[\s\S]*?(?=^  0\n)/gm, entidad => {
     if (!/  8\nS-CONC(-RBAR)?\n/.test(entidad)) return entidad;
     if (entidad.includes(' 90\n1\n')) {
       return entidad.replace('LWPOLYLINE', 'CIRCLE')
-        .replace('AcDbPolyline\n 90\n1\n 70\n0', 'AcDbCircle') + ' 30\n0\n 40\n' + armado.d.diametro / 2000 + '\n';
+        .replace('AcDbPolyline\n 90\n1\n 70\n0', 'AcDbCircle') + ' 30\n0\n 40\n' + (centros[indice++].radio ?? armado.d.diametro / 2000) + '\n';
     }
     return entidad.replace(/ 90\n(5|7|9)\n 70\n0\n/, (_, n) => ' 90\n' + (n - 1) + '\n 70\n1\n')
       .replace(/( 70\n1\n[\s\S]*) 10\n[^\n]+\n 20\n[^\n]+\n$/, '$1');

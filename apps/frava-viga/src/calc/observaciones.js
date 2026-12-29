@@ -1,3 +1,4 @@
+const { diametroPielInicial } = require('./detalle');
 const { resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 
 const norma = 'ACI 318-08, según el texto de NSR-10 Título C';
@@ -24,13 +25,19 @@ function resolverViga(tipo, datos, verificar) {
   const { avisos, notas, resultado: r } = salida;
   notas.push('Norma: ' + norma + '.', ...alcance[tipo]);
   if (!r) return salida;
+  if (datos.recubrimiento < 40) avisos.push('Recubrimiento menor de 40 mm (C.7.7.1, p. 109).');
   if (tipo === 'alternativas') return salida;
   if (tipo === 'flexion' || tipo === 'flexionT') {
+    notas.push(`Apoyos laterales cada 50·b como máximo, equivalente a ${(50 * (r.bf ?? datos.b) / 1000).toFixed(2)} m (C.10.4.1, p. 155).`,
+      'Prolongue 150 mm dentro del apoyo al menos 1/3 de las barras inferiores en vigas simples o 1/4 en continuas (C.12.11.1, p. 245).',
+      'La separación mínima también rige entre empalmes (C.7.6.4, p. 107).');
+    if (r.detalle?.piel) notas.push(`C.10.6.7 (p. 157) no fija el diámetro de piel. Se adopta Ø${datos.diametroPiel ?? diametroPielInicial} mm sin contar su aporte a la resistencia.`);
     if (tipo === 'flexionT' && !r.barras) {
       avisos.push('No se encontró un armado suficiente en dos capas.');
       return salida;
     }
-    if (r.cumpleCabida === false) avisos.push('Las barras no caben en el ancho del alma.');
+    if (r.cumpleCabida === false) avisos.push(`Las barras no caben. Máximo ${r.nMaxCapa} por capa (C.7.6.1). ` +
+      (tipo === 'flexion' ? 'Aumente b, use barras mayores o dos capas en «Sección T», forma rectangular.' : 'Aumente el ancho del alma o revise el armado.'));
     if (r.AsReq === null || r.cumpleDuctilidad === false || r.cumpleResistencia === false)
       avisos.push('La sección no alcanza a flexión. Aumente la sección de la viga.');
     if (r.cumpleResistencia === false) avisos.push('El momento resistente φMn es menor que Mu.');
@@ -42,6 +49,8 @@ function resolverViga(tipo, datos, verificar) {
   } else if (tipo === 'cortante') {
     if (!r.cumple) avisos.push('Vs supera el máximo permitido por C.11.4.7.9.');
   } else {
+    if ((datos.barras[0] ?? datos.barras) > r.nMaxCapa)
+      avisos.push(`Las barras no caben. Máximo ${r.nMaxCapa} por capa (C.7.6.1).`);
     if (!r.cumpleViva) avisos.push('La flecha inmediata por carga viva supera su límite.');
     if (!r.cumpleTotal) avisos.push('La flecha diferida más la de carga viva supera el límite total.');
     if (datos.h < r.hMinimo) avisos.push('La altura h es menor que la mínima sin calcular flechas de la tabla C.9.5(a).');

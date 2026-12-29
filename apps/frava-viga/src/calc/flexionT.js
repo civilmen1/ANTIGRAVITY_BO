@@ -1,6 +1,7 @@
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 const { resolverViga } = require('./observaciones');
+const { detalleFlexion } = require('./detalle');
 const { momentoNominal } = require('./flexion');
 const { seccionT, armado } = require('./seccionT');
 
@@ -21,7 +22,7 @@ function aceroRequerido({ fc, fy, bf, bw, hf }, d, Mu) {
 }
 
 function verificarArreglo(s, barras, Mu) {
-  const { bf, bw, hf, fc, fy, d1: dt, nMaxCapa, anchoUtil, cc } = s;
+  const { bf, bw, hf, fc, fy, d1: dt, nMaxCapa, anchoUtil, sMaxFisuracion } = s;
   const { d, AsProvisto } = armado(s, barras);
   const T = AsProvisto * fy;
   const enAla = T / (0.85 * fc * bf) <= hf + 1e-9;
@@ -34,8 +35,6 @@ function verificarArreglo(s, barras, Mu) {
   const AsReq = aceroRequerido(s, d, Mu);
   const minimo = AsReq === null ? AsMin : Math.min(AsMin, 4 * AsReq / 3);
   const separacion = anchoUtil / (barras[0] - 1);
-  const fs = 2 * fy / 3;
-  const sMaxFisuracion = Math.min(380 * 280 / fs - 2.5 * cc, 300 * 280 / fs);
   const cumpleResistencia = phiMn >= Mu, cumpleDuctilidad = et >= 0.004;
   const cumpleMinimo = AsProvisto >= minimo - 1e-6;
   const cumpleFisuracion = separacion <= sMaxFisuracion, cumpleCabida = barras[0] <= nMaxCapa;
@@ -58,8 +57,9 @@ function resolverFlexionT(datos) {
   const s = seccionT(datos);
   const { Mu, barras } = datos;
   exigir(positivo(Mu), 'El momento Mu debe ser positivo.');
-  if (barras !== undefined) return verificarArreglo(s, barras, Mu);
-  return candidatosFlexion(s, Mu).next().value ?? { bf: s.bf, nMaxCapa: s.nMaxCapa, barras: null, cumple: false };
+  const r = barras !== undefined ? verificarArreglo(s, barras, Mu) : candidatosFlexion(s, Mu).next().value;
+  if (r) return { ...r, detalle: detalleFlexion(s, r.separacion, datos.diametroPiel) };
+  return { bf: s.bf, nMaxCapa: s.nMaxCapa, barras: null, cumple: false };
 }
 
 const calcularFlexionT = datos => resolverViga('flexionT', datos, resolverFlexionT);
