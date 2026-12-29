@@ -141,8 +141,9 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
         cuentaGrupo(pasos, 'Contraste del tránsito', { A1: carpeta.SN, A2: base.SN }, 'DAP-03 p. 72')(
           'Aporte acumulado sobre la subbase', 'aporte = A1 + A2', valor);
       }
+      // Con tres decimales un déficit mínimo parecería un empate.
       controles.push(control('Contraste · ' + (flexible ? 'SN' + (i + 1) + ' · DAP-03 p. 72' : 'Losa · DAP-04 p. 11'),
-        valor, limite, flexible ? '' : 'cm', cumple, true, 3));
+        valor, limite, flexible ? '' : 'cm', cumple, true, Math.abs(valor - limite) < 0.001 ? 5 : 3));
     });
   }
   return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
