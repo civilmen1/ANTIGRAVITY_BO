@@ -27,7 +27,7 @@ function refuerzo(caso) {
 
 function seccion(caso) {
   const { b, h, circular } = dimensionesColumna(caso.datos);
-  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral } = refuerzo(caso);
+  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral, grapas = [] } = refuerzo(caso);
   const escala = elegirEscala(Math.max(b / 70, h / 60));
   const v = grupo([-78, 38], escala / 1000, 'SECCIÓN', 106);
   v.ancho = 100;
@@ -60,6 +60,10 @@ function seccion(caso) {
         barra(px, py);
       }
     }
+    for (const { trazos } of grapas) for (const puntos of trazos) {
+      v.linea(puntos.map(p => p.map(u => u / v.factor)), ACERO);
+      v.trazos.at(-1).contorno = '#B52323';
+    }
     dimension(v, [-x, -y - 5], [x, -y - 5], (b / 1000).toFixed(2), false, -4);
     dimension(v, [-y, x + 5], [y, x + 5], (h / 1000).toFixed(2), true, 4);
     if (!ilustrativo) {
@@ -70,7 +74,8 @@ function seccion(caso) {
   if (cantidad) v.texto(0, -y - 15, 'P1 · ' + cantidad + ' Ø' + diametro);
   const transversal = espiral ? `Espiral Ø${estribo} paso `
     : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
-  v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm');
+  const apoyo = grapas.map((g, i) => ' · P' + (i + 3) + ' ' + g.trazos.length + (g.trazos.length === 1 ? ' grapa ' : ' grapas ') + g.eje).join('');
+  v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm' + apoyo);
   return v;
 }
 
@@ -99,10 +104,10 @@ function isometrica(caso, escena, corte, opciones) {
     caras = extruir([[-y, 0], [y, 0], [y, altura], [-y, altura]], -x, x, material);
   }
   if (!corte) return proyectarArmado(v, caras, [], opciones);
-  const { estribo, recubrimiento, espiral, piezas } = refuerzo(caso);
+  const { estribo, recubrimiento, espiral, piezas, grapas = [] } = refuerzo(caso);
   const e = (recubrimiento + estribo / 2) / 1000;
   const x = b / 2000 - e, y = h / 2000 - e;
-  const barras = corte.trazos.filter(t => t.capa === ACERO).slice(1).map(({ puntos: [a, b] }) => {
+  const barras = corte.trazos.filter(t => t.capa === ACERO && !t.contorno).slice(1).map(({ puntos: [a, b] }) => {
     const centro = a.map((u, i) => ((u + b[i]) / 2 - corte.centro[i]) * corte.factor);
     return [[...centro, 0], [...centro, altura]];
   });
@@ -120,6 +125,11 @@ function isometrica(caso, escena, corte, opciones) {
     const z = altura / 2 + (i - (piezas - 1) / 2) * paso;
     barras.push(circular ? Array.from({ length: 25 }, (_, j) => anillo(j, z))
       : [[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[-x,-y,z]]);
+    for (const { trazos } of grapas) for (const [a, b] of trazos) {
+      // El vértice central distingue las grapas de las longitudinales al rotular P1 y P2.
+      const centro = a.map((u, j) => (u + b[j]) / 2);
+      barras.push([a, centro, b].map(p => [...p, z]));
+    }
   }
   proyectarArmado(v, caras, barras, opciones);
   const local = p => p.map((u, i) => u - v.centro[i]);
@@ -135,7 +145,7 @@ function isometrica(caso, escena, corte, opciones) {
   dimension(v, [pie, cota], [cima, cota], 'H = ' + altura.toFixed(2) + ' m', true, 4);
   const acero = v.trazos.filter(t => t.capa === ACERO);
   for (const [id, nivel] of [['P1', 9], ['P2', -13]]) {
-    const candidatos = acero.filter(t => (t.puntos.length === 2) === (id === 'P1'));
+    const candidatos = acero.filter(t => id === 'P1' ? t.puntos.length === 2 : t.puntos.length > 3);
     const puntos = candidatos.flatMap(t => {
       const [a, b] = t.puntos.map(local);
       if (id === 'P2') return t.puntos.map(local);
@@ -167,7 +177,7 @@ function elevacionArmada(caso, corte) {
     v.trazos.at(-1).contorno = '#B52323';
   };
   const u = a - (estribo + diametro / 2) / escala;
-  const ejes = corte.trazos.filter(t => t.capa === ACERO).slice(1).map(({ puntos: [a, b] }) =>
+  const ejes = corte.trazos.filter(t => t.capa === ACERO && !t.contorno).slice(1).map(({ puntos: [a, b] }) =>
     ((a[0] + b[0]) / 2 - corte.centro[0]) * corte.factor * 1000 / escala);
   for (const lado of new Set(ejes)) linea([[lado, -y - 5], [lado, y - 5]]);
   const n = espiral ? Math.floor(largo / paso) : Math.min(piezas, 5);
@@ -270,17 +280,20 @@ function planoHormigon(caso) {
   const r = diag.resultado;
   const carga = tipo === 'verificar' ? d : null;
   const filas = [
-    ["f'c", (d.fc ?? 21) + ' MPa'], ['fy', (d.fy ?? 420) + ' MPa'],
+    ["f'c / fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'],
     ['Cuantía', (100 * r.cuantia).toFixed(2) + ' %'], ['Po', r.Po.toFixed(0) + ' kN'],
     ['φPn,máx', r.phiPnMax.toFixed(0) + ' kN', true],
     ['Factor axial máx. (C.10.3.6)', String(completar({ ...inicial.diagrama, ...d }).factorPnMax)],
     ['Altura', altura.toFixed(2) + ' m'], ['Norma', 'ACI 318-08, según NSR-10 Título C'],
   ];
+  const notasEmpalme = [];
   if (carga) {
     const ver = verificarColumna(d);
     if (!ver.ok) throw new Error(ver.errores.join(' '));
-    filas.push(['Pu', d.Pu + ' kN'], ['Mux', (d.Mux ?? 0) + ' kN·m'], ['Muy', (d.Muy ?? 0) + ' kN·m'],
+    filas.push(['Pu', d.Pu + ' kN'], ['Mux / Muy', (d.Mux ?? 0) + ' / ' + (d.Muy ?? 0) + ' kN·m'],
       ['Pu/φPn', ver.resultado.relacion.toFixed(3), true]);
+    const { traccion, longitud } = ver.resultado.detalle.empalme;
+    notasEmpalme.push(`Empalme a ${traccion ? 'tracción clase B' : 'compresión'} de ${Math.ceil(longitud)} mm en todas las barras.`);
   }
   const corte = seccion(caso);
   const grupos = [corte, interaccion(r, carga), isometrica(caso, null, corte), elevacionArmada(caso, corte)];
@@ -290,7 +303,9 @@ function planoHormigon(caso) {
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       d.seccion === 'circular' && d.refuerzoTransversal === 'espiral'
         ? 'El paso de la espiral es dato del calculista (NSR-10 C.7.10 y C.21).'
-        : 'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).'],
+        : 'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).',
+      ...(d.refuerzoTransversal === 'espiral' ? [] : ['Primer estribo a no más de s/2 de la zapata o losa (C.7.10.5.4).']),
+      ...notasEmpalme],
   };
 }
 

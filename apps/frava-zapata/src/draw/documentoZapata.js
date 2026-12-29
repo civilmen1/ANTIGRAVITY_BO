@@ -51,9 +51,9 @@ function graficas(tipo, caso, curvas) {
     <h3>Gráficas de diseño</h3>${figuras}${curvas}</section>`;
 }
 
-const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 155 y 116. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';
+const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 156 y 117. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';
 const metodoArmado = [
-  'ACI 318-08, según el texto de NSR-10 Título C. C.9.2.1, p. 133. Envolvente de 1.4D y 1.2D + 1.6L sin peso propio para el diseño estructural.',
+  'ACI 318-08, según el texto de NSR-10 Título C. C.9.2.1, p. 134. Envolvente de 1.4D y 1.2D + 1.6L sin peso propio para el diseño estructural.',
   'Cortante a un canto útil de la cara, C.11-3, p. 180. Punzonamiento a d/2, C.11.11.2.1, pp. 215–217. β es la relación entre lados mayor y menor. Resistencias en N con MPa y mm.',
   'Flexión, C.15.4, pp. 300–301 y C.10.2.7. Se adopta φ = 0.90 y la raíz menor de la ecuación de equilibrio.',
   minimo,

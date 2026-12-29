@@ -17,6 +17,10 @@ function dimensionesColumna({ seccion = 'rectangular', D, b, h }) {
   return { circular, b, h };
 }
 
+function ejeBarra({ recubrimiento = 40, estribo = 10, diametro }) {
+  return recubrimiento + estribo + diametro / 2;
+}
+
 function crearSeccion({ armado, fc = 21, fy = 420, refuerzoTransversal = 'estribos',
   factorPnMax = refuerzoTransversal === 'espiral' ? 0.80 : 0.75, cuantiaMax = 0.04, ...dimensiones }, girada = false) {
   let { b, h, circular } = dimensionesColumna(dimensiones);
@@ -34,7 +38,7 @@ function crearSeccion({ armado, fc = 21, fy = 420, refuerzoTransversal = 'estrib
     [b, h] = [h, b];
     [barrasX, barrasY] = [barrasY, barrasX];
   }
-  const d0 = recubrimiento + estribo + diametro / 2;
+  const d0 = ejeBarra(armado);
   exigir(Math.min(b, h) > 2 * d0, 'El armado no cabe en la sección.');
   const Ab = areaCircular(diametro);
   const capas = circular ? capasCirculares(h, d0, armado.barras, Ab, refuerzoTransversal === 'espiral')
@@ -77,4 +81,4 @@ function crearSeccion({ armado, fc = 21, fy = 420, refuerzoTransversal = 'estrib
   return { h, dt, fy, Ast, beta1, phiC, balanceado, punto, resumen: { cuantia, cumpleCuantia, Po, phiPnMax } };
 }
 
-module.exports = { crearSeccion, dimensionesColumna };
+module.exports = { crearSeccion, dimensionesColumna, ejeBarra };

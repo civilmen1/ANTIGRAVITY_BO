@@ -46,13 +46,13 @@ function memoriaZapataHtml(d, r, meta) {
     'ACI 318-08, según el texto de NSR-10 Título C. Zapata aislada rectangular con columna rectangular centrada. Solo cargas muerta y viva, sin viento ni sismo. Se excluyen zapatas combinadas.',
     'Servicio · NSR-10 C.15.2.2, p. 299. Se compara qmax con qadm bruto del estudio geotécnico.',
     'MAN-4 pp. 6–7 y MI-CIC p. 3. El contacto total exige ex/B + ey/L ≤ 1/6 por criterio de proyecto (EST-016 §2.11, p. 32). Con despegue uniaxial la presión es triangular con qmin = 0. Se excluye el despegue biaxial.',
-    'NSR-10 C.15.2.1 y C.9.2.1, pp. 299 y 133. C.9-1 y C.9-2 aplicadas al axial y momentos de columna, sin peso propio. Pueden gobernar combinaciones distintas para Pu y qu. Se aplica qu uniformemente.',
+    'NSR-10 C.15.2.1 y C.9.2.1, pp. 299 y 134. C.9-1 y C.9-2 aplicadas al axial y momentos de columna, sin peso propio. Pueden gobernar combinaciones distintas para Pu y qu. Se aplica qu uniformemente.',
     'Cantos en mm, barras X abajo. Resistencias en N con MPa y mm. NSR-10 C.9.3.2, pp. 135–137.',
     'Cortante · NSR-10 C.15.5 y C.11-3, pp. 301 y 180. Se verifica a un canto útil de la cara en cada eje.',
     'Punzonamiento · NSR-10 C.11.11.2.1 (C.11-31 a C.11-33), pp. 215–217. Columna interior, β es la razón entre lados mayor y menor. Si el perímetro a d/2 de la cara no cabe en la base, se toma Vu nulo.',
     'Flexión en la cara · NSR-10 C.15.4, pp. 300–301 y C.10.2.7. Se supone control por tracción, φ = 0.90. Se resuelve Mu = φ·As·fy·(di − a/2), con a = As·fy/(0.85·f′c·b).',
     minimo + ' En planta rectangular, la fracción central del acero corto es γs = 2/(lado largo/lado corto + 1) = ' + num(r.gammaS) + '.',
-    'Aplastamiento · NSR-10 C.10.14.1 y C.15.8, pp. 174 y 302. Se considera el área máxima concéntrica y semejante a la columna. Rige la menor resistencia.',
+    'Aplastamiento · NSR-10 C.10.14.1 y C.15.8, pp. 174 y 303. Se considera el área máxima concéntrica y semejante a la columna. Rige la menor resistencia.',
     'NSR-10 C.15.7, p. 302 y C.15.6, tabla C.12.2.2, pp. 230–236. dy ≥ 150 mm. Caso favorable, ψ = 1. K = 2.1 para db ≤ 20 mm y 1.7 para diámetros mayores. Si vuelo − rec < ℓd se requiere gancho, sin afectar el veredicto.',
   ];
   if (r.B != null) metodo.push('Tanteo en pasos de 5 cm desde hMin hasta 2 m. Para cada altura se toma el menor B hasta 10 m con presión y contacto admisibles, redondeando L hacia arriba y usando Df efectiva = max(Df, h). Se aumenta h por cortante, punzonamiento, flexión o altura mínima. El aplastamiento se verifica aparte.');

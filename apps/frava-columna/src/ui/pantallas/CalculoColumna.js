@@ -7,6 +7,7 @@ import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/sr
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
+import { pasosDetalle } from '../../draw/desarrolloColumna';
 import { estado } from '../../draw/documentoColumna';
 import { inicial, campos, completar, calcular } from '../datos';
 import { OBRAS } from '../menu';
@@ -64,7 +65,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...prev, seccion,
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
-  const cumple = r?.cumple ?? r?.cumpleCuantia;
+  const cumple = r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion);
   return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
     {props.cabecera}
@@ -103,6 +104,13 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
         <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 474 }}>
           <SvgXml style={papelDibujo} xml={grafico(entrada, r)} width="100%" height="100%" />
         </View>
+      </>}
+      {armado && <>
+        <Titulo>Detalle longitudinal · desarrollo numérico</Titulo>
+        {!circular && d.refuerzoTransversal !== 'espiral' && <Texto>Las grapas X son paralelas a h y las Y a b. Se colocan en cada nivel de estribos.</Texto>}
+        {r.detalle.empalme && <Texto>Se empalman todas las barras en la misma sección. Si c es menor que dt en algún eje, se aplica tracción clase B.</Texto>}
+        {pasosDetalle(entrada, r).map(([, concepto, cita, formula, cuenta, valor, unidad]) =>
+          <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(Number(Number(n).toPrecision(6))))} = {Number(valor.toFixed(3))} {unidad}</Texto>)}
       </>}
       {props.detalle?.(r, entrada)}
     </>}

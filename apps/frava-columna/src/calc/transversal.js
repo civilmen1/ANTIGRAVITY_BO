@@ -43,7 +43,7 @@ function calcularTransversal(datos) {
   if (r) {
     if (!r.cumpleDiametro) avisos.push('El diámetro transversal es menor que el mínimo de ' + r.diametroMinimo + ' mm.');
     if (r.cumpleSeparacion !== undefined) {
-      notas.push('No se revisa la disposición de ganchos y ramas de C.7.10.5.3.');
+      notas.push('Consulte «Verificar» para el apoyo lateral con grapas (C.7.10.5.3). Los ganchos se detallan aparte.');
       if (!r.cumpleSeparacion) avisos.push('La separación de los estribos supera la máxima permitida (C.7.10.5.2).');
     } else {
       if (!r.cumplePaso) avisos.push('El paso libre de la espiral debe estar entre 25 y 75 mm (C.7.10.4.3).');
