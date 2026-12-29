@@ -76,8 +76,10 @@ def momento_nominal(As, b, dd, fc, fy):
     return a, c, et, As * fy * (dd - a / 2) / 1e6
 
 
-def desarrollo(db, fc, fy):
-    return max(300.0, fy / ((2.1 if db <= 20 else 1.7) * math.sqrt(fc)) * db)
+def desarrollo(db, fc, fy, libre=math.inf):
+    # C.12.2.2 y C.12.1.2. Con separación libre menor que db rigen los «otros casos».
+    k = (2.1 if db <= 20 else 1.7) if libre >= db - 1e-9 else (1.4 if db <= 20 else 1.1)
+    return max(300.0, fy / (k * min(math.sqrt(fc), 8.3)) * db)
 
 
 # ---------------------------------------------------------------- flexión (§2, §3, §6, §10.4–10.6)
@@ -104,11 +106,13 @@ def flexion(d):
     sep = util / (n - 1)
     fs = 2 * fy / 3
     smax = min(380 * 280 / fs - 2.5 * (rec + est), 300 * 280 / fs)
+    r['ld'] = desarrollo(db, fc, fy, sep - db)
     r.update(AsReq=req, As=As, barras=int(n), AsProvisto=prov, a=a, c=c, et=et, phi=f, Mn=Mn, phiMn=f * Mn,
              separacion=sep, sMaxFisuracion=smax,
              cumpleResistencia=f * Mn >= Mu, cumpleDuctilidad=et >= 0.004, cumpleMinimo=prov >= piso - 1e-6,
-             cumpleFisuracion=sep <= smax)
-    r['cumple'] = all(r[k] for k in ('cumpleResistencia', 'cumpleDuctilidad', 'cumpleMinimo', 'cumpleFisuracion'))
+             cumpleFisuracion=sep <= smax, cumpleCabida=sep - db >= max(db, 25) - 1e-6)  # C.7.6.1
+    r['cumple'] = all(r[k] for k in ('cumpleResistencia', 'cumpleDuctilidad', 'cumpleMinimo', 'cumpleFisuracion',
+                                     'cumpleCabida'))
     return r
 
 
