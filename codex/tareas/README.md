@@ -201,7 +201,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 190 | Zapata: aplastamiento, pasadores y anclaje de las barras | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 191 | Muro: combinaciones con sismo, gancho de la pantalla y planilla | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 192 | Pavimento: bases tratadas, época húmeda y seca, y contraste del tránsito | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
-| 193 | Mezclas: aire medido, cemento para sulfatos, cloruros y mezclas de prueba | codex | apps/frava-mezclas | EN CURSO |
+| 193 | Mezclas: aire medido, cemento para sulfatos, cloruros y mezclas de prueba | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
