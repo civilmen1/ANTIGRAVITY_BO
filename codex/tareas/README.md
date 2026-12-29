@@ -193,6 +193,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 181 | Cámaras de purga legibles en el celular y tres detalles de los mapas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 183 | Agua: cuatro requisitos de la NB 689 en purgas y ventosas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 184 | Columna: separación, grapas y empalmes de las barras longitudinales | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
+| 185 | Columna: cortante y separación de estribos | codex | apps/frava-columna | En curso |
 
 ## Ciclo automático
 
