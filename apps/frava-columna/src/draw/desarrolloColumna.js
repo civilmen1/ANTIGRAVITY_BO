@@ -1,3 +1,4 @@
+const { pasosSismo } = require('./sismoColumna');
 const { separacionInicial } = require('./acerosColumna');
 const { pasosCortante } = require('./cortanteColumna');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -175,6 +176,7 @@ function flexocompresion(filas, tablas, d, r, perfiles, controles, separacion) {
     grupoPasos(filas, 'Resultado', v)('Bresler con máximo axial', 'CR10.3.6–7', 'φPn = mín(φPmax; 1/(1/φPnx + 1/φPny − 1/(φc·Po)))', r.phiPn, 'kN');
   }
   if (r.cortante) pasosCortante(filas, controles, v, r, separacion);
+  if (r.sismo) pasosSismo(filas, controles, v, r, separacion);
   if (d.Pu) grupoPasos(filas, 'Resultado', v)('Uso axial', 'C.10.3.6', 'Uso = Pu/φPn', r.relacion);
 }
 

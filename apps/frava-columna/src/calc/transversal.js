@@ -5,6 +5,7 @@ const { areaCircular } = require('./circular');
 const { norma } = require('./observaciones');
 
 const limiteEstribos = (dl, db, b, h) => Math.min(16 * dl, 48 * db, b, h);
+const productoCuantiaPaso = (nucleo, db) => 4 * areaCircular(db) * (nucleo - db) / nucleo ** 2;
 
 function calcularTransversal(datos) {
   const caso = resolverCaso(datos, d => {
@@ -30,7 +31,7 @@ function calcularTransversal(datos) {
     exigir(nucleo > db && separacion > db, 'La espiral no cabe en el núcleo o el paso libre no es positivo.');
     // C.10.9.3. El producto de la cuantía volumétrica por el paso depende sólo de la geometría.
     const cuantiaMinima = 0.45 * (areaCircular(D) / areaCircular(nucleo) - 1) * fc / Math.min(fyt, 700);
-    const producto = 4 * areaCircular(db) * (nucleo - db) / nucleo ** 2;
+    const producto = productoCuantiaPaso(nucleo, db);
     const cuantia = producto / separacion, pasoMaximoPorCuantia = producto / cuantiaMinima;
     const pasoLibre = separacion - db;
     const cumpleDiametro = db >= 10, cumplePaso = enRango(pasoLibre, 25, 75);
@@ -55,4 +56,4 @@ function calcularTransversal(datos) {
   return caso;
 }
 
-module.exports = { calcularTransversal, limiteEstribos };
+module.exports = { calcularTransversal, limiteEstribos, productoCuantiaPaso };
