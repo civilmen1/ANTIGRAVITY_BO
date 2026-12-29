@@ -67,6 +67,6 @@ function flechaSeccion(s, { d, AsProvisto }, servicio) {
 const calcularFlechaT = datos => resolverViga('flechaT', datos, entrada => {
   validarForma(entrada.forma, entrada.apoyo);
   const s = seccionT(entrada);
-  return flechaSeccion(s, armado(s, entrada.barras), parametrosServicio(entrada));
+  return { nMaxCapa: s.nMaxCapa, ...flechaSeccion(s, armado(s, entrada.barras), parametrosServicio(entrada)) };
 });
 module.exports = { calcularFlechaT, flechaSeccion, parametrosServicio };

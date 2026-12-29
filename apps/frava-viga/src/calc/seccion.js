@@ -17,7 +17,12 @@ function seccionViga({ b, h, fc = 21, fy = 420, recubrimiento = 40, estribo = 10
   const d = h - cc - diametro / 2;
   const anchoUtil = b - 2 * cc - diametro;
   exigir(d > 0 && anchoUtil > 0, 'La sección no alcanza para el recubrimiento y las barras.');
-  return { b, h, fc, fy, cc, estribo, diametro, d, anchoUtil };
+  // C.7.6.1 y C.10-4, comunes a la sección rectangular y al alma.
+  const separacionMinima = Math.max(25, diametro);
+  const nMaxCapa = 1 + Math.floor(anchoUtil / (diametro + separacionMinima) + 1e-9);
+  const fs = 2 * fy / 3;
+  const sMaxFisuracion = Math.min(380 * 280 / fs - 2.5 * cc, 300 * 280 / fs);
+  return { nMaxCapa, separacionMinima, sMaxFisuracion, b, h, fc, fy, cc, estribo, diametro, d, anchoUtil };
 }
 
 module.exports = { Es, areaBarra, seccionViga };

@@ -10,7 +10,7 @@ import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavi
 import { norma } from '../../calc/observaciones';
 import { estado } from '../../draw/documentoViga';
 import { flexionT } from '../../draw/memoriaFlexionT';
-import { calcularSeccion, campos, camposForma, inicialV2 } from '../datos';
+import { calcularSeccion, campos, camposForma, inicialV2, textoViga } from '../datos';
 
 const formas = [['rectangular', 'Rectangular'], ['T', 'T'], ['L', 'L'], ['aislada', 'T aislada']];
 const apoyos = [['simple', 'Simple'], ['voladizo', 'Voladizo']];
@@ -30,14 +30,14 @@ export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, 
   const { tipo, titulo, filas, verificaciones, html } = memoria;
   const { d, set, setD, r } = useHerramienta(inicio, resolver);
   const { entrada, resultado, ok, errores, avisos, notas } = r;
-  const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
+  const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   return <PanelViga tipo={tipo} caso={r} acento={props.acento} datos={<>
     <Text style={{ fontFamily: F.textoB, color: C.tinta, marginBottom: E.medio }}>{norma}</Text>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Texto>Los valores iniciales son un ejemplo. Sustitúyalos por los datos del proyecto.</Texto>
-    {children({ d, set, setD, inputs, acento: props.acento })}
+    {children({ d, entrada, set, setD, inputs, acento: props.acento })}
   </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
@@ -61,12 +61,13 @@ export function SeccionViga({ memoria, children, ...props }) {
   const ejemplo = inicialV2[memoria.tipo];
   const inicio = { ...ejemplo, b: ejemplo.bw, bf: 600, n1: ejemplo.barras?.[0] ?? '', n2: ejemplo.barras?.[1] ?? '' };
   return <PantallaVigaV2 {...props} memoria={memoria} inicio={inicio} resolver={d => calcularSeccion(memoria.tipo, d)}>
-    {({ d, set, setD, inputs, acento }) => <>
+    {({ d, entrada, set, setD, inputs, acento }) => <>
       {d.apoyo && <Apoyo {...{ d, setD, acento }} />}
       <Titulo>Sección y materiales</Titulo>
       {d.apoyo !== 'voladizo' && <Opciones opciones={formas} valor={d.forma} onChange={set('forma')} acento={acento} />}
       {inputs(...camposForma(d.forma).filter(k => !d.apoyo || k !== 'L'))}
       {inputs('fc', 'fy', 'recubrimiento', 'estribo', 'diametro', 'separacionCapas')}
+      {memoria.tipo === 'flexionT' && entrada.h > 900 && inputs('diametroPiel')}
       {children(inputs)}
     </>}
   </PantallaVigaV2>;

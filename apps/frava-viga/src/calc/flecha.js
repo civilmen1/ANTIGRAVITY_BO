@@ -11,7 +11,7 @@ function seccionAgrietada(b, d, As, n) {
 }
 
 function verificarFlecha(datos) {
-  const { b, h, d, fc, fy, diametro } = seccionViga(datos);
+  const { b, h, d, fc, fy, diametro, nMaxCapa } = seccionViga(datos);
   const { L, wD, wL = 0, barras, fraccionSostenida = 0, xi = 2, AsCompresion = 0,
     limiteViva: divisorViva = 360, limiteTotal: divisorTotal = 240 } = datos;
   exigir(positivo(L) && positivo(wD), 'La luz y la carga muerta deben ser positivas.');
@@ -49,7 +49,7 @@ function verificarFlecha(datos) {
   const hMinimo = luz / 16 * (0.4 + fy / 700);
   const limiteViva = luz / divisorViva, limiteTotal = luz / divisorTotal;
   const cumpleViva = flechaViva <= limiteViva, cumpleTotal = flechaTotal <= limiteTotal;
-  return { d, Ec, n, Ig, Mcr, x, Icr, MaD: muerta.Ma, MaDL: conjunta.Ma,
+  return { nMaxCapa, d, Ec, n, Ig, Mcr, x, Icr, MaD: muerta.Ma, MaDL: conjunta.Ma,
     IeD: muerta.Ie, IeDL: conjunta.Ie, IeS: sostenida.Ie, flechaD: muerta.flecha,
     flechaDL: conjunta.flecha, flechaViva, lambda, flechaDiferida, flechaTotal,
     limiteViva, limiteTotal, hMinimo, cumpleViva, cumpleTotal, cumple: cumpleViva && cumpleTotal };

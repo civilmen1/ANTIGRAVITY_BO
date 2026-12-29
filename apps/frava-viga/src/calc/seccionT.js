@@ -13,7 +13,7 @@ function seccionT(datos) {
   validarForma(forma);
   const bw = forma === 'rectangular' ? datos.b : datos.bw;
   const base = seccionViga({ ...datos, b: bw });
-  const { d: d1, anchoUtil, diametro } = base;
+  const { d: d1, diametro } = base;
   exigir(positivo(separacionCapas) && separacionCapas >= 25, 'Deje al menos 25 mm libres entre capas.');
 
   // C.8.12. El rectángulo equivale a un ala de altura completa.
@@ -33,8 +33,7 @@ function seccionT(datos) {
     }
   }
   const d2 = d1 - diametro - separacionCapas;
-  const nMaxCapa = 1 + Math.floor(anchoUtil / (diametro + Math.max(25, diametro)) + 1e-9);
-  return { ...base, forma, bw, bf, hf, d1, d2, nMaxCapa };
+  return { ...base, forma, bw, bf, hf, d1, d2 };
 }
 
 function armado({ d1, d2, diametro }, barras) {

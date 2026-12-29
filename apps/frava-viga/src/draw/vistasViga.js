@@ -1,3 +1,4 @@
+const { diametroPielInicial } = require('../calc/detalle');
 const { seccionT } = require('../calc/seccionT');
 const { seccionViga } = require('../calc/seccion');
 const { cantidadEstribos } = require('./acerosViga');
@@ -25,7 +26,7 @@ function detalleViga({ entrada, resultado: r, armado, corte }) {
   const c = corte ?? (datos.Vu != null && !fila ? r : {});
   // Sin luz sólo se representa un detalle local de la sección.
   const luz = datos.L ?? 2 * d.h / 1000;
-  return { d, n1, n2, rec: d.cc - d.estribo, luz, c, fila, superior: datos.apoyo === 'voladizo',
+  return { d, n1, n2, diametroPiel: datos.diametroPiel ?? diametroPielInicial, rec: d.cc - d.estribo, luz, c, fila, superior: datos.apoyo === 'voladizo',
     cantidad: cantidadEstribos(luz, c.s),
     f: { ...r, separacion: r.separacion ?? d.anchoUtil / Math.max(1, n1 - 1) } };
 }

@@ -6,7 +6,7 @@ import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/document
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { calcular, calcularSeccion, campos, camposForma, inicial, inicialV2 } from '../datos';
+import { calcular, calcularSeccion, campos, camposForma, inicial, inicialV2, textoViga } from '../datos';
 import { flexion } from '../../draw/memoriaFlexion';
 import { flexionT } from '../../draw/memoriaFlexionT';
 import { OBRAS } from '../menu';
@@ -54,7 +54,7 @@ export default function Plano(props) {
   const capas = useHerramienta(ejemploT, calcularPlano);
   const conCapas = origen === 'flexionT';
   const { d, set, r: { f, c, luz, armado, error } } = conCapas ? capas : simple;
-  const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
+  const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const csv = () => {
     const nombre = 'viga-aceros.csv';
@@ -71,6 +71,7 @@ export default function Plano(props) {
     {conCapas && <Opciones opciones={formas} valor={d.forma} onChange={set('forma')} acento={props.acento} />}
     {inputs('L', ...camposForma(d.forma ?? 'rectangular').filter(k => k !== 'L'))}
     {inputs('fc', 'fy', 'recubrimiento', 'estribo', 'diametro')}
+    {f.entrada.h > 900 && inputs('diametroPiel')}
     {conCapas && inputs('separacionCapas')}
     <Titulo n="02">Flexión</Titulo>
     {inputs('Mu')}

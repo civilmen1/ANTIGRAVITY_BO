@@ -1,3 +1,4 @@
+const { diametroPielInicial } = require('../calc/detalle');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularFlexion } = require('../calc/flexion');
 const { calcularCortante } = require('../calc/cortante');
@@ -34,6 +35,7 @@ const inicialV2 = {
 };
 
 const campos = {
+  diametroPiel: ['Diámetro del acero de piel', 'mm'],
   forma: ['Forma'], apoyo: ['Apoyo'], bw: ['Ancho del alma bw', 'mm'], hf: ['Espesor del ala hf', 'mm'],
   bf: ['Ancho del ala bf', 'mm'], alaLibre: ['Distancia libre al alma vecina', 'mm'],
   separacionCapas: ['Separación libre entre capas', 'mm'], n1: ['Barras en la capa inferior'],
@@ -51,6 +53,11 @@ const campos = {
   limiteViva: ['Divisor de L para carga viva'], limiteTotal: ['Divisor de L para flecha total'],
 };
 
+function textoViga(datos) {
+  const valores = { barras: '', diametroPiel: diametroPielInicial, ...datos };
+  return Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]));
+}
+
 function calcular(tipo, datos) {
   if (tipo === 'flechaT') datos = { apoyo: 'simple', ...servicio, ...datos };
   if (tipo === 'flechaT' || tipo === 'flexionT') datos = { separacionCapas: materiales.separacionCapas, ...datos };
@@ -59,6 +66,9 @@ function calcular(tipo, datos) {
     || (k === 'barras' && Array.isArray(datos[k])));
   const entrada = valoresNumericos(datos, claves.filter(k => !especiales.includes(k)));
   for (const k of especiales) entrada[k] = datos[k];
+  if (entrada.h > 900 && (tipo === 'flexion' || tipo === 'flexionT')) {
+    if (!('diametroPiel' in entrada)) entrada.diametroPiel = diametroPielInicial;
+  } else delete entrada.diametroPiel;
   if (tipo === 'flexion' && entrada.barras === undefined) delete entrada.barras;
   // Una casilla borrada debe producir un error, incluso si el motor tiene un valor por defecto.
   for (const k of Object.keys(entrada)) if (entrada[k] === undefined) entrada[k] = NaN;
@@ -76,6 +86,7 @@ function calcularSeccion(tipo, d) {
   const claves = ['forma', ...camposForma(d.forma), 'fc', 'fy', 'recubrimiento', 'estribo', 'diametro',
     'separacionCapas', ...(tipo === 'flexionT' ? ['Mu'] : ['apoyo', 'L', 'wD', 'wL', ...Object.keys(servicio)])];
   const datos = Object.fromEntries(claves.map(k => [k, d[k]]));
+  if (tipo === 'flexionT' && 'diametroPiel' in d) datos.diametroPiel = d.diametroPiel;
   const { n1, n2 } = valoresNumericos(d, ['n1', 'n2']);
   if (tipo === 'flechaT' || n1 !== undefined || n2 !== undefined)
     datos.barras = [n1, tipo === 'flexionT' ? n2 ?? 0 : n2];
@@ -97,4 +108,4 @@ function compararSecciones(d) {
   return calcular('alternativas', { ...datos, hormigones: hormigones.map(hormigon), secciones });
 }
 
-module.exports = { motores, inicial, inicialV2, campos, calcular, camposForma, calcularSeccion, compararSecciones, resistencias, hormigon };
+module.exports = { textoViga, motores, inicial, inicialV2, campos, calcular, camposForma, calcularSeccion, compararSecciones, resistencias, hormigon };
