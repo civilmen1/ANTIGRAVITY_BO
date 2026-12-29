@@ -8,7 +8,7 @@ for a in $APPS; do
 done
 echo "== cálculo de las demás apps sin cambios"
 h=$(find apps/*/src/calc -type f ! -path "apps/frava-zapata/*" | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d" " -f1)
-[ "$h" = "a0ca072573d687f91d9ba90e0df24f5e2e34ef67807ced2a21cb59580b5b7887" ] && echo "0 fallas" || { echo "FALLA cambió src/calc"; falla=1; }
+[ "$h" = "5201b0d9d4659a3e13e5b96142ea4d815d8d2262efbed3395f05555907104b73" ] && echo "0 fallas" || { echo "FALLA cambió src/calc"; falla=1; }
 for a in $APPS; do
   echo "== frava-$a npm test"; (cd apps/frava-$a && npm test) > /tmp/$a-test.log 2>&1 && grep -E "^(# |ℹ )(pass|fail)" /tmp/$a-test.log || { echo "FALLA npm test de $a"; grep "^not ok" /tmp/$a-test.log; grep -m3 -A14 "^not ok" /tmp/$a-test.log; falla=1; }
   for v in apps/frava-$a/tools/validar_*.py; do

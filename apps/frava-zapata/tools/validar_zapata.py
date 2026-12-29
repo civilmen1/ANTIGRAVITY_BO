@@ -58,12 +58,16 @@ def presion(P, Mx, My, B, L):
     return 2 * P / (3 * B * (L / 2 - ey)), 0.0, False
 
 
+def raiz(fc):
+    return min(8.3, math.sqrt(fc))                              # C.11.1.2 y C.12.1.2
+
+
 def vc_una_direccion(fc, b_mm, d_mm):
-    return 0.17 * math.sqrt(fc) * b_mm * d_mm / 1000            # kN (C.11-3)
+    return 0.17 * raiz(fc) * b_mm * d_mm / 1000            # kN (C.11-3)
 
 
 def vc_punzonamiento(fc, bo, d, beta, alfa_s=40):
-    r = math.sqrt(fc) * bo * d / 1000
+    r = raiz(fc) * bo * d / 1000
     return min(0.17 * (1 + 2 / beta) * r, 0.083 * (alfa_s * d / bo + 2) * r, 0.33 * r)
 
 
@@ -83,7 +87,51 @@ def cuantia_minima(fy):
 
 
 def desarrollo(db, fc, fy):
-    return max(300.0, fy / ((2.1 if db <= 20 else 1.7) * math.sqrt(fc)) * db)
+    return max(300.0, fy / ((2.1 if db <= 20 else 1.7) * raiz(fc)) * db)
+
+
+# ---------------------------------------------------------------- unión con la columna y anclaje (tarea 190)
+def area(db):
+    return math.pi * db ** 2 / 4
+
+
+def aplastamiento(Pu, cx, cy, h, fc, fcc, *lados):
+    """C.10.14.1 y definición de A2: tronco 1 vertical por 2 horizontal contenido en el apoyo. `lados`: razones B/cx…"""
+    A1 = cx * cy * 1e6
+    k = max(1.0, min(2.0, 1 + 4 * h / cx, 1 + 4 * h / cy, *lados))
+    pc, pz = 0.65 * 0.85 * fcc * A1 / 1000, 0.65 * 0.85 * fc * A1 * k / 1000
+    return {'phiPnbColumna': pc, 'phiPnbZapata': pz, 'AsPasadores': 0.005 * A1, 'cumple': Pu <= min(pc, pz)}
+
+
+def pasadores(d, AsMin, base, db, fc, fcc, fy):
+    """C.15.8.2.1, C.12.3 y C.12.16.1. `base` = altura sobre el recubrimiento inferior, mm."""
+    dp = d.get('diametroPasador', 16)
+    exige(10 <= dp <= 32, 'diámetro de pasador fuera de rango')
+    n = max(4, techo(AsMin / area(dp)))
+    ldc = max(200.0, 0.24 * fy / raiz(fc) * dp, 0.043 * fy * dp)
+    disp = base - 2 * db - (4 if dp <= 25 else 5) * dp          # el doblez no cuenta a compresión (C.12.1.1)
+    tras = max(300.0, (0.071 * fy if fy <= 420 else 0.13 * fy - 24) * dp * (4 / 3 if fcc < 21 else 1))
+    return {'diametro': dp, 'barras': n, 'As': n * area(dp), 'ldc': ldc, 'disponible': disp, 'traslapo': tras,
+            'cumple': disp >= ldc}
+
+
+def anclaje(AsReq, barras, disp, db, h, rec, fc, fy, superior=False):
+    """C.12.2.2 recta para fy completa; si no cabe, gancho de 90° (C.12.5) reducido por refuerzo en exceso."""
+    if AsReq is None or barras is None:
+        return {'disponible': disp, 'ld': None, 'ldh': None, 'tipo': None, 'cumple': False}
+    psi = 1.3 if superior and h * 1000 - rec - db > 300 else 1.0              # C.12.2.4(a)
+    ld = max(300.0, psi * fy / ((2.1 if db <= 20 else 1.7) * raiz(fc)) * db)
+    k = 0.7 if rec >= 65 else 1.0                                            # C.12.5.3(a)
+    ldh = max(150.0, 8 * db, 0.24 * fy / raiz(fc) * db * k * min(1.0, AsReq / (barras * area(db))))
+    dobla = (16 if db <= 25 else 17) * db <= h * 1000 - rec - 50             # 12db + radio + db (C.7.1.2 y tabla C.7.2)
+    tipo = 'recta' if disp >= ld else 'gancho' if disp >= ldh and dobla else None
+    return {'disponible': disp, 'ld': ld, 'ldh': ldh, 'tipo': tipo, 'cumple': tipo is not None}
+
+
+def traccion_union(d, cx, cy):
+    """La resultante sale del núcleo central de la columna en alguna combinación mayorada."""
+    return any(abs(fd * d.get('MxD', 0) + fl * d.get('MxL', 0)) / cx + abs(fd * d.get('MyD', 0) + fl * d.get('MyL', 0)) / cy
+               > (fd * d['PD'] + fl * d.get('PL', 0)) / 6 * (1 + 1e-9) for _, fd, fl in COMBOS)
 
 
 COMBOS = (('1.4D', 1.4, 0.0), ('1.2D + 1.6L', 1.2, 1.6))
@@ -149,17 +197,20 @@ def zapata(d):
     largo, corto = max(B, L), min(B, L)
     r['gammaS'] = 2 / (largo / corto + 1)
     # aplastamiento y pasadores
-    A1 = cx * cy * 1e6
-    k = min(2.0, B / cx, L / cy)
-    pc, pz = 0.65 * 0.85 * fcc * A1 / 1000, 0.65 * 0.85 * fc * A1 * k / 1000
-    r['aplastamiento'] = {'phiPnbColumna': pc, 'phiPnbZapata': pz, 'AsPasadores': 0.005 * A1, 'cumple': Pu <= min(pc, pz)}
+    r['aplastamiento'] = aplastamiento(Pu, cx, cy, h, fc, fcc, B / cx, L / cy)
+    r['pasadores'] = pasadores(d, 0.005 * cx * cy * 1e6, h * 1000 - rec, db, fc, fcc, fy)
+    r['traccionUnion'] = traccion_union(d, cx, cy)
+    for eje, a in (('X', ax), ('Y', ay)):
+        f = r['flexion' + eje]
+        r['anclaje' + eje] = anclaje(f['AsReq'], f['barras'], a * 1000 - rec, db, h, rec, fc, fy)
     ld = desarrollo(db, fc, fy)
     r['desarrollo'] = {'ld': ld, 'disponibleX': ax * 1000 - rec, 'disponibleY': ay * 1000 - rec,
                        'cumple': min(ax, ay) * 1000 - rec >= ld}
     r['cumpleAltura'] = dy >= 150
     r['cumple'] = all((r['cumplePresion'], total, r['cortanteX']['cumple'], r['cortanteY']['cumple'],
                        r['punzonamiento']['cumple'], r['flexionX']['cumple'], r['flexionY']['cumple'],
-                       r['aplastamiento']['cumple'], r['cumpleAltura']))
+                       r['aplastamiento']['cumple'], r['pasadores']['cumple'], r['anclajeX']['cumple'],
+                       r['anclajeY']['cumple'], r['cumpleAltura']))
     return r
 
 
@@ -193,7 +244,7 @@ def dimensionar(d):
         exige(hallado is not None, 'no hay zapata de hasta 10 m que cumpla la presión admisible')
         r = hallado[2]                                 # el aplastamiento no depende de h: no entra en el tanteo
         if all((r['cortanteX']['cumple'], r['cortanteY']['cumple'], r['punzonamiento']['cumple'],
-                r['flexionX']['cumple'], r['flexionY']['cumple'], r['cumpleAltura'])):
+                r['flexionX']['cumple'], r['flexionY']['cumple'], r['cumpleAltura'], r['pasadores']['cumple'])):
             return dict(hallado[2], B=hallado[0], L=hallado[1], h=h)
         h = r2(h + 0.05)
     raise Invalido('no hay altura de hasta 2 m que cumpla')
@@ -243,6 +294,19 @@ def casos():
             'PL': round(PD * rnd.uniform(0.2, 0.8), 1), 'MxD': round(rnd.choice([0, 0, 0.1]) * PD, 1),
             'MyD': round(rnd.choice([0, 0, 0.05]) * PD, 1), 'relacion': rnd.choice([1, 1, 1.25, 1.5]),
             'diametro': rnd.choice([12, 16, 20])}})
+    # tarea 190: raíz de f'c limitada, pasadores que no caben, ganchos y columna con momento
+    cs += [{'id': i, 'tipo': 'zapata', 'datos': dict(base, **k)} for i, k in (
+        ('zap-fc70', dict(fc=70, B=3, L=3, h=0.6, cx=0.5, cy=0.5, PD=1200, PL=700, qadm=400)),
+        ('zap-pasador-corto', dict(h=0.35)), ('zap-pasador-12', dict(h=0.40, diametroPasador=12)),
+        ('zap-pasador-28', dict(h=0.80, diametroPasador=28)), ('zap-mal-pasador', dict(diametroPasador=40)),
+        ('zap-gancho', dict(B=1.5, L=1.5, PD=200, PL=100, diametro=20)),
+        ('zap-gancho-no-cabe', dict(B=1.0, L=2.0, h=0.40, PD=100, PL=50, diametro=25)),
+        ('zap-gancho-alto', dict(B=1.5, L=1.5, h=0.45, PD=200, PL=100, diametro=25)),
+        ('zap-rec-50', dict(B=1.5, L=1.5, PD=200, PL=100, recubrimiento=50)),
+        ('zap-columna-traccion', dict(B=2.6, L=2.2, MxD=50, MxL=20)),
+        ('zap-columna-grande', dict(B=4, L=4, h=0.3, cx=1.6, cy=1.6, PD=900, PL=300)),
+        ('zap-columna-debil', dict(fc=28, fcColumna=17, diametroPasador=12)))]
+    cs.append({'id': 'dim-pasador-12', 'tipo': 'dimensionar', 'datos': dict(dim, diametroPasador=12)})
     return cs
 
 
@@ -267,6 +331,12 @@ def autoprueba():
     igual('Z4 CIM-CAS cortante 105/75', vc_una_direccion(25, 1050, 264.4) / vc_una_direccion(25, 750, 264.4), 18.05 / 12.89)
     igual('punzonamiento de control', vc_punzonamiento(25, 3200, 400, 1), 2112.0)
     igual('ld Ø16', desarrollo(16, 25, 420), 640)
+    p = pasadores({}, 800, 425, 16, 25, 25, 420)
+    igual('ldc Ø16 = 0.24·420/5·16', p['ldc'], 322.56)
+    igual('pasador disponible = 425 − 32 − 64', p['disponible'], 329)
+    igual('traslapo Ø16 = 0.071·420·16', p['traslapo'], 477.12)
+    igual('ldh Ø20, k = 0.7', anclaje(1e9, 1, 0, 20, .5, 75, 25, 420)['ldh'], 0.7 * 403.2)
+    igual('ld superior', anclaje(1, 1, 0, 16, .5, 75, 25, 420, True)['ld'], 832)
     igual('ld Ø25', desarrollo(25, 25, 420), 1235)
     As = acero_flexion(100, 1000, 400, 25, 420)
     a = As * 420 / (0.85 * 25 * 1000)
@@ -276,7 +346,9 @@ def autoprueba():
 
 SUB = {'cortanteX': ['Vu', 'phiVc'], 'cortanteY': ['Vu', 'phiVc'], 'punzonamiento': ['bo', 'Vu', 'phiVc'],
        'flexionX': ['Mu', 'AsReq', 'AsMin', 'As', 'separacion'], 'flexionY': ['Mu', 'AsReq', 'AsMin', 'As', 'separacion'],
-       'aplastamiento': ['phiPnbColumna', 'phiPnbZapata', 'AsPasadores'], 'desarrollo': ['ld', 'disponibleX', 'disponibleY']}
+       'aplastamiento': ['phiPnbColumna', 'phiPnbZapata', 'AsPasadores'], 'desarrollo': ['ld', 'disponibleX', 'disponibleY'],
+       'pasadores': ['diametro', 'barras', 'As', 'ldc', 'disponible', 'traslapo'],
+       'anclajeX': ['disponible', 'ld', 'ldh'], 'anclajeY': ['disponible', 'ld', 'ldh']}
 NUM = ['Wzapata', 'Wsuelo', 'Ptotal', 'ex', 'ey', 'qmax', 'qmin', 'Pu', 'qu', 'dx', 'dy', 'd', 'gammaS']
 
 
@@ -309,10 +381,15 @@ def comparar(caso, app, ref):
         if 'cumple' in ref[s]:
             junto = ((s.startswith('cortante') or s == 'punzonamiento') and casi(ref[s]['Vu'], ref[s]['phiVc'])) or \
                     (s == 'aplastamiento' and casi(ref['Pu'], min(ref[s]['phiPnbColumna'], ref[s]['phiPnbZapata']))) or \
+                    (s == 'pasadores' and casi(ref[s]['disponible'], ref[s]['ldc'])) or \
+                    (s.startswith('anclaje') and ref[s]['ldh'] and casi(ref[s]['disponible'], ref[s]['ldh'])) or \
                     (s == 'desarrollo' and casi(min(ref[s]['disponibleX'], ref[s]['disponibleY']), ref[s]['ld']))
             limite = limite or junto
             if not junto and sub.get('cumple') != ref[s]['cumple']:
                 falla('%s.%s: cumple = %s, esperado %s' % (pid, s, sub.get('cumple'), ref[s]['cumple']))
+            if s.startswith('anclaje') and not junto and sub.get('tipo') != ref[s]['tipo'] and \
+                    not (ref[s]['ld'] and casi(ref[s]['disponible'], ref[s]['ld'])):
+                falla('%s.%s: tipo = %s, esperado %s' % (pid, s, sub.get('tipo'), ref[s]['tipo']))
         if s.startswith('flexion') and ref[s]['As'] is not None:
             Ab = math.pi * d.get('diametro', 16) ** 2 / 4
             x = ref[s]['As'] / Ab
@@ -321,7 +398,7 @@ def comparar(caso, app, ref):
     if app.get('combinacion') != ref['combinacion']:
         falla('%s: combinación «%s», esperada «%s»' % (pid, app.get('combinacion'), ref['combinacion']))
     limite = limite or casi(ref['qmax'], d['qadm'])
-    for k in ('contactoTotal', 'cumplePresion', 'cumpleAltura', 'cumple'):
+    for k in ('contactoTotal', 'cumplePresion', 'cumpleAltura', 'traccionUnion', 'cumple'):
         if not limite and app.get(k) != ref[k]:
             falla('%s: %s = %s, esperado %s' % (pid, k, app.get(k), ref[k]))
 

@@ -84,6 +84,8 @@ def combinada(d):
                         x2 + c2x / 2 + dL / 1000) if 0 < x < L]
     secV = [x for x in secV if not (x1 + c1x / 2 < x < x2 - c2x / 2) or
             (x1 + c1x / 2 + dL / 1000 <= x2 - c2x / 2 - dL / 1000 + 1e-9)]
+    caras = [x1 - c1x / 2, x1 + c1x / 2, x2 - c2x / 2, x2 + c2x / 2]
+    Mcara = [0.0] * 4                       # tracción abajo en las caras exteriores y arriba en las interiores
     env = dict(Mpos=0.0, Mneg=0.0, Vu=0.0)
     punz = [dict(Vu=0.0), dict(Vu=0.0)]
     trans = [0.0, 0.0]
@@ -122,6 +124,7 @@ def combinada(d):
         ms = [M(x) for x in pts]
         env['Mpos'] = max(env['Mpos'], *ms)
         env['Mneg'] = max(env['Mneg'], *[-m for m in ms])
+        Mcara = [max(m, sg * M(x)) for m, sg, x in zip(Mcara, (1, -1, -1, 1), caras)]
         env['Vu'] = max([env['Vu']] + [abs(V(x)) for x in secV])
         for i, (P, xc, cx, cy) in enumerate(((P1, x1, c1x, c1y), (P2, x2, c2x, c2y))):
             Pu[i] = max(Pu[i], P)
@@ -158,9 +161,32 @@ def combinada(d):
         r['transversal%d' % (i + 1)] = t
     r['transversalMinimo'] = v1.cuantia_minima(fy) * 1000 * h * 1000                  # mm² por metro, fuera de las franjas
     r['cumpleAltura'] = dT >= 150
-    r['cumple'] = all((r['cumplePresion'], r['cortante']['cumple'], punz[0]['cumple'], punz[1]['cumple'],
+    # tarea 190: unión con cada columna y anclaje de las barras
+    fcc = d.get('fcColumna', fc)
+    exige(fcc > 0, 'f\'c de la columna positivo')
+    nuevos = []
+    for i, (xc, cx, cy) in enumerate(((x1, c1x, c1y), (x2, c2x, c2y))):
+        n = str(i + 1)
+        r['aplastamiento' + n] = v1.aplastamiento(Pu[i], cx, cy, h, fc, fcc, 2 * min(xc, L - xc) / cx, B / cy)
+        r['pasadores' + n] = v1.pasadores(d, 0.005 * cx * cy * 1e6, h * 1000 - rec, db, fc, fcc, fy)
+        t = r['transversal' + n]
+        r['anclajeTransversal' + n] = v1.anclaje(t['AsReq'], t['barras'], (B - cy) * 500 - rec, db, h, rec, fc, fy)
+        nuevos += ['aplastamiento' + n, 'pasadores' + n, 'anclajeTransversal' + n]
+    simple = 0.60 * 0.42 * v1.raiz(fc) * B * h ** 2 / 6 * 1000 if h >= 0.2 else 0     # kN·m (C.22.5.1 y C.9.3.5)
+    disp = [caras[0], caras[1], L - caras[2], L - caras[3]]
+    for nombre, c in (('anclajeInferior1', 0), ('anclajeSuperior1', 1), ('anclajeSuperior2', 2), ('anclajeInferior2', 3)):
+        sup = 'Superior' in nombre
+        f = r['longitudinalSuperior' if sup else 'longitudinalInferior']
+        a = v1.anclaje(v1.acero_flexion(Mcara[c], B * 1000, dL, fc, fy), f['barras'], disp[c] * 1000 - rec, db, h, rec,
+                       fc, fy, sup)
+        if Mcara[c] <= simple:
+            a.update(tipo='sin acero', cumple=True)
+        r[nombre] = dict(a, Mu=Mcara[c])
+        nuevos.append(nombre)
+    r['momentoSimple'] = simple
+    r['cumple'] = all([r[k]['cumple'] for k in nuevos] + [r['cumplePresion'], r['cortante']['cumple'], punz[0]['cumple'], punz[1]['cumple'],
                        r['longitudinalInferior']['cumple'], r['longitudinalSuperior']['cumple'],
-                       r['transversal1']['cumple'], r['transversal2']['cumple'], r['cumpleAltura']))
+                       r['transversal1']['cumple'], r['transversal2']['cumple'], r['cumpleAltura']])
     return r
 
 
@@ -252,7 +278,20 @@ def cabezal(d):
     lim_s, lim_u = 0.25 * fcp * Ag / 1000, 0.35 * fcp * Ag / 1000
     r['pilote'] = dict(limiteServicio=lim_s, limiteMayorado=lim_u, cumple=max(Rs) <= lim_s and Rumax <= lim_u)
     r['cumpleAltura'] = base >= 300
-    r['cumple'] = all((r['cumpleCapacidad'], r['sinTraccion'], r['cortanteX']['cumple'], r['cortanteY']['cumple'],
+    # tarea 190: unión con la columna y anclaje más allá de la cara de la columna
+    fcc = d.get('fcColumna', fc)
+    exige(fcc > 0, 'f\'c de la columna positivo')
+    r['aplastamiento'] = v1.aplastamiento(Pu, cx, cy, h, fc, fcc, B / cx, L / cy)
+    r['pasadores'] = v1.pasadores(d, 0.005 * cx * cy * 1e6, base, db, fc, fcc, fy)
+    r['traccionUnion'] = v1.traccion_union(d, cx, cy)
+    for eje, lado, c in (('X', B, cx), ('Y', L, cy)):
+        f = r['flexion' + eje]
+        a = v1.anclaje(f['AsReq'], f['barras'], (lado - c) * 500 - rec, db, h, rec, fc, fy)
+        if f['Mu'] == 0:
+            a.update(tipo='sin acero', cumple=True)
+        r['anclaje' + eje] = a
+    r['cumple'] = all((r['aplastamiento']['cumple'], r['pasadores']['cumple'], r['anclajeX']['cumple'], r['anclajeY']['cumple'],
+                       r['cumpleCapacidad'], r['sinTraccion'], r['cortanteX']['cumple'], r['cortanteY']['cumple'],
                        r['punzonamientoColumna']['cumple'], r['punzonamientoPilote']['cumple'],
                        r['flexionX']['cumple'], r['flexionY']['cumple'], r['pilote']['cumple'], r['cumpleAltura']))
     return r
@@ -319,6 +358,15 @@ def casos():
     add('cab-mal-separacion', 'cabezal', CAB, sx=0.35)
     add('cab-mal-borde', 'cabezal', CAB, borde=0.15)
     add('cab-mal-columna', 'cabezal', CAB, ny=1, sy=None, cy=0.9)
+    add('comb-aplasta', 'combinada', COMB, h=1.2, c1x=0.2, c1y=0.2, a1=1.0, L=7.5)
+    add('comb-pasador', 'combinada', COMB, h=0.60, diametroPasador=25)
+    add('comb-columna-fuerte', 'combinada', COMB, fcColumna=35)
+    add('comb-fc70', 'combinada', COMB, fc=70)
+    add('comb-gancho-28', 'combinada', COMB, diametro=28)
+    add('cab-aplasta', 'cabezal', CAB, cx=0.25, cy=0.25, h=1.2)
+    add('cab-pasador', 'cabezal', CAB, h=0.60, diametroPasador=25)
+    add('cab-columna-debil', 'cabezal', CAB, fcColumna=17)
+    add('cab-columna-traccion', 'cabezal', CAB, MxD=150, MxL=100)
     rnd = random.Random(115)
     for i in range(30):
         s = rnd.choice([3.0, 4.0, 5.0, 6.0])
@@ -353,6 +401,8 @@ def al_limite(ref):
     for v in ref.values():
         if isinstance(v, dict) and 'Vu' in v and 'phiVc' in v and casi(v['Vu'], v['phiVc']):
             return True
+        if isinstance(v, dict) and v.get('ldh') and (casi(v['disponible'], v['ldh']) or casi(v['disponible'], v['ld'])):
+            return True
     return False
 
 
@@ -371,9 +421,9 @@ def cmp_dict(etq, a, r, limite, db):
             if not limite and w is not v:
                 falla('%s.%s = %s, esperado %s' % (etq, k, w, v))
         elif isinstance(v, str):
-            if w != v:
+            if w != v and not (k == 'tipo' and limite):
                 falla('%s.%s = «%s», esperado «%s»' % (etq, k, w, v))
-        elif k == 'barras':
+        elif k == 'barras' and 'ldc' not in r:
             x = r['As'] / (math.pi * db ** 2 / 4)
             if abs(x - round(x)) > 1e-3 and w != v:
                 falla('%s.barras = %s, esperado %d' % (etq, w, v))

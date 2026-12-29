@@ -42,6 +42,7 @@ Escribe estas funciones una vez, en `src/calc/union.js`, y úsalas en las tres o
 - Las pantallas de Verificar, Dimensionar, Combinada y Cabezal piden el diámetro del pasador y f'c de la columna si no lo pedían. Muestran barras de pasador, su longitud y el tipo de anclaje. Quita el texto que dice que la planilla considera barras rectas.
 - Memorias: desarrollo numérico y un control por cada verificación nueva, con su cita y página. El control de desarrollo recto deja de decir «Aviso».
 - Láminas, DXF y vista 3D: los pasadores apoyados en la parrilla con su pata y su traslapo acotado sobre la zapata, y los ganchos de 90° dibujados donde `tipo` es `'gancho'`, hacia adentro del hormigón, con extensión de 12db (C.7.1.2, p. 103) y diámetro de doblado de la tabla C.7.2 (p. 104). La pata del pasador también mide 12db.
+- Nota bajo la planilla: donde haya ganchos, di que esas longitudes «incluyen su gancho», como hace `personalizar` en `apps/frava-losa/src/draw/planosLosa.js`. La web exige «sin ganchos» o «incluyen su gancho».
 - Planilla y CSV: la longitud de cada barra incluye sus ganchos y los pasadores van en su propia fila. Lo contado es lo dibujado, en planta, corte y 3D.
 - Mapas de isovalores: si usan alguna de las verificaciones que cambian, se actualizan solos; no se quita ninguno.
 - Nada se solapa ni se quita. Sigue `codex/ESTANDAR-ENTREGABLES.md`.
