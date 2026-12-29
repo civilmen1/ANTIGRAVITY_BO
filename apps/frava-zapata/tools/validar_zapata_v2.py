@@ -172,7 +172,7 @@ def combinada(d):
         t = r['transversal' + n]
         r['anclajeTransversal' + n] = v1.anclaje(t['AsReq'], t['barras'], (B - cy) * 500 - rec, db, h, rec, fc, fy)
         nuevos += ['aplastamiento' + n, 'pasadores' + n, 'anclajeTransversal' + n]
-    simple = 0.60 * 0.42 * v1.raiz(fc) * B * h ** 2 / 6 * 1000 if h >= 0.2 else 0     # kN·m (C.22.5.1 y C.9.3.5)
+    simple = 0.60 * 0.42 * v1.raiz(fc) * B * (h - 0.05) ** 2 / 6 * 1000 if h >= 0.2 else 0     # kN·m (C.22.5.1, C.9.3.5 y C.22.4.7)
     disp = [caras[0], caras[1], L - caras[2], L - caras[3]]
     for nombre, c in (('anclajeInferior1', 0), ('anclajeSuperior1', 1), ('anclajeSuperior2', 2), ('anclajeInferior2', 3)):
         sup = 'Superior' in nombre

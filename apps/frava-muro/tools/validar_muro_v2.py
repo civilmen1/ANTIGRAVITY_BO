@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validador independiente de FRAVA Muro versión 2 (tarea 119): armado del muro en voladizo.
+"""Validador independiente de FRAVA Muro versión 2 (tareas 119 y 191): armado del muro en voladizo.
 Lo escribe Claude; Codex no lo modifica.
 
 Fuente: NSR-10 Título C (ACI 318-08 según ese texto) y la geometría y empujes de la versión 1 (`validar_muro.py`).
@@ -21,7 +21,22 @@ La norma no fija el procedimiento de análisis del muro. Hipótesis del motor, p
   - Puntera: voladizo desde la cara delantera de la pantalla; no se cuenta el suelo sobre ella.
   - Talón: voladizo desde la cara trasera; carga hacia abajo del relleno, la zapata, la sobrecarga y la componente
     vertical del empuje aplicada en el extremo, menos la presión del suelo.
-  - No se evalúa la combinación sísmica: `kh` no interviene.
+
+Tarea 191. Páginas del PDF de la NSR-10:
+  Combinaciones (C.9.2.1, p. 134). Con sismo, 1.0L sale de C.9-5 y 1.6H de C.9-7; se aplican juntos:
+    1.2D + 1.6(H + L), sin y con el peso de q en el talón; 0.9D + 1.6(H + L);
+    con kh > 0: 1.2D + 1.6H + 1.0L + 1.0E, sin y con q en el talón, y 0.9D + 1.6H + 1.0L + 1.0E.
+    H es el empuje del suelo, L el de la sobrecarga y E el incremento de Mononobe-Okabe más la inercia de los pesos.
+    En la pantalla, E es el incremento sobre su altura, aplicado a puntoSismo·h, más la inercia de la propia pantalla.
+  C.10.6.4 (p. 157), en la pantalla: s ≤ mín(380·280/fs − 2.5·cc; 300·280/fs), con fs = 2/3·fy.
+  C.15.8.2.2 (p. 304) y C.14.3.2 (p. 292): cuantía vertical en la junta 0.0012 (0.0015 con más de 16 mm o fy < 420).
+    Con más de 250 mm va en dos capas (C.14.3.4), la mitad en cada una.
+  C.12.5 (pp. 234–235): gancho de 90° de la pantalla en la zapata, k = 0.7 con 50 mm tras la pata.
+  C.15.6 (p. 302), C.12.2 (p. 230) y C.12.5: barras de la zapata a cada lado de las caras de la pantalla.
+  C.22.5.1 (p. 424) y C.22.4.7 (p. 423): el hormigón simple resiste 0.60·0.42·√f'c·(h − 50)²/6 si h ≥ 200 mm.
+  C.11.6 (pp. 205–207): cortante por fricción en la junta, φ = 0.75 y μ = 0.6 (sin rugosidad
+    intencional), sólo con el acero de la cara del relleno.
+  C.12.15 (pp. 252–253): traslapo clase B, 1.3·ld ≥ 300 mm.
 Uso: python3 tools/validar_muro_v2.py [--solo-referencia]   → termina con «N fallas».
 """
 import json
@@ -110,75 +125,153 @@ def armado(d):
     hp, ti, ci, si = H - hz, math.tan(rad(i)), math.cos(rad(i)), math.sin(rad(i))
     Hv, Ka = H + t * ti, v1.rankine_inclinado(phi, i)
 
+    kh, kv, ps = d.get('kh', 0), d.get('kv', 0), d.get('puntoSismo', 0.6)
+    kae = v1.mononobe(phi, i, 0, i, kh, kv)[2] if kh > 0 else 0
+
+    def incremento(z):
+        """Incremento de Mononobe-Okabe sobre una altura z."""
+        if kh <= 0:
+            return 0.0
+        return max(0.0, 0.5 * gs * z ** 2 * ((1 - kv) * kae - Ka)) + max(0.0, (kae - Ka) * q * z)
+
+    xr, xf = p + tb - tc, p + tb
+    fuste = [(gc * tc * hp, xr + tc / 2, hp / 2), (gc * (tb - tc) * hp / 2, p + 2 * (tb - tc) / 3, hp / 3)]   # y sobre la zapata
+    zap = [(gc * B * hz, B / 2, hz / 2)]
+    suelo = [(gs * t * hp, B - t / 2, hz + hp / 2), (gs * t * t * ti / 2, B - t / 3, H + t * ti / 3)]
+    pesos = zap + [(w, x, y + hz) for w, x, y in fuste] + suelo
+    masas = pesos if d.get('inerciaRelleno', True) else pesos[:3]
+    Eg, Eq, dE, dEp = 0.5 * gs * Ka * Hv ** 2, Ka * q * Hv, incremento(Hv), incremento(hp)
+
+    # ---- demandas de cada combinación
+    def combinacion(nombre, fD, fL, fE, wq):
+        Mpan = ci * (1.6 * gs * Ka * hp ** 3 / 6 + fL * Ka * q * hp ** 2 / 2 + fE * dEp * ps * hp) \
+            + fE * kh * sum(w * y for w, _, y in fuste)
+        Vpan = ci * (1.6 * gs * Ka * hp ** 2 / 2 + fL * Ka * q * hp + fE * dEp) + fE * kh * sum(w for w, _, _ in fuste)
+        Ev = (1.6 * Eg + fL * Eq + fE * dE) * si
+        N = fD * sum(w for w, _, _ in pesos) + Ev + wq * t
+        Mr = fD * sum(w * x for w, x, _ in pesos) + Ev * B + wq * t * (B - t / 2)
+        Mv = ci * Hv * (1.6 * Eg / 3 + fL * Eq / 2 + fE * dE * ps) + fE * kh * sum(w * y for w, _, y in masas)
+        e = B / 2 - (Mr - Mv) / N
+        qf, co = presion(N, e, B)
+        pz, xc = fD * gc * hz, max(0.0, p - dz / 1000)
+        Mt = integra(qf, co, 0, p, lambda x: p - x) - pz * p ** 2 / 2
+        Vt = integra(qf, co, 0, xc, lambda x: 1.0) - pz * xc
+        F = (pz + wq) * t + fD * sum(w for w, _, _ in suelo) + Ev
+        M = (pz + wq) * t ** 2 / 2 + fD * sum(w * (x - xf) for w, x, _ in suelo) + Ev * t
+        return {'nombre': nombre, 'Nu': N, 'eu': e, 'quPuntera': qf(0), 'quTalon': qf(B), 'Mpantalla': Mpan,
+                'Vpantalla': Vpan, 'Mpuntera': Mt, 'Vpuntera': Vt,
+                'Mtalon': M - integra(qf, co, xf, B, lambda x: x - xf),      # positivo: tracción arriba
+                'Vtalon': F - integra(qf, co, xf, B, lambda x: 1.0)}
+    con_q = q > 0 and t > 0
+    cs = [combinacion('1.2D + 1.6(H + L)', 1.2, 1.6, 0, 0)]
+    if con_q:
+        cs.append(combinacion('1.2D + 1.6(H + L), q en el talón', 1.2, 1.6, 0, 1.6 * q))
+    cs.append(combinacion('0.9D + 1.6(H + L)', 0.9, 1.6, 0, 0))
+    if kh > 0:
+        cs.append(combinacion('1.2D + 1.6H + 1.0L + 1.0E', 1.2, 1.0, 1, 0))
+        if con_q:
+            cs.append(combinacion('1.2D + 1.6H + 1.0L + 1.0E, q en el talón', 1.2, 1.0, 1, q))
+        cs.append(combinacion('0.9D + 1.6H + 1.0L + 1.0E', 0.9, 1.0, 1, 0))
+    maximo = lambda k: max(c[k] for c in cs)                                 # noqa: E731
+
     # ---- pantalla
-    Vp = 1.6 * ci * (0.5 * gs * Ka * hp ** 2 + Ka * q * hp)
-    Mp = 1.6 * ci * (gs * Ka * hp ** 3 / 6 + Ka * q * hp ** 2 / 2)
+    raiz = min(math.sqrt(fc), 8.3)
+    capas = 2 if tb > 0.25 + 1e-12 else 1
+    rho_v = lambda db: 0.0012 if db <= 16 and fy >= 420 else 0.0015          # noqa: E731
+    Mp, Vp = maximo('Mpantalla'), maximo('Vpantalla')
     Asr, okf = flexion(Mp, dp, fc, fy)
     Amin = max(0.25 * math.sqrt(fc), 1.4) / fy * 1000 * dp
-    pant = dict(corte(Vp, dp, fc), Mu=Mp, d=dp, AsRequerido=Asr, AsMinimo=Amin, cumpleFlexion=okf)
+    Aj = rho_v(dbp) * 1e6 * tb / capas
+    fs = 2 * fy / 3
+    sfis = min(380 * 280 / fs - 2.5 * rp, 300 * 280 / fs)
+    exige(sfis >= 10, 'el recubrimiento no admite el control de fisuración')
+    pant = dict(corte(Vp, dp, fc), Mu=Mp, d=dp, AsRequerido=Asr, AsMinimo=Amin, AsJunta=Aj, sFisuracion=sfis,
+                cumpleFlexion=okf)
     if Asr is not None:
-        pant['As'] = Asr if Asr >= Amin else min(Amin, 4 * Asr / 3)
-        pant.update(reparto(pant['As'], dbp, min(3 * tb * 1000, 450)))
+        pant['As'] = max(Asr, min(Amin, 4 * Asr / 3), Aj)
+        pant.update(reparto(pant['As'], dbp, min(3 * tb * 1000, 450, sfis)))
     else:
         pant.update(As=None, separacion=None, AsProvisto=None, cumpleSeparacion=False)
+    ext = lambda db: (5 if db > 25 else 4) * db                              # noqa: E731  cara exterior del doblez
+    desarrollo = lambda db: fy * db / ((2.1 if db <= 20 else 1.7) * raiz)    # noqa: E731
+    disp = hz * 1000 - rz - dbz - dbt
+    pata = ext(dbp) + 12 * dbp
+    if pata <= (p + tb) * 1000 - rp - rz + 1e-9:
+        sentido = 'puntera'
+    elif pata <= t * 1000 + rp + dbp - rz + 1e-9:
+        sentido = 'talon'
+    else:
+        sentido = None
+    kg = 0.7 if rz >= 50 else 1.0
+    prov = pant['AsProvisto']
+    ldh = max(150, 8 * dbp, 0.24 * fy / raiz * dbp * kg * min(1, Asr / prov)) if prov else None
+
+    def largo_vertical(db):
+        return H * 1000 - rp - rz - dbz - dbt - ext(db) + math.pi / 2 * (ext(db) - db / 2) + 12 * db
+    pant['anclaje'] = {'disponible': disp, 'k': kg, 'ldh': ldh, 'sentido': sentido,
+                       'traslapo': max(300, 1.3 * desarrollo(dbp)), 'longitud': largo_vertical(dbp),
+                       'cumple': ldh is not None and disp >= ldh and sentido is not None}
+    pant['cumple'] = pant['cumpleCortante'] and pant['cumpleFlexion'] and pant['cumpleSeparacion'] and pant['anclaje']['cumple']
+    # cara frontal: la otra mitad del mínimo vertical
+    frente = None
+    if capas == 2:
+        Af = rho_v(dbh) * 1e6 * tb / 2
+        frente = dict(As=Af, longitud=largo_vertical(dbh), **reparto(Af, dbh, min(3 * tc * 1000, 450)))
     rho_t = 0.0020 if (dbh <= 16 and fy >= 420) else 0.0025
     Ash = rho_t * 1000 * (tc + tb) / 2 * 1000
-    capas = 2 if tb > 0.25 + 1e-12 else 1
     hor = dict(cuantia=rho_t, As=Ash, capas=capas, **reparto(Ash / capas, dbh, min(3 * tc * 1000, 450)))
-    pant['cumple'] = pant['cumpleCortante'] and pant['cumpleFlexion'] and pant['cumpleSeparacion']
+    # junta pantalla–zapata, sólo con el acero de la cara del relleno
+    Vn = min(0.6 * prov * min(fy, 420), min(0.2 * fc, 5.5) * tb * 1e6) / 1000 if prov else None
+    junta = {'Vu': Vp, 'phiVn': 0.75 * Vn if prov else None, 'cumple': bool(prov) and Vp <= 0.75 * Vn}
 
-    # ---- zapata: dos casos de carga mayorada
-    Eg, Eq = 0.5 * gs * Ka * Hv ** 2, Ka * q * Hv
-    xr = p + tb - tc
-    horm = [(gc * B * hz, B / 2), (gc * tc * hp, xr + tc / 2), (gc * (tb - tc) * hp / 2, p + 2 * (tb - tc) / 3)]
-    suelo = [(gs * t * hp, B - t / 2), (gs * t * t * ti / 2, B - t / 3)]
-    Ev = 1.6 * (Eg + Eq) * si
-    Mv = 1.6 * ci * (Eg * Hv / 3 + Eq * Hv / 2)
-    xf = p + tb
-    casos_z = []
-    for wq in ([0.0, 1.6 * q] if q > 0 and t > 0 else [0.0]):
-        N = 1.2 * sum(w for w, _ in horm + suelo) + Ev + wq * t
-        Mr = 1.2 * sum(w * x for w, x in horm + suelo) + Ev * B + wq * t * (B - t / 2)
-        e = B / 2 - (Mr - Mv) / N
-        qf, cortes = presion(N, e, B)
-        pz = 1.2 * gc * hz
-        # puntera
-        Mt = integra(qf, cortes, 0, p, lambda x: p - x) - pz * p ** 2 / 2
-        xc = p - dz / 1000
-        Vt = max(0.0, integra(qf, cortes, 0, xc, lambda x: 1.0) - pz * xc) if xc > 0 else 0.0
-        # talón (positivo: tracción arriba)
-        abajo_F = (pz + 1.2 * gs * hp + wq) * t + 1.2 * gs * t * t * ti / 2 + Ev
-        abajo_M = (pz + 1.2 * gs * hp + wq) * t ** 2 / 2 + 1.2 * gs * t * t * ti / 2 * (2 * t / 3) + Ev * t
-        Mh = abajo_M - integra(qf, cortes, xf, B, lambda x: x - xf)
-        Vh = abajo_F - integra(qf, cortes, xf, B, lambda x: 1.0)
-        casos_z.append({'Nu': N, 'eu': e, 'quPuntera': qf(0), 'quTalon': qf(B), 'Mt': Mt, 'Vt': Vt, 'Mh': Mh, 'Vh': Vh})
+    # ---- zapata
     Azmin = cuantia_minima(fy) * 1000 * hz * 1000
     smz = min(3 * hz * 1000, 450)
+    simple = 0.60 * 0.42 * raiz * 1000 * (hz * 1000 - 50) ** 2 / 6 / 1e6 if hz >= 0.2 else 0.0
 
     def elemento(Mu, Vu):
-        Asr, okf = flexion(Mu, dz, fc, fy)
-        r = dict(corte(Vu, dz, fc), Mu=Mu, d=dz, AsRequerido=Asr, AsMinimo=Azmin, cumpleFlexion=okf)
-        if Asr is not None:
-            r['As'] = max(Asr, Azmin)
+        Asr_, okf_ = flexion(Mu, dz, fc, fy)
+        r = dict(corte(Vu, dz, fc), Mu=Mu, d=dz, AsRequerido=Asr_, AsMinimo=Azmin, cumpleFlexion=okf_)
+        if Asr_ is not None:
+            r['As'] = max(Asr_, Azmin)
             r.update(reparto(r['As'], dbz, smz))
         else:
             r.update(As=None, separacion=None, AsProvisto=None, cumpleSeparacion=False)
-        r['cumple'] = r['cumpleCortante'] and r['cumpleFlexion'] and r['cumpleSeparacion']
         return r
-    Mt = max(0.0, max(c['Mt'] for c in casos_z))
-    Vt = max(c['Vt'] for c in casos_z)
-    mh = max(casos_z, key=lambda c: abs(c['Mh']))['Mh']
-    Vh = max(abs(c['Vh']) for c in casos_z)
-    punt = elemento(Mt, Vt)
-    talon = elemento(abs(mh), Vh)
-    talon['cara'] = 'superior' if mh >= 0 else 'inferior'
+
+    def anclaje(Mu, prov_, vuelo, superior):
+        """Un lado de la sección crítica. vuelo en m, medido hasta el borde de la zapata."""
+        libre = vuelo * 1000 - rz
+        if Mu <= simple:
+            return {'disponible': libre, 'tipo': 'sin acero', 'cumple': True}
+        if not prov_:
+            return {'disponible': libre, 'tipo': None, 'cumple': False}
+        A = flexion(Mu, dz, fc, fy)[0]
+        ld = max(300, (1.3 if superior and hz * 1000 - rz - dbz > 300 else 1.0) * desarrollo(dbz))
+        lh = max(150, 8 * dbz, 0.24 * fy / raiz * dbz * (0.7 if rz >= 65 else 1.0) * min(1, A / prov_))
+        cabe = ext(dbz) + 12 * dbz <= hz * 1000 - rz - 50
+        tipo = 'recta' if libre >= ld else 'gancho' if libre >= lh and cabe else None
+        return {'disponible': libre, 'ld': ld, 'ldh': lh, 'tipo': tipo, 'cumple': tipo is not None}
+    Mt, Vt = max(0.0, maximo('Mpuntera')), max(0.0, maximo('Vpuntera'))
+    mh = max((c['Mtalon'] for c in cs), key=abs)
+    cara = 'superior' if mh >= 0 else 'inferior'
+    punt, talon = elemento(Mt, Vt), elemento(abs(mh), max(abs(c['Vtalon']) for c in cs))
+    talon['cara'] = cara
+    punt['anclaje'] = anclaje(Mt, punt['AsProvisto'], p, False)
+    punt['anclajeInterior'] = anclaje(Mt, punt['AsProvisto'], B - p, False)
+    talon['anclaje'] = anclaje(talon['Mu'], talon['AsProvisto'], t, cara == 'superior')
+    talon['anclajeInterior'] = anclaje(talon['Mu'], talon['AsProvisto'], p + tb, cara == 'superior')
+    for r in (punt, talon):
+        r['cumple'] = r['cumpleCortante'] and r['cumpleFlexion'] and r['cumpleSeparacion'] and \
+            r['anclaje']['cumple'] and r['anclajeInterior']['cumple']
     At = cuantia_minima(fy) * 1000 * hz * 1000
-    temp = dict(As=At, **reparto(At, dbt, min(5 * hz * 1000, 450)))
-    c0 = casos_z[0]
-    res = {'Ka': Ka, 'talon': t, 'pantalla': pant, 'horizontal': hor,
-           'mayorado': {k: c0[k] for k in ('Nu', 'eu', 'quPuntera', 'quTalon')},
+    ct = 2 if cara == 'superior' else 1
+    temp = dict(As=At, capas=ct, **reparto(At / ct, dbt, min(5 * hz * 1000, 450)))
+    res = {'Ka': Ka, 'talon': t, 'combinaciones': cs, 'pantalla': pant, 'frente': frente, 'horizontal': hor, 'junta': junta,
+           'momentoSimple': simple, 'mayorado': {k: cs[0][k] for k in ('Nu', 'eu', 'quPuntera', 'quTalon')},
            'puntera': punt, 'talonZapata': talon, 'temperatura': temp}
-    res['cumple'] = pant['cumple'] and punt['cumple'] and talon['cumple'] and hor['cumpleSeparacion'] and temp['cumpleSeparacion']
+    res['cumple'] = all((pant['cumple'], punt['cumple'], talon['cumple'], hor['cumpleSeparacion'], temp['cumpleSeparacion'],
+                         frente is None or frente['cumpleSeparacion'], junta['cumple']))
     return res
 
 
@@ -219,6 +312,16 @@ def casos():
     add('arm-una-capa', espesorBase=0.25, H=3.0, B=2.2, puntera=0.5, espesorZapata=0.35)
     add('arm-triangular', B=2.6, puntera=0.3)
     add('arm-kh', kh=0.1, qadmSismo=261)
+    add('arm-kh-inclinado', kh=0.1, kv=0.03, i=12, B=4.4, puntoSismo=0.66, qadmSismo=400)
+    add('arm-kh-sin-relleno', kh=0.15, inerciaRelleno=False, B=4.2, qadmSismo=400)
+    add('arm-kh-sin-q', kh=0.1, q=0, qadmSismo=400)
+    add('arm-gancho-no-cabe', H=3.0, B=2.4, puntera=0.6, espesorBase=0.3, espesorZapata=0.3, diametroPantalla=25)
+    add('arm-pata-al-talon', H=2.5, B=1.8, puntera=0, espesorBase=0.25, espesorZapata=0.35)
+    add('arm-junta', H=1.5, B=3.0, puntera=0.6, espesorBase=0.6, espesorCorona=0.6, espesorZapata=0.4, q=150)
+    add('arm-punta-gancho', puntera=0.6, espesorZapata=0.5, fc=21, kh=0.1)
+    add('arm-fc70', fc=70)
+    add('arm-mal-sismo', kh=0.3, B=2.6, puntera=0.3)
+    add('arm-mal-fisura', recubrimientoPantalla=150, espesorBase=0.6)
     add('arm-mal-fc', fc=15)
     add('arm-mal-resultante', B=1.6, puntera=0.2)
     add('arm-mal-recubrimiento', espesorZapata=0.07, recubrimientoZapata=75)
@@ -232,7 +335,8 @@ def casos():
             espesorZapata=round(max(0.3, H * rnd.choice([0.08, 0.10, 0.12])), 2), gamma=rnd.choice([17, 18, 19, 20]),
             phi=rnd.choice([28, 30, 32, 35]), i=rnd.choice([0, 0, 10, 15]), q=rnd.choice([0, 5, 10, 20]),
             fc=rnd.choice([21, 25, 28]), fy=rnd.choice([420, 420, 500]),
-            diametroPantalla=rnd.choice([12, 16, 20]), diametroZapata=rnd.choice([12, 16, 20]))
+            diametroPantalla=rnd.choice([12, 16, 20]), diametroZapata=rnd.choice([12, 16, 20]),
+            **({'kh': rnd.choice([0.05, 0.1, 0.15]), 'qadmSismo': 800} if k % 2 else {}))
     return cs
 
 
@@ -261,19 +365,52 @@ def autoprueba():
     m = r['mayorado']
     r0 = v1.voladizo(c)
     igual('Nu', m['Nu'], 1.2 * (r0['Wmuro'] + r0['Wrelleno']))
+    # con sismo, eu se recompone con los momentos del validador de la versión 1
+    ks = dict(c, kh=0.1, kv=0.02, qadmSismo=261)
+    sis, est = v1.voladizo(ks)['sismo'], v1.voladizo(ks)['estatico']
+    u = armado(ks)['combinaciones'][-1]
+    Mv = 1.6 * (0.5 * 18 / 3 * 25) * 5 / 3 + 10 / 3 * 25 / 2 + (sis['Mv'] - est['Mv'])
+    igual('eu con sismo', u['eu'], 3.8 / 2 - (0.9 * est['Mr'] - Mv) / (0.9 * est['N']))
+    # equilibrio de momentos respecto de la cara trasera: la zapata y el fuste cierran con el empuje
+    qf, co = presion(m['Nu'], m['eu'], 3.8)
+    k0 = r['combinaciones'][0]
+    fuste = 1.2 * 24 * (0.25 * 4.5 * -0.125 + 0.1 * 4.5 * (0.8 + 0.4 / 3 - 1.25))
+    izquierda = integra(qf, co, 0, 1.25, lambda x: 1.25 - x) - 1.2 * 24 * 0.5 * 1.25 ** 2 / 2
+    igual('equilibrio', izquierda + fuste + k0['Mtalon'], 1.6 * (6 * 125 / 6 + 10 / 3 * 25 / 2))
     return ok
 
 
 def comparar(pid, app, ref, ruta=''):
     for k, v in ref.items():
         w = (app or {}).get(k)
-        if isinstance(v, dict):
+        if isinstance(v, list):
+            w = w if isinstance(w, list) else []
+            if [c.get('nombre') for c in w] != [c['nombre'] for c in v]:
+                falla('%s: %s = %s, esperado %s' % (pid, k, [c.get('nombre') for c in w], [c['nombre'] for c in v]))
+                continue
+            for a, b in zip(w, v):
+                comparar(pid, a, b, 'combinación «%s».' % b['nombre'])
+        elif isinstance(v, dict):
             comparar(pid, w if isinstance(w, dict) else {}, v, ruta + k + '.')
         elif isinstance(v, (bool, str)) or v is None:
             if w != v:
                 falla('%s: %s%s = %s, esperado %s' % (pid, ruta, k, w, v))
         elif not v1.cerca(w, v, 0.005, 1e-3):
             falla('%s: %s%s = %s, esperado %.6g' % (pid, ruta, k, w, v))
+
+
+def gobiernan(pid, app):
+    """`combinacionM` y `combinacionV` nombran una combinación que da el máximo (dentro del 0,1 %)."""
+    cs = {c.get('nombre'): c for c in app.get('combinaciones') or []}
+    for k, m in (('pantalla', 'pantalla'), ('puntera', 'puntera'), ('talonZapata', 'talon')):
+        el = app.get(k) or {}
+        for letra in 'MV':
+            u = el.get(letra + 'u')
+            if not u:
+                continue
+            c = cs.get(el.get('combinacion' + letra))
+            if c is None or abs(abs(c.get(letra + m) or 0) - u) > 1e-3 * u:
+                falla('%s: %s.combinacion%s = %s no da %su = %.4g' % (pid, k, letra, el.get('combinacion' + letra), letra, u))
 
 
 def main():
@@ -309,6 +446,7 @@ def main():
             falla('%s: la app lo rechaza: %s' % (caso['id'], r.get('errores')))
         else:
             comparar(caso['id'], r.get('resultado') or {}, ref)
+            gobiernan(caso['id'], r.get('resultado') or {})
     print('%d fallas' % len(fallas))
     return 1 if fallas else 0
 

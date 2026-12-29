@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validador independiente (Claude) de las memorias de FRAVA Muro versión 2 (tarea 120): armado del muro en voladizo.
+"""Validador independiente (Claude) de las memorias de FRAVA Muro versión 2 (tareas 120 y 191): armado del muro en voladizo.
 
 `node tools/memorias_muro.js` debe escribir además, en tools/salida/memorias_muro/, un <id>.html y un <id>.json
 ({tipo, entrada, resultado}) por cada caso de CASOS. Cada caso se recalcula con validar_muro_v2.py.
@@ -20,7 +20,9 @@ import validar_muro_v2 as v2  # noqa: E402
 import validar_memorias_muro as m1  # noqa: E402
 
 CASOS = {   # id → condición sobre la entrada y la referencia
-    'armado-base': lambda e, r: e.get('q', 0) > 0 and r['cumple'] and r['horizontal']['capas'] == 2,
+    'armado-base': lambda e, r: e.get('q', 0) > 0 and e.get('kh', 0) > 0 and r['cumple'] and r['frente'],
+    'armado-sin-sismo': lambda e, r: not e.get('kh') and r['cumple'],
+    'armado-gancho': lambda e, r: 'gancho' in (r['talonZapata']['anclajeInterior']['tipo'], r['puntera']['anclaje']['tipo']),
     'armado-inclinado': lambda e, r: e.get('i', 0) > 0 and r['cumple'],
     'armado-una-capa': lambda e, r: r['horizontal']['capas'] == 1,
     'armado-pantalla-delgada': lambda e, r: r['pantalla']['As'] is None and not r['pantalla']['cumpleCortante'],
@@ -38,6 +40,12 @@ def elem(pre, k):
 
 
 FILAS = [('Coeficiente de empuje activo Ka', lambda r: r['Ka'], 3)] + elem('Pantalla', 'pantalla') + [
+    ('Pantalla: acero mínimo en la junta', lambda r: r['pantalla']['AsJunta'], 0),
+    ('Pantalla: separación máxima por fisuración', lambda r: r['pantalla']['sFisuracion'], 0),
+    ('Pantalla: altura disponible para el gancho', lambda r: r['pantalla']['anclaje']['disponible'], 0),
+    ('Pantalla: longitud del gancho ldh', lambda r: r['pantalla']['anclaje']['ldh'], 0),
+    ('Pantalla: traslapo clase B', lambda r: r['pantalla']['anclaje']['traslapo'], 0),
+    ('Junta: resistencia φVn', lambda r: r['junta']['phiVn'], 1),
     ('Refuerzo horizontal: cuantía mínima', lambda r: r['horizontal']['cuantia'], 4),
     ('Refuerzo horizontal: acero total', lambda r: r['horizontal']['As'], 0),
     ('Refuerzo horizontal: capas', lambda r: r['horizontal']['capas'], 0),
@@ -48,11 +56,15 @@ FILAS = [('Coeficiente de empuje activo Ka', lambda r: r['Ka'], 3)] + elem('Pant
     ('Presión mayorada en el talón', lambda r: r['mayorado']['quTalon'], 1),
 ] + elem('Puntera', 'puntera') + elem('Talón', 'talonZapata') + [
     ('Refuerzo de temperatura: acero', lambda r: r['temperatura']['As'], 0),
+    ('Refuerzo de temperatura: capas', lambda r: r['temperatura']['capas'], 0),
     ('Refuerzo de temperatura: separación', lambda r: r['temperatura']['separacion'], 0),
 ]
+FRENTE = [('Cara frontal: acero', lambda r: r['frente']['As'], 0),
+          ('Cara frontal: separación', lambda r: r['frente']['separacion'], 0)]
 CITAS = ('ACI 318-08', 'NSR-10', 'C.9-2', 'C.14.1.2', 'C.14.3.3', 'C.10.5.1', 'C.10.5.3', 'C.10.5.4', 'C.7.12.2.1',
-         'C.11.2.1.1', 'zapata rígida', 'no se evalúa')
-PROHIBIDO = ('preliminar', 'NB 1225001', '318-19')
+         'C.11.2.1.1', 'zapata rígida', 'C.9-7', 'C.10.6.4', 'C.14.3.2', 'C.15.8.2.2', 'C.11.6', 'C.12.5', 'C.12.15',
+         'C.15.6')
+PROHIBIDO = ('preliminar', 'no se evalúa', 'No se incluyen el sismo', 'No se revisan el anclaje', 'NB 1225001', '318-19')
 falla = m1.falla
 
 
@@ -96,11 +108,14 @@ def main():
         if not condicion(entrada, ref):
             falla(f'{cid}: el caso no cumple lo que su nombre pide (revisa la entrada del caso)')
         filas = m1.filas_tabla(doc)
-        for etiqueta, campo, dec in FILAS:
+        for etiqueta, campo, dec in FILAS + (FRENTE if ref['frente'] else []):
             revisar(cid, filas, etiqueta, campo(ref), dec)
         cara = 'superior' if ref['talonZapata']['cara'] == 'superior' else 'inferior'
         if f'cara {cara}' not in doc:
             falla(f'{cid}: la memoria debe decir que el acero del talón va en la «cara {cara}»')
+        for c in ref['combinaciones']:
+            if c['nombre'] not in doc:
+                falla(f'{cid}: falta la combinación «{c["nombre"]}»')
         if '<svg' not in doc:
             falla(f'{cid}: falta el croquis de la sección con el armado (<svg>)')
         titulos = [m1.texto(t) for t in re.findall(r'<h2[^>]*>(.*?)</h2>', doc, re.S)]
