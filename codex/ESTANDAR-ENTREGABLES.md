@@ -115,3 +115,31 @@ Lo pidió el usuario: vista previa 3D, planta y perfil en todas las apps, y mapa
   - Los valores salen del cálculo de la app evaluado en la malla. Un mapa no introduce criterios nuevos; si usa otra teoría, cita la fuente.
 - **Memoria.** La sección «Gráficas de diseño» lleva los mapas y curvas de la obra. Cada figura tiene título, unidades, qué datos quedan fijos y una frase
   que dice cómo leerla. El valor en el punto de diseño es el mismo de «Resultados».
+
+## 7. Criterio de decisión: costo de ciclo de vida
+
+Lo pidió el usuario como «criterio a cumplir para todo diseño»:
+
+> Para un mismo período de análisis, elegir la alternativa que cumpla el nivel de servicio exigido al menor costo total en valor presente.
+
+Rige en todo diseño que elija entre alternativas, en cualquier disciplina. El método, sus páginas y el ejemplo de contraste están en
+`codex/fuentes/costo-ciclo-vida.md`.
+
+1. **Primero cumple, después cuesta.** Una alternativa que falla una comprobación de norma queda fuera antes de comparar costos.
+   Ningún factor de seguridad ni requisito de durabilidad se reduce para abaratar.
+2. **Comparación pareja.** Mismo nivel de servicio, mismo período de análisis, misma fecha de precios y misma tasa para todas.
+   Se comparan al menos dos alternativas; si solo una cumple, la memoria lo dice.
+3. **Costo total.** Inversión, mantenimiento, rehabilitaciones y reposición, menos el valor residual. Los costos del usuario van aparte.
+4. **Datos con origen.** Los precios, las intervenciones con su año y la tasa los ingresa el proyectista con fuente y fecha. La app no trae precios
+   ni tasas por omisión: si faltan, dice «Comparación económica no realizada» y el diseño técnico sigue siendo válido.
+5. **Sensibilidad.** Como mínimo a la tasa de descuento. Si la alternativa elegida cambia dentro del intervalo revisado, la memoria lo avisa con la tasa
+   a la que cambia.
+6. **Memoria.** La sección «Comparación económica» lleva la tabla de alternativas (cumple, inversión, valor presente, costo anual), el flujo por año, el
+   desarrollo numérico y la decisión en una frase.
+
+Los otros temas de la lámina del usuario se cumplen en obra y en la contratación. Donde haya especificaciones o control de calidad, se incluyen: verificar
+espesor y grado de compactación por capa, programar y presupuestar la conservación, vincular pagos a niveles de servicio verificables y aceptar alternativas
+que demuestren un desempeño igual o superior.
+
+Ninguna app compara costos todavía. Se incorpora por tareas y la primera es Pavimento. Mientras tanto, las memorias de las apps no afirman que una solución sea la más
+económica.
