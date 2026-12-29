@@ -199,7 +199,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 188 | Viga: requisitos sísmicos de vigas de pórtico (DMO y DES) | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 189 | Losa: losa sin vigas con armado y punzonamiento, y separación por fisuración | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 190 | Zapata: aplastamiento, pasadores y anclaje de las barras | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 191 | Muro: combinaciones con sismo, gancho de la pantalla y planilla | codex | apps/frava-muro | EN CURSO |
+| 191 | Muro: combinaciones con sismo, gancho de la pantalla y planilla | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
