@@ -5,9 +5,13 @@ const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/s
 const { Es, areaBarra, seccionViga } = require('./seccion');
 const { desarrolloBase, detalleFlexion } = require('./detalle');
 
+function factorBeta1(fc) {
+  return fc <= 28 ? 0.85 : Math.max(0.65, 0.85 - 0.05 * (fc - 28) / 7);
+}
+
 function momentoNominal({ b, d, fc, fy }, As) {
   // NSR-10 C.10.2.3 y C.10.2.7, McCormac §2.4. Mn en kN·m.
-  const beta1 = fc <= 28 ? 0.85 : Math.max(0.65, 0.85 - 0.05 * (fc - 28) / 7);
+  const beta1 = factorBeta1(fc);
   const a = As * fy / (0.85 * fc * b);
   const c = a / beta1;
   const et = 0.003 * (d - c) / c;
@@ -58,4 +62,4 @@ function verificarFlexion(datos) {
 }
 
 const calcularFlexion = datos => resolverViga('flexion', datos, verificarFlexion);
-module.exports = { calcularFlexion, momentoNominal };
+module.exports = { calcularFlexion, momentoNominal, factorBeta1 };

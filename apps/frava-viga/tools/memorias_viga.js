@@ -9,7 +9,8 @@ const { memoriaFlexionTHtml } = require('../src/draw/memoriaFlexionT');
 const { memoriaFlechaTHtml } = require('../src/draw/memoriaFlechaT');
 const { memoriaAlternativasHtml } = require('../src/draw/memoriaAlternativas');
 
-const memorias = { flexionT: memoriaFlexionTHtml, flechaT: memoriaFlechaTHtml, alternativas: memoriaAlternativasHtml,
+const { memoriaSismicaHtml } = require('../src/draw/memoriaSismica');
+const memorias = { sismica: memoriaSismicaHtml, flexionT: memoriaFlexionTHtml, flechaT: memoriaFlechaTHtml, alternativas: memoriaAlternativasHtml,
   flexion: memoriaFlexionHtml, cortante: memoriaCortanteHtml, flecha: memoriaFlechaHtml };
 const casos = {
   'viga-flexion': inicial.flexion,

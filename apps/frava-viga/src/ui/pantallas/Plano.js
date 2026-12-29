@@ -56,11 +56,6 @@ export default function Plano(props) {
   const { d, set, r: { f, c, luz, armado, error } } = conCapas ? capas : simple;
   const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
-  const csv = () => {
-    const nombre = 'viga-aceros.csv';
-    return compartir(escribirTexto(nombre, acerosVigaCsv(armado)),
-      { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
-  };
   const caso = { ...f, entrada: { ...f.entrada, L: Number.isFinite(luz) && luz > 0 ? luz : undefined }, armado, corte: c?.resultado };
   return <PanelViga tipo="plano" caso={caso} acento={props.acento} datos={<>
     {props.cabecera}
@@ -83,13 +78,22 @@ export default function Plano(props) {
   </>}>
     {c && <Resumen memoria={cortante} salida={c} />}
     {error && f.ok && (!c || c.ok) && <Mensajes mensajes={[error]} error />}
-    {armado && <>
-      <BotonesPlano {...props} principal accion="viga" titulo="Plano de la viga"
-        generarHtml={meta => planoVigaHtml(armado, meta)} generarDxf={meta => planoVigaDxf(armado, meta)}
-        nombreDxf={() => nombreDxf('Viga', 'V-01', new Date())} />
-      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
-        onPress={() => props.pedirDescarga(csv, 'aceros-viga')} />
-      <Texto>La planilla no incluye anclajes, empalmes ni ganchos. Los agrega el calculista.</Texto>
-    </>}
+    {armado && <ExportarPlano {...props} armado={armado} />}
   </PanelViga>;
+}
+
+export function ExportarPlano({ armado, ...props }) {
+  const csv = () => {
+    const nombre = 'viga-aceros.csv';
+    return compartir(escribirTexto(nombre, acerosVigaCsv(armado)),
+      { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+  };
+  return <>
+    <BotonesPlano {...props} principal accion="viga" titulo="Plano de la viga"
+      generarHtml={meta => planoVigaHtml(armado, meta)} generarDxf={meta => planoVigaDxf(armado, meta)}
+      nombreDxf={() => nombreDxf('Viga', 'V-01', new Date())} />
+    <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+      onPress={() => props.pedirDescarga(csv, 'aceros-viga')} />
+    <Texto>La planilla no incluye anclajes, empalmes ni ganchos. Los agrega el calculista.</Texto>
+  </>;
 }

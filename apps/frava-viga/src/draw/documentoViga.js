@@ -29,7 +29,7 @@ function valorEntrada(k, valor) {
   return valor;
 }
 
-function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, criterio }) {
+function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, criterio, resumenCaso }) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ejemplo = inicial[tipo] || inicialV2[tipo];
   const ecuaciones = inicialV2[tipo] ? [norma + '.', ...metodo] : [
@@ -44,13 +44,13 @@ function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, c
       return [nombre, valorEntrada(k, valor), unidad, origen];
     });
     const cuentas = [];
-    if (pasos) pasos(d, r, cuentas, pasosSeccion(d, r, cuentas));
+    if (pasos) pasos(d, r, cuentas, tipo === 'sismica' ? null : pasosSeccion(d, r, cuentas));
     const desarrollo = cuentas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
       ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
     const resultados = filas(r, d), pruebas = verificaciones(d, r);
     const barras = r.barras ?? d.barras;
     const cantidad = Array.isArray(barras) ? barras.filter(Boolean).join(' + ') : barras;
-    const resumen = columnas ? pruebas : [
+    const resumen = resumenCaso ? resumenCaso(d, r) : columnas ? pruebas : [
       ['Sección', (d.b ?? d.bw) + ' × ' + d.h, 'mm'],
       ...(tipo === 'cortante' ? [
         ['Estribos', r.s == null ? 'Sin estribos' : (d.ramas ?? 2) + ' ramas Ø' + (d.estribo ?? 10) + ' c/' + r.s + ' mm'],

@@ -8,7 +8,9 @@ const { calcularFlexionT } = require('../calc/flexionT');
 const { calcularFlechaT } = require('../calc/flechaT');
 const { calcularAlternativas } = require('../calc/alternativas');
 
+const { calcularSismica } = require('../calc/vigaSismica');
 const motores = {
+  sismica: calcularSismica,
   flexion: calcularFlexion, cortante: calcularCortante, flecha: calcularFlecha,
   flexionT: calcularFlexionT, flechaT: calcularFlechaT, alternativas: calcularAlternativas,
 };
@@ -27,6 +29,10 @@ const t8 = { forma: 'T', bw: 300, h: 600, hf: 100, L: 8, alaLibre: 2700, fc: 21,
 const resistencias = [10, 12.5, 15, 17.5, 20, 21, 25, 30, 35];
 const hormigon = fc => ({ nombre: 'H-' + String(fc).replace('.', ','), fc });
 const inicialV2 = {
+  sismica: { disipacion: 'moderada', b: 300, h: 500, ln: 5.4, c1: 400, c2: 400, excentricidad: 0,
+    fc: 21, fy: 420, fyt: 420, recubrimiento: 40, estribo: 10, ramas: 2,
+    diametroSup: 20, nSupApoyo: 3, nSupCentro: 2, diametroInf: 20, nInfApoyo: 2, nInfCentro: 2,
+    wu: 25, VuAnalisis: 100 },
   flexionT: { ...t8, Mu: 400 },
   flechaT: { ...t8, apoyo: 'simple', wD: 25, wL: 15, ...servicio, fraccionSostenida: 0.3, barras: [4, 2] },
   alternativas: { L: 12, apoyo: 'simple', wD: 18, wL: 12, pesoUnitario: 24, ...materiales,
@@ -35,6 +41,11 @@ const inicialV2 = {
 };
 
 const campos = {
+  disipacion: ['Capacidad de disipación'], ln: ['Luz libre ln', 'm'], c1: ['Columna paralela c1', 'mm'],
+  c2: ['Columna perpendicular c2', 'mm'], excentricidad: ['Excentricidad', 'mm'],
+  diametroSup: ['Diámetro superior', 'mm'], nSupApoyo: ['Superiores en cada apoyo'], nSupCentro: ['Superiores continuas'],
+  diametroInf: ['Diámetro inferior', 'mm'], nInfApoyo: ['Inferiores continuas'], nInfCentro: ['Inferiores en el centro'],
+  wu: ['Carga gravitacional mayorada wu', 'kN/m'], VuAnalisis: ['Cortante máximo del análisis', 'kN'],
   diametroPiel: ['Diámetro del acero de piel', 'mm'],
   forma: ['Forma'], apoyo: ['Apoyo'], bw: ['Ancho del alma bw', 'mm'], hf: ['Espesor del ala hf', 'mm'],
   bf: ['Ancho del ala bf', 'mm'], alaLibre: ['Distancia libre al alma vecina', 'mm'],
@@ -62,7 +73,7 @@ function calcular(tipo, datos) {
   if (tipo === 'flechaT') datos = { apoyo: 'simple', ...servicio, ...datos };
   if (tipo === 'flechaT' || tipo === 'flexionT') datos = { separacionCapas: materiales.separacionCapas, ...datos };
   const claves = Object.keys(datos);
-  const especiales = claves.filter(k => ['forma', 'apoyo', 'secciones', 'hormigones', 'diametros'].includes(k)
+  const especiales = claves.filter(k => ['disipacion', 'forma', 'apoyo', 'secciones', 'hormigones', 'diametros'].includes(k)
     || (k === 'barras' && Array.isArray(datos[k])));
   const entrada = valoresNumericos(datos, claves.filter(k => !especiales.includes(k)));
   for (const k of especiales) entrada[k] = datos[k];

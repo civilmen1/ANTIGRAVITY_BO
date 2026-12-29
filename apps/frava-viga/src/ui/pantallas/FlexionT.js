@@ -25,7 +25,7 @@ export function Apoyo({ d, setD, acento }) {
   </>;
 }
 
-export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, ...props }) {
+export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, exportaciones, ...props }) {
   const { C } = useTema();
   const { tipo, titulo, filas, verificaciones, html } = memoria;
   const { d, set, setD, r } = useHerramienta(inicio, resolver);
@@ -54,6 +54,7 @@ export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, 
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => html(entrada, resultado, meta)} />
+    {ok && exportaciones?.(entrada, resultado)}
   </PanelViga>;
 }
 
