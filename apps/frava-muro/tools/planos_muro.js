@@ -1,3 +1,4 @@
+const { planillaMuro, acerosMuroCsv } = require('../src/draw/acerosMuro');
 const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { calcularVoladizo } = require('../src/calc/voladizo');
@@ -22,6 +23,11 @@ try {
     const ruta = join(carpeta, id + (talud ? '-talud' : tipo === 'armado' ? '-armado' : '-muro'));
     const dxf = planoMuroDxf(tipo, { ...salida, entrada: datos }, { proyecto });
     writeFileSync(ruta + '.dxf', dxf);
+    if (tipo === 'armado') {
+      const filas = planillaMuro(datos, salida.resultado);
+      if (filas) writeFileSync(ruta + '.csv', acerosMuroCsv(filas));
+      else require('node:fs').rmSync(ruta + '.csv', { force: true });
+    }
     if (talud) {
       const { xc, yc, R } = tipo === 'circulo' ? datos : salida.resultado;
       writeFileSync(ruta + '.json', JSON.stringify({ FS: salida.resultado.FS, xc, yc, R }) + '\n');

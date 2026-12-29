@@ -20,10 +20,14 @@ for (const { id, tipo, datos } of [...casos('muro'), ...casos('muro', 'muro_v2')
     continue;
   }
   test('Desarrollo · ' + id, () => {
-    const d = { ...inicial[tipo], ...datos };
+    const d = { ...inicial[tipo], ...(tipo === 'armado' && { kh: 0 }), ...datos };
     if (d.hiladas) d.hiladas = d.hiladas.map(h => ({ desfase: 0, ...h }));
     const { ok, entrada, resultado } = calcular(tipo, d);
-    if (!ok) return assert.match(id, /mal|gra-08|gav-(03|10|19)|arm-(03|05|17|32)/);
+    if (tipo === 'armado') {
+      const invalido = /^arm-(mal-|(?:07|09|12|15|16|23|25|26|27|35|41|42|51|61|65)$)/.test(id);
+      assert.equal(ok, !invalido);
+      if (invalido) return;
+    } else if (!ok) return assert.match(id, /mal|gra-08|gav-(03|10|19)/);
     revisar('muro-' + tipo + '-0', memorias[tipo](entrada, resultado));
   });
 }

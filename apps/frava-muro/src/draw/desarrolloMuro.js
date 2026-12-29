@@ -52,7 +52,7 @@ function cargasMuro(filas, d, r, grupo) {
     const k = pesos.length + 1;
     v['W' + k] = paso(nombre, 'Peso', 'W' + k + ' = ' + fw, w, fuerza);
     v['x' + k] = paso('Brazo horizontal ' + k, 'Centroide local', 'x' + k + ' = ' + fx, x, 'm');
-    if (r.sismo || α) v['y' + k] = paso('Brazo vertical ' + k, 'Centroide local', 'y' + k + ' = ' + fy, y, 'm');
+    if (r.sismo || r.KAE || α) v['y' + k] = paso('Brazo vertical ' + k, 'Centroide local', 'y' + k + ' = ' + fy, y, 'm');
     pesos.push({ w, x, y, k, suelo: nombre.startsWith('Relleno') });
   }
   if (vol) {
@@ -177,4 +177,4 @@ function desarrolloMuro(d, r) {
   return desarrollo(filas);
 }
 
-module.exports = { cargasMuro, presiones, desarrolloMuro };
+module.exports = { sismo, cargasMuro, presiones, desarrolloMuro };

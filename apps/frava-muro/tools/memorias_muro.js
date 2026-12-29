@@ -14,6 +14,8 @@ const alto = { ...inicial.armado, H: 7.5, B: 5.2, puntera: 1.2 };
 const memorias = { armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
 const casos = {
   'armado-base': inicial.armado,
+  'armado-sin-sismo': { ...inicial.armado, kh: 0 },
+  'armado-gancho': { ...inicial.armado, kh: 0, B: 2.6, puntera: 0.3 },
   'armado-inclinado': { ...inicial.armado, i: 15, B: 4.2 },
   'armado-una-capa': { ...inicial.armado, espesorBase: 0.25, H: 3, B: 2.2, puntera: 0.5, espesorZapata: 0.35 },
   'armado-pantalla-delgada': { ...alto, espesorBase: 0.3, espesorZapata: 0.7 },

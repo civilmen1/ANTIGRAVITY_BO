@@ -58,8 +58,8 @@ function pasosUnion(filas, d, r) {
   const paso = grupoPasos(filas, 'Unión con la columna', mat);
   paso('Raíz limitada', 'C.11.1.2 y C.12.1.2, pp. 177 y 229', 'R = mín(√fc; 8.3)', mat.R, '√MPa');
   if (r.pasadores1) {
-    paso('Hormigón simple', 'C.22.5.1 y C.9.3.5, pp. 424 y 139',
-      h >= .2 ? 'Ms = 0.60·0.42·R·B·h²·1000/6' : 'Ms = 0·h', r.momentoSimple, 'kN·m');
+    paso('Hormigón simple', 'C.22.4.7, C.22.5.1 y C.9.3.5, pp. 423–424 y 139',
+      h >= .2 ? 'Ms = 0.60·0.42·R·B·(h − 0.05)²·1000/6' : 'Ms = 0·h', r.momentoSimple, 'kN·m');
   } else {
     for (const { nombre, P, Mx, My, indice } of r.nucleo.casos) {
       grupoPasos(filas, 'Núcleo de la columna', { P, Mx, My, cx: d.cx, cy: d.cy })(

@@ -1,7 +1,7 @@
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { RAD, exigir, resolverCaso, validarMuro, rankineInclinado, incrementoSismico, estabilidad } = require('./empujes');
 
-function prepararVoladizo(d) {
+function prepararVoladizo(d, { verificarEstabilidad = true } = {}) {
   validarMuro(d);
   const { H, B, puntera: p, espesorCorona: tc, espesorBase: tb, espesorZapata: z,
     gamma, gammaHormigon: gc = 24, phi, i = 0, q = 0, mu, kh = 0, puntoSismo = 0.6, inerciaRelleno = true } = d;
@@ -48,8 +48,8 @@ function prepararVoladizo(d) {
     Object.assign(r, incrementoSismico(d, i, 90, Ka, Hv));
     r.sismo = equilibrio(r.dEae, inerciaRelleno ? pesos : muro);
   }
-  const resultado = estabilidad(d, r, B);
-  return { resultado, h, ci, si, Eg, Eq, Mw, suelo, gc };
+  const resultado = verificarEstabilidad ? estabilidad(d, r, B) : r;
+  return { resultado, h, ci, si, Eg, Eq, Mw, suelo, muro, gc };
 }
 
 function calcularVoladizo(datos) {

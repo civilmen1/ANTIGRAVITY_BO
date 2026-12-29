@@ -1,40 +1,57 @@
-const { cargasMuro, presiones } = require('./desarrolloMuro');
+const { raizFc } = require('../../../frava-zapata/src/calc/armado');
+const { cargasMuro, presiones, sismo } = require('./desarrolloMuro');
 const { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto } = require('./desarrolloArmado');
 const { pasosDemanda, pasosResistencia } = require('../../../frava-viga/src/draw/desarrolloViga');
 
-const fuerza = 'kN/m', momento = 'kN·m/m', carga = 'C.9-2';
-function pasosBase(filas, v, pesos, r) {
-  const { B, t, p, tb, gc, z, q, Ea, i, Eg, Eq, zg, zq, W, Mw } = v;
+const fuerza = 'kN/m', momento = 'kN·m/m', carga = 'C.9.2.1, p. 134';
+function pasosBase(filas, v, pesos, r, d) {
+  const { B, t, p, tb, gc, z } = v;
   const cara = p + tb, dz = r.puntera.d;
   Object.assign(v, { cara, dz });
   const paso = grupoPasos(filas, 'Cargas mayoradas', v);
-  v.Ev = paso('Empuje vertical', carga, 'Ev = 1.6·Ea·sin(i)', 1.6 * Ea * Math.sin(i), fuerza);
-  v.Mv = paso('Vuelco', carga, 'Mv = 1.6·cos(i)·(Eg·zg + Eq·zq)', 1.6 * Math.cos(i) * (Eg * zg + Eq * zq), momento);
-  v.pz = paso('Peso de cimentación', carga, 'pz = 1.2·gc·z', 1.2 * gc * z, 'kPa');
+  if (d.kh) {
+    sismo(paso, v, r, d, pesos);
+    const fuste = pesos.filter(a => !a.suelo && a.k > 1);
+    v.Ep = paso('Incremento en pantalla', 'Mononobe-Okabe',
+      'Ep = máx(0; γ·h²·((1 − kv)·KAE − Ka)/2) + máx(0; (KAE − Ka)·q·h)', r.Ep, fuerza);
+    v.Fpiso = paso('Inercia de pantalla', carga, 'Fpiso = kh·(' + fuste.map(a => 'W' + a.k).join(' + ') + ')', r.Fi, fuerza);
+    v.Mpiso = paso('Inercia respecto al pie', carga, 'Mpiso = kh·(' +
+      fuste.map(a => 'W' + a.k + '·(y' + a.k + ' − z)').join(' + ') + ')', r.Mi, momento);
+  }
   v.xc = paso('Sección de cortante', 'Puntera', 'xc = máx(0; p − dz/1000)', Math.max(0, p - dz / 1000), 'm');
   paso('Cara del talón', 'Geometría', 'cara = p + tb', cara, 'm');
   const suelo = pesos.filter(a => a.suelo);
   const Wr = suelo.reduce((s, a) => s + a.w, 0);
-  v.Ms = suelo.length ? paso('Relleno sobre talón', carga, 'Ms = 1.2·(' + suelo.map(a => `W${a.k}·(x${a.k} − cara)`).join(' + ') + ')',
-    1.2 * suelo.reduce((s, a) => s + a.w * (a.x - cara), 0), momento) : 0;
+  v.Ms = suelo.length ? paso('Relleno sobre talón', carga, 'Ms = (' + suelo.map(a => `W${a.k}·(x${a.k} − cara)`).join(' + ') + ')',
+    suelo.reduce((s, a) => s + a.w * (a.x - cara), 0), momento) : 0;
   v.Wr = Wr;
   if (suelo.length > 1) paso('Peso del relleno', 'Talón', 'Wr = ' + suelo.map(a => 'W' + a.k).join(' + '), Wr, fuerza);
-  const { Ev, Mv, pz, xc, Ms } = v;
-  function estado(con) {
-    const grupo = (con ? 'Con' : 'Sin') + ' peso de sobrecarga en el talón';
-    const a = { ...v, wq: 0 };
+  const { xc } = v;
+  const gobiernan = new Set([r.combinaciones[0].nombre]);
+  for (const e of [r.pantalla, r.puntera, r.talonZapata]) {
+    gobiernan.add(e.combinacionM);
+    gobiernan.add(e.combinacionV);
+  }
+  for (const m of r.combinaciones) {
+    const grupo = m.nombre;
+    if (!gobiernan.has(grupo)) continue;
+    const { fd, sis, wq, Ev } = m;
+    const a = { ...v, ...m };
     const paso = grupoPasos(filas, grupo, a);
-    if (con) a.wq = paso('Sobrecarga vertical', carga, 'wq = 1.6·q', 1.6 * q, 'kPa');
-    const { wq } = a;
-    const m = con ? {} : r.mayorado;
-    a.N = paso('Vertical mayorada', carga, 'Nu = 1.2·W + Ev + wq·t', m.Nu ?? 1.2 * W + Ev + wq * t, fuerza);
-    a.Mr = paso('Momento estabilizante', carga, 'Mr = 1.2·Mw + Ev·B + wq·t·(B − t/2)', 1.2 * Mw + Ev * B + wq * t * (B - t / 2), momento);
-    a.e = paso('Excentricidad mayorada', carga, 'eu = B/2 − (Mr − Mv)/N', m.eu ?? B / 2 - (a.Mr - Mv) / a.N, 'm');
-    const e = Math.abs(a.e), L = e <= B / 6 ? B : 3 * (B / 2 - e);
-    const max = e <= B / 6 ? a.N / B * (1 + 6 * e / B) : 2 * a.N / L;
-    const min = e <= B / 6 ? a.N / B * (1 - 6 * e / B) : 0;
-    presiones(paso, a, max, min, a.e >= 0 ? ['qp', 'qt'] : ['qt', 'qp']);
-    const qp = m.quPuntera ?? (a.e >= 0 ? max : min), qt = m.quTalon ?? (a.e >= 0 ? min : max);
+    paso('Cortante al pie', carga, 'Vu = cos(i)·Ka·(1.6·γ·h²/2 + fl·q·h)' +
+      (sis ? ' + cos(i)·Ep + Fpiso' : ''), m.Vpantalla, fuerza);
+    paso('Momento al pie', carga, 'Mu = cos(i)·Ka·(1.6·γ·h³/6 + fl·q·h²/2)' +
+      (sis ? ' + cos(i)·Ep·puntoSismo·h + Mpiso' : ''), m.Mpantalla, momento);
+    paso('Empuje vertical', carga, 'Ev = (1.6·Eg + fl·Eq' + (sis ? ' + E' : '') + ')·sin(i)', Ev, fuerza);
+    paso('Vuelco', carga, 'Mv = cos(i)·(1.6·Eg·zg + fl·Eq·zq' + (sis ? ' + E·zs) + Mi' : ')'), m.Mv, momento);
+    a.pz = paso('Peso de cimentación', carga, 'pz = fd·gc·z', fd * gc * z, 'kPa');
+    if (wq) paso('Sobrecarga vertical', carga, 'wq = fl·q', wq, 'kPa');
+    a.N = paso('Vertical mayorada', carga, 'Nu = fd·W + Ev + wq·t', m.Nu, fuerza);
+    paso('Momento estabilizante', carga, 'Mr = fd·Mw + Ev·B + wq·t·(B − t/2)', m.Mr, momento);
+    a.e = paso('Excentricidad mayorada', carga, 'eu = B/2 − (Mr − Mv)/N', m.eu, 'm');
+    const { quPuntera: qp, quTalon: qt } = m;
+    presiones(paso, a, Math.max(qp, qt), Math.min(qp, qt), a.e >= 0 ? ['qp', 'qt'] : ['qt', 'qp']);
+    const L = a.L ?? B;
     const inicio = a.e < 0 ? B - L : 0;
     // Cada integral se limita a la intersección con la zona comprimida.
     function tramo(nombre, desde, hasta, cara, soloFuerza = false) {
@@ -54,20 +71,55 @@ function pasosBase(filas, v, pesos, r) {
     a.Fp = tramo('Hasta xc', 0, xc, p, true).F;
     const apoyo = tramo('Talón', cara, B, cara);
     Object.assign(a, { Ft: apoyo.F, Mt: apoyo.M });
-    return {
-      Mp: paso('Puntera · flexión', carga, 'Mu = −Mp − pz·p²/2', -a.Mp - pz * p ** 2 / 2, momento),
-      Vp: paso('Puntera · cortante', carga, 'Vu = Fp − pz·xc', a.Fp - pz * xc, fuerza),
-      Mt: paso('Talón · flexión', carga, 'Mu = (pz + wq)·t²/2 + Ev·t − Mt + Ms', (pz + wq) * t ** 2 / 2 + Ev * t - a.Mt + Ms, momento),
-      Vt: paso('Talón · cortante', carga, 'Vu = (pz + wq)·t + 1.2·Wr + Ev − Ft', (pz + wq) * t + 1.2 * Wr + Ev - a.Ft, fuerza),
-    };
+    paso('Puntera · flexión', carga, 'Mu = −Mp − pz·p²/2', m.Mpuntera, momento);
+    paso('Puntera · cortante', carga, 'Vu = Fp − pz·xc', m.Vpuntera, fuerza);
+    paso('Talón · flexión', carga, 'Mu = (pz + wq)·t²/2 + Ev·t − Mt + fd·Ms', m.Mtalon, momento);
+    paso('Talón · cortante', carga, 'Vu = (pz + wq)·t + fd·Wr + Ev − Ft', m.Vtalon, fuerza);
   }
-  const sin = estado(false), con = q > 0 && t > 0 ? estado(true) : null;
-  for (const [k, e, nombre] of [['p', r.puntera, 'Puntera'], ['t', r.talonZapata, 'Talón']]) {
-    for (const [letra, unidad] of [['V', fuerza], ['M', momento]]) {
-      const clave = letra + k;
-      const p = grupoPasos(filas, 'Envolvente · ' + nombre, { sin: sin[clave], con: con?.[clave] });
-      const expr = k === 'p' ? (con ? 'máx(0; sin; con)' : 'máx(0; sin)') : (con ? 'máx(|sin|; |con|)' : '|(sin)|');
-      p(letra === 'M' ? 'Momento de diseño' : 'Cortante de diseño', carga, letra + 'u = ' + expr, e[letra + 'u'], unidad);
+  for (const [k, e] of [['pantalla', r.pantalla], ['puntera', r.puntera], ['talon', r.talonZapata]]) {
+    for (const letra of ['M', 'V']) {
+      const datos = {};
+      const terminos = r.combinaciones.map((m, i) => {
+        const clave = letra + (i + 1);
+        datos[clave] = m[letra + k];
+        return k === 'talon' ? '|' + clave + '|' : clave;
+      });
+      grupoPasos(filas, 'Envolvente · ' + k, datos)(letra + ' · ' + e['combinacion' + letra], carga,
+        letra + 'u = máx(0; ' + terminos.join('; ') + ')', e[letra + 'u'], letra === 'M' ? momento : fuerza);
+    }
+  }
+}
+
+function pasosDetalle(filas, d, r) {
+  const { fc, fy, espesorBase: tb, espesorZapata: z, puntera: p, recubrimientoPantalla: rp,
+    recubrimientoZapata: rz, diametroZapata: dz, diametroTemperatura: dt, diametroPantalla: db } = d;
+  const a = r.pantalla.anclaje;
+  const datos = { fc, fy, tb, z, p, rp, rz, dz, dt, db, ...a, ...r.pantalla, t: r.talon };
+  const paso = grupoPasos(filas, 'Anclaje y junta', datos);
+  datos.R = paso('Raíz limitada', 'C.11.1.2 y C.12.1.2, pp. 177 y 229', 'R = mín(√fc; 8.3)', raizFc(fc), '√MPa');
+  const gancho = 'C.12.5, pp. 234–235';
+  paso('Altura disponible', gancho, 'D = z·1000 − rz − dz − dt', a.disponible, 'mm');
+  paso('Pata hacia puntera', gancho, 'Lp = (p + tb)·1000 − rp − rz', a.haciaPunta, 'mm');
+  paso('Pata hacia talón', gancho, 'Lt = t·1000 + rp + db − rz', a.haciaTalon, 'mm');
+  paso('Proyección del gancho', 'C.7.1.2, pp. 103–104', 'Lg = ' + a.alto / db + '·db', a.alto, 'mm');
+  if (a.ldh != null) {
+    paso('Gancho de pantalla', gancho, 'ldh = máx(150; 8·db; 0.24·fy·db·k·mín(1; AsRequerido/AsProvisto)/R)', a.ldh, 'mm');
+    paso('Fricción en la junta', 'C.11.6, pp. 205–207',
+      'φVn = 0.75·mín(0.6·AsProvisto·mín(fy; 420); mín(0.2·fc; 5.5)·tb·10^6)/1000', r.junta.phiVn, fuerza);
+  }
+  paso('Traslapo clase B', 'C.12.15, pp. 252–253', 'Lt = máx(300; 1.3·fy·db/(K·R))', a.traslapo, 'mm');
+  paso('Hormigón simple', 'C.22.4.7 y C.22.5.1, pp. 423–424',
+    z >= .2 ? 'Ms = 0.60·0.42·R·(z − 0.05)²·1000/6' : 'Ms = 0·z', r.momentoSimple, momento);
+  for (const [nombre, e] of [['Puntera', r.puntera], ['Talón', r.talonZapata]]) {
+    for (const [lado, b] of [['exterior', e.anclaje], ['interior', e.anclajeInterior]]) {
+      const q = grupoPasos(filas, nombre + ' · ' + lado, { ...datos, ...b, db: dz });
+      q('Longitud disponible', 'C.15.6, p. 302', 'La = vuelo·1000 − rz', b.disponible, 'mm');
+      if (b.ld == null || b.tipo === 'sin acero') continue;
+      q('Desarrollo recto', 'C.12.2, p. 230', 'ld = máx(300; psi·fy·db/(K·R))', b.ld, 'mm');
+      if (b.tipo === 'recta') continue;
+      q('Gancho de zapata', gancho, 'ldh = máx(150; 8·db; 0.24·fy·db·k·mín(1; AsReq/colocado)/R)', b.ldh, 'mm');
+      q('Altura libre', gancho, 'D = z·1000 − rz − 50', b.libre, 'mm');
+      q('Proyección', gancho, 'Lg = ' + b.alto / dz + '·db', b.alto, 'mm');
     }
   }
 }
@@ -75,34 +127,43 @@ function pasosBase(filas, v, pesos, r) {
 function desarrolloArmadoMuro(d, r, barras) {
   const filas = [];
   const { v, pesos } = cargasMuro(filas, d, r, 'Acciones de servicio');
-  pasosBase(filas, v, pesos, r);
+  pasosBase(filas, v, pesos, r, d);
   const { fc, fy } = d;
   for (const { nombre, e, db, resistencia } of barras) {
     const pantalla = e === r.pantalla, horizontal = e === r.horizontal, temperatura = e === r.temperatura;
-    const h = pantalla ? v.tb : horizontal ? v.tc : v.z;
+    const h = pantalla ? v.tb : horizontal || e === r.frente ? v.tc : v.z;
     const datos = { ...v, ...e, fc, fy, db, esp: h, rec: pantalla ? d.recubrimientoPantalla : d.recubrimientoZapata };
     const p = grupoPasos(filas, nombre, datos);
     let As = e.As;
+    if (pantalla || e === r.frente) {
+      datos.rho = db <= 16 && fy >= 420 ? 0.0012 : 0.0015;
+      datos.capas = r.horizontal.capas;
+      p('Mínimo vertical por cara', 'C.14.3.2–4, p. 292 y C.15.8.2.2, p. 304',
+        'AsJunta = rho·tb·10^6/capas', e.AsJunta ?? As, 'mm²/m');
+    }
     if (horizontal) {
       p('Acero horizontal total', 'C.14.3.3–5', 'As = cuantia·10^6·(tc + tb)/2', As, 'mm²/m');
       As = p('Por capa', 'C.14.3.3–5', 'Ac = As/capas', As / e.capas, 'mm²/m');
-    } else if (temperatura) pasoMinimo(filas, nombre, h * 1000, fy, As);
-    else {
+    } else if (temperatura) {
+      pasoMinimo(filas, nombre, h * 1000, fy, As);
+      As = p('Por capa', 'C.7.12.2.1, p. 117', 'Ac = As/capas', As / e.capas, 'mm²/m');
+    } else if (e !== r.frente) {
       if (pantalla) {
-        p('Cortante al pie', carga, 'Vu = 1.6·cos(i)·Ka·(γ·h²/2 + q·h)', e.Vu, fuerza);
-        p('Momento al pie', carga, 'Mu = 1.6·cos(i)·Ka·(γ·h³/6 + q·h²/2)', e.Mu, momento);
+        datos.fs = p('Esfuerzo de servicio', 'C.10.6.4, p. 157', 'fs = 2·fy/3', 2 * fy / 3, 'MPa');
+        p('Separación por fisuración', 'C.10.6.4, p. 157', 'sf = mín(380·280/fs − 2.5·rec; 300·280/fs)', e.sFisuracion, 'mm');
       }
       p('Canto útil', 'Geometría', 'd = esp·1000 − rec − db/2', e.d, 'mm');
-      pasosCorte(filas, nombre, e, 1, e.d, fc, { unidad: fuerza });
+      pasosCorte(filas, nombre, e, 1, e.d, fc, { unidad: fuerza, limite: true });
       pasosDemanda(filas, nombre, { ...datos, b: 1000, AsReq: e.AsRequerido }, 'mm²/m');
       if (pantalla) p('Acero mínimo', 'C.10.5.1', 'AsMin = máx(0.25·√fc; 1.4)·1000·d/fy', e.AsMinimo, 'mm²/m');
       else pasoMinimo(filas, nombre, h * 1000, fy, e.AsMinimo);
       if (As != null) p('Acero adoptado', 'C.10.5.3–4', pantalla ?
-        'As = máx(AsRequerido; mín(AsMinimo; 4·AsRequerido/3))' : 'As = máx(AsRequerido; AsMinimo)', As, 'mm²/m');
+        'As = máx(AsJunta; AsRequerido; mín(AsMinimo; 4·AsRequerido/3))' : 'As = máx(AsRequerido; AsMinimo)', As, 'mm²/m');
     }
     pasosReparto(filas, nombre, { ...e, As, db, h: h * 1000, k: temperatura ? 5 : 3, s: e.separacion, libre: true });
     if (resistencia) pasosResistencia(filas, nombre, { ...e, ...resistencia }, { b: 1000, fc, fy }, momento);
   }
+  pasosDetalle(filas, d, r);
   return desarrollo(filas);
 }
 

@@ -10,14 +10,14 @@ function salidaArmado(cambios = {}) {
   return { entrada, ...calcularArmado(entrada) };
 }
 
-test('Armado ofrece los tres entregables y rotula el cálculo inclinado en A3 y DXF', () => {
-  assert.deepEqual(OBRAS.find(o => o.id === 'armado').entregables, ['Memoria', 'Plano', 'DXF']);
+test('Armado ofrece los cuatro entregables y rotula el cálculo inclinado en A3 y DXF', () => {
+  assert.deepEqual(OBRAS.find(o => o.id === 'armado').entregables, ['Memoria', 'Plano', 'DXF', 'Aceros']);
   const salida = salidaArmado({ B: 4.2, i: 15 });
   for (const generar of [planoMuroDxf, planoMuroHtml]) {
     const plano = generar('armado', salida);
-    for (const texto of ['Indicadas', 'Pantalla Ø16 c/130', 'Horizontal Ø12 c/320 · dos capas',
-      'Puntera Ø16 c/220', 'Talón Ø16 c/90 · cara superior', 'Temperatura Ø12 c/120',
-      'VISTA ISOMÉTRICA', 'Anclajes y empalmes', 'ACI 318-08, según NSR-10 Título C']) {
+    for (const texto of ['Indicadas', 'Pantalla Ø16 c/100', 'Horizontal Ø12 c/320 · dos capas',
+      'Puntera Ø16 c/220', 'Talón Ø16 c/60 · cara superior', 'Temperatura Ø12 c/250',
+      'VISTA ISOMÉTRICA', 'Traslapo clase B', 'Cara frontal Ø12 c/410', 'ACI 318-08, según NSR-10 Título C']) {
       assert.ok(plano.includes(texto), texto);
     }
   }
@@ -33,18 +33,17 @@ test('Los cortes conservan diámetros, recubrimientos y pasos de una capa en met
   const h = cortes.filter(c => Math.abs(c[2] - .005) < 1e-9);
   const t = cortes.filter(c => Math.abs(c[2] - .007) < 1e-9);
   assert.equal(h.length, 1 + Math.floor(2560 / horizontal.separacion));
-  assert.equal(t.length, 1 + Math.floor(2066 / temperatura.separacion));
+  assert.equal(t.length, 2 * (1 + Math.floor(2066 / temperatura.separacion)));
   h.forEach(([x, y], i) => {
-    assert.ok(Math.abs(x - .705) < 1e-9);
+    assert.ok(Math.abs(x - .689) < 1e-9);
     assert.ok(Math.abs(y - (.395 + i * horizontal.separacion / 1000)) < 1e-9);
   });
-  t.forEach(([x], i) => assert.ok(Math.abs(x - (.067 + i * temperatura.separacion / 1000)) < 1e-9));
+  t.forEach(([x], i) => assert.ok(Math.abs(x - (.067 + Math.floor(i / 2) * temperatura.separacion / 1000)) < 1e-9));
   assert.equal(planoMuroHtml('armado', salida).match(/<circle /g).length, h.length + t.length);
 });
 
 test('Se indican la cara inferior y los refuerzos sin separación viable', () => {
-  const inferior = salidaArmado({ H: 2, B: 2, puntera: .75, espesorBase: .75, espesorCorona: .75,
-    espesorZapata: .3, phi: 35, q: 0 });
+  const inferior = salidaArmado({ H: 1, B: 4, puntera: 1, q: 0 });
   const delgada = salidaArmado({ H: 7.5, B: 5.2, puntera: 1.2, espesorBase: .7, espesorZapata: .3 });
   for (const generar of [planoMuroDxf, planoMuroHtml]) {
     assert.match(generar('armado', inferior), /Talón Ø16 c\/\d+ · cara inferior/);
@@ -66,5 +65,17 @@ test('La llamada de puntera sale por la izquierda y se lee debajo de la zapata y
   assert.ok(v.trazos.some(({ puntos: p }) => p.length === 4 && p[0][0] > u && p[1][0] < u &&
     p.at(-1)[0] === x && Math.abs(p.at(-1)[1] - y - 4) < 1e-8));
   assert.equal(require('node:crypto').createHash('sha256').update(planoMuroHtml('armado', salida, meta)).digest('hex'),
-    'd52a58b9a11ed8452ca1330c287d03065d3257166460063f8a779dc2553cb3f4');
+    '8600dd6a0a2ed7c18102667803441969d07e372a71fc229484b352ee98e7853c');
+});
+
+test('La planilla cuenta el gancho en el eje de la puntera y omite secciones inviables', () => {
+  const { planillaMuro, acerosMuroCsv } = require('../src/draw/acerosMuro');
+  const { entrada, resultado } = salidaArmado({ B: 2.6, puntera: 0.3, kh: 0 });
+  const filas = planillaMuro(entrada, resultado);
+  assert.equal(resultado.puntera.anclaje.tipo, 'gancho');
+  assert.equal(filas.find(f => f[0] === 'Puntera')[4], '2.666');
+  assert.equal(filas.find(f => f[0] === 'Temperatura')[3], '20.00');
+  assert.match(acerosMuroCsv(filas), /\nTotal,,,,,\d+\.\d{2}\n$/);
+  const delgada = salidaArmado({ H: 7.5, B: 5.2, puntera: 1.2, espesorBase: .7, espesorZapata: .3 });
+  assert.equal(planillaMuro(delgada.entrada, delgada.resultado), null);
 });

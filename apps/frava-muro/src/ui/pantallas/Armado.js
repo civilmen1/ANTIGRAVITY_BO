@@ -1,7 +1,10 @@
+import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
+import { compartir } from '../../../../frava-canal/src/data/compartir';
+import { planillaMuro, acerosMuroCsv } from '../../draw/acerosMuro';
 import PanelMuro from '../PanelMuro';
 import React from 'react';
 import { Text } from 'react-native';
-import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo, Boton, Opciones } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
@@ -9,18 +12,24 @@ import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { armaduras } from '../../draw/croquisArmado';
-import { memoriaArmadoHtml, filasElemento } from '../../draw/memoriaArmado';
+import { memoriaArmadoHtml, filasElemento, filasDetalle } from '../../draw/memoriaArmado';
 import { calcularArmado } from '../../calc/armado';
-import { calcular, inicial, campos, geometria, suelo } from '../datos';
+import { calcular, inicial, campos, geometria, suelo, conSismo } from '../datos';
 import { OBRAS } from '../menu';
 
-const ejemplo = Object.fromEntries(Object.entries(inicial.armado).map(([k, v]) => [k, String(v)]));
+const ejemplo = Object.fromEntries(Object.entries(inicial.armado).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v)]));
 const resolver = d => calcular('armado', d, calcularArmado);
 
 export default function Armado(props) {
   const { C } = useTema();
   const { d, set, r: salida } = useHerramienta(ejemplo, resolver);
   const { entrada, resultado: r } = salida;
+  const planilla = r && planillaMuro(entrada, r);
+  const compartirAceros = () => {
+    const nombre = 'muro-armado.csv';
+    const uri = escribirTexto(nombre, acerosMuroCsv(planilla));
+    return compartir(uri, { nombre, mimeType: 'text/csv', titulo: 'Planilla de aceros' });
+  };
   const titulo = OBRAS.find(o => o.id === 'armado').titulo;
   const inputs = lista => <DatosNumericos campos={lista} etiquetas={campos} d={d} set={set} />;
   return <PanelMuro tipo="armado" caso={salida} acento={props.acento} datos={<>
@@ -31,6 +40,15 @@ export default function Armado(props) {
     {inputs(geometria)}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs(suelo)}
+    <Titulo>Acción horizontal</Titulo>
+    <Texto>Use kh = 0 para evaluar solo el caso estático.</Texto>
+    {inputs(['kh'])}
+    {conSismo(d) && <>
+      {inputs(['kv', 'puntoSismo'])}
+      <Texto>Inercia del relleno sobre el talón</Texto>
+      <Opciones opciones={[[true, 'Incluir'], [false, 'Excluir']]} valor={d.inerciaRelleno}
+        onChange={set('inerciaRelleno')} acento={props.acento} />
+    </>}
     <Titulo>Hormigón y acero</Titulo>
     {inputs(['fc', 'fy', 'recubrimientoPantalla', 'recubrimientoZapata',
       'diametroPantalla', 'diametroHorizontal', 'diametroZapata', 'diametroTemperatura'])}
@@ -46,12 +64,19 @@ export default function Armado(props) {
           <Text style={{ fontFamily: F.textoB, color: cumple ? C.ok : C.mal }}>
             {estado(cumple)} · {rotulo}{rotulo !== '—' && ' mm'}{e.capas && (e.capas === 1 ? ' · 1 capa' : ' · 2 capas')}
           </Text>
+          {e.combinacionM && <>
+            <Texto>Gobierna Mu · {e.combinacionM}</Texto>
+            <Texto>Gobierna Vu · {e.combinacionV}</Texto>
+          </>}
+          {e.anclajeInterior && <Texto>Anclaje exterior · {e.anclaje.tipo ?? 'No cabe'} · Interior · {e.anclajeInterior.tipo ?? 'No cabe'}</Texto>}
           <Resultados valores={e.Vu != null ? filasElemento(e) : [
             ['Acero total', num(e.As, 0), 'mm²/m'],
             ['Acero provisto por capa', num(e.AsProvisto, 0), 'mm²/m'],
           ]} />
         </React.Fragment>;
       })}
+      <Titulo>Gancho · {estado(r.pantalla.anclaje.cumple)} · Junta · {estado(r.junta.cumple)}</Titulo>
+      <Resultados valores={filasDetalle(r)} />
     </>}
     <Mensajes mensajes={salida.avisos} />
     <Mensajes mensajes={salida.notas} />
@@ -60,5 +85,7 @@ export default function Armado(props) {
     {salida.ok && <BotonesPlano {...props} accion="armado" titulo={titulo}
       generarHtml={meta => planoMuroHtml('armado', salida, meta)} generarDxf={meta => planoMuroDxf('armado', salida, meta)}
       nombreDxf={() => nombreDxf('Muro', 'armado', new Date())} />}
+    {planilla && <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+      onPress={() => props.pedirDescarga(compartirAceros, 'aceros-armado')} />}
   </PanelMuro>;
 }

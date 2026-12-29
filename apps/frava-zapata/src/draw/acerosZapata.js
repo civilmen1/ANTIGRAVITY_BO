@@ -65,4 +65,4 @@ function acerosZapataCsv(caso) {
   return filas.join('\n') + '\n';
 }
 
-module.exports = { perfilGancho, tieneArmado, armadoZapata, acerosZapataCsv };
+module.exports = { familia, perfilGancho, tieneArmado, armadoZapata, acerosZapataCsv };
