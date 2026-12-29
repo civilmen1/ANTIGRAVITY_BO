@@ -26,6 +26,16 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
       barras('Franja 1', r.transversal1), barras('Franja 2', r.transversal2)]
       : [barras('Barras X', r.flexionX), barras('Barras Y', r.flexionY)]),
   ];
+  if (tipo !== 'pilote') {
+    metodo.push(
+      'NSR-10 C.11.1.2 y C.12.1.2, pp. 177 y 229. Se limita la raíz de f′c a 8.3 en cortante, punzonamiento y desarrollo.',
+      'C.10.14.1 y C.15.8.1.1, pp. 174 y 303. Rige la menor resistencia al aplastamiento. El aumento en el apoyo se limita por el tronco 1V a 2H y los bordes de la base (A2, p. 26).',
+      'C.15.8.2.1, p. 304. Se adoptan al menos cuatro pasadores. En compresión se excluye el doblez (C.12.1.1, p. 229). El traslapo aumenta un tercio con f′c de columna menor de 21 MPa (C.12.16.1, p. 255).',
+      'C.15.6.2–3, p. 302. Se verifica la longitud recta completa desde la cara. Para barras superiores con más de 300 mm de hormigón debajo, ψt = 1.3 (C.12.2.4, p. 232).',
+      'C.12.5, pp. 234–235. Si falta longitud se comprueba el gancho de 90° con el acero excedente y k = 0.7 desde 65 mm de recubrimiento, o 1 en otro caso. La extensión es 12 diámetros (C.7.1.2, p. 103).');
+    if (r.pasadores1) metodo.push('C.22.5.1 y C.9.3.5, pp. 424 y 139. Con h ≥ 0.20 m se compara la envolvente de cada cara longitudinal con la resistencia del hormigón simple.');
+    if (r.pilotes) metodo.push('C.22.7.3, p. 427. Solo se omite el anclaje donde el momento es nulo.');
+  }
   const html = documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles: verificaciones, resumen,
     css: 'figure{break-inside:avoid-page}figure figcaption{break-after:auto}figure svg{vertical-align:middle}',

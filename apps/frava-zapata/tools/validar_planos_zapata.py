@@ -51,10 +51,29 @@ def peso_barra(db, largo):
     return math.pi * (db / 1000) ** 2 / 4 * 7850 * largo          # kg, acero de 7850 kg/m³
 
 
+def doblez(db):
+    """Alto exterior del doblez de 90° (diámetro interior 6db; 8db con más de 25 mm, tabla C.7.2) y desarrollo del arco."""
+    interior = 6 * db if db <= 25 else 8 * db
+    return interior / 2 + db, math.pi / 2 * (interior + db) / 2
+
+
+def largo_barra(luz, rec, db, *tipos):
+    """Longitud por el eje (m) con el tipo de anclaje de cada extremo. El gancho cambia el doblez por arco + 12db (C.7.1.2)."""
+    exterior, arco = doblez(db)
+    return luz - 2 * rec / 1000 + sum(t == 'gancho' for t in tipos) * (arco + 12 * db - exterior) / 1000
+
+
+def fila_pasadores(pos, p):
+    """Tramo recto dentro de la base, doblez con pata de 12db y traslapo sobre la cara superior."""
+    dp = p['diametro']
+    return (pos, dp, p['barras'], (p['disponible'] + p['traslapo'] + doblez(dp)[1] + 12 * dp) / 1000)
+
+
 def planilla(caso):
-    """[(posición, diámetro mm, cantidad, longitud m)]: barras rectas, de borde a borde menos el recubrimiento."""
+    """[(posición, diámetro mm, cantidad, longitud m)] con ganchos y pasadores (tarea 190)."""
     ref, B, L, h, cx, cy, rec, db = geometria(caso)
-    return [('X', db, ref['flexionX']['barras'], B - 2 * rec / 1000), ('Y', db, ref['flexionY']['barras'], L - 2 * rec / 1000)]
+    return [(eje, db, ref['flexion' + eje]['barras'], largo_barra(luz, rec, db, *[ref['anclaje' + eje]['tipo']] * 2))
+            for eje, luz in (('X', B), ('Y', L))] + [fila_pasadores('Pasadores', ref['pasadores'])]
 
 
 def tiene_caja(cajas, ancho, alto):
@@ -116,6 +135,8 @@ def revisar_csv(caso, ruta):
         ok = abs(float(tabla['Total'][3]) - total) < 0.15 + 0.002 * total
     except (KeyError, ValueError):
         ok = False
+    if set(tabla) != {p[0] for p in planilla(caso)} | {'Total'}:
+        lam.falla(f'{nombre}: posiciones {sorted(tabla)} distintas de las esperadas')
     if not ok:
         lam.falla(f"{nombre}: la fila Total debe dar {total:.1f} kg (es {tabla.get('Total')})")
     print(f'{nombre}: revisado')

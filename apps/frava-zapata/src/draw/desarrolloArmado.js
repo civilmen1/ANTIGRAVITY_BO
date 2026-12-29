@@ -1,3 +1,4 @@
+const { raizFc } = require('../calc/armado');
 // Muro es la carpeta compartida que Metro resuelve desde Zapata y Losa.
 const { desarrollo, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
 
@@ -13,13 +14,13 @@ function pasosCantos(filas, h, rec, db, dx, dy, canto, emp = 0, nombres = ['dx',
 
 function pasosPunzon(filas, punzon, { bo, phiVc }, cx, cy, canto, fc, alfa = 40) {
   const beta = Math.max(cx, cy) / Math.min(cx, cy);
-  const base = 0.75 * Math.sqrt(fc) * bo * canto / 1000;
+  const base = 0.75 * raizFc(fc) * bo * canto / 1000;
   const limites = [0.17 * (1 + 2 / beta) * base, 0.083 * (alfa * canto / bo + 2) * base, 0.33 * base];
   filas.push(
     [punzon, 'Relación de lados', 'C.11-31', 'β = máx(cx; cy)/mín(cx; cy)',
       `máx(${cx}; ${cy})/mín(${cx}; ${cy})`, beta, ''],
-    [punzon, 'Producto común', 'C.11.11.2.1', 'F = 0.75·√f′c·bo·d/1000',
-      `0.75·√${fc}·${bo}·${canto}/1000`, base, 'kN'],
+    [punzon, 'Producto común', 'C.11.11.2.1', 'F = 0.75·mín(√f′c; 8.3)·bo·d/1000',
+      `0.75·mín(√${fc}; 8.3)·${bo}·${canto}/1000`, base, 'kN'],
     [punzon, 'Por forma', 'C.11-31', 'V1 = 0.17·(1 + 2/β)·F',
       `0.17·(1 + 2/${beta})·${base}`, limites[0], 'kN'],
     [punzon, 'Por perímetro', 'C.11-32', 'V2 = 0.083·(α·d/bo + 2)·F',

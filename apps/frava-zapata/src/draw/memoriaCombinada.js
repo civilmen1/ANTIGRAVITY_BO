@@ -1,3 +1,4 @@
+const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { COMBINACIONES, materiales } = require('../calc/armado');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -26,7 +27,9 @@ function resumenCombinada(d, r) {
     filas.push(...filasArmado(nombre, f));
   }
   filas.push(['Acero transversal fuera de las franjas', num(r.transversalMinimo, 0), 'mm²/m']);
+  filas.push(...filasUnion(r));
   const verificaciones = [
+    ...controlesUnion(r),
     control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
     ...comprobarArmado(cortes, flexiones, d),
     deDetalle(control('Altura mínima · C.15.7', r.dT, 150, 'mm', r.cumpleAltura, true, 0, 'dT ≥ 150 mm')),
@@ -131,7 +134,7 @@ function desarrolloCombinada(datos, r) {
   paso('Presión de diseño', 'qu = máx(q0; q1) de ambas combinaciones', `máx(${presiones.join('; ')})`, r.qu, 'kPa', 'C.15.10');
   paso(cortes.length ? 'Cortante crítico' : 'Sin secciones a dL dentro de la base', 'Vu = máx(0; |Vi|)',
     cortes.length ? `máx(0; ${fuerzas.join('; ')})` : `0·${r.qu}`, r.cortante.Vu, 'kN', 'C.15.5');
-  pasosCorte(filas, grupo, r.cortante, B, dL, mat.fc);
+  pasosCorte(filas, grupo, r.cortante, B, dL, mat.fc, { limite: true });
   for (const [lado, f, signo] of [['inferior', r.longitudinalInferior, 1], ['superior', r.longitudinalSuperior, -1]]) {
     grupo = 'Longitudinal ' + lado;
     paso('Momento crítico', signo > 0 ? 'Mu = máx(0; Mi)' : 'Mu = máx(0; −Mi)',
@@ -165,6 +168,7 @@ function desarrolloCombinada(datos, r) {
   }
   grupo = 'Fuera de las franjas';
   paso('Acero transversal', 'As/m = As,mín,1/bfranja', `${r.transversal1.AsMin}/${r.transversal1.ancho}`, r.transversalMinimo, 'mm²/m', 'C.7.12.2.1');
+  pasosUnion(filas, datos, r);
   return { pasos: desarrollo(filas), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
 }
 

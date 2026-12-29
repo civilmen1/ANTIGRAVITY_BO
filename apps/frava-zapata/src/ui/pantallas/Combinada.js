@@ -40,7 +40,7 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
     <Texto>Sustituya los valores del ejemplo por los datos del proyecto.</Texto>
     {formulario(inputs, datos, set)}
     <Titulo>Materiales y armado</Titulo>
-    {inputs('fc', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro')}
+    {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
   </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
@@ -65,7 +65,6 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
         nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
       <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
-      <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
       {tipo === 'combinada' && <Texto>La planilla excluye el acero transversal fuera de las franjas.</Texto>}
     </>}
   </PanelZapata>;

@@ -8,21 +8,22 @@ const { calcularCabezal } = require('../calc/cabezal');
 const motores = { verificar: calcularZapata, dimensionar: dimensionarZapata, combinada: calcularCombinada, cabezal: calcularCabezal };
 const comunes = {
   cx: 0.4, cy: 0.4, PD: 350, PL: 200, MxD: 0, MxL: 0, MyD: 0, MyL: 0,
-  fc: 25, fy: 420, gammaHormigon: 24, recubrimiento: 75, diametro: 16,
+  fc: 25, fy: 420, gammaHormigon: 24, recubrimiento: 75, diametro: 16, diametroPasador: 16,
   qadm: 196, Df: 1.5, gammaSuelo: 18,
 };
 const inicial = {
   combinada: { L: 6, B: 2.4, h: 0.7, a1: 0.25, s: 4.5, c1x: 0.4, c1y: 0.4, c2x: 0.5, c2y: 0.5,
     PD1: 500, PL1: 300, PD2: 800, PL2: 500, qadm: 200, gammaSuelo: 18, gammaHormigon: 24,
-    fc: 21, fy: 420, recubrimiento: 75, diametro: 20 },
+    fc: 21, fy: 420, recubrimiento: 75, diametro: 20, diametroPasador: 16 },
   cabezal: { nx: 2, ny: 2, sx: 1.2, sy: 1.2, borde: 0.4, dp: 0.4, h: 0.9, cx: 0.5, cy: 0.5,
     empotramiento: 100, PD: 1200, PL: 700, MxD: 0, MxL: 0, MyD: 0, MyL: 0, Radm: 600,
-    gammaHormigon: 24, fc: 25, fy: 420, recubrimiento: 75, diametro: 20 },
+    gammaHormigon: 24, fc: 25, fy: 420, recubrimiento: 75, diametro: 20, diametroPasador: 16 },
   verificar: { B: 2, L: 2, h: 0.5, ...comunes },
   dimensionar: { relacion: 1, hMin: 0.3, ...comunes },
 };
 
 const campos = {
+  diametroPasador: ['Diámetro del pasador', 'mm'],
   a1: ['Del borde izquierdo al eje 1', 'm'], s: ['Distancia entre ejes', 'm'],
   nx: ['Pilotes en X'], ny: ['Pilotes en Y'], sx: ['Separación en X', 'm'], sy: ['Separación en Y', 'm'],
   borde: ['Del eje del pilote al borde', 'm'], dp: ['Diámetro del pilote', 'm'],
@@ -51,8 +52,8 @@ for (const i of [1, 2]) {
 
 // Los valores vinculados siguen al dato de referencia hasta que se editan.
 function completar(d, tipo) {
-  if (tipo === 'combinada') return { Df: d.h, franja1: '', franja2: '', ...d };
-  if (tipo === 'cabezal') return { fcPilote: d.fc, ...d };
+  if (tipo === 'combinada') return { fcColumna: d.fc, Df: d.h, franja1: '', franja2: '', ...d };
+  if (tipo === 'cabezal') return { fcColumna: d.fc, fcPilote: d.fc, ...d };
   return { fcColumna: d.fc, ...d };
 }
 

@@ -4,7 +4,7 @@ const { calcular, inicial } = require('../src/ui/datos');
 const { planoZapataHtml, planoZapataDxf } = require('../src/draw/planosZapata');
 
 test('Cada planilla de zapata distingue la longitud recta del detalle de los extremos', () => {
-  const aviso = 'Longitudes rectas, sin ganchos, empalmes ni anclajes.';
+  const aviso = 'Las barras dobladas incluyen su gancho. Pasadores con traslapo.';
   for (const tipo of ['verificar', 'combinada', 'cabezal']) {
     const caso = calcular(tipo, inicial[tipo]);
     for (const generar of [planoZapataHtml, planoZapataDxf]) {

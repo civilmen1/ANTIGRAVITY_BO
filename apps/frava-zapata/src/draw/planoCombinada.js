@@ -27,17 +27,19 @@ function planoCombinada(d, r, { L, B, h, barras, db }) {
       };
       cota(columnas[0].x * k, columnas[1].x * k, y + 15, 's = ' + d.s.toFixed(2));
       if (!barras.length) return;
-      const a = barras[0].longitud * k / 2;
+      const a = barras[0].tramo * k / 2;
       for (const lado of [-1, 1]) {
         const z = lado * y * .65;
         v.texto(-a - 6, z - 1, lado > 0 ? 'P2' : 'P1');
-        v.linea([[-a, z], [a, z]], 'S-CONC-RBAR', lado > 0 ? [3, 1] : undefined);
+        for (const p of posiciones(barras[lado > 0 ? 1 : 0], 1000 / k)) {
+          v.linea([[-a, p], [a, p]], 'S-CONC-RBAR', lado > 0 ? [3, 1] : undefined);
+        }
       }
       for (const { barra, centro } of franjas) {
-        const x = centro * k, b = barra.ancho * k / 2, fin = barra.longitud * k / 2;
-        const u = x + (x < 0 ? 1 : -1) * (b + 4);
-        v.texto(u, fin + 2, 'P' + (barras.indexOf(barra) + 1));
-        v.linea([[x, fin], [u, fin]], 'C-ANNO-DIMS');
+        const x = centro * k, b = barra.ancho * k / 2, fin = barra.tramo * k / 2;
+        const u = b >= 3 ? x : x + (barra === barras[2] ? -1 : 1) * (b + 4);
+        v.texto(u, y + 3.4, 'P' + (barras.indexOf(barra) + 1));
+        if (u !== x) v.linea([[x, fin], [u, fin]], 'C-ANNO-DIMS');
         cota(x - b, x + b, y + 6, barra.ancho.toFixed(2));
         for (const p of posiciones(barra, 1000 / k)) {
           v.linea([[x + p, -fin], [x + p, fin]], 'S-CONC-RBAR');

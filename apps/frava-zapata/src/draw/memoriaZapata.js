@@ -1,9 +1,9 @@
+const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
 const { COMBINACIONES, materiales } = require('../calc/armado');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoZapata, comprobarArmado, minimo, filasCorte } = require('./documentoZapata');
 
-const resistencia = a => Math.min(a.phiPnbColumna, a.phiPnbZapata);
 const cortantes = [['Cortante en X', 'cortanteX'], ['Cortante en Y', 'cortanteY'], ['Punzonamiento', 'punzonamiento']];
 
 function filasZapata(r) {
@@ -22,11 +22,11 @@ function filasZapata(r) {
       ['Separación en ' + eje, num(f.separacion, 0), 'mm']);
   }
   filas.push(['Axial de diseño Pu', num(r.Pu, 1), 'kN'],
-    ['Aplastamiento: φPnb', num(resistencia(r.aplastamiento), 0), 'kN'],
+    ['Aplastamiento: φPnb', num(r.aplastamiento.resistencia, 0), 'kN'],
     ['Acero mínimo de pasadores', num(r.aplastamiento.AsPasadores, 0), 'mm²'],
     ['Canto útil dy', num(r.dy, 1), 'mm'], ['Longitud de desarrollo', num(r.desarrollo.ld, 0), 'mm'],
     ['Disponible en X', num(r.desarrollo.disponibleX, 0), 'mm'], ['Disponible en Y', num(r.desarrollo.disponibleY, 0), 'mm']);
-  return filas;
+  return filas.concat(filasUnion(r));
 }
 
 function verificacionesZapata(d, r) {
@@ -34,10 +34,8 @@ function verificacionesZapata(d, r) {
     control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
     control('Contacto total · criterio de proyecto', r.ex / (r.B ?? d.B) + r.ey / (r.L ?? d.L), 1/6, '', r.contactoTotal, false, 5, 'ex/B + ey/L ≤ 1/6'),
     ...comprobarArmado(cortantes.map(([nombre, k]) => [nombre, r[k]]), [['Flexión en X', r.flexionX], ['Flexión en Y', r.flexionY]], d, true),
-    control('Aplastamiento', r.Pu, resistencia(r.aplastamiento), 'kN', r.aplastamiento.cumple, false, 1, 'Pu ≤ ' + num(resistencia(r.aplastamiento), 1) + ' kN'),
+    ...controlesUnion(r),
     deDetalle(control('Altura mínima · C.15.7', r.dy, 150, 'mm', r.cumpleAltura, true, 0, 'dy ≥ 150 mm')),
-    control('Desarrollo recto · C.15.6', Math.min(r.desarrollo.disponibleX, r.desarrollo.disponibleY), r.desarrollo.ld, 'mm',
-      r.desarrollo.cumple ? 'Cumple' : 'Aviso', true, 0, 'Disponible en ambos ejes ≥ ' + num(r.desarrollo.ld, 0) + ' mm' + (r.desarrollo.cumple ? '' : ' · Requiere gancho')),
   ];
 }
 
@@ -53,9 +51,9 @@ function memoriaZapataHtml(d, r, meta) {
     'Flexión en la cara · NSR-10 C.15.4, pp. 300–301 y C.10.2.7. Se supone control por tracción, φ = 0.90. Se resuelve Mu = φ·As·fy·(di − a/2), con a = As·fy/(0.85·f′c·b).',
     minimo + ' En planta rectangular, la fracción central del acero corto es γs = 2/(lado largo/lado corto + 1) = ' + num(r.gammaS) + '.',
     'Aplastamiento · NSR-10 C.10.14.1 y C.15.8, pp. 174 y 303. Se considera el área máxima concéntrica y semejante a la columna. Rige la menor resistencia.',
-    'NSR-10 C.15.7, p. 302 y C.15.6, tabla C.12.2.2, pp. 230–236. dy ≥ 150 mm. Caso favorable, ψ = 1. K = 2.1 para db ≤ 20 mm y 1.7 para diámetros mayores. Si vuelo − rec < ℓd se requiere gancho, sin afectar el veredicto.',
+    'NSR-10 C.15.7, p. 302 y C.15.6, tabla C.12.2.2, pp. 230–236. dy ≥ 150 mm. Caso favorable, ψ = 1. K = 2.1 para db ≤ 20 mm y 1.7 para diámetros mayores. Si no cabe la barra recta se verifica el gancho de 90°.',
   ];
-  if (r.B != null) metodo.push('Tanteo en pasos de 5 cm desde hMin hasta 2 m. Para cada altura se toma el menor B hasta 10 m con presión y contacto admisibles, redondeando L hacia arriba y usando Df efectiva = max(Df, h). Se aumenta h por cortante, punzonamiento, flexión o altura mínima. El aplastamiento se verifica aparte.');
+  if (r.B != null) metodo.push('Tanteo en pasos de 5 cm desde hMin hasta 2 m. Para cada altura se toma el menor B hasta 10 m con presión y contacto admisibles, redondeando L hacia arriba y usando Df efectiva = max(Df, h). Se aumenta h por cortante, punzonamiento, flexión, altura mínima o desarrollo de pasadores. El aplastamiento y el anclaje se verifican aparte.');
   const { B = d.B, L = d.L, h = d.h, Ptotal, ex, ey, qu, dx, dy, d: canto } = r;
   const { cx, cy, PD, PL = 0, MxD = 0, MyD = 0, MxL = 0, MyL = 0,
     gammaHormigon = 24, gammaSuelo = 18, Df = h } = d;
@@ -118,7 +116,7 @@ function memoriaZapataHtml(d, r, meta) {
       [grupo, 'Vuelo', 'Geometría', `v = (${lado} − c${eje.toLowerCase()})/2`, `(${largo} − ${columna})/2`, vuelo, 'm'],
       [grupo, 'Cortante de diseño', 'C.15.5', 'Vu = qu·b·máx(0; v − di/1000)',
         `${qu}·${ancho}·máx(0; ${vuelo} − ${di}/1000)`, corte.Vu, 'kN']);
-    pasosCorte(filas, grupo, corte, ancho, di, fc);
+    pasosCorte(filas, grupo, corte, ancho, di, fc, { limite: true });
   }
   const punzon = 'Punzonamiento', { bo, Vu } = r.punzonamiento;
   const cabe = cx + canto / 1000 < B && cy + canto / 1000 < L;
@@ -137,21 +135,7 @@ function memoriaZapataHtml(d, r, meta) {
     pasosFlexion(filas, grupo, f, ancho, di, h, { fc, fy, rec, db });
   }
 
-  const apoyo = 'Aplastamiento', a = r.aplastamiento, A1 = cx * cy * 1e6;
-  const anclaje = 'Desarrollo del refuerzo', ld = r.desarrollo;
-  filas.push(
-    [apoyo, 'Área cargada', 'C.10.14.1', 'A1 = cx·cy·10^6', `${cx}·${cy}·10^6`, A1, 'mm²'],
-    [apoyo, 'Columna', 'C.10.14.1', 'φPnb = 0.65·0.85·f′c,col·A1/1000',
-      `0.65·0.85·${d.fcColumna ?? fc}·${A1}/1000`, a.phiPnbColumna, 'kN'],
-    [apoyo, 'Zapata', 'C.10.14.1', 'φPnb = 0.65·0.85·f′c·A1·mín(2; B/cx; L/cy)/1000',
-      `0.65·0.85·${fc}·${A1}·mín(2; ${B}/${cx}; ${L}/${cy})/1000`, a.phiPnbZapata, 'kN'],
-    [apoyo, 'Pasadores', 'C.15.8.2.1', 'As,pas = 0.005·A1', `0.005·${A1}`, a.AsPasadores, 'mm²'],
-    [anclaje, 'Longitud requerida', 'Tabla C.12.2.2', 'ℓd = máx(300; fy·db/(K·√f′c))',
-      `máx(300; ${fy}·${db}/(${db <= 20 ? 2.1 : 1.7}·√${fc}))`, ld.ld, 'mm']);
-  for (const { eje, vuelo } of ejes) {
-    filas.push([anclaje, 'Disponible en ' + eje, 'C.15.6', 'ℓdisp = v·1000 − rec',
-      `${vuelo}·1000 − ${rec}`, ld['disponible' + eje], 'mm']);
-  }
+  pasosUnion(filas, d, r);
   return documentoZapata(d, r, meta, metodo, filasZapata(r), verificacionesZapata(d, r),
     undefined, '', null, desarrollo(filas));
 }
