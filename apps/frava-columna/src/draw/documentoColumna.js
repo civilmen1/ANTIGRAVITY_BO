@@ -1,3 +1,4 @@
+const { separacionInicial } = require('./acerosColumna');
 const { graficasColumna } = require('./graficasColumna');
 const { desarrolloColumna } = require('./desarrolloColumna');
 const { desarrolloAxial } = require('./desarrolloAxial');
@@ -10,7 +11,7 @@ const { norma, factorAxial } = require('../calc/observaciones');
 const { inicial, completar, campos } = require('../ui/datos');
 const { MENU } = require('../ui/menu');
 
-function datosEntrada(tipo, d) {
+function datosEntrada(tipo, d, separacion) {
   const { armado, ...resto } = d;
   const ejemplo = completar({ ...inicial[tipo], refuerzoTransversal: d.refuerzoTransversal });
   const fuentes = { factorPnMax: 'NSR-10 C.10.3.6', cuantiaMax: 'NSR-10 C.10.9.1',
@@ -22,6 +23,7 @@ function datosEntrada(tipo, d) {
     const valor = typeof v === 'number' ? Number(v.toPrecision(10)) : typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
     return [nombre, valor, unidad, origen];
   });
+  if (separacion != null) filas.push(['Separación transversal adoptada', separacion, 'mm', 'Obra']);
   const croquis = d.seccion === 'circular' && armado
     ? '<figure style="max-width:150px;margin:auto">' + croquisCircular(d) + '</figure>' : '';
   return '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']) + croquis;
@@ -85,13 +87,15 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
     datosResumen.push(['Peso total', num(r.pesoTotal, 1), 'kg']);
   }
   const perfiles = [];
-  const desarrollo = d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r, perfiles);
+  const separacion = r.cortante ? (datos?.medidas?.separacionEstribos ?? separacionInicial) : undefined;
+  if (r.cortante && !(Number.isFinite(separacion) && separacion > 0)) throw new Error('La separación de obra debe ser positiva.');
+  const desarrollo = d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r, perfiles, controles, separacion);
   const caso = { ok: true, entrada: d, resultado: r, ...datos?.medidas };
   return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo: tipo === 'acero-armada' ? 'acero' : tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
     css: '.controles td:nth-child(5){min-width:5ch}svg{display:block;width:100%;max-width:540px;margin:auto}.esquema svg{max-height:110mm}figcaption{break-after:auto}',
     avisos: r.avisos, notas: r.notas,
-    secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d)}
+    secciones: `<h2>Datos de entrada</h2>${entradaHtml ?? datosEntrada(tipo, d, separacion)}
     <h2>Método y ecuaciones</h2><p>${esc(referencia)}.</p>${metodoHtml(metodo)}
     ${desarrollo}
     <h2>Resultados</h2>${tablaVial(filas)}${detalle}` }).replace(/<h2>\d+\. Observaciones<\/h2>/, titulo => graficasColumna(tipo, caso, perfiles) + titulo);

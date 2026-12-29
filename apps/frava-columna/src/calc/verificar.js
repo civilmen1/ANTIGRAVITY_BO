@@ -3,6 +3,7 @@ const { conObservaciones } = require('./observaciones');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
+const { cortanteColumna } = require('./cortante');
 const { crearSeccion } = require('./seccion');
 
 // Ficha §10.5. Intersección con el rayo de excentricidad e en mm.
@@ -49,9 +50,18 @@ function verificarColumna(datos) {
       }
     }
     Object.assign(resultado, detalleColumna(d, avisos, traccion));
+    const cortante = cortanteColumna(d, resultado.detalle, avisos);
+    if (cortante) resultado.cortante = cortante;
     const relacion = Pu / resultado.phiPn;
-    return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia && resultado.cumpleSeparacion };
+    return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia && resultado.cumpleSeparacion
+      && (cortante?.x?.cumple ?? true) && (cortante?.y?.cumple ?? true) };
   });
+  const corte = caso.resultado?.cortante;
+  if (corte) {
+    caso.notas.push('Vu y Pu deben corresponder a la misma combinación de cargas. No se incluyen los requisitos sísmicos de C.21.');
+    if (corte.x && corte.y) caso.notas.push('Cada dirección de cortante se revisa por separado.');
+    if (datos.refuerzoTransversal === 'espiral') caso.notas.push('Verifique además el paso de la espiral según C.10.9.3 en Refuerzo transversal.');
+  }
   return conObservaciones({ ...caso, avisos }, false, datos?.seccion);
 }
 

@@ -9,9 +9,9 @@ export default function Verificar(props) {
     {({ inputs, d }) => <>
       <Titulo>Solicitaciones</Titulo>
       {d.seccion === 'circular'
-        ? <Texto>Use Pu positivo. Momento compuesto Mu = √(Mux² + Muy²).</Texto>
+        ? <Texto>Use Pu positivo. Mu = √(Mux² + Muy²) y Vu = √(Vux² + Vuy²).</Texto>
         : <Texto>Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.</Texto>}
-      {inputs('Pu', 'Mux', 'Muy')}
+      {inputs('Pu', 'Mux', 'Muy', 'Vux', 'Vuy', 'fyt')}
     </>}
   </CalculoColumna>;
 }

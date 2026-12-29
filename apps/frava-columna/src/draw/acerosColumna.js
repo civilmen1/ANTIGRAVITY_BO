@@ -1,9 +1,19 @@
 const { detalleColumna } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 
+const separacionInicial = 150;
+
 function errorObra({ altura, separacionEstribos }) {
   if (!positivo(altura) || !positivo(separacionEstribos)) {
     return 'La altura y la separación de estribos deben ser positivas.';
+  }
+}
+
+function avisoSeparacion(cortante, separacion) {
+  const limite = cortante?.separacionMaxima;
+  if (limite != null && positivo(separacion) && separacion > limite) {
+    return limite === 0 ? 'No hay separación admisible en pasos de 10 mm. Revise el armado.'
+      : `Separación de obra de ${separacion} mm excesiva. Use como máximo ${limite} mm.`;
   }
 }
 
@@ -54,4 +64,4 @@ function acerosCsv(caso) {
     'Total,,,,' + total.toFixed(1), ''].join('\n');
 }
 
-module.exports = { errorObra, despiece, acerosCsv };
+module.exports = { separacionInicial, errorObra, avisoSeparacion, despiece, acerosCsv };

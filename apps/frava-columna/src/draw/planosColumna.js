@@ -7,7 +7,7 @@ const { completar, inicial } = require('../ui/datos');
 const { dimensionesColumna } = require('../calc/seccion');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
-const { despiece, errorObra } = require('./acerosColumna');
+const { despiece, errorObra, avisoSeparacion, separacionInicial } = require('./acerosColumna');
 const { esAxial } = require('./materialesAxial');
 const { planoAxial, vistaAxial } = require('./planosAxial');
 const { version } = require('../../app.json').expo;
@@ -292,6 +292,15 @@ function planoHormigon(caso) {
     if (!ver.ok) throw new Error(ver.errores.join(' '));
     filas.push(['Pu', d.Pu + ' kN'], ['Mux / Muy', (d.Mux ?? 0) + ' / ' + (d.Muy ?? 0) + ' kN·m'],
       ['Pu/φPn', ver.resultado.relacion.toFixed(3), true]);
+    if (ver.resultado.cortante) {
+      const ejes = ['Vux', 'Vuy'].filter(k => d[k]);
+      filas.push([ejes.join(' / '), ejes.map(k => d[k]).join(' / ') + ' kN']);
+      const aviso = avisoSeparacion(ver.resultado.cortante, caso.separacionEstribos);
+      if (aviso) notasEmpalme.push(aviso);
+      if ([ver.resultado.cortante.x, ver.resultado.cortante.y].some(t => t && !t.cumple)) {
+        notasEmpalme.push('No cumple a cortante. Revise la sección y el armado (C.11.4.7.9).');
+      }
+    }
     const { traccion, longitud } = ver.resultado.detalle.empalme;
     notasEmpalme.push(`Empalme a ${traccion ? 'tracción clase B' : 'compresión'} de ${Math.ceil(longitud)} mm en todas las barras.`);
   }
@@ -382,7 +391,7 @@ function vistaColumna(tipo, caso, vista, opciones = {}) {
     obra.separacionEstribos = d.separacion;
   }
   obra.altura ??= 3;
-  obra.separacionEstribos ??= 150;
+  obra.separacionEstribos ??= separacionInicial;
   const corte = seccion(obra);
   if (vista === 'planta') return svgGrupo(corte, figura);
   if (vista === '3d') {
