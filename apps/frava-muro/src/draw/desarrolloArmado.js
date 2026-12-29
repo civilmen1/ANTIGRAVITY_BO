@@ -31,13 +31,13 @@ function pasoMinimo(filas, grupo, h, fy, As) {
   filas.push([grupo, 'Acero mínimo', 'C.7.12.2.1', 'As,mín = ρ·1000·h', `${rho}·1000·${h}`, As, 'mm²/m']);
 }
 
-function pasosReparto(filas, grupo, { As, s, AsProvisto, db, h, k, libre = false }) {
+function pasosReparto(filas, grupo, { As, s, AsProvisto, db, h, k, sFisuracion, libre = false }) {
   if (s == null) return;
-  const paso = grupoPasos(filas, grupo, { As, s, db, h });
+  const paso = grupoPasos(filas, grupo, { As, s, db, h, sFisuracion });
   const area = As ? '1000·π·db²/(4·As); ' : '';
   paso('Separación entre ejes', k === 5 ? 'C.7.12' : 'Detalle',
-    `s = 10·⌊mín(${area}${k}·h; 450)/10⌋`, s, 'mm',
-    red => 10 * Math.floor(Math.min(As ? 1000 * Math.PI * red(db) ** 2 / (4 * red(As)) : Infinity, k * red(h), 450) / 10));
+    `s = 10·⌊mín(${area}${k}·h; 450${sFisuracion ? '; sFisuracion' : ''})/10⌋`, s, 'mm',
+    red => 10 * Math.floor(Math.min(As ? 1000 * Math.PI * red(db) ** 2 / (4 * red(As)) : Infinity, k * red(h), 450, sFisuracion ? red(sFisuracion) : Infinity) / 10));
   if (s > 0) paso('Acero provisto', 'Por metro y capa', 'Ap = 1000·π·db²/(4·s)',
     AsProvisto ?? 1000 * Math.PI * db ** 2 / (4 * s), 'mm²/m');
   if (libre) paso('Separación libre', 'C.7.6.1', 'sl = s − db', s - db, 'mm');

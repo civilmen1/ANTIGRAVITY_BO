@@ -1,7 +1,7 @@
-const { aplastamiento, pasadores, anclaje, pruebasUnion } = require('./union');
+const { aplastamiento, pasadores, anclaje, momentoSimple, pruebasUnion } = require('./union');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
-const { COMBINACIONES, raizFc, materiales, cantos, aceroMinimo, cortante, punzonamiento, flexion,
+const { COMBINACIONES, materiales, cantos, aceroMinimo, cortante, punzonamiento, flexion,
   comprobar, documentar } = require('./armado');
 
 function verificarCombinada(datos) {
@@ -74,7 +74,7 @@ function verificarCombinada(datos) {
   r.longitudinalInferior = flexion(inferior, B, dL, h, fc, fy, rec, db);
   r.longitudinalSuperior = flexion(superior, B, dL, h, fc, fy, rec, db);
   const mat = { ...datos, fc, fy, rec, db, base };
-  r.momentoSimple = h >= 0.2 ? 0.60 * 0.42 * raizFc(fc) * B * h ** 2 / 6 * 1000 : 0;
+  r.momentoSimple = momentoSimple(h, fc, B);
   columnas.forEach(({ cx, cy, borde, b1, b2, Pu, Vu }, i) => {
     const n = i + 1, bo = (borde ? 2 * b1 + b2 : 2 * (b1 + b2)) * 1000;
     r['Pu' + n] = Pu;

@@ -1,3 +1,5 @@
+const { accionesPantalla } = require('../calc/armado');
+const { prepararVoladizo } = require('../calc/voladizo');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
 const { esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
@@ -104,12 +106,13 @@ function muros(d, r) {
 
 function pantalla(d, r) {
   const h = d.H - d.espesorZapata, p = r.pantalla;
-  const { fc = 21, fy = 420, gamma, q = 0 } = d;
+  const { fc = 21, fy = 420 } = d;
+  const cargas = prepararVoladizo(d);
+  const acciones = muestras(h, y => accionesPantalla(d, cargas, y).casos);
   const util = z => p.d - 1000 * (d.espesorBase - d.espesorCorona) * z / h;
   return [['Mu', 'φMn', 'Momento', 'kN·m/m'], ['Vu', 'φVc', 'Cortante', 'kN/m']].map(([k, resistencia, titulo, unidad]) => {
-    // Distribución de la carga triangular y uniforme de C.9-2, normalizada al valor al pie.
-    const forma = x => k === 'Mu' ? x ** 2 * (gamma * x + 3 * q) : x * (gamma * x + 2 * q);
-    const series = [{ nombre: k, datos: muestras(h, z => p[k] * (forma(h - z) / forma(h))) }];
+    const clave = k[0] + 'pantalla';
+    const series = [{ nombre: k, datos: acciones.map(([y, casos]) => [y, Math.max(...casos.map(c => c[clave]))]) }];
     const capacidad = muestras(h, z => {
       const altura = util(z);
       if (altura <= 0) return null;

@@ -7,7 +7,8 @@ const { RAD } = require('../calc/empujes');
 const { inicial } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 const { estado } = require('./documentoMuro');
-const { plantaArmada, datosArmado, dibujarArmado, circulosDxf, ACERO } = require('./planoArmado');
+const { circulosDxf } = require('./planoArmado');
+const { plantaArmada, datosArmado, dibujarArmado, ACERO } = require('./seccionArmada');
 const { perfilTalud } = require('./planoTalud');
 const { version } = require('../../app.json').expo;
 
@@ -387,14 +388,28 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
   const titulo = OBRAS.find(o => o.id === obra).titulo.toUpperCase();
   const subtitulo = talud ? (tipo === 'circulo' ? 'Círculo indicado' : 'Círculo crítico')
     : perfil.armado ? 'Sección y armado' : 'Sección y estabilidad';
-  return componerLamina({
+  const lamina = componerLamina({
     titulo, subtitulo, grupos, escala: 'S/E', arco: perfil.arco,
-    filas: [['Veredicto global', estado(resultado.cumple), true], ...perfil.filas],
+    filas: [['Veredicto global', estado(resultado.cumple), true], ...(perfil.planilla ? [] : perfil.filas)],
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).', ...perfil.notas],
     cajetin: { proyecto: meta.proyecto || 'Contención y taludes', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: { voladizo: 'MV-01', armado: 'MV-02', gravedad: 'MG-01', gavion: 'GA-01', talud: 'TA-01' }[obra],
       ...datosRevision({ ...meta, version }) },
   }, figura);
+  if (perfil.planilla) {
+    const { textos, lineas } = lamina.complemento;
+    textos.push({ p: [292, 43], valor: 'PLANILLA DE ACEROS POR METRO', h: 3.5, alineacion: 0 });
+    const cab = ['Posición', 'Ø mm', 's mm', 'Barras/m', 'L (m)', 'kg/m'];
+    [cab, ...perfil.planilla].forEach((fila, i) => {
+      const y = 48 + i * 5;
+      fila.forEach((valor, j) => {
+        if (valor !== '') textos.push({ p: [[292, 333, 347, 368, 386, 404][j], y],
+          valor: String(valor), h: 2.5, alineacion: j ? 2 : 0 });
+      });
+      lineas.push([[290, y + 2], [406, y + 2]]);
+    });
+  }
+  return lamina;
 }
 
 function personalizar(texto) {

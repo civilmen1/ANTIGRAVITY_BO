@@ -39,6 +39,15 @@ function pasadores({ diametroPasador, fc, fcColumna = fc, fy, db, base }, minimo
     longitud: disponible + traslapo + arco + extension, cumple: disponible >= ldc };
 }
 
+// C.22.4.7 y C.22.5.1. Vaciado contra el suelo, dimensiones en m.
+function momentoSimple(h, fc, ancho = 1) {
+  return h >= 0.2 ? 0.60 * 0.42 * raizFc(fc) * ancho * (h - 0.05) ** 2 / 6 * 1000 : 0;
+}
+
+function longitudGancho(fy, db, raiz, k, AsReq, colocado) {
+  return Math.max(150, 8 * db, 0.24 * fy / raiz * db * k * Math.min(1, AsReq / colocado));
+}
+
 function anclaje({ fc, fy, db, h, rec }, { AsReq, barras }, vuelo, superior = false, sinAcero = false) {
   const disponible = vuelo * 1000 - rec;
   const datos = { vuelo, disponible, AsReq, barras };
@@ -49,7 +58,7 @@ function anclaje({ fc, fy, db, h, rec }, { AsReq, barras }, vuelo, superior = fa
   const psi = superior && h * 1000 - rec - db > 300 ? 1.3 : 1;
   const ld = Math.max(300, psi * l0);
   const k = rec >= 65 ? 0.7 : 1, colocado = barras * areaBarra(db);
-  const ldh = Math.max(150, 8 * db, 0.24 * fy / raiz * db * k * Math.min(1, AsReq / colocado));
+  const ldh = longitudGancho(fy, db, raiz, k, AsReq, colocado);
   const libre = h * 1000 - rec - 50, { alto } = doblez(db);
   const tipo = sinAcero ? 'sin acero' : disponible >= ld ? 'recta' :
     disponible >= ldh && alto <= libre ? 'gancho' : null;
@@ -97,4 +106,4 @@ function anclajes(r) {
     ['Anclaje ' + k.slice(7).replace(/(\d)/, ' $1'), r[k]]);
 }
 
-module.exports = { validarDiametroPasador, aplastamiento, pasadores, anclaje, traccionUnion, unionCentrada, pruebasUnion, avisoTraccion, anclajes, doblez };
+module.exports = { momentoSimple, longitudGancho, validarDiametroPasador, aplastamiento, pasadores, anclaje, traccionUnion, unionCentrada, pruebasUnion, avisoTraccion, anclajes, doblez };

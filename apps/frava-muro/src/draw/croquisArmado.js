@@ -1,15 +1,10 @@
+const { acerosMuro } = require('./acerosMuro');
 const { RAD } = require('../calc/empujes');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 
 function armaduras(d, r) {
-  return [
-    ['Pantalla', r.pantalla, d.diametroPantalla, '#ad2929'],
-    ['Refuerzo horizontal', r.horizontal, d.diametroHorizontal, '#175396'],
-    ['Puntera', r.puntera, d.diametroZapata, '#884598'],
-    ['Talón', r.talonZapata, d.diametroZapata, '#006852'],
-    ['Refuerzo de temperatura', r.temperatura, d.diametroTemperatura, '#995100'],
-  ].map(([nombre, e, db, color]) => ({
-    nombre, e, db, color, rotulo: e.separacion == null ? '—' : `Ø ${db} c/ ${num(e.separacion, 0)}`,
+  return acerosMuro(d, r).map(b => ({
+    ...b, rotulo: b.e.separacion > 0 ? `Ø ${b.db} c/ ${num(b.e.separacion, 0)}` : '—',
   }));
 }
 
@@ -23,38 +18,18 @@ function croquisArmado(d, r) {
   const pie = x + puntera * escala, cara = pie + espesorBase * escala;
   const cima = 274 - H * escala, frente = cara - espesorCorona * escala;
   const z = 274 - espesorZapata * escala;
-  const xp = pie + r.pantalla.d * mm, abajo = z + r.puntera.d * mm;
-  const arriba = 274 - r.talonZapata.d * mm;
-  const yt = r.talonZapata.cara === 'superior' ? arriba : abajo;
-  const rec = d.recubrimientoZapata * mm;
   const trazos = [];
-  function barra(j, camino) {
-    if (barras[j].e.separacion > 0) trazos.push(
-      `<path d="${camino}" stroke="${barras[j].color}" stroke-width="2.5" fill="none"/>`);
-  }
-  barra(0, `M${xp} ${cima + d.recubrimientoPantalla * mm} V${z}`);
-  if (pie > x + rec) barra(2, `M${x + rec} ${abajo} H${cara}`);
-  if (fin - rec > cara) barra(3, `M${pie} ${yt} H${fin - rec}`);
-
-  function puntos(j, inicio, final, posiciones) {
-    const { e, color } = barras[j];
-    // Limitar la densidad gráfica cuando la separación es menor que el símbolo.
-    const paso = Math.max(4, e.separacion * mm);
-    if (!(e.separacion > 0)) return;
-    for (let a = inicio; a <= final; a += paso) {
-      for (const [cx, cy] of posiciones(a)) trazos.push(`<circle cx="${cx}" cy="${cy}" r="1.7" fill="${color}"/>`);
+  for (const { e, perfil, centros, color, db } of barras) {
+    if (!e.separacion) continue;
+    if (perfil) {
+      const camino = perfil.map(([u, v]) => [x + u * escala, 274 - v * escala].join(' ')).join(' L');
+      trazos.push(`<path d="M${camino}" stroke="${color}" stroke-width="${Math.max(.55, db * mm)}" fill="none"/>`);
+    } else for (const [u, v] of centros) {
+      trazos.push(`<circle cx="${x + u * escala}" cy="${274 - v * escala}" r="${Math.max(.3, db * mm / 2)}" fill="${color}"/>`);
     }
   }
-  const margen = (d.recubrimientoPantalla + d.diametroHorizontal / 2) * mm;
-  puntos(1, cima + margen, z - margen, y => {
-    const izq = frente + (pie - frente) * (y - cima) / (z - cima);
-    const fila = [[xp - 3, y]];
-    if (r.horizontal.capas === 2) fila.push([izq + margen, y]);
-    return fila;
-  });
-  puntos(4, x + rec, fin - rec, u => [[u, u > cara && yt === arriba ? arriba + 3 : abajo - 3]]);
   const leyenda = barras.map(({ nombre, color, rotulo }, j) => {
-    const y = 32 + 51 * j;
+    const y = 24 + 45 * j;
     return `<text x="254" y="${y}" font-size="15" fill="#152c3b">${nombre}</text>
       <text x="254" y="${y + 20}" font-size="16" font-weight="bold" fill="${color}">${rotulo}</text>`;
   }).join('');

@@ -25,14 +25,29 @@ test('Armado por metro con los materiales y diámetros por omisión', () => {
   }
 });
 
-test('El aviso sísmico conserva el armado y el cumplimiento', () => {
-  const sismo = calcularArmado({ ...base, kh: 0.1 });
-  assert.deepEqual(sismo.avisos, ['El armado no incluye el sismo']);
-  assert.deepEqual(sismo.resultado, { ...calcularArmado(base).resultado, avisos: sismo.avisos });
+test('La envolvente incluye sismo y distingue el peso de q en el talón', () => {
+  const r = calcularArmado({ ...base, kh: 0.1 }).resultado;
+  const est = calcularArmado(base).resultado;
+  assert.equal(r.combinaciones.length, 6);
+  assert.deepEqual(r.combinaciones.slice(0, 3), est.combinaciones);
+  assert.ok(r.pantalla.Mu > est.pantalla.Mu);
+  assert.equal(r.pantalla.combinacionM, '1.2D + 1.6H + 1.0L + 1.0E');
+  assert.equal(r.combinaciones[4].wq, base.q);
+  assert.equal(r.temperatura.capas, 2);
+  assert.equal(r.pantalla.sFisuracion, 255);
+  assert.equal(r.frente.As, 270);
+  assert.equal(calcularArmado({ ...base, q: 0 }).resultado.combinaciones.length, 2);
+});
+
+test('El mínimo de junta gobierna con demanda pequeña y se controla la fisuración', () => {
+  const { pantalla } = calcularArmado({ ...base, H: 3, q: 0 }).resultado;
+  assert.equal(pantalla.As, 270);
+  assert.equal(pantalla.separacion, 250);
+  assert.match(calcularArmado({ ...base, recubrimientoPantalla: 150 }).errores[0], /fisuración/);
 });
 
 test('Pantalla con baja demanda aplica la salvedad de C.10.5.3', () => {
-  const { pantalla } = calcularArmado({ ...base, H: 3, q: 0 }).resultado;
+  const { pantalla } = calcularArmado({ ...base, H: 3.5, q: 0 }).resultado;
   assert.equal(pantalla.As, 4 * pantalla.AsRequerido / 3);
   assert.ok(pantalla.As < pantalla.AsMinimo);
 });
@@ -47,8 +62,7 @@ test('Contacto parcial y puntera más corta que el canto útil', () => {
 });
 
 test('Talón con tracción inferior conserva la magnitud del momento', () => {
-  const { talonZapata } = calcularArmado({ ...base, H: 2, B: 2, puntera: 0.75, espesorBase: 0.75,
-    espesorCorona: 0.75, espesorZapata: 0.3, phi: 35, q: 0 }).resultado;
+  const { talonZapata } = calcularArmado({ ...base, H: 1, B: 3, puntera: 0.5, q: 0 }).resultado;
   assert.equal(talonZapata.cara, 'inferior');
   assert.ok(talonZapata.Mu > 0);
 });
@@ -64,12 +78,12 @@ test('El límite de ductilidad permite informar el acero calculado', () => {
 });
 
 test('Sección sin solución de flexión y refuerzos sin separación viable', () => {
-  const { ok, resultado, avisos } = calcularArmado({ ...base, recubrimientoPantalla: 400,
+  const { ok, resultado, avisos } = calcularArmado({ ...base, H: 7.5, B: 5.2, puntera: 1.2, espesorBase: 0.3, espesorZapata: 0.7,
     diametroHorizontal: 1, diametroTemperatura: 1 });
   assert.equal(ok, true);
   assert.equal(resultado.cumple, false);
   for (const k of ['AsRequerido', 'As', 'separacion', 'AsProvisto']) assert.equal(resultado.pantalla[k], null);
-  assert.equal(avisos.length, 5);
+  assert.equal(avisos.length, 8);
   assert.ok(avisos.some(a => /horizontal.*separación/.test(a)));
   assert.ok(avisos.some(a => /Temperatura.*separación/.test(a)));
 });
@@ -82,4 +96,28 @@ test('Se rechazan materiales, geometría y recubrimientos inválidos', () => {
     assert.equal(r.resultado, null);
     assert.ok(r.errores.length);
   }
+});
+
+test('Se identifica la combinación mayorada que saca la resultante de la base', () => {
+  const r = calcularArmado({ ...base, B: 2.6, puntera: 0.3, kh: 0.3 });
+  assert.equal(r.ok, false);
+  assert.match(r.errores[0], /D \+ 1.6H \+ 1.0L \+ 1.0E/);
+});
+
+test('La pata cambia de sentido y el anclaje interior sigue siendo obligatorio', () => {
+  const r = calcularArmado({ ...base, H: 2.5, B: 1.8, puntera: 0, espesorBase: 0.25, espesorZapata: 0.35 }).resultado;
+  assert.equal(r.pantalla.anclaje.sentido, 'talon');
+  assert.equal(r.frente, null);
+  assert.equal(r.puntera.anclaje.tipo, 'sin acero');
+  assert.equal(r.talonZapata.anclajeInterior.cumple, false);
+  assert.equal(r.cumple, false);
+});
+
+test('La junta usa solo el acero de la cara del relleno', () => {
+  const r = calcularArmado({ ...base, H: 1.5, B: 3, puntera: 0.6, espesorBase: 0.6,
+    espesorCorona: 0.6, espesorZapata: 0.4, q: 150, fc: 25, diametroPantalla: 12 }).resultado;
+  assert.ok(Math.abs(r.junta.phiVn - 85.50158566) < 1e-6);
+  assert.equal(r.junta.cumple, false);
+  assert.equal(r.cumple, false);
+  assert.ok(r.avisos.some(a => a.includes('C.11.6')));
 });

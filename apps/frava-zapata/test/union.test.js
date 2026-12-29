@@ -72,3 +72,12 @@ test('El mapa de uso refleja el aplastamiento de una columna pequeña', () => {
   assert.equal(r.aplastamiento.cumple, false);
   cerca(m.valores[m.ys.indexOf(m.punto.y)][m.xs.indexOf(m.punto.x)], r.Pu / r.aplastamiento.phiPnbColumna);
 });
+
+test('Hormigón simple vaciado contra el suelo descuenta 50 mm del espesor', () => {
+  const { momentoSimple } = require('../src/calc/union');
+  cerca(momentoSimple(0.199, 25), 0);
+  cerca(momentoSimple(0.20, 25), 4.725);
+  cerca(momentoSimple(0.50, 25, 2), 85.05);
+  const { entrada, resultado } = caso('combinada');
+  cerca(resultado.momentoSimple, momentoSimple(entrada.h, entrada.fc, entrada.B));
+});

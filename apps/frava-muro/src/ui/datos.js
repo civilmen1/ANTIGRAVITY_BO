@@ -23,7 +23,7 @@ const inicial = {
 const geometria = ['H', 'B', 'puntera', 'espesorCorona', 'espesorBase', 'espesorZapata', 'gammaHormigon'];
 const suelo = ['gamma', 'phi', 'i', 'q', 'mu', 'qadm'];
 inicial.armado = {
-  ...Object.fromEntries([...geometria, ...suelo].map(k => [k, inicial.voladizo[k]])),
+  ...Object.fromEntries([...geometria, ...suelo, 'kh', 'kv', 'puntoSismo', 'inerciaRelleno'].map(k => [k, inicial.voladizo[k]])),
   fc: 25, fy: 420, recubrimientoPantalla: 50, recubrimientoZapata: 75,
   diametroPantalla: 16, diametroZapata: 16, diametroHorizontal: 12, diametroTemperatura: 12,
 };
@@ -60,9 +60,8 @@ function conSismo(d) {
 
 // Los valores dependientes siguen al dato de referencia hasta que se editan.
 function completar(tipo, d) {
-  if (tipo === 'armado') return d;
   if (tipo === 'talud') return { profundidadMax: d.H, fsMinimo: conSismo(d) ? 1.1 : 1.5, ...d };
-  const datos = { ...(tipo === 'gavion' && { delta: d.phi }), qadmSismo: d.qadm, ...d };
+  const datos = { ...(tipo === 'gavion' && { delta: d.phi }), ...(tipo !== 'armado' && { qadmSismo: d.qadm }), ...d };
   if (!conSismo(d)) for (const k of sismicos) delete datos[k];
   return datos;
 }

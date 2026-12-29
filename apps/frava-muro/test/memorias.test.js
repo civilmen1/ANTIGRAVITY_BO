@@ -55,11 +55,11 @@ test('Memorias conservan el control documental, observaciones y verificaciones a
   }
 });
 
-test('Armado ofrece memoria, plano y DXF, parte del voladizo estático y valida los datos editables', () => {
+test('Armado ofrece memoria, plano, DXF y aceros, parte del voladizo sísmico y valida los datos editables', () => {
   const { OBRAS } = require('../src/ui/menu');
   const obra = OBRAS[OBRAS.findIndex(o => o.id === 'voladizo') + 1];
   assert.equal(obra.id, 'armado');
-  assert.deepEqual(obra.entregables, ['Memoria', 'Plano', 'DXF']);
+  assert.deepEqual(obra.entregables, ['Memoria', 'Plano', 'DXF', 'Aceros']);
   const base = calcular('armado', inicial.armado);
   assert.equal(base.resultado.cumple, true);
   assert.equal(base.resultado.horizontal.capas, 2);
@@ -71,14 +71,14 @@ test('Armado ofrece memoria, plano y DXF, parte del voladizo estático y valida 
 });
 
 test('Armado muestra la cara calculada y solo las verificaciones estructurales', () => {
-  for (const [cara, cambios] of [['superior', {}], ['inferior', { H: 1, B: 4, puntera: 0.75 }]]) {
+  for (const [cara, cambios] of [['superior', {}], ['inferior', { H: 1, B: 4, puntera: 1, q: 0 }]]) {
     const { entrada, resultado } = calcular('armado', { ...inicial.armado, ...cambios });
     assert.equal(resultado.talonZapata.cara, cara);
     const html = memorias.armado(entrada, resultado);
     assert.ok(html.includes('Talón · cara ' + cara));
-    assert.equal(html.match(/Ø \d+ c\/ \d+<\/text>/g).length, 5);
+    assert.equal(html.match(/Ø \d+ c\/ \d+<\/text>/g).length, 6);
     assert.doesNotMatch(html, /Bishop|undefined|NaN/);
-    assert.equal(html.match(/ · Separación libre<\/td>/g).length, 5);
+    assert.equal(html.match(/ · Separación libre<\/td>/g).length, 6);
     assert.equal(html.match(/ · Cortante<\/td>/g).length, 3);
     assert.equal(html.match(/ · Flexión<\/td>/g).length, 3);
   }
