@@ -43,12 +43,12 @@ function Vehiculo({ v, cambiar, quitar, acento, indice }) {
 }
 
 export default function Transito(props) {
-  const { d, cambiar, calculo } = usePavimento('transito');
+  const { d, cambiar, calculo } = usePavimento('transito', props.transito);
   const { SN, D, vehiculos, ...resto } = d;
   const flota = lista => cambiar({ ...d, vehiculos: lista });
   return <CalculoPavimento {...props} tipo="transito" calculo={calculo} filas={filasTransito} memoria={memoriaTransitoHtml}
     detalle={r => <Boton texto="Usar W18 en el diseño" acento={props.acento} deshabilitado={r.W18 <= 0}
-      onPress={() => props.usarW18(d.pavimento, r.W18)} />}>
+      onPress={() => props.usarW18(d.pavimento, r.W18, calculo.entrada)} />}>
     <Texto>Elija la estructura supuesta para los factores de equivalencia de carga (LEF).</Texto>
     <Opciones opciones={[['flexible', 'Flexible'], ['rigido', 'Rígido']]} acento={props.acento}
       valor={d.pavimento} onChange={pavimento => cambiar({ ...resto, pavimento, vehiculos,

@@ -33,7 +33,17 @@ const autopista = {
   ejes: [...espectro('simple', 30, [6310, 14690, 30140, 64410, 106900, 235800, 307200, 422500]),
     ...espectro('tandem', 52, [21320, 42890, 124900, 372900, 885800, 930700, 1656000])],
 };
+const estaciones = [{ meses: 4, Mr: 20 }, { meses: 8, Mr: 60 }];
+const { Mr: mrRigido, Sc, ...rigido } = inicial.rigido;
+const { SN, ...flota } = inicial.transito;
+const conTransito = transito => ({ transito, W18: calcular('transito', transito).resultado.W18 });
 const casos = {
+  'flexible-cemento': { ...inicial.flexible, carpeta: { E: 3000, espesor: 10 }, base: { tratamiento: 'cemento', Qc: 4 } },
+  'flexible-asfalto': { ...inicial.flexible, carpeta: { estabilidad: 9 }, base: { tratamiento: 'asfalto', estabilidad: 5 } },
+  'flexible-estaciones': { ...flexible, estaciones, ...conTransito({ ...flota, SN: 2 }) },
+  'flexible-contraste': { ...flexible, Mr: 50, ...conTransito({ ...flota, SN: 4 }) },
+  'rigido-estaciones': { ...rigido, pt: 2.5, MR: 4.2, CV: 15, estaciones,
+    ...conTransito({ ...flota, pavimento: 'rigido', D: 25 }) },
   'piso-almacen': inicial.piso,
   'piso-dimensionado': { ...inicial.piso, h: null, modo: 'dimensionar', k: 30,
     junta: { tipo: 'dilatacion', pasador: 20, separacion: 300, e: 10 } },

@@ -1,5 +1,6 @@
-const { desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { cuentaGrupo, desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
+const { calcularTransito } = require('../calc/transito');
 const { expo } = require('../../app.json');
 const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
@@ -31,7 +32,7 @@ function datosEntrada(tipo, entrada, origenes) {
   const filas = [];
   const ejemplo = inicial[tipo];
   for (const [clave, valor] of Object.entries(entrada)) {
-    if (clave === 'vehiculos' || valor == null) continue;
+    if (['vehiculos', 'estaciones', 'transito'].includes(clave) || valor == null) continue;
     const capa = typeof valor === 'object';
     for (const [k, v] of Object.entries(capa ? valor : { [clave]: valor })) {
       const [nombre, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
@@ -49,7 +50,11 @@ function datosEntrada(tipo, entrada, origenes) {
       })];
   });
   const columnas = ['Dato', 'Valor', 'Unidad', 'Origen'];
-  return (flota.length ? tablaVial(flota, columnas) : '') + '<h3>Datos generales</h3>' + tablaVial(filas, columnas);
+  let adicionales = '';
+  if (entrada.estaciones) adicionales += '<h3>Estaciones</h3>' + tablaVial(entrada.estaciones.map((e, i) =>
+    [i + 1, dato(e.meses), dato(e.Mr), dato(e.E) ?? '—']), ['Estación', 'Meses', 'Mr (MPa)', 'E opcional (MPa)']);
+  if (entrada.transito) adicionales += '<h3>Tránsito supuesto</h3>' + datosEntrada('transito', entrada.transito);
+  return adicionales + (flota.length ? tablaVial(flota, columnas) : '') + '<h3>Datos generales</h3>' + tablaVial(filas, columnas);
 }
 
 function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, detalle = '', opciones = {}) {
@@ -62,10 +67,10 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   const controles = [];
   switch (tipo) {
     case 'flexible':
-      controles.push(control('Número estructural · DAP-03 p. 72–73', r.SNtotal, r.SN3, '', r.cumple, true, 3));
+      controles.push(control('Número estructural · DAP-03 p. 72–73', r.SNtotal, r.SN3, '', r.SNtotal >= r.SN3 - 1e-9, true, 3));
       break;
     case 'rigido':
-      controles.push(['Espesor requerido · DAP-04 p. 41', num(r.Dreq, 2) + ' cm', '12.70–35.56 cm', r.cumple ? 'Cumple' : 'No cumple']);
+      controles.push(['Espesor requerido · DAP-04 p. 41', num(r.Dreq, 2) + ' cm', '12.70–35.56 cm', r.Dreq >= 12.7 && r.Dreq <= 35.56 ? 'Cumple' : 'No cumple']);
       break;
     case 'juntas':
       controles.push(control('Longitud · MAR p. 39', entrada.L, r.longitudMaxima, 'm', r.cumpleLongitud),
@@ -92,7 +97,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   const espesor = ['Espesor de losa', num(entrada.h), 'm'];
   function seleccionar() {
     switch (tipo) {
-      case 'flexible': return [...r.capas.map(({ D }, i) => [['Carpeta', 'Base', 'Subbase'][i], num(D, 1), 'cm']), filas[5]];
+      case 'flexible': return [...r.capas.map(({ D }, i) => [['Carpeta', 'Base', 'Subbase'][i], num(D, 1), 'cm']), filas.find(f => f[0] === 'Número estructural adoptado')];
       case 'rigido': return filas.slice(-3);
       case 'transito': return [filas[1], filas[0]];
       case 'pca': return [filas[2], filas[3], filas[4], filas[0]].filter(Boolean);
@@ -107,6 +112,39 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   const pasos = [];
   desarrollos[tipo](pasos, entrada, r, opciones.factores);
   const datosResumen = seleccionar();
+  if (r.estaciones) {
+    const flexible = tipo === 'flexible';
+    detalle += '<h3>Daño por estación</h3>' + tablaVial(r.estaciones.map(f => [
+      dato(f.meses), num(f.Mr), ...(flexible ? [num(f.uf, 5)] :
+        [num(f.kInf, 2), f.kRf == null ? '—' : num(f.kRf, 2), num(f.ur, 2)]),
+    ]), ['Meses', 'Mr (MPa)', ...(flexible ? ['uf'] : ['k∞ (MPa/m)', 'krf (MPa/m)', 'ur'])]);
+  }
+  if (r.contraste) {
+    const c = r.contraste, flexible = tipo === 'flexible';
+    const clave = flexible ? 'SN' : 'D';
+    const trafico = { ...entrada.transito, [clave]: c.adoptado };
+    desarrollos.transito(pasos, entrada.transito, calcularTransito(entrada.transito).resultado, 'Tránsito con la estructura supuesta');
+    desarrollos.transito(pasos, trafico, calcularTransito(trafico).resultado, 'Tránsito con la estructura adoptada');
+    const p = cuentaGrupo(pasos, 'Contraste del tránsito', { ...c }, flexible ? 'DAP-03 p. 46' : 'DAP-04 p. 12');
+    p('Cambio relativo', 'cambio = (W18adoptado/W18supuesto − 1)·100', c.diferencia, '%');
+    filas.push(['Ejes equivalentes con la estructura adoptada', num(c.W18adoptado, 0), 'ejes']);
+    detalle += '<h3>Contraste del tránsito</h3>' + tablaVial([
+      ['Supuesto', num(c.supuesto), num(c.W18supuesto, 0)],
+      ['Adoptado', num(c.adoptado), num(c.W18adoptado, 0)]],
+      ['Diseño', flexible ? 'SN' : 'Losa (cm)', 'W18 (ejes)']) +
+      '<p>Diferencia ' + num(c.diferencia, 2) + ' % · ' + (c.cumple ? 'Cumple' : 'No cumple') + '</p>';
+    r.controlesContraste.forEach(({ valor, limite, cumple }, i) => {
+      if (limite == null) return;
+      // A1 y el total ya se desarrollaron al dimensionar las capas.
+      if (flexible && i === 1) {
+        const [carpeta, base] = r.capas;
+        cuentaGrupo(pasos, 'Contraste del tránsito', { A1: carpeta.SN, A2: base.SN }, 'DAP-03 p. 72')(
+          'Aporte acumulado sobre la subbase', 'aporte = A1 + A2', valor);
+      }
+      controles.push(control('Contraste · ' + (flexible ? 'SN' + (i + 1) + ' · DAP-03 p. 72' : 'Losa · DAP-04 p. 11'),
+        valor, limite, flexible ? '' : 'cm', cumple, true, 3));
+    });
+  }
   return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
     subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
     resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,

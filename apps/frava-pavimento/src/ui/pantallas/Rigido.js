@@ -3,7 +3,7 @@ import { Texto, Titulo, Opciones } from '../../../../frava-canal/src/ui/piezas';
 import { PSI_MPA } from '../../calc/aashto93';
 import { filasRigido, memoriaRigidoHtml } from '../../draw/memoriaRigido';
 import { PlanoPavimento, useVia } from './Flexible';
-import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
+import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, Estaciones, usePavimento } from './CalculoPavimento';
 
 // DAP-04 p. 29 expresa E en ksi. Mostrar los intervalos en MPa como el formulario.
 const guiaLS = [['Material', 'E ≈ MPa', 'LS'], ...[
@@ -15,13 +15,20 @@ const guiaLS = [['Material', 'E ≈ MPa', 'LS'], ...[
 export default function Rigido(props) {
   const { d, cambiar, calculo } = usePavimento('rigido', props.transito);
   const datos = { d, cambiar, acento: props.acento };
-  const { Mr, LS, roca, subbase, k, ...comunes } = d;
+  const { Mr, estaciones, LS, roca, subbase, k, ...comunes } = d;
   const carretera = useVia();
   return <CalculoPavimento {...props} via={carretera.via} tipo="rigido" calculo={calculo} filas={filasRigido} memoria={memoriaRigidoHtml}>
     <Texto>Ejemplo inicial · DAP-04 p. 42–43</Texto>
+    <Texto>Si solo dispone de W18 flexible, divídalo entre 0.67 para el rígido (DAP-04 p. 40).</Texto>
     <Diseno {...datos} />
     <Titulo>Concreto</Titulo>
-    <Campos {...datos} lista={['Sc']} />
+    <Opciones acento={props.acento} opciones={[[false, 'S’c promedio'], [true, 'MR especificado']]}
+      valor={'MR' in d} onChange={usar => {
+        if (usar === ('MR' in d)) return;
+        const { Sc, MR, CV, IQI, ...otros } = d;
+        cambiar(usar ? { ...otros, MR: '', CV: '', IQI: 1.10 } : { ...otros, Sc: '' });
+      }} />
+    <Campos {...datos} lista={'MR' in d ? ['MR', 'CV', 'IQI'] : ['Sc']} />
     <Alternativa {...datos} claves={['Ec', 'fc']} />
     <Titulo>Transferencia J · DAP-04 p. 37</Titulo>
     <Texto>Berma asfáltica sin anclar o de concreto anclada. Sí y no indican si hay dispositivos de transferencia.</Texto>
@@ -39,12 +46,14 @@ export default function Rigido(props) {
         if (directo !== (k != null)) cambiar(directo ? { ...comunes, k: '' } : { ...comunes, Mr: '', LS: 0 });
       }} />
     {k != null ? <Campos {...datos} lista={['k']} /> : <>
-      <Campos {...datos} lista={['Mr']} />
+      <Estaciones {...datos} />
       <Texto>Deje la profundidad vacía si no hay roca conocida.</Texto>
       <Campos {...datos} lista={['roca']} />
       <Opciones opciones={[[true, 'Con subbase'], [false, 'Sin subbase']]} valor={!!subbase}
         acento={props.acento} onChange={con => cambiar(con ? { ...d, subbase: subbase || { espesor: '', E: '' } }
-          : { ...comunes, Mr, LS, roca })} />
+          : { ...comunes, LS, roca, ...(estaciones ? { estaciones: estaciones.map(({ meses, Mr }) => ({ meses, Mr })) } : { Mr }) })} />
+      {subbase && <Opciones acento={props.acento} opciones={[[ 'granular', 'Granular'], ['tratada', 'Tratada']]}
+        valor={subbase.tipo ?? 'granular'} onChange={tipo => cambiar({ ...d, subbase: { ...subbase, tipo } })} />}
       {subbase && <Campos d={subbase} cambiar={v => cambiar({ ...d, subbase: v })} lista={['espesor', 'E']} />}
       <Titulo>Pérdida de soporte · DAP-04 p. 29</Titulo>
       <Cuadro filas={guiaLS} />

@@ -1,10 +1,10 @@
 import { viaInicial } from '../../draw/vistasPavimento';
 import React from 'react';
 import { View } from 'react-native';
-import { Texto, Boton, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Boton, Opciones, Campo, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { capas, filasFlexible, memoriaFlexibleHtml } from '../../draw/memoriaFlexible';
-import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, usePavimento } from './CalculoPavimento';
+import CalculoPavimento, { Alternativa, Campos, Cuadro, Diseno, Drenaje, Estaciones, usePavimento } from './CalculoPavimento';
 
 import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
@@ -56,24 +56,41 @@ function detalle(r) {
 
 export default function Flexible(props) {
   const { d, cambiar, calculo } = usePavimento('flexible', props.transito);
+  const tratamiento = d.base.tratamiento ?? 'granular';
+  const tratada = tratamiento !== 'granular';
   const carretera = useVia();
   return <CalculoPavimento {...props} via={carretera.via} tipo="flexible" calculo={calculo} filas={filasFlexible}
     memoria={memoriaFlexibleHtml} detalle={detalle}>
     <Texto>Ejemplo inicial · Guayaramerín, tramo 1 (GUAY p. 1)</Texto>
     <Diseno d={d} cambiar={cambiar} acento={props.acento} />
+    <Texto>Serviciabilidad · DAP-03 p. 55 · PSI inicial 4.2</Texto>
+    <Cuadro filas={[['Vía', 'PSI final pt', 'Inaceptable'], ['Principal', '2.5', '55 %'],
+      ['Secundaria', '2.0', '85 %'], ['Falla', '1.5', '≈100 %']]} />
     <Titulo>Subrasante</Titulo>
-    <Alternativa d={d} cambiar={cambiar} claves={['Mr', 'CBR']} acento={props.acento} />
+    <Estaciones flexible d={d} cambiar={cambiar} acento={props.acento} />
     <Campos d={d} cambiar={cambiar} lista={['redondeo', 'subbaseMin']} />
+    <Titulo>Tipo de base</Titulo>
+    <Opciones acento={props.acento} valor={tratamiento} opciones={[[ 'granular', 'Granular'], ['cemento', 'Cemento'], ['asfalto', 'Asfalto']]}
+      onChange={v => {
+        if (v === tratamiento) return;
+        const { espesor, ...carpeta } = d.carpeta;
+        cambiar({ ...d, carpeta: v === 'granular' ? carpeta : d.carpeta, base: { tratamiento: v, E: '', m: 1 } });
+      }} />
     <Titulo>Carpeta asfáltica · m = 1</Titulo>
-    <Alternativa d={d.carpeta} cambiar={carpeta => cambiar({ ...d, carpeta })} claves={['a', 'E']} acento={props.acento} />
+    <Alternativa d={d.carpeta} cambiar={carpeta => cambiar({ ...d, carpeta })} claves={['a', 'E', 'estabilidad']} acento={props.acento} />
+    {tratada && <>
+      <Texto>Espesor constructivo opcional. Se respeta el mínimo de tabla.</Texto>
+      <Campos d={d.carpeta} cambiar={carpeta => cambiar({ ...d, carpeta })} lista={['espesor']} />
+    </>}
     <Drenaje flexible />
     {['base', 'subbase'].map(k => {
+      const especial = tratada && k === 'base';
       const capa = { d: d[k], cambiar: v => cambiar({ ...d, [k]: v }) };
       return <View key={k}>
         <Titulo>{k === 'base' ? 'Base' : 'Subbase'}</Titulo>
-        <Alternativa {...capa} claves={['E', 'CBR']} acento={props.acento} />
+        <Alternativa {...capa} claves={['E', especial ? (tratamiento === 'cemento' ? 'Qc' : 'estabilidad') : 'CBR']} acento={props.acento} />
         <Texto>Deje a vacío para calcularlo desde el módulo.</Texto>
-        <Campos {...capa} lista={['a', 'm']} />
+        <Campos {...capa} lista={especial ? ['a'] : ['a', 'm']} />
       </View>;
     })}
     <PlanoPavimento {...props} {...carretera} tipo="flexible" calculo={calculo} />

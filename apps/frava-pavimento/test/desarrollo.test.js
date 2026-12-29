@@ -34,6 +34,12 @@ print(json.dumps(m.casos()))`,
 
 function verificar(id, tipo, d) {
   test(id, () => {
+    if (tipo === 'drenaje') {
+      const s = calcular(tipo, d);
+      if (id.includes('mal-')) return assert.ok(!s.ok && s.errores.length);
+      assert.ok(s.ok && s.resultado.T50 > 0 && s.resultado.calidad);
+      return;
+    }
     if (tipo === 'lef') {
       const { eje, cargaT, ...datos } = d;
       d = { ...datos, anios: 1, vehiculos: [{ nombre: 'Patrón', tmda: 1, ejes: [{ tipo: eje, cargaT }] }] };
@@ -49,7 +55,7 @@ function verificar(id, tipo, d) {
     if (tipo === 'flexible' || tipo === 'rigido') {
       if (Number.isInteger(entrada.W18)) assert.ok(html.includes('<td>' + entrada.W18 + '</td>'));
       const comprobaciones = pasos.filter(([,formula]) => formula.startsWith('log W18 = '));
-      assert.equal(comprobaciones.length, tipo === 'flexible' ? 3 : 1);
+      assert.equal(comprobaciones.length, tipo === 'flexible' ? (resultado.SN1 == null ? 2 : 3) : 1);
     }
     if (tipo === 'pca' && resultado.filas) {
       assert.equal(pasos.filter(([concepto]) => concepto.includes('T11 =')).length, entrada.subbase ? 3 : 2);

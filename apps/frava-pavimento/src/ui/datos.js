@@ -1,11 +1,11 @@
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
-const { enRango } = require('../../../frava-agua/src/calc/tanque');
 const { PSI_MPA, CM_IN } = require('../calc/aashto93');
 const { calcularFlexible } = require('../calc/flexible');
 const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
 const motores = {
+  drenaje: require('../calc/drenaje').calcularDrenaje,
   piso: require('../calc/piso').calcularPiso,
   pca: require('../calc/pca').calcularPca,
   flexible: calcularFlexible, rigido: calcularRigido, transito: calcularTransito,
@@ -77,6 +77,11 @@ const camposPca = {
 };
 
 const campos = {
+  tratamiento: ['Tratamiento'], tipo: ['Tipo'], meses: ['Duración', 'meses'],
+  Qc: ['Compresión no confinada Qc a 7 días', 'MPa'], estabilidad: ['Estabilidad Marshall', 'kN'],
+  MR: ['MR especificado', 'MPa'], CV: ['Coeficiente de variación CV', '%'], IQI: ['IQI'],
+  porosidad: ['Porosidad efectiva', 'fracción'], permeabilidad: ['Permeabilidad', 'm/día'],
+  bombeo: ['Bombeo', '%'], pendiente: ['Pendiente longitudinal', '%'], ancho: ['Ancho', 'm'],
   W18: ['Tránsito de diseño W18', 'ejes'], R: ['Confiabilidad R', '%'],
   So: ['Desviación estándar So'], pi: ['Serviciabilidad inicial pi'], pt: ['Serviciabilidad final pt'],
   Mr: ['Módulo resiliente de subrasante Mr', 'MPa'], CBR: ['CBR', '%'],
@@ -93,16 +98,16 @@ const campos = {
 };
 
 // El formulario conserva el texto mientras se edita. Solo se omiten los opcionales vacíos.
-function entradaMotor(datos) {
-  if (Array.isArray(datos)) return datos.map(entradaMotor);
+function entradaMotor(datos, grupo) {
+  if (Array.isArray(datos)) return datos.map(f => entradaMotor(f, grupo));
   const entrada = {};
   for (const [k, valor] of Object.entries(datos)) {
     if (valor === null) entrada[k] = null;
-    else if (typeof valor === 'object') entrada[k] = entradaMotor(valor);
-    else if (['modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
+    else if (typeof valor === 'object') entrada[k] = entradaMotor(valor, k);
+    else if (['tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
     else {
       const n = valoresNumericos(datos, [k])[k];
-      if (n == null && ['a', 'roca'].includes(k)) continue;
+      if (n == null && (['a', 'roca', 'IQI'].includes(k) || (k === 'E' && 'meses' in datos) || (k === 'espesor' && grupo === 'carpeta'))) continue;
       entrada[k] = n ?? NaN;
     }
   }
@@ -116,7 +121,6 @@ function calcular(tipo, datos) {
     const r = salida.resultado;
     r.avisos = salida.avisos;
     r.notas = salida.notas;
-    if (tipo === 'rigido') r.cumple = enRango(r.Dreq / CM_IN, 5, 14);
   }
   return { entrada, ...salida };
 }

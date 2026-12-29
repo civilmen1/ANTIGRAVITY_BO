@@ -166,10 +166,15 @@ function capasPlano(caso) {
     ? [caso.resultado.h / 10, 0, (caso.entrada.subbase?.espesor ?? 0) / 10]
     : espesoresPavimento(caso);
   const cemento = caso.tipo === 'pca' && caso.entrada.subbase?.tipo === 'cemento';
+  const tratamiento = caso.entrada.base?.tratamiento;
+  const tratada = caso.entrada.subbase?.tipo === 'tratada';
+  const especial = flexible && tratamiento && tratamiento !== 'granular';
   const capas = [
     { capa: PAVE, nombre: flexible ? 'Carpeta asfáltica' : 'Losa de concreto', color: flexible ? '#87939D' : '#CED4D9' },
-    { capa: BASE, nombre: 'Base granular', color: '#CDB38E' },
-    { capa: SUBB, nombre: cemento ? 'Subbase tratada con cemento' : 'Subbase granular', color: '#E6DACA' },
+    { capa: BASE, nombre: especial ? 'Base tratada con ' + tratamiento : 'Base granular',
+      color: especial ? (tratamiento === 'cemento' ? '#91B6BA' : '#646E85') : '#CDB38E' },
+    { capa: SUBB, nombre: cemento ? 'Subbase tratada con cemento' : tratada ? 'Subbase tratada' : 'Subbase granular',
+      color: tratada ? '#91B6BA' : '#E6DACA' },
   ].map((c, i) => ({ ...c, cm: espesores[i] })).filter(c => c.cm > 0);
   const espesor = espesores.reduce((a, b) => a + b, 0) / 100;
   return { flexible, espesores, capas, espesor };
