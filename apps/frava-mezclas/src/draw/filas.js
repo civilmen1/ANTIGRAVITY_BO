@@ -38,7 +38,7 @@ function verificaciones({ entrada: d, resultado: r }) {
   const k = d.regla ?? 'aci';
   return [
     ['Resistencia', '≥ ' + r.fcMinimo + ' MPa', estado(r.cumpleResistencia)],
-    ['Tamaño máximo', r.tmnMaximo == null ? 'Sin geometría' : '≤ ' + num(r.tmnMaximo, 2) + ' mm', estado(r.cumpleTmn)],
+    ['Tamaño máximo', r.tmnMaximo == null ? 'Sin geometría' : '≤ ' + num(r.tmnMaximo, 2) + ' mm', r.tmnMaximo == null ? 'No verificado' : estado(r.cumpleTmn)],
     ...controlesDurabilidad({ entrada: d, resultado: r }).map(([t, v, l, e]) => [t, v + ' · ' + l, e]),
     [nombres[k], 'Dosificación disponible', estado(!!r.dosificaciones[k])],
     ['Veredicto global', nombres[k], estado(r.cumple)],
