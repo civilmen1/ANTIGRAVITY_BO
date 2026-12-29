@@ -1,3 +1,4 @@
+const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { COMBINACIONES, materiales } = require('../calc/armado');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
 const { deDetalle, control, num } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -36,7 +37,9 @@ function resumenCabezal(d, r) {
     ['Esfuerzo del pilote: límite de servicio', num(r.pilote.limiteServicio, 1), 'kN'],
     ['Esfuerzo del pilote: límite mayorado', num(r.pilote.limiteMayorado, 1), 'kN'],
   ];
+  filas.push(...filasUnion(r));
   const verificaciones = [
+    ...controlesUnion(r),
     control('Capacidad admisible · C.15.2.2', r.Rmax, d.Radm, 'kN', r.cumpleCapacidad, false, 1, 'Rmax ≤ ' + num(d.Radm, 1) + ' kN'),
     ['Sin tracción · criterio de proyecto', num(r.Rmin, 1) + ' kN', 'Rmin ≥ 0 kN', estado(r.sinTraccion)],
     ...comprobarArmado(cortes, flexiones, d),
@@ -144,7 +147,7 @@ function desarrolloCabezal(datos, r) {
     });
     paso(factores.every(f => !f) ? 'Ningún pilote fuera de la sección' : 'Cortante crítico', 'Vu = máx(0; V1; V2)',
       `máx(0; ${valores.map(v => v.V).join('; ')})`, corte.Vu, 'kN', 'C.15.5');
-    pasosCorte(filas, grupo, corte, ancho, di, mat.fc);
+    pasosCorte(filas, grupo, corte, ancho, di, mat.fc, { limite: true });
     grupo = 'Flexión en ' + eje;
     paso('Momento en la cara', 'Mu = máx(F1; F2)·máx(0; u − c/2)',
       `máx(${valores.map(v => v.F).join('; ')})·máx(0; ${radio} − ${c}/2)`, flexion.Mu, 'kN·m', 'C.15.4');
@@ -177,5 +180,6 @@ function desarrolloCabezal(datos, r) {
   for (const [nombre, k, valor] of [['Servicio', 0.25, r.pilote.limiteServicio], ['Mayorado', 0.35, r.pilote.limiteMayorado]]) {
     paso(nombre, `Plim = ${k}·f′c,p·Ag/1000`, `${k}·${datos.fcPilote ?? mat.fc}·${Ag}/1000`, valor, 'kN', 'C.15.11.3');
   }
+  pasosUnion(filas, datos, r);
   return desarrollo(filas);
 }

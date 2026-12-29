@@ -3,6 +3,7 @@ const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/s
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 
+const raizFc = fc => Math.min(8.3, Math.sqrt(fc)); // C.11.1.2 y C.12.1.2
 const COMBINACIONES = [['1.4D', 1.4, 0], ['1.2D + 1.6L', 1.2, 1.6]];
 
 function materiales({ fc = 21, fy = 420, recubrimiento: rec = 75, diametro: db = 16 }) {
@@ -26,14 +27,14 @@ function aceroMinimo(ancho, h, fy = 420) {
 
 // NSR-10 C.11.11.1.1 y C.11-3. Vu y φVc en kN.
 function cortante(Vu, ancho, d, fc) {
-  const phiVc = 0.75 * (0.17 * Math.sqrt(fc) * (ancho * 1000) * d / 1000);
+  const phiVc = 0.75 * (0.17 * raizFc(fc) * (ancho * 1000) * d / 1000);
   return { Vu, phiVc, cumple: Vu <= phiVc };
 }
 
 // NSR-10 C.11.11.2.1 (C.11-31 a C.11-33), bo y d en mm.
 function punzonamiento(Vu, bo, cx, cy, d, fc, alfa = 40) {
   const beta = Math.max(cx, cy) / Math.min(cx, cy);
-  const r = Math.sqrt(fc) * bo * d / 1000;
+  const r = raizFc(fc) * bo * d / 1000;
   const phiVc = 0.75 * Math.min(0.17 * (1 + 2 / beta) * r, 0.083 * (alfa * d / bo + 2) * r, 0.33 * r);
   return { bo, Vu, phiVc, cumple: Vu <= phiVc };
 }
@@ -75,4 +76,4 @@ function documentar(salida, notas) {
   return salida;
 }
 
-module.exports = { COMBINACIONES, materiales, cantos, aceroMinimo, cortante, punzonamiento, flexion, comprobar, documentar };
+module.exports = { raizFc, COMBINACIONES, materiales, cantos, aceroMinimo, cortante, punzonamiento, flexion, comprobar, documentar };

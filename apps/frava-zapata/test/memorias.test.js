@@ -19,7 +19,7 @@ test('El formulario admite coma decimal, conserva la resistencia explícita y re
 test('Cada comprobación fallida tiene aviso y la sección insuficiente no propone armado', () => {
   const { entrada, resultado: r } = calcular('verificar', { ...inicial.verificar, PD: 5000, h: 0.2 });
   const fallas = verificacionesZapata(entrada, r).filter(f => f[3] === 'No cumple');
-  assert.equal(fallas.length, 8);
+  assert.equal(fallas.length, 11);
   assert.equal(r.avisos.length, fallas.length);
   const html = memoriaZapataHtml(entrada, r);
   for (const eje of ['X', 'Y']) {
@@ -30,11 +30,11 @@ test('Cada comprobación fallida tiene aviso y la sección insuficiente no propo
 test('El tanteo conserva las notas y el gancho no cambia el veredicto', () => {
   const { entrada, resultado: r } = calcular('dimensionar', { ...inicial.dimensionar, diametro: 25 });
   assert.ok(r.cumple && !r.desarrollo.cumple);
-  assert.equal(r.avisos.length, 1);
+  assert.equal(r.avisos.length, 0);
   const html = memoriaZapataHtml(entrada, r);
   assert.match(html, /<h2>3\. Desarrollo numérico<\/h2>[\s\S]*<h2>4\. Resultados<\/h2>/);
   const bloque = html.split('<h2>5. Verificaciones</h2>')[1].split('<h2>6. Observaciones</h2>')[0];
-  assert.match(bloque, /Requiere gancho/);
+  assert.match(bloque, /Anclaje X con gancho/);
   assert.doesNotMatch(bloque, /No cumple/);
 });
 

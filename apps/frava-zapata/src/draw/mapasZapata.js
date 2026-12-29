@@ -61,6 +61,8 @@ function influencia({ B, L }) {
 }
 
 const corte = c => c.Vu / c.phiVc;
+const usoApoyo = (s, n = '') => s['Pu' + n] / s['aplastamiento' + n].resistencia;
+
 function uso(d, r) {
   const cabezal = Boolean(r.pilotes), combinada = Boolean(r.longitudinalInferior);
   const ejeX = cabezal ? (d.nx > 1 ? 'sx' : 'sy') : 'B';
@@ -74,17 +76,17 @@ function uso(d, r) {
       return Math.max(
           s.Rmax / d.Radm, (s.Rmax - media) / media, s.Rmax / s.pilote.limiteServicio,
           s.RuMax / s.pilote.limiteMayorado, corte(s.cortanteX), corte(s.cortanteY), corte(s.punzonamientoColumna),
-          corte(s.punzonamientoPilote));
+          corte(s.punzonamientoPilote), usoApoyo(s));
     }
     const L = combinada ? d.L : x * d.L / d.B;
     const motor = combinada ? calcularCombinada : calcularZapata;
     const { resultado: s, ok } = motor({...d, B: x, L, h, Df: Math.max(d.Df ?? h, h) });
     if (!ok) return null;
     if (combinada)
-      return Math.max(s.qmax / d.qadm, corte(s.cortante), corte(s.punzonamiento1), corte(s.punzonamiento2));
+      return Math.max(s.qmax / d.qadm, corte(s.cortante), corte(s.punzonamiento1), corte(s.punzonamiento2), usoApoyo(s, 1), usoApoyo(s, 2));
     return Math.max(
         s.qmax / d.qadm, 6 * (s.ex / x + s.ey / L), corte(s.cortanteX), corte(s.cortanteY), corte(s.punzonamiento),
-        s.Pu / Math.min(s.aplastamiento.phiPnbColumna, s.aplastamiento.phiPnbZapata));
+        usoApoyo(s));
   }
   const fijo = cabezal ? 'Se conservan la retícula, la proporción entre separaciones y el borde.' :
                          (combinada ? 'L y los ejes de las columnas quedan fijos.' : 'Se mantiene L/B.') +
@@ -100,10 +102,8 @@ function uso(d, r) {
     limite: { valor: 1, texto: 'Límite' },
     punto: diseno(inicial, d.h),
     nota: fijo +
-        ' Cargas y materiales fijos. Un uso ≤ 1.00 satisface los controles de servicio, cortante y punzonamiento' +
-        (cabezal       ? ', incluida la resistencia axial del pilote' :
-             combinada ? '' :
-                         ' y aplastamiento') +
+        ' Cargas y materiales fijos. Un uso ≤ 1.00 satisface los controles de servicio, cortante, punzonamiento y aplastamiento' +
+        (cabezal ? ', incluida la resistencia axial del pilote' : '') +
         '. Flexión y detalles se revisan aparte.',
   });
 }

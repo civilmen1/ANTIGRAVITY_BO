@@ -1,3 +1,4 @@
+const { unionCentrada, pruebasUnion, avisoTraccion } = require('./union');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 const { COMBINACIONES, materiales, cantos, cortante, punzonamiento, flexion, comprobar, documentar } = require('./armado');
@@ -103,7 +104,9 @@ function verificarCabezal(datos) {
   const Ag = Math.PI * (dp * 1000) ** 2 / 4;
   const limiteServicio = limiteServicioPilote(fcPilote, Ag), limiteMayorado = 0.35 * fcPilote * Ag / 1000;
   r.pilote = { limiteServicio, limiteMayorado, cumple: Rmax <= limiteServicio && r.RuMax <= limiteMayorado };
+  unionCentrada(r, { ...datos, B, L, fc, fy, rec, db, base });
   const resultado = comprobar(r, [
+    ...pruebasUnion(r),
     [r.cumpleCapacidad, 'La reacción máxima supera la capacidad admisible del pilote.'],
     [r.sinTraccion, 'Hay pilotes en tracción en servicio.'],
     [r.cortanteX.cumple, 'Se supera la resistencia a cortante en X.'],
@@ -115,6 +118,7 @@ function verificarCabezal(datos) {
     [r.pilote.cumple, 'Se supera el esfuerzo axial límite del pilote (C.15.11.3).'],
     [r.cumpleAltura, 'No se alcanza la altura mínima de 300 mm sobre el refuerzo.'],
   ]);
+  if (r.traccionUnion) resultado.avisos.push(avisoTraccion);
   if (perimetrosSolapados) resultado.avisos.push('Perímetros solapados: el calculista revisa el perímetro conjunto, CR15.5.');
   for (const { eje, Vu } of ejes) {
     if (Vu === 0) resultado.avisos.push('Cortante nulo en ' + eje + ': revise el cortante junto a la columna, CR15.5.4.');

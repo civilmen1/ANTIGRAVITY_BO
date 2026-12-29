@@ -3,7 +3,8 @@ const { datosRevision } = require('../../../frava-canal/src/draw/controlDocument
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { svgGrupo, proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
-const { armadoZapata, tieneArmado } = require('./acerosZapata');
+const { armadoZapata, tieneArmado, perfilGancho } = require('./acerosZapata');
+const { doblez } = require('../calc/union');
 const { planoCombinada } = require('./planoCombinada');
 const { planoPilote } = require('./planoPilote');
 const { planoCabezal } = require('./planoCabezal');
@@ -19,17 +20,41 @@ function posiciones({ cantidad, separacion }, escala) {
   return Array.from({ length: cantidad }, (_, i) => (i - (cantidad - 1) / 2) * separacion / escala);
 }
 
-function plantaZapata({ barras, db }, obra) {
+// Las cuatro esquinas se conservan incluso con un número impar de pasadores.
+// Cada pata sale hacia el exterior de la columna si hay sitio, o hacia el centro de la base.
+function colocarPasadores({ pasadores = [], h, rec }, { columnas, ancho, fondo }) {
+  return pasadores.flatMap(({ perfil, cantidad, db }, i) => {
+    const { x, cx, cy } = columnas[i];
+    const retiro = (rec + db / 2) / 1000;
+    const a = Math.max(cx / 2 - retiro, cx / 4), b = Math.max(cy / 2 - retiro, cy / 4);
+    const esquinas = [[-a, -b], [a, -b], [a, b], [-a, b]];
+    const puntos = [];
+    for (const [j, [u, v]] of esquinas.entries()) {
+      const [finX, finY] = esquinas[(j + 1) % 4];
+      const n = Math.floor(cantidad / 4) + Number([0, 2, 1, 3][j] < cantidad % 4);
+      for (let t = 0; t < n; t++) puntos.push([x + u + (finX - u) * t / n, v + (finY - v) * t / n]);
+    }
+    return puntos.map(([X, Y]) => {
+      const alcance = (perfil.at(-1)[0] + rec + db / 2) / 1000;
+      const sx = Math.sign(X - x) || 1, sy = Math.sign(Y) || 1;
+      const dx = sx * X + alcance <= ancho / 2 ? sx : -sx;
+      const dy = sy * Y + alcance <= fondo / 2 ? sy : -sy;
+      return perfil.map(([u, z]) => [X + dx * u / Math.SQRT2 / 1000, Y + dy * u / Math.SQRT2 / 1000, h + z / 1000]);
+    });
+  });
+}
+
+function plantaZapata({ barras, db, pasadores = [] }, obra) {
   const { ancho: B, fondo: L, columnas } = obra;
-  const escala = elegirEscala(Math.max(B * 1000 / 104, L * 1000 / (obra.franjas ? 80 : obra.planta ? 104 : 114)));
+  const escala = elegirEscala(Math.max(B * 1000 / 96, L * 1000 / (obra.franjas ? 58 : 96)));
   const k = 500 / escala, x = B * k, y = L * k;
-  const v = grupo([-61, obra.franjas ? -9 : 0], escala / 1000, 'PLANTA', 178);
+  const v = grupo([x < 22 ? -68 : -61, obra.franjas ? -9 : 0], escala / 1000, 'PLANTA', 178);
   v.ancho = 136;
   v.texto(0, 78, 'Escala 1:' + escala);
   v.linea(rect(x, -y, y), CONC);
   obra.planta?.(v, 2 * k, y, posiciones);
   for (const [i, barra] of (obra.franjas ? [] : barras).entries()) {
-    const a = barra.longitud * k;
+    const a = barra.tramo * k;
     for (const p of posiciones(barra, escala)) {
       v.linea(i ? [[p, -a], [p, a]] : [[-a, p], [a, p]], ACERO);
     }
@@ -44,6 +69,12 @@ function plantaZapata({ barras, db }, obra) {
     v.texto(0, -y - 18 - 6 * i, `P${i + 1} · Barras en ${barra.eje}: ${barra.cantidad} Ø${db} c/${barra.separacion.toFixed(0)} mm`, 2.7);
   }
   for (const col of columnas) v.linea(rect(col.cx * k, -col.cy * k, col.cy * k, col.x * 2 * k), CONC);
+  for (const puntos of obra.patas) v.linea(puntos.slice(1).map(([u, w]) => [u * 2 * k, w * 2 * k]), ACERO);
+  pasadores.forEach(({ cantidad, db }, i) => {
+    const pos = -y - (obra.franjas ? 48 : 30) - i * 6;
+    v.texto(-20, pos, 'P' + (barras.length + i + 1));
+    v.texto(5, pos, 'Pasadores' + (obra.franjas ? ' C' + (i + 1) : '') + ' · ' + cantidad + ' Ø' + db);
+  });
   v.linea([[-x - 6, 0], [x + 6, 0]], COTA, [5, 1, 1, 1]);
   v.trazos.at(-1).linetype = 'CENTER';
   for (const lado of [-1, 1]) {
@@ -56,9 +87,9 @@ function plantaZapata({ barras, db }, obra) {
   return v;
 }
 
-function corteZapata({ h, Df, rec, db, barras }, obra) {
+function corteZapata({ h, Df, rec, db, barras, pasadores }, obra) {
   const { ancho: B, arranque, columnas, profundidad = 0, empotramiento = 0 } = obra;
-  const escala = elegirEscala(Math.max(B * 1000 / 140, (arranque + profundidad) * 1000 / 52));
+  const escala = elegirEscala(Math.max(B * 1000 / 128, (arranque + profundidad) * 1000 / 52));
   const k = 1000 / escala, x = B * k / 2;
   const base = -4 - (arranque - profundidad) * k / 2, cima = base + h * k;
   const v = grupo([171, obra.franjas ? -63 : -55], 1 / k, 'CORTE A-A', 88);
@@ -80,12 +111,13 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
   }
   const radio = db / (2 * escala), apoyo = base + empotramiento / escala;
   const y = apoyo + rec / escala + radio;
-  const a = barras[0].longitud * k / 2;
-  v.linea([[-a, y], [a, y]], ACERO);
+  const perfil = (barra, nivel, signo) => v.linea(barra.perfil.map(([u, w]) =>
+    [u / escala, nivel + signo * w / escala]), ACERO);
+  perfil(barras[0], y, 1);
   const franjas = obra.franjas ?? [{ barra: barras[1], centro: 0 }];
   if (obra.franjas) {
     const superior = cima - rec / escala - radio;
-    v.linea([[-a, superior], [a, superior]], ACERO);
+    perfil(barras[1], superior, -1);
   }
   for (const { barra, centro } of franjas) {
     for (const p of posiciones(barra, escala)) {
@@ -96,16 +128,47 @@ function corteZapata({ h, Df, rec, db, barras }, obra) {
       v.linea(punto, ACERO, undefined, rojo);
     }
   }
+  for (const puntos of obra.patas) v.linea(puntos.map(([u, , z]) => [u * k, base + z * k]), ACERO);
+  const traslapo = pasadores[0].traslapo, fin = cima + traslapo / escala;
+  const cota = x + 7, col = columnas.at(-1);
+  v.linea([[(col.x + col.cx / 2) * k, fin], [cota + 1, fin]], COTA);
+  v.linea([[x + 1, cima], [cota + 1, cima]], COTA);
+  dimension(v, [cima, cota], [fin, cota], '', true);
+  v.texto(cota + 4, (cima + fin) / 2, 'Traslapo ' + traslapo.toFixed(1) + ' mm', 2.5, 90);
   for (const z of [base, cima]) v.linea([[-x - 8, z], [-x - 1, z]], COTA);
   dimension(v, [base, -x - 7], [cima, -x - 7], h.toFixed(2), true, -3);
   for (const z of [apoyo, apoyo + rec / escala]) v.linea([[x + 1, z], [x + 8, z]], COTA);
   dimension(v, [apoyo, x + 7], [apoyo + rec / escala, x + 7], '', true);
   v.linea([[x + 7, apoyo], [x + 7, apoyo - 7], [profundidad ? x + 10 : x, apoyo - 7]], COTA);
-  v.texto(profundidad ? x + 16 : x - 16, apoyo - (profundidad ? 11 : 8), 'Recubrimiento ' + rec + ' mm');
+  v.texto(profundidad ? x + 15 : x - 16, apoyo - (profundidad ? 11 : 8), 'Recubrimiento ' + rec + ' mm');
   return v;
 }
 
-function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, caras: pilotes = [], franjas, empotramiento = 0 }, opciones) {
+// Vista local en el plano de doblado. El corte A-A solo muestra la proyección de la pata.
+function detalleUnion({ barras, pasadores }) {
+  const pasador = pasadores[0], conGancho = barras.find(b => b.ganchos.some(Boolean));
+  const escala = elegirEscala(Math.max(pasador.db, conGancho?.db ?? 0) * 17 / 20);
+  const v = grupo([45, -77], escala / 1000, 'DOBLECES DE 90°', 48);
+  v.ancho = 74;
+  v.texto(0, 14, 'Escala 1:' + escala + ' · Cotas en mm');
+  const detalle = (x, nombre, db, puntos) => {
+    const { radio, extension } = doblez(db);
+    v.linea(puntos.map(([u, z]) => [x + u / escala, -9 + z / escala]), ACERO);
+    v.texto(x + 9, -14, nombre + ' Ø' + db);
+    v.texto(x + 9, -20, 'D int. ' + +(2 * radio - db).toFixed(1) + ' · Pata ' + +extension.toFixed(1));
+  };
+  const { radio } = doblez(pasador.db);
+  const pie = pasador.perfil.at(-1)[1];
+  detalle(conGancho ? -27 : -9, 'Pasador', pasador.db, [[0, radio + 7 * pasador.db],
+    ...pasador.perfil.slice(1).map(([u, z]) => [u, z - pie])]);
+  if (conGancho) {
+    const { db } = conGancho;
+    detalle(8, 'Parrilla', db, [[0, 0], ...perfilGancho(db).map(([u, z]) => [7 * db + u, z])]);
+  }
+  return v;
+}
+
+function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, patas, caras: pilotes = [], franjas, empotramiento = 0 }, opciones) {
   const v = grupo([62, 17], .01, 'VISTA ISOMÉTRICA', 136);
   v.ancho = 116;
   v.texto(0, 56, 'Sin escala');
@@ -119,15 +182,15 @@ function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas
   const acero = [];
   const inferior = (empotramiento + rec + db / 2) / 1000;
   barras.forEach((barra, i) => {
-    const a = barra.longitud / 2;
     const transversal = i >= (franjas ? 2 : 1);
     const centro = franjas?.[i - 2]?.centro ?? 0;
     const z = transversal ? inferior + db / 1000 : i ? h - inferior : inferior;
     for (const u of posiciones(barra, 1000)) {
-      acero.push(transversal ? [[centro + u, -a, z], [centro + u, a, z]] : [[-a, u, z], [a, u, z]]);
+      acero.push(barra.perfil.map(([x, y]) => transversal ? [centro + u, x / 1000, z + y / 1000] :
+        [x / 1000, u, z + (i ? -y : y) / 1000]));
     }
   });
-  return proyectarArmado(v, caras, acero, opciones);
+  return proyectarArmado(v, caras, acero.concat(patas), opciones);
 }
 
 function proyectar(v, caras, ancho, alto, cima, opciones) {
@@ -167,9 +230,19 @@ function gruposZapata(caso, vista, opciones) {
         ['Carga viva PL', (d.PL ?? 0) + ' kN'], ['Presión máxima de servicio', r.qmax.toFixed(2) + ' kPa', true],
         ['Presión de diseño qu', r.qu.toFixed(2) + ' kPa'],
       ],
-      notas: ['qadm según el estudio geotécnico.',
-        ...(!r.desarrollo.cumple ? ['Las barras llevan gancho normal en los extremos.'] : [])],
+      notas: ['qadm según el estudio geotécnico.'],
     };
+  obra.patas = colocarPasadores(armado, obra);
+  if (armado.pasadores) {
+    obra.arranque = Math.max(obra.arranque, armado.h + armado.pasadores[0].traslapo / 1000 + .05);
+    const ganchos = armado.barras.flatMap(({ ganchos: [a, b] }, i) => {
+      if (!a && !b) return [];
+      return ['P' + (i + 1) + (a && b ? ' ambos extremos' : a ? ' izquierda' : ' derecha')];
+    });
+    if (ganchos.length) obra.notas.push('Ganchos de 90° · ' + ganchos.join(', ') + '. Extensión 12db (C.7.1.2).');
+    if (!r.cumple) obra.notas.push('No cumple. Revise las verificaciones antes de construir.');
+    if (r.traccionUnion) obra.notas.push('Unión en tracción. El calculista debe diseñar el empalme y el desarrollo a tracción (C.15.8.1.3).');
+  }
   const vistas = {
     planta: () => plantaZapata(armado, obra),
     perfil: () => corteZapata(armado, obra),
@@ -177,6 +250,7 @@ function gruposZapata(caso, vista, opciones) {
   };
   if (vista) return vistas[vista]();
   const grupos = Object.values(vistas).map(generar => generar());
+  grupos.push(detalleUnion(armado));
   if (obra.planta) grupos[0].texto(0, 72, 'Veredicto global · ' + estado(r.cumple), 2.7);
   return { ...obra, csv: require('./acerosZapata').acerosZapataCsv(caso), grupos, subtitulo: 'Planta y corte de armado',
     filas: [
@@ -209,7 +283,8 @@ function componer(obra, meta) {
 }
 
 function personalizar(texto) {
-  return texto.replaceAll('FRAVA Canal v', 'FRAVA Zapata v')
+  return texto.replace('Longitudes rectas, sin ganchos, empalmes ni anclajes.', 'Las barras dobladas incluyen su gancho. Pasadores con traslapo.')
+    .replaceAll('FRAVA Canal v', 'FRAVA Zapata v')
     .replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE DATOS DE DISEÑO')
     .replace('>S/E<', '>Indicadas<').replace('\nS/E\n', '\nIndicadas\n');
 }

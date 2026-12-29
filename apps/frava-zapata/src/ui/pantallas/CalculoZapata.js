@@ -59,7 +59,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
     <Texto>Mx desplaza la resultante en X y My en Y.</Texto>
     {inputs('PD', 'PL', 'MxD', 'MxL', 'MyD', 'MyL')}
     <Titulo>Materiales y armado</Titulo>
-    {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro')}
+    {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs('qadm', 'Df', 'gammaSuelo')}
     {tanteo && <Boton texto="Calcular" principal onPress={() => guardar(calcular(tipo, datos))} />}
@@ -85,7 +85,6 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
         nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
       <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
-      <Texto>La planilla considera barras rectas. Si hacen falta ganchos, el calculista debe detallarlos.</Texto>
     </>}
   </PanelZapata>;
 }

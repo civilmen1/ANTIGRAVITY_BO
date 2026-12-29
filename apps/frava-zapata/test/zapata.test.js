@@ -50,10 +50,11 @@ test('La sección insuficiente conserva el acero mínimo y no propone barras', (
   assert.ok(r.flexionX.AsMin > 0);
   for (const campo of ['AsReq', 'As', 'barras', 'separacion']) assert.equal(r.flexionX[campo], null);
 });
-test('El aviso de gancho no invalida la zapata', () => {
-  const r = resultado({ diametro: 25 });
+test('Un gancho viable cumple sin aviso', () => {
+  const r = resultado({ diametro: 25, h: .55 });
   assert.equal(r.desarrollo.cumple, false);
-  assert.match(r.avisos[0], /gancho/);
+  assert.equal(r.anclajeX.tipo, 'gancho');
+  assert.deepEqual(r.avisos, []);
   assert.equal(r.cumple, true);
 });
 test('Presión triangular en y, con pérdida de contacto', () => {
@@ -70,7 +71,7 @@ test('La combinación de mayor presión puede diferir de la de mayor axial', () 
 });
 test('Tanteo desde la planta mínima al aumentar el espesor', () => {
   const { B, L, h, cumple } = resultado({}, dimensionarZapata);
-  assert.deepEqual([B, L, h, cumple], [1.85, 1.85, 0.35, true]);
+  assert.deepEqual([B, L, h, cumple], [1.85, 1.85, 0.50, true]);
 });
 test('El aplastamiento no detiene el tanteo', () => {
   const r = resultado({ cx: 0.1, cy: 0.1 }, dimensionarZapata);

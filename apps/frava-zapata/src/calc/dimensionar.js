@@ -1,3 +1,4 @@
+const { validarDiametroPasador } = require('./union');
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/src/calc/aashto93');
@@ -10,6 +11,8 @@ function tantear(datos) {
   exigir(enRango(hMin, 0.20, 2), 'hMin debe estar entre 0.20 y 2 m.');
   exigir(positivo(cx) && positivo(cy), 'Las dimensiones de la columna deben ser positivas.');
   exigir(Number.isFinite(Df), 'La profundidad debe ser un número finito.');
+  validarDiametroPasador(datos.diametroPasador);
+  exigir(positivo(datos.fcColumna ?? datos.fc ?? 21), 'La resistencia de la columna debe ser positiva.');
   const inicio = redondearArriba((cx + 0.10) / 0.05, 1, 12);
   for (let h = hMin; h <= 2; h = Math.round((h + 0.05 + 1e-9) * 100) / 100) {
     let planta;

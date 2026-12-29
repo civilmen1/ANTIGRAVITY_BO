@@ -16,7 +16,9 @@ function alturas(corte) {
 test('Combinada con columna de borde, dos caras de acero y franjas acotadas', () => {
   const caso = calcular('combinada', inicial.combinada);
   const [planta, corte] = datosPlanoZapata(caso).grupos;
-  const [inferior, superior, primera] = acero(planta);
+  const piezas = acero(planta);
+  assert.equal(piezas.length, 10 + 15 + 4 + 5 + 4 + 7);
+  const inferior = piezas[0], superior = piezas[10], primera = piezas[25];
   assert.equal(inferior.trazo, undefined);
   assert.ok(superior.trazo);
   cerca((primera.puntos[0][0] - planta.trazos[0].puntos[0][0]) * planta.factor, .085);
@@ -27,7 +29,8 @@ test('Combinada con columna de borde, dos caras de acero y franjas acotadas', ()
   assert.match(planoZapataHtml(caso), /Transversal en el resto: As ≥ 1260 mm²\/m/);
   assert.deepEqual(acerosZapataCsv(caso).trim().split('\n').slice(1), [
     'Longitudinal inferior,20,10,5.85,144.3', 'Longitudinal superior,20,15,5.85,216.4',
-    'Transversal columna 1,20,4,2.25,22.2', 'Transversal columna 2,20,5,2.25,27.7', 'Total,,,,410.6',
+    'Transversal columna 1,20,4,2.25,22.2', 'Transversal columna 2,20,5,2.25,27.7',
+    'Pasadores C1,16,4,1.28,8.1', 'Pasadores C2,16,7,1.28,14.1', 'Total,,,,432.8',
   ]);
 });
 
