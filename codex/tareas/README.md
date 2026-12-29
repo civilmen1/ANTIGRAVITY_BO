@@ -195,6 +195,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 184 | Columna: separación, grapas y empalmes de las barras longitudinales | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 185 | Columna: cortante y separación de estribos | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 186 | Columna: requisitos sísmicos de confinamiento | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
+| 187 | Viga: cabida de las barras, anclajes, empalmes y acero de piel | codex | apps/frava-viga | En curso |
 
 ## Ciclo automático
 
