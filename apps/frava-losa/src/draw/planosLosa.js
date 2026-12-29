@@ -1,3 +1,4 @@
+const { armadoSinVigas, vistasSinVigas, datosSinVigas } = require('./planoSinVigas');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -285,7 +286,7 @@ function figura(v, P) {
 
 function datosPlanoLosa(modelo, meta = {}) {
   const { d, r } = modelo;
-  const { titulo, subtitulo, grupos, filas, notas } = r.armado ? datosPanel(modelo) : datosTramo(modelo);
+  const { titulo, subtitulo, grupos, filas, notas } = r.direcciones ? datosSinVigas(modelo, { barra, rectangulo }) : r.armado ? datosPanel(modelo) : datosTramo(modelo);
   return componerLamina({
     titulo, subtitulo, escala: 'S/E', grupos,
     filas: [["Hormigón f'c / acero fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'], ...filas,
@@ -296,21 +297,25 @@ function datosPlanoLosa(modelo, meta = {}) {
   }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
 }
 
-function personalizar(texto) {
+// La nota común supone barras rectas. Con gancho de borde, la longitud ya lo incluye.
+function personalizar(texto, modelo) {
+  if (modelo?.barras?.some(f => f.gancho)) {
+    texto = texto.replace('Longitudes rectas, sin ganchos, empalmes ni anclajes.', 'Las de borde (ext) incluyen su gancho. Sin empalmes.');
+  }
   return texto.replaceAll('FRAVA Canal v', 'FRAVA Losa v')
     .replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE DATOS DE DISEÑO')
     .replace('>S/E<', '>Indicadas<').replace('\nS/E\n', '\nIndicadas\n');
 }
 
 function planoLosaHtml(...args) {
-  return personalizar(laminaA3Html(datosPlanoLosa(...args)).html);
+  return personalizar(laminaA3Html(datosPlanoLosa(...args)).html, args[0]);
 }
 
 function planoLosaDxf(...args) {
   const datos = datosPlanoLosa(...args);
   const { dxf } = dxfLaminaComun(datos);
   // Cerrar rectángulos, perfiles de tres nervios y T invertidas. Trazo fino para las T.
-  return personalizar(circulosDxf(dxf, datos.grupos[1]))
+  return personalizar(circulosDxf(dxf, datos.grupos[1]), args[0])
     .replace(/(  8\nS-CONC\n100\nAcDbPolyline\n 90\n(?:4|8|16)\n 70\n)0\n/g, (_, cabecera) => cabecera + '1\n')
     .replace(/(  8\nS-CONC\n)(100\nAcDbPolyline\n 90\n8\n)/g, '$1370\n18\n$2');
 }
@@ -362,6 +367,7 @@ function transversalMaciza({ ancho, d, barras, diametro }) {
 function grupoLosa(calculo, id, opciones) {
   const { entrada: d, resultado: r } = calculo;
   const { armadoLosa, armadoTramo, trazosLongitudinales } = require('./acerosLosa');
+  if (r.direcciones) return vistasSinVigas(armadoSinVigas(calculo), { barra, rectangulo }, id, opciones);
   if (r.Mo != null) return directo(d, r, id === 'planta');
   const tipo = r.armado ? 'panel' : r.nervio ? 'nervada' : r.tipoVigueta ? 'vigueta' : 'unaDireccion';
   const { ancho, extension } = medidasEsquema(tipo, d, opciones);

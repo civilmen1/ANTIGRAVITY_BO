@@ -42,7 +42,7 @@ function calcularTramo(datos, { espesorEquivalente, pesoAdicional = 0, anchoCarg
   const qu = factorMuerta * muerta + factorViva * cargaViva;
   const wu = qu * anchoCarga / 1000;
   const { Vu, ...momentos } = esfuerzos(datos, wu, muerta, cargaViva);
-  const phiVc = 0.75 * aumento * 0.17 * Math.sqrt(fc) * b * d / 1000;
+  const phiVc = 0.75 * aumento * 0.17 * Math.min(Math.sqrt(fc), 8.3) * b * d / 1000;
   const hMinimo = ln * 1000 / divisores[tramo] * (0.4 + fy / 700); // Tabla C.9.5(a)
   return { seccion: { b, d, fc, fy }, diametro, recubrimiento, momentos, wu,
     resultado: { pesoPropio, qu, d, Vu, phiVc, hMinimo, cumpleEspesor: h >= hMinimo - 1e-9, cumpleCortante: Vu <= phiVc } };

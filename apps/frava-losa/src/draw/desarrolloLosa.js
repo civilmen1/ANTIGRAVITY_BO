@@ -82,7 +82,13 @@ function flexion(filas, grupo, d, r, f) {
     } else p('Acero superior continuo', 'Por nervio', 'As = máx(AsReq; AsMin)', f.As, 'mm²');
   } else {
     p('Acero adoptado', 'Por metro', 'As = máx(AsReq; AsMin)', f.As, 'mm²/m');
-    pasosReparto(filas, grupo, { ...f, db, h, k: r.armado ? 2 : 3 });
+    if (r.armado) pasosReparto(filas, grupo, { ...f, db, h, k: 2 });
+    else if (f.s) {
+      datos.sm = r.sMax;
+      p('Separación entre ejes', 'C.10.6.4', 's = 10·⌊mín(1000·π·db²/(4·As); sm)/10⌋', f.s, 'mm',
+        red => 10 * Math.floor(Math.min(1000 * Math.PI * red(db) ** 2 / (4 * red(f.As)), red(r.sMax)) / 10));
+      p('Acero provisto', 'Por metro', 'Ap = 1000·π·db²/(4·s)', f.AsProvisto, 'mm²/m');
+    }
   }
   const Ap = f.AsProvisto ?? (r.nervio ? f.As : null);
   if (!Ap) return;
@@ -145,7 +151,7 @@ function tramo(filas, d, r, zonas) {
   p('Espesor mínimo', 'Tabla C.9.5(a) · ' + tramo, 'hm = ln·1000·(0.4 + fy/700)/K', r.hMinimo, 'mm');
   const unidad = r.nervio ? 'kN' : 'kN/m';
   p('Cortante', origen, vol ? 'Vu = wu·ln' : tramo === 'extremo' ? 'Vu = 1.15·wu·ln/2' : 'Vu = wu·ln/2', r.Vu, unidad);
-  pasosCorte(filas, grupo, r, (d.bw ?? 1000) / 1000, r.d, fc, { aumento: r.nervio ? 1.1 : 1, unidad });
+  pasosCorte(filas, grupo, r, (d.bw ?? 1000) / 1000, r.d, fc, { limite: true, aumento: r.nervio ? 1.1 : 1, unidad });
   for (const [clave, f] of Object.entries(r.nervio ?? r.franjas)) {
     if (!f) continue;
     const nombre = 'Momento ' + zonas[clave];
@@ -172,12 +178,23 @@ function desarrolloLosa(tipo, d, r, zonas) {
   datos.D = p('Carga muerta', 'C.9-2', 'D = factorMuerta·(pp + cargaMuerta)', r.qDu ?? d.factorMuerta * (r.pesoPropio + d.cargaMuerta), 'kN/m²');
   datos.L = p('Carga viva', 'C.9-2', 'L = factorViva·cargaViva', r.qLu ?? d.factorViva * d.cargaViva, 'kN/m²');
   p('Carga mayorada', 'C.9-2', 'qu = D + L', r.qu, 'kN/m²');
+  if (r.direcciones) {
+    require('./desarrolloSinVigas').pasosSinVigas(filas, d, r);
+    const { desarrolloHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+    return desarrolloHtml(filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
+      ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero })), { maxDecimales: 6 });
+  }
   if (!ficha) {
     p('Canto útil', 'Geometría', (r.armado ? 'dA' : 'd') + ' = h − rec − db/2', r.dA ?? r.d, 'mm');
     if (!r.nervio) {
       p('Área de una barra', 'Geometría', 'Ab = π·db²/4', areaBarra(d.diametro), 'mm²');
       pasoMinimo(filas, 'Cargas y sección', h, fy, r.AsMin);
-      p('Separación máxima', r.armado ? 'C.13.3' : 'C.7.6.5', r.armado ? 'sm = mín(2·h; 450)' : 'sm = mín(3·h; 450)', r.sMax, 'mm');
+      if (r.armado) p('Separación máxima', 'C.13.3', 'sm = mín(2·h; 450)', r.sMax, 'mm');
+      else {
+        p('Esfuerzo de servicio', 'C.10.6.4', 'fs = 2·fy/3', r.fs, 'MPa');
+        p('Fisuración', 'C.10.6.4', 'sf = mín(380·280/fs − 2.5·rec; 300·280/fs)', r.sFisura, 'mm');
+        p('Separación máxima', 'C.7.6.5 y C.10.6.4', 'sm = mín(3·h; 450; sFisura)', r.sMax, 'mm');
+      }
     }
   }
   if (ficha) vigueta(filas, d, r, ficha);

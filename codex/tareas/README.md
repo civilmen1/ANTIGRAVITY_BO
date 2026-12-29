@@ -197,7 +197,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 186 | Columna: requisitos sísmicos de confinamiento | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 187 | Viga: cabida de las barras, anclajes, empalmes y acero de piel | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 188 | Viga: requisitos sísmicos de vigas de pórtico (DMO y DES) | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
-| 189 | Losa: losa sin vigas con armado y punzonamiento, y separación por fisuración | codex | apps/frava-losa | En curso |
+| 189 | Losa: losa sin vigas con armado y punzonamiento, y separación por fisuración | codex | apps/frava-losa | EN CURSO |
 
 ## Ciclo automático
 

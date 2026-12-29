@@ -7,6 +7,7 @@ import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { armadoSinVigas } from '../../draw/planoSinVigas';
 import { armadoTramo, errorTramo, acerosLosaCsv } from '../../draw/acerosLosa';
 import { materialesViguetaCsv } from '../../draw/planoVigueta';
 import { planoLosaHtml, planoLosaDxf } from '../../draw/planosLosa';
@@ -15,8 +16,11 @@ export function PlanoTramo({ tipo, calculo, ancho, setAncho, extensionSuperior, 
   const vigueta = tipo === 'vigueta';
   const planilla = vigueta ? 'materiales' : 'aceros';
   const nervada = tipo === 'nervada';
-  const error = errorTramo(calculo, metros.ancho, metros.extensionSuperior);
-  const modelo = !error && armadoTramo(calculo, metros.ancho, metros.extensionSuperior);
+  const sinVigas = tipo === 'sinVigas';
+  const error = sinVigas ? (!calculo.ok || !calculo.resultado.cumpleFlexion || !calculo.resultado.cumpleTransferencia
+    ? 'Revise el armado de las franjas y la transferencia antes de exportar.' : null)
+    : errorTramo(calculo, metros.ancho, metros.extensionSuperior);
+  const modelo = !error && (sinVigas ? armadoSinVigas(calculo) : armadoTramo(calculo, metros.ancho, metros.extensionSuperior));
   const descargar = () => {
     const nombre = tipo + '-' + planilla + '.csv';
     const uri = escribirTexto(nombre, vigueta ? materialesViguetaCsv(modelo) : acerosLosaCsv(modelo));
@@ -24,16 +28,16 @@ export function PlanoTramo({ tipo, calculo, ancho, setAncho, extensionSuperior, 
   };
   return <>
     <Titulo>Datos para la lámina</Titulo>
-    <Campo etiqueta="Ancho perpendicular a la luz · dato del calculista" unidad="m" valor={ancho} onChange={setAncho} />
-    {!vigueta && <Campo etiqueta="Extensión superior · dato del calculista" unidad="m" valor={extensionSuperior} onChange={setExtension}
+    {!sinVigas && <Campo etiqueta="Ancho perpendicular a la luz · dato del calculista" unidad="m" valor={ancho} onChange={setAncho} />}
+    {!sinVigas && !vigueta && <Campo etiqueta="Extensión superior · dato del calculista" unidad="m" valor={extensionSuperior} onChange={setExtension}
       ayuda="Desde la cara del apoyo. En voladizo, indique el anclaje en el tramo vecino. En tramo simple no se utiliza." />}
     {calculo.ok && error && <Mensajes mensajes={[error]} error />}
-    <BotonesPlano {...props} accion={tipo} titulo={vigueta ? 'Losa con vigueta pretensada' : nervada ? 'Losa nervada' : 'Losa en una dirección'} deshabilitado={!modelo}
+    <BotonesPlano {...props} accion={tipo} titulo={sinVigas ? 'Losa sin vigas' : vigueta ? 'Losa con vigueta pretensada' : nervada ? 'Losa nervada' : 'Losa en una dirección'} deshabilitado={!modelo}
       generarHtml={meta => planoLosaHtml(modelo, meta)} generarDxf={meta => planoLosaDxf(modelo, meta)}
       nombreDxf={() => nombreDxf(tipo, 'LO-01', new Date())} />
     <Boton texto={'Planilla de ' + planilla + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !modelo}
       onPress={() => props.pedirDescarga(descargar, planilla + '-' + tipo)} />
-    <Texto>{vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
+    <Texto>{sinVigas ? 'Un panel con sus dos apoyos por dirección. No duplique las barras compartidas con el panel vecino. Longitudes sin ganchos, empalmes ni anclajes.' : vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
       : 'La planilla incluye el anclaje indicado en voladizo. No incluye empalmes ni ganchos.'}</Texto>
   </>;
 }

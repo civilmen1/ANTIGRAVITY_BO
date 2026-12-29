@@ -7,11 +7,15 @@ const { calcularNervada } = require('../calc/nervada');
 const { calcularVigueta } = require('../calc/vigueta');
 const { series } = require('../calc/catalogoSobopret');
 
-const motores = { vigueta: calcularVigueta, panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
+const { calcularSinVigas } = require('../calc/sinVigas');
+const motores = { sinVigas: calcularSinVigas, vigueta: calcularVigueta, panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
 const tramoInicial = { tramo: 'simple', vanos: 3, apoyoExterior: 'viga', fc: 21, fy: 420, recubrimiento: 20,
   cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 };
 
 const inicial = {
+  sinVigas: { l1: 6, l2: 5.5, c1: 450, c2: 450, h: 220, vano1: 'extremo', vano2: 'interior',
+    vanos1: 3, vanos2: 3, fc: 25, fy: 420, recubrimiento: 20, diametro: 12,
+    cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 },
   vigueta: { paso: 500, h: 200, ln: 4.5, apoyo: 100, fc: 21, cargaMuerta: 1.5, cargaViva: 2,
     factorMuerta: 1.2, factorViva: 1.6 },
   unaDireccion: { ...tramoInicial, ln: 3.6, h: 180, diametro: 10 },
@@ -23,6 +27,9 @@ const inicial = {
 };
 
 const campos = {
+  c1: ['Columna c1', 'mm'], c2: ['Columna c2', 'mm'],
+  vano1: ['Vano en dirección 1'], vano2: ['Vano en dirección 2'],
+  vanos1: ['Vanos continuos en 1'], vanos2: ['Vanos continuos en 2'],
   paso: ['Paso', 'mm'], apoyo: ['Entrega en cada apoyo', 'mm'], serie: ['Serie solicitada'],
   tramo: ['Tipo de tramo'], vanos: ['Número de vanos'], apoyoExterior: ['Apoyo exterior'],
   hf: ['Espesor de la loseta hf', 'mm'], bw: ['Ancho del nervio bw', 'mm'], s: ['Separación entre ejes s', 'mm'],
@@ -46,6 +53,8 @@ const opciones = {
   bordeExterior: { noRestringido: 'No restringido', sinVigaDeBorde: 'Sin viga de borde',
     conVigaDeBorde: 'Con viga de borde', restringido: 'Totalmente restringido' },
 };
+
+opciones.vano1 = opciones.vano2 = opciones.vano;
 
 function calcular(tipo, datos) {
   const claves = Object.keys(datos).filter(k => !opciones[k]);

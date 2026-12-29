@@ -10,10 +10,10 @@ const extremos = new Map([
   ['restringido', [0.65, 0.35, 0.65]],
 ]);
 
-function repartirMomentos({ qu, l1, l2, ln, vano = 'interior', bordeExterior = 'sinVigaDeBorde', betaT = 0 }) {
+function repartirMomentos({ qu, l1, l2, ln, vano = 'interior', bordeExterior = 'sinVigaDeBorde', betaT = 0 }, validarRelacion = true) {
   exigir([qu, l1, l2, ln].every(positivo), 'La carga y las luces deben ser positivas.');
   exigir(ln <= l1, 'La luz libre no puede superar la luz entre ejes.');
-  exigir(enRango(l2 / l1, 0.5, 2), 'La relación entre luces debe estar entre 0,5 y 2.');
+  if (validarRelacion) exigir(enRango(l2 / l1, 0.5, 2), 'La relación entre luces debe estar entre 0,5 y 2.');
   exigir(vano === 'interior' || vano === 'extremo', 'El vano debe ser interior o extremo.');
   exigir(extremos.has(bordeExterior), 'El borde exterior no es válido.');
   exigir(enRango(betaT, 0, Infinity), 'El parámetro βt debe ser mayor o igual a cero.');
@@ -48,4 +48,4 @@ function calcularDirecto(datos) {
   return salida;
 }
 
-module.exports = { calcularDirecto };
+module.exports = { calcularDirecto, repartirMomentos };
