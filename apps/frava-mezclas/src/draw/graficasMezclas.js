@@ -44,15 +44,20 @@ function graficasMezclas(casos) {
   }
   const tabla = ac[d.aireIncorporado ? 'conAire' : 'sinAire'];
   const f = r.resistenciaMedia[regla], q = elegida(casos[0]);
-  const xmax = Math.max(tabla.at(-1)[0], f ?? 0);
-  const ymax = Math.max(tabla[0][1], q?.ac ?? 0);
-  const { x, y, marco, serie } = plano(Math.min(14, f ?? 14), xmax, 0, ymax * 1.1,
+  const lab = r.curvaPruebas;
+  const xmin = Math.min(14, f ?? 14, lab?.[0][0] ?? 14);
+  const xmax = Math.max(tabla.at(-1)[0], f ?? 0, lab?.at(-1)[0] ?? 0);
+  const ymax = Math.max(tabla[0][1], q?.ac ?? 0, lab?.[0][1] ?? 0);
+  const { x, y, marco, serie } = plano(xmin, xmax, 0, ymax * 1.1,
     'Resistencia media (MPa)', 'a/c (kg/kg)', 3);
-  let s = marco + serie(tabla, '', 2, AGUA) + texto(545, 16, 'Máx. ' + num(ymax, 3), 'end');
-  if (r.acMaximo != null) s += serie([[Math.min(14, f ?? 14), r.acMaximo], [xmax, r.acMaximo]], '7 4', 2, OBRA);
+  let s = marco + serie(tabla, lab ? '6 4' : '', 2, AGUA) + texto(545, 16, 'Máx. ' + num(ymax, 3), 'end');
+  if (lab) s += serie(lab, '', 2, TINTA) + lab.map(([u, v]) => punto(x(u), y(v), 4)).join('');
+  if (r.acMaximo != null) s += serie([[xmin, r.acMaximo], [xmax, r.acMaximo]], '7 4', 2, OBRA);
   if (q) s += punto(x(f), y(q.ac), 5, TINTA) + texto(285, 16, num(f, 2) + ' MPa · a/c ' + num(q.ac, 3));
-  const limite = r.acMaximo == null ? 'Sin límite de durabilidad.' : 'A trazos, límite de durabilidad ' + num(r.acMaximo, 3) + '.';
-  return figura('Curva tabulada con el aire elegido · ' + (q ? 'punto adoptado según ' + nombres[regla] : 'sin punto adoptado') + '. ' + limite, s) +
+  const limite = r.acMaximo == null ? 'Sin límite de durabilidad.' : 'En ocre, límite de durabilidad ' + num(r.acMaximo, 3) + '.';
+  const leyenda = lab ? 'Rige la curva de laboratorio con puntos. Tabla a trazos para comparar' :
+    'Curva tabulada con el aire elegido · rige ' + (r.origenAc === 'ensayo' ? 'el ensayo' : 'la tabla');
+  return figura(leyenda + ' · ' + (q ? 'punto adoptado según ' + nombres[regla] : 'sin punto adoptado') + '. ' + limite, s) +
     comparativa('Cemento por regla para la misma mezcla', 'Cemento (kg/m³)', Object.values(nombres),
       reglas.map(k => r.dosificaciones[k]?.cemento), 1);
 }

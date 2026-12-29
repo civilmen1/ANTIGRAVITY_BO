@@ -1,6 +1,7 @@
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { base, exposicionBase, calcularMezcla } = require('../calc/mezcla');
 const { nombres } = require('../calc/resistenciaMedia');
+const { tipos } = require('../calc/durabilidad');
 const T = require('../calc/tablas');
 
 const ejemplo = { ...base, exposicion: exposicionBase, fc: 21, tmn: 19, asentamiento: '75-100', moduloFinura: 2.7,
@@ -23,7 +24,7 @@ const arido = nombre => [
 ];
 const grupos = [
   ['Hormigón', [
-    ['fc', 'Resistencia especificada', 'MPa'], ['uso', 'Uso', '', opciones(['estructural', 'simple'])],
+    ['fc', 'Resistencia especificada', 'MPa'], ['uso', 'Uso', '', opciones(['estructural', 'simple', 'preesforzado'])],
     ['regla', 'Regla que decide', '', Object.entries(nombres)],
     ['ejecucion', 'Ejecución CBH-87', '', [['medias', 'Medias'], ['buenas', 'Buenas'], ['muyBuenas', 'Muy buenas']]],
   ]],
@@ -55,23 +56,71 @@ const opcionales = [
   ['Laboratorio', [['ensayo.agua', 'Agua de ensayo', 'kg/m³'], ['ensayo.aire', 'Aire de ensayo', '%'],
     ['ensayo.ac', 'Relación a/c de ensayo', ''], ['ensayo.volumenGrava', 'Grava compactada de ensayo', 'm³/m³']]],
 ];
-const campos = [...grupos, ...opcionales].flatMap(([, lista]) => lista);
+const booleanos = [[false, 'No'], [true, 'Sí']];
+const durabilidad = [
+  ['cementante.tipo', 'Tipo de cemento', '', [['', 'Sin dato'], ...opciones(tipos)]],
+  ['cementante.c3a', 'C3A', '%'],
+  ['cementante.aguaMarina', 'Agua marina', '', booleanos],
+  ['cementante.cloruroCalcio', 'Cloruro de calcio', '', booleanos],
+  ['cementante.adicionEnObra', 'Puzolana o escoria en obra en cantidad comprobada', '', booleanos],
+  ...[6, 12, 18].map(n => ['cementante.expansion' + n, 'Expansión a ' + n + ' meses', '%']),
+  ['cementante.puzolana', 'Puzolanas', '%'], ['cementante.escoria', 'Escoria', '%'],
+  ['cementante.humo', 'Humo de sílice', '%'],
+  ['modoCloruros', 'Cloruros', '', [['ensayo', 'Ensayo'], ['componentes', 'Por componentes']]],
+  ['cloruros.ensayo', 'Cloruro soluble a 28–42 días', '% del cemento'],
+  ['cloruros.cemento', 'Cloruros del cemento', '%'], ['cloruros.agua', 'Cloruros del agua', 'ppm'],
+  ['cloruros.arena', 'Cloruros de la arena', '%'], ['cloruros.grava', 'Cloruros de la grava', '%'],
+  ['cloruros.aditivo', 'Cloruros del aditivo', 'kg/m³'],
+];
+function camposDurabilidad(form, multiple = false) {
+  const S = form['exposicion.S'], F = form['exposicion.F'];
+  return durabilidad.filter(([ruta]) => {
+    const [grupo, k] = ruta.split('.');
+    if (grupo !== 'cementante') return (multiple || form.uso !== 'simple') &&
+      (!k || (k === 'ensayo') === (form.modoCloruros !== 'componentes'));
+    if (['puzolana', 'escoria', 'humo'].includes(k)) return F === 'F3';
+    if (k.startsWith('expansion')) return !!T.durabilidad.expansion[S]?.[k];
+    if (k === 'aguaMarina') return S === 'S1';
+    if (k === 'adicionEnObra') return S === 'S3';
+    if (k === 'cloruroCalcio') return S === 'S2' || S === 'S3';
+    return S && S !== 'S0';
+  });
+}
+const columnasPrueba = ['ac', 'resistencia', 'asentamiento', 'aire', 'probetas', 'diametro'];
+const titulosPrueba = ['a/c', 'Resistencia (MPa)', 'Asiento (mm)', 'Aire (%)', 'Probetas', 'Diámetro (mm)'];
+function leerPruebas(filas) {
+  const datos = filas.filter(f => f.some(v => String(v ?? '').trim()));
+  if (/^a\/?c$/i.test(datos[0]?.[0])) datos.shift();
+  if (!datos.length) throw new Error('Faltan mezclas de prueba.');
+  return datos.map((fila, i) => {
+    if (fila.length !== columnasPrueba.length)
+      throw new Error('Fila ' + (i + 1) + ' · Se recibieron ' + fila.length + ' columnas. Use las seis de la plantilla.');
+    return fila;
+  });
+}
+const comunes = [...grupos, ...opcionales].flatMap(([, lista]) => lista);
+const campos = [...comunes, ...durabilidad];
 const omitibles = new Set(opcionales.flatMap(([, lista]) => lista.map(([k]) => k)));
 const numericos = campos.filter(c => !c[3]).map(c => c[0]);
 const valor = (obj, ruta) => ruta.split('.').reduce((o, k) => o?.[k], obj);
 const inicial = Object.fromEntries(campos.map(([k, , , lista]) =>
   [k, lista ? valor(ejemplo, k) : String(valor(ejemplo, k) ?? '')]));
 
-function entradaFormulario(form) {
+Object.assign(inicial, { modoCloruros: 'ensayo', 'cementante.tipo': '', pruebas: [] });
+
+function entradaFormulario(form, multiple = false) {
   const datos = {};
   const numeros = valoresNumericos(form, numericos);
-  for (const [ruta, , , lista] of campos) {
+  for (const [ruta, , , lista] of [...comunes, ...camposDurabilidad(form, multiple)]) {
+    if (ruta === 'modoCloruros') continue;
     const v = lista ? form[ruta] : numeros[ruta];
-    if (v === undefined && omitibles.has(ruta)) continue;
+    if ((v === undefined || v === '') && (omitibles.has(ruta) || /^(cementante|cloruros)\./.test(ruta))) continue;
     const [k, sub] = ruta.split('.');
     if (sub) (datos[k] ??= {})[sub] = v ?? NaN;
     else datos[k] = v === undefined ? NaN : v;
   }
+  if (form.pruebas?.length) datos.pruebas = form.pruebas.map(fila =>
+    valoresNumericos(Object.fromEntries(columnasPrueba.map((k, i) => [k, fila[i]])), columnasPrueba));
   return datos;
 }
 
@@ -82,4 +131,4 @@ function calcularObra(tipo, d) {
   const errores = casos.find(c => !c.ok)?.errores || [];
   return { casos, errores, ok: !errores.length };
 }
-module.exports = { grupos, opcionales, clases, campos, ejemplo, inicial, entradaFormulario, valor, calcularObra };
+module.exports = { camposDurabilidad, titulosPrueba, leerPruebas, columnasPrueba, grupos, opcionales, clases, campos, ejemplo, inicial, entradaFormulario, valor, calcularObra };

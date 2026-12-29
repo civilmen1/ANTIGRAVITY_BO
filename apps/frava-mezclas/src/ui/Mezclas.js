@@ -12,20 +12,27 @@ import { nombres, reglas } from '../calc/resistenciaMedia';
 import { asentamientoRecomendado } from '../calc/tablas';
 import { catalogo, comparacion, estado, planilla } from '../draw/filas';
 import { documentoMezclas, verificaciones } from '../draw/documentoMezclas';
-import { clases, grupos, opcionales, calcularObra, entradaFormulario } from './datos';
+import { Tabla as TablaEnsayos } from './Asfalto';
+import { intervaloAire } from '../calc/durabilidad';
+import { camposDurabilidad, titulosPrueba, leerPruebas, clases, grupos, opcionales, calcularObra, entradaFormulario } from './datos';
 
 function Grupo({ grupo: [titulo, campos], form, set, acento, multiple }) {
   const { s } = useTema(estilos);
+  const aire = intervaloAire(form['exposicion.F'], form.tmn, multiple ? 35 : Number(String(form.fc).replace(',', '.')));
   return <>
     <Titulo>{titulo}</Titulo>
     {campos.map(([k, etiqueta, unidad, opciones]) => {
       if (multiple && ['fc', 'uso'].includes(k)) return null;
       if (!opciones) return <View key={k}><Campo etiqueta={etiqueta} unidad={unidad} accessibilityLabel={etiqueta}
-        valor={form[k]} onChange={set(k)} /></View>;
+        valor={form[k]} onChange={set(k)} />
+        {k === 'ensayo.aire' && aire.aireLimites && <Text style={s.ayuda}>Aire requerido {aire.aireRequerido} % · intervalo {aire.aireLimites.join('–')} %</Text>}
+        {k === 'cementante.puzolana' && <Text style={s.ayuda}>Incluya las adiciones del cemento. Use porcentajes del total de cementantes.</Text>}
+      </View>;
       const clase = k.startsWith('exposicion.') && form[k];
       return <View key={k}>
         <Text style={s.etiqueta}>{etiqueta}{unidad ? ' · ' + unidad : ''}</Text>
         <Opciones opciones={opciones} valor={form[k]} onChange={set(k)} acento={acento} />
+        {k === 'cementante.tipo' && <Text style={s.ayuda}>La marca o clase resistente, por ejemplo IP-40, no acredita resistencia a sulfatos. Para un IP se necesita MS o HS, o un ensayo de expansión.</Text>}
         {clase && <Text style={s.ayuda}>{clase} · {clases[clase[0]][clase[1]]}</Text>}
         {k === 'asentamiento' && <View style={s.guia}>
           <Text style={s.etiqueta}>Asentamiento recomendado · mm</Text>
@@ -61,7 +68,7 @@ function Comparativa({ caso }) {
         <Text style={s.texto}>{t.split(' · ')[0]} · {limite}</Text>
         <Text style={s.texto}>Calculado {calculado}</Text>
       </View>
-      <Text style={[s.fuerte, { color: veredicto === 'Cumple' ? C.ok : C.mal }]}>{veredicto}</Text>
+      <Text style={[s.fuerte, { color: veredicto === 'Cumple' ? C.ok : veredicto === 'No verificado' ? C.gris : C.mal }]}>{veredicto}</Text>
     </View>)}
     <Text style={s.etiqueta}>Veredicto global · {nombres[d.regla]}<Text style={{ color: r.cumple ? C.ok : C.mal }}> · {estado(r.cumple)}</Text></Text>
     <Mensajes mensajes={r.avisos} />
@@ -91,8 +98,10 @@ function Tabla({ casos }) {
 export default function Mezclas({ obra, form, set, children, ...props }) {
   const { s } = useTema(estilos);
   const [abierto, plegar] = useState(false);
+  const [verDurabilidad, mostrarDurabilidad] = useState(false);
   const multiple = obra.id === 'catalogo';
-  const { casos, errores, ok } = calcularObra(obra.id, entradaFormulario(form));
+  const { casos, errores, ok } = calcularObra(obra.id, entradaFormulario(form, multiple));
+  const durabilidad = camposDurabilidad(form, multiple);
   const grupo = g => <Grupo key={g[0]} grupo={g} form={form} set={set} acento={props.acento} multiple={multiple} />;
   function descargar() {
     const nombre = multiple ? 'mezcla-catalogo.csv' : 'mezcla-h' + casos[0].entrada.fc + '-dosificacion.csv';
@@ -104,10 +113,19 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
     <Titulo n="01">Datos de entrada</Titulo>
     <Text style={s.texto}>El diseño y la tabla comparten materiales. Sustituya el ejemplo por los datos de laboratorio.</Text>
     {grupos.map(grupo)}
+    {durabilidad.length > 0 && <>
+      <Boton texto={(verDurabilidad ? '− Ocultar' : '+ Ver') + ' Cemento y durabilidad'}
+        onPress={() => mostrarDurabilidad(!verDurabilidad)} />
+      {verDurabilidad && grupo(['Cemento y durabilidad', durabilidad])}
+    </>}
     <Boton secundario texto={(abierto ? '− Ocultar' : '+ Ver') + ' opcionales y laboratorio'} onPress={() => plegar(!abierto)} />
     {abierto && <>
       <Text style={s.texto}>Deje en blanco lo que no corresponda. Los ensayos sustituyen los valores de tabla.</Text>
       {opcionales.map(grupo)}
+      <Titulo>Mezclas de prueba</Titulo>
+      <Text style={s.ayuda}>C.5.3.3.2 · Use los materiales de obra y la edad fijada para f’c. Ingrese al menos dos mezclas y deje vacía la a/c de ensayo. En F0 puede dejar el aire en blanco.</Text>
+      <TablaEnsayos filas={[titulosPrueba, ...(form.pruebas ?? [])]} cambiar={set('pruebas')}
+        leer={leerPruebas} plantilla="mezclas-de-prueba" pedirDescarga={props.pedirDescarga} />
     </>}
   </>}>
     <Titulo n="02">Resultados</Titulo>

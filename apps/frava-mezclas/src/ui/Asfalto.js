@@ -24,17 +24,17 @@ import {
 } from '../draw/documentoAsfalto';
 import { ejemploAsfalto, entradaAsfalto, cambiarUnidad, leerFilas, hojaNumerica, filasNumericas } from './datosAsfalto';
 
-function csv(nombre, contenido) {
-  return compartir(escribirTexto(nombre, contenido), { nombre, mimeType: 'text/csv', titulo: 'Marshall' });
+function csv(nombre, contenido, titulo = 'Marshall') {
+  return compartir(escribirTexto(nombre, contenido), { nombre, mimeType: 'text/csv', titulo });
 }
 
-function Tabla({ filas, cambiar, huso, pedirDescarga }) {
+export function Tabla({ filas, cambiar, huso, pedirDescarga, leer = leerFilas, plantilla }) {
   const { C } = useTema();
   const [error, informar] = useState(''),
     [texto, escribir] = useState(''),
     [previa, revisar] = useState(null);
   const [titulos, ...datos] = filas;
-  const nombre = huso ? 'granulometria' : 'briquetas';
+  const nombre = plantilla ?? (huso ? 'granulometria' : 'briquetas');
   const formato = sep => filas.map(f => titulos.map((_, j) => f[j] ?? '').join(sep)).join('\r\n');
   async function cargar(origen) {
     informar('');
@@ -48,14 +48,14 @@ function Tabla({ filas, cambiar, huso, pedirDescarga }) {
           bytes = await leerBytes(file ?? uri);
         tabla = /\.xlsx$/i.test(name) ? hojaNumerica(bytes) : filasNumericas(new TextDecoder().decode(bytes));
       } else tabla = filasNumericas(origen === 'texto' ? texto : await Clipboard.getStringAsync());
-      if (!huso && /^pb/i.test(tabla[0]?.[0])) {
+      if (!plantilla && !huso && /^pb/i.test(tabla[0]?.[0])) {
         for (const j of [4, 5]) {
           const unidad = tabla[0][j]?.match(/kgf|lbf|kN|mm|0[.,]01 pulg/i)?.[0];
           if (unidad && !titulos[j].toLowerCase().includes(unidad.toLowerCase().replace(',', '.')))
             throw new Error('Seleccione las unidades de la plantilla antes de importar.');
         }
       }
-      revisar(leerFilas(tabla, titulos.length, huso));
+      revisar(leer(tabla, titulos.length, huso));
     } catch (e) {
       informar(e.message || 'Pegue las celdas como texto.');
     }
@@ -128,7 +128,7 @@ function Tabla({ filas, cambiar, huso, pedirDescarga }) {
             texto="Plantilla CSV para Excel"
             onPress={() =>
               pedirDescarga(
-                () => csv('plantilla-' + nombre + '.csv', '\uFEFF' + titulos.join(';') + '\r\n'),
+                () => csv('plantilla-' + nombre + '.csv', '\uFEFF' + titulos.join(';') + '\r\n', plantilla),
                 'plantilla-' + nombre,
               )
             }
