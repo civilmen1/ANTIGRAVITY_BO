@@ -192,6 +192,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 182 | Portada: Mezclas también diseña asfalto | antigravity | web/inicio | Lista para lanzar en Antigravity |
 | 181 | Cámaras de purga legibles en el celular y tres detalles de los mapas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 183 | Agua: cuatro requisitos de la NB 689 en purgas y ventosas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
+| 184 | Columna: separación, grapas y empalmes de las barras longitudinales | codex | apps/frava-columna | En curso |
 
 ## Ciclo automático
 
