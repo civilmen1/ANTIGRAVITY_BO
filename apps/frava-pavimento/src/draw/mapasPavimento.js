@@ -53,6 +53,9 @@ function mapasPavimento(tipo, caso, id) {
   const [cx, cy, ejeX, ejeY, ex = 1, ey = 1, ev = 1] = ejes[tipo];
   const espesor = tipo === 'pca' || tipo === 'piso';
   const d = espesor ? { ...entrada, modo: 'verificar', h: r.h } : entrada;
+  // La malla varía W18 y el módulo de diseño independientemente del aforo.
+  const variante = tipo === 'flexible' ? { ...d, transito: undefined, estaciones: undefined, CBR: undefined }
+    : tipo === 'rigido' ? { ...d, transito: undefined, MR: undefined } : d;
   const x = d[cx] / ex, y = (d[cy] ?? r[cy] ?? 0) / ey;
   let xs = intervalo(x), ys = intervalo(y);
   if (tipo === 'transito') {
@@ -75,7 +78,7 @@ function mapasPavimento(tipo, caso, id) {
   const seleccion = Object.entries(mapas[tipo]).filter(([clave]) => !id || clave === id);
   // Guardar únicamente las magnitudes, sin retener las curvas de cada cálculo.
   const malla = ys.map(b => xs.map(a => {
-    const s = motores[tipo]({ ...d, [cx]: a * ex, [cy]: b * ey });
+    const s = motores[tipo]({ ...variante, [cx]: a * ex, [cy]: b * ey });
     return seleccion.map(([, datos]) => {
       const v = s.ok ? datos[3](s.resultado) / ev : null;
       return Number.isFinite(v) ? v : null;

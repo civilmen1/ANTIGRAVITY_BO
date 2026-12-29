@@ -32,10 +32,14 @@ export default function App() {
       setApoyoPca({ D: h / 10, k, origen: 'Rígido PCA 1984' });
       abrirObra('juntas');
     },
+    usarEstructura: datos => {
+      setTransito(prev => ({ ...prev, transito: datos }));
+      abrirObra('transito');
+    },
     comunicarRigido: setRigido,
     transito: transito[id],
-    usarW18: (tipo, W18) => {
-      setTransito(prev => ({ ...prev, [tipo]: { W18 } }));
+    usarW18: (tipo, W18, datos) => {
+      setTransito(prev => ({ ...prev, [tipo]: { W18, transito: datos } }));
       abrirObra(tipo);
     },
   });

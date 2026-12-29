@@ -39,4 +39,43 @@ function calcularTransito(datos) {
   return errores.length ? salida : { ...salida, ok: true, resultado: { G, W18, filas } };
 }
 
-module.exports = { calcularTransito };
+// Recalcular una sola vez, sin volver a enviar el tránsito al motor.
+function contrastarTransito({ transito, ...datos }, salida, r, tipo, motor) {
+  r.contraste = null;
+  if (transito != null) {
+    const flexible = tipo === 'flexible';
+    const clave = flexible ? 'SN' : 'D';
+    const adoptado = flexible ? r.SNtotal : r.D;
+    const original = calcularTransito(transito);
+    if (transito.pavimento !== tipo || !original.ok || Math.abs(original.resultado.W18 / datos.W18 - 1) > 1e-6) {
+      salida.errores.push('El pavimento y W18 deben coincidir con Tránsito.', ...original.errores);
+      return salida;
+    }
+    if (datos.pt !== transito.pt) salida.avisos.push('El pt de Tránsito difiere del pt del diseño.');
+    const nuevo = calcularTransito({ ...transito, [clave]: adoptado });
+    const W18supuesto = original.resultado.W18, W18adoptado = nuevo.resultado?.W18;
+    const revision = nuevo.ok ? motor({ ...datos, W18: W18adoptado }) : nuevo;
+    if (!revision.ok) {
+      salida.errores.push(...revision.errores);
+      return salida;
+    }
+    const q = revision.resultado;
+    let suma = 0;
+    const limites = flexible ? [q.SN1, q.SN2, q.SN3] : [q.Dreq];
+    r.controlesContraste = limites.map((limite, i) => {
+      const valor = flexible ? (suma += r.capas[i].SN) : adoptado;
+      return { valor, limite, cumple: limite == null || valor >= limite - 1e-9 };
+    });
+    const cumple = r.controlesContraste.every(c => c.cumple);
+    r.contraste = { supuesto: transito[clave], adoptado, W18supuesto, W18adoptado,
+      diferencia: (W18adoptado / W18supuesto - 1) * 100, cumple };
+    if (!cumple) {
+      r.cumple = false;
+      salida.avisos.push('La estructura no alcanza. En Tránsito ingresa ' +
+        (flexible ? 'SN = ' + adoptado.toFixed(4) : 'losa D = ' + adoptado.toFixed(2) + ' cm') + ' y vuelve a diseñar.');
+    }
+  }
+  return { ...salida, ok: true, resultado: r };
+}
+
+module.exports = { calcularTransito, contrastarTransito };

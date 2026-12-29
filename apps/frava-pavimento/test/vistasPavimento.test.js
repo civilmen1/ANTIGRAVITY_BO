@@ -74,3 +74,21 @@ test('Amarre fuera de la tabla de pasadores · conserva la barra calculada', () 
   assert.ok(xml.includes('Amarre Ø12.7'));
   assert.ok(xml.includes(caso.resultado.separacion.toFixed(2) + ' m'));
 });
+
+test('Estaciones y contraste · mapas, curvas y veredicto con W18 recalculado', () => {
+  const { casos } = require('../tools/memorias_pavimento');
+  for (const id of ['flexible-estaciones', 'flexible-contraste', 'rigido-estaciones']) {
+    const tipo = id.split('-')[0];
+    const caso = calcular(tipo, casos[id]);
+    const { entrada, resultado: r } = caso;
+    const [m] = mapasPavimento(tipo, caso);
+    const y = tipo === 'flexible' ? r.Mr : r.Sc;
+    assert.equal(m.punto.y, y);
+    assert.ok(m.valores.flat().every(Number.isFinite));
+    assert.ok(Math.abs(m.valores[m.ys.indexOf(y)][m.xs.indexOf(m.punto.x)] - (r.SN3 ?? r.Dreq)) < 1e-8);
+    assert.equal(r.contraste.cumple, id !== 'flexible-contraste');
+    assert.equal(r.cumple, r.contraste.cumple);
+    assert.equal(calcular(tipo, { ...entrada, W18: entrada.W18 * 1.01 }).ok, false);
+    assert.doesNotMatch(memorias[tipo](entrada, r), /NaN|undefined|Infinity|sin datos/);
+  }
+});

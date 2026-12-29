@@ -68,4 +68,14 @@ function factorEquivalencia(datos) {
   return { ...salida, ok: true, resultado: { LEF } };
 }
 
-module.exports = { PSI_MPA, CM_IN, calcularZr, validarDiseno, espesorAdoptado, factorEquivalencia };
+function validarEstaciones({ estaciones, Mr, CBR, k }, errores) {
+  if (Mr != null || CBR != null || k != null) errores.push('Las estaciones reemplazan al Mr, CBR o k único.');
+  if (!Array.isArray(estaciones) || !estaciones.length ||
+      estaciones.some(e => !positivo(e?.Mr) || !positivo(e.meses) || !Number.isInteger(2 * e.meses))) {
+    errores.push('Cada estación requiere Mr positivo y meses positivos en pasos de medio mes.');
+  } else if (estaciones.reduce((s, e) => s + e.meses, 0) !== 12) errores.push('Las estaciones deben sumar 12 meses.');
+}
+
+const promedioAnual = (filas, clave) => filas.reduce((s, f) => s + f.meses * f[clave], 0) / 12;
+module.exports = { PSI_MPA, CM_IN, calcularZr, validarDiseno, espesorAdoptado, factorEquivalencia,
+  validarEstaciones, promedioAnual };

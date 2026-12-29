@@ -37,7 +37,7 @@ function graficasPavimento(tipo, d, r, factores, solo) {
     agregar('respuesta', rigido ? 'Espesor según el tránsito' : 'Esfuerzos de Westergaard',
       (rigido ? 'Apoyo y materiales fijos.' : 'Carga, contacto y apoyo fijos.') + ' El círculo grande marca el diseño.', () => {
         const datos = intervalo(diseno).map(x => {
-          const s = motores[tipo]({ ...d, [clave]: rigido ? x * 1e6 : x / 1000 }).resultado;
+          const s = motores[tipo]({ ...d, transito: undefined, [clave]: rigido ? x * 1e6 : x / 1000 }).resultado;
           return !s ? { x } : rigido ? { x, D: s.Dreq } :
             { x, b: s.borde.sigma / 1000, e: s.esquina.sigma / 1000, i: s.interior.sigma / 1000 };
         });

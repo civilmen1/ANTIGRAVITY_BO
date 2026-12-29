@@ -100,8 +100,9 @@ test('El k directo es final y la roca a 120 pulgadas ya no corrige el apoyo', ()
 
 test('Los avisos de correlaciones y So permiten revisar el diseño', () => {
   const f = calcularFlexible({ ...b3, So: 0.6, base: { CBR: 200 }, subbase: { CBR: 150 } });
-  assert.equal(f.ok, true);
-  for (const patron of [/So/, /40 ksi/, /15–30 ksi/, /10–20 ksi/]) assert.match(f.avisos.join(), patron);
+  assert.equal(f.ok, false);
+  assert.match(f.errores.join(), /40 ksi/);
+  for (const patron of [/So/, /15–30 ksi/, /10–20 ksi/]) assert.match(f.avisos.join(), patron);
   const r = calcularRigido({ ...b5, So: 0.5, subbase: { E: 200, espesor: 20 } });
   assert.equal(r.ok, true);
   assert.match(r.avisos.join(), /ESB\/Mr/);
@@ -123,4 +124,62 @@ test('Las entradas inválidas identifican el problema en español', () => {
     assert.equal(salida.resultado, null);
     assert.match(salida.errores.join(), patron);
   }
+});
+
+test('DAP-03 pp. 60–73 · correlaciones, límites y carpeta constructiva', () => {
+  const base = { tratamiento: 'cemento', E: 4750 };
+  const datos = { ...b3, base, carpeta: { a: 0.42, espesor: 10.32 } };
+  const r = calcularFlexible(datos).resultado;
+  cerca(r.capas[1].a, 0.184, 0.001);
+  assert.equal(r.SN1, null);
+  assert.equal(r.capas[0].Dreq, 10.32);
+  assert.equal(r.capas[0].D, 10.32);
+  assert.equal(r.capas[1].m, 1);
+  for (const cambios of [{ m: 0.9 }, { CBR: 60 }, { E: 2500 }, { tratamiento: 'otro' }])
+    assert.equal(calcularFlexible({ ...datos, base: { ...base, ...cambios } }).ok, false);
+  const ensayo = calcularFlexible({ ...datos, base: { ...base, a: 0.09 } });
+  assert.equal(ensayo.resultado.capas[1].a, 0.09);
+  assert.match(ensayo.avisos.join(), /0.1–0.28/);
+  const mezcla = calcularFlexible({ ...b3, carpeta: { estabilidad: 12 }, base: { tratamiento: 'asfalto', estabilidad: 8 } });
+  assert.equal(mezcla.resultado.capas[0].a, 0.44);
+  assert.equal(mezcla.resultado.capas[1].a, 0.30);
+  assert.match(calcularFlexible({ ...b3, carpeta: { E: 500 } }).errores.join(), /ensayo/);
+});
+
+test('DAP-03 p. 57 · la época húmeda aumenta el SN frente al promedio aritmético', () => {
+  const { CBR, ...d } = b3;
+  const estaciones = [{ meses: 4, Mr: MPa(3000) }, { meses: 8, Mr: MPa(9000) }];
+  const datos = { ...d, pt: 2.5, So: 0.44 };
+  const r = calcularFlexible({ ...datos, estaciones }).resultado;
+  cerca(r.SN3, 5.13, 0.01);
+  cerca(calcularFlexible({ ...datos, Mr: MPa(7000) }).resultado.SN3, 4.42, 0.01);
+  assert.equal(calcularFlexible({ ...b3, estaciones }).ok, false);
+  assert.equal(calcularFlexible({ ...d, estaciones: [{ meses: 11.5, Mr: 50 }] }).ok, false);
+});
+
+test('DAP-04 pp. 22–32 · rotura promedio y reacción estacional con roca y LS', () => {
+  const { Mr, Sc, ...d } = b5;
+  for (const [IQI, esperado] of [[1.10, 4.79], [1.24, 4.91]]) {
+    const r = calcularRigido({ ...d, MR: 4.2, CV: 15, IQI, estaciones: [{ meses: 12, Mr }] }).resultado;
+    cerca(r.Sc, esperado, 0.006);
+    cerca(r.k, calcularRigido(b5).resultado.k, 1e-8);
+    cerca(r.kEfectivo, r.estaciones[0].kRf, 1e-8);
+    assert.equal(r.kInf, null);
+    assert.equal(r.kRf, null);
+  }
+  const k = (E, tipo) => calcularRigido({ ...b5, subbase: { E, tipo, espesor: 15 } }).resultado.k;
+  assert.equal(k(5000), k(4 * Mr));
+  assert.ok(k(5000, 'tratada') > k(5000));
+});
+
+test('DAP-03 p. 75 · el 50 % del agua drena en 0.75 días', () => {
+  const { calcularDrenaje } = require('../src/calc/drenaje');
+  const d = { porosidad: 0.15, permeabilidad: 20, bombeo: 2, pendiente: 4, ancho: 4 };
+  const r = calcularDrenaje(d).resultado;
+  cerca(r.iR, 4.47, 0.005);
+  cerca(r.LR, 8.94, 0.005);
+  cerca(r.T50, 0.75, 1e-10);
+  assert.equal(r.calidad, 'Buena');
+  assert.ok(calcularDrenaje({ ...d, porosidad: 0.16 }).avisos.length);
+  assert.equal(calcularDrenaje({ ...d, bombeo: 0 }).ok, false);
 });

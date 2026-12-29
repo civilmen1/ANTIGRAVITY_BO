@@ -60,6 +60,9 @@ export default function Pca(props) {
     {d.modo === 'verificar' && campo('h')}
     {campo('MR')}
     {campo('LSF')}
+    <Texto>Seguridad de carga · DAP-05 p. 39</Texto>
+    <Cuadro filas={[['Vía', 'LSF'], ['Calles y vías de bajo tránsito', '1.0'], ['Arterias de tránsito moderado', '1.1'],
+      ['Multicarril de alto flujo continuo', '1.2'], ['Autopista urbana saturada sin alternativa', '1.3']]} />
     <Texto>Transferencia en juntas</Texto>
     <Opciones acento={acento} opciones={[['pasadores', 'Pasadores'], ['trabazon', 'Trabazón']]}
       valor={d.juntas} onChange={juntas => actualizar({ juntas })} />
@@ -73,6 +76,9 @@ export default function Pca(props) {
       }} />
     {d.subbase && <Texto>Ingresa k de la subrasante.</Texto>}
     {campo('k')}
+    <Texto>Soporte aproximado · DAP-05 p. 58</Texto>
+    <Cuadro filas={[['Suelo', 'k (MN/m³)'], ['Limos y arcillas', '20.3–32.6'], ['Arena y grava con finos moderados', '35.3–46.1'],
+      ['Arena y grava casi sin finos plásticos', '48.8–59.7'], ['Subbase con cemento', '67.8–108.5']]} />
     {d.subbase && campo('espesor', 'subbase')}
     <Text style={{ fontFamily: F.textoB, color: C.tinta }}>k de diseño · {k == null ? 'Fuera de tabla' : k.toFixed(2) + ' MN/m³'}</Text>
     <Titulo>Tránsito</Titulo>

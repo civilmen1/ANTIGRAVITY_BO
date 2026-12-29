@@ -92,3 +92,31 @@ test('La memoria de amarre distingue los dos orígenes de longitud', () => {
     assert.ok(memorias.amarre(entrada, resultado).includes('Origen de la longitud</td><td>' + origen));
   }
 });
+
+test('El contraste rígido puede rechazar una losa dentro del intervalo de aplicación', () => {
+  const transito = { pavimento: 'rigido', D: 15, pt: 2.5, anios: 20, crecimiento: 0.03,
+    vehiculos: [{ nombre: 'Camión', tmda: 200, ejes: [{ tipo: 'sencillo', cargaT: 11 }] }] };
+  const W18 = calcular('transito', transito).resultado.W18;
+  const datos = { ...inicial.rigido, pt: 2.5, W18 };
+  assert.equal(calcular('rigido', datos).resultado.cumple, true);
+  const { entrada, resultado: r, avisos } = calcular('rigido', { ...datos, transito });
+  assert.equal(r.contraste.cumple, false);
+  assert.equal(r.cumple, false);
+  assert.match(avisos.join(), /Tránsito.*21.59 cm/);
+  assert.match(memorias.rigido(entrada, r), /Contraste · Losa[^]*No cumple/);
+  assert.match(calcular('rigido', { ...entrada, pt: 2 }).avisos.join(), /pt de Tránsito/);
+  assert.equal(calcular('rigido', { ...datos, W18: W18 * 1.0000005, transito }).ok, true);
+});
+
+test('El formulario omite los campos opcionales vacíos por estación y por tratamiento', () => {
+  const estaciones = [{ meses: '0,5', Mr: '30', E: '' }, { meses: '11,5', Mr: '50', E: '125' }];
+  const { Mr, Sc, ...d } = inicial.rigido;
+  const rigido = calcular('rigido', { ...d, estaciones, MR: '4,2', CV: '15', IQI: '' });
+  assert.ok(rigido.ok);
+  assert.equal(rigido.resultado.estaciones[0].E, d.subbase.E);
+  assert.equal(rigido.resultado.estaciones[1].E, 125);
+  const flexible = calcular('flexible', { ...inicial.flexible, base: { tratamiento: 'cemento', Qc: '4', a: '' },
+    carpeta: { estabilidad: '9', espesor: '' } });
+  assert.equal(flexible.resultado.capas[0].D, 3.5 * 2.54);
+  assert.equal(flexible.resultado.contraste, null);
+});
