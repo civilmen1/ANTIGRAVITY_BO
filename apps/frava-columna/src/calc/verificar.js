@@ -1,3 +1,4 @@
+const { detalleColumna } = require('./detalle');
 const { conObservaciones } = require('./observaciones');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
@@ -5,9 +6,9 @@ const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes')
 const { crearSeccion } = require('./seccion');
 
 // Ficha §10.5. Intersección con el rayo de excentricidad e en mm.
-function capacidad({ h, punto, resumen: { phiPnMax } }, Pu, Mu) {
+function capacidad({ h, dt, punto, resumen: { phiPnMax } }, Pu, Mu) {
   const e = Math.abs(Mu) * 1000 / Pu;
-  if (e <= 1e-9) return { phiPn: phiPnMax, phiMn: 0 };
+  if (e <= 1e-9) return { phiPn: phiPnMax, phiMn: 0, traccion: false };
   const diferencia = c => {
     const { Pn, Mn } = punto(c);
     return e * Pn - 1000 * Mn;
@@ -15,8 +16,8 @@ function capacidad({ h, punto, resumen: { phiPnMax } }, Pu, Mu) {
   const bajo = 0.001 * h, alto = 20 * h;
   exigir(diferencia(bajo) < 0 && diferencia(alto) > 0,
     'No se halla el punto del diagrama para esa excentricidad.');
-  const { phiPn, phiMn } = punto(bisecar(diferencia, 0, bajo, alto));
-  return { phiPn: Math.min(phiPn, phiPnMax), phiMn };
+  const { phiPn, phiMn, c } = punto(bisecar(diferencia, 0, bajo, alto));
+  return { phiPn: Math.min(phiPn, phiPnMax), phiMn, traccion: c < dt };
 }
 
 function verificarColumna(datos) {
@@ -28,7 +29,8 @@ function verificarColumna(datos) {
     const sx = crearSeccion(d);
     const circular = d.seccion === 'circular';
     const Mu = circular ? Math.hypot(Mux, Muy) : Mux;
-    const x = capacidad(sx, Pu, Mu);
+    const { traccion: tx, ...x } = capacidad(sx, Pu, Mu);
+    let traccion = tx;
     const resultado = { ...sx.resumen, biaxial: !circular && Muy !== 0 };
     if (circular) resultado.Mu = Mu;
     if (!resultado.biaxial) {
@@ -36,7 +38,9 @@ function verificarColumna(datos) {
     } else {
       // Bresler, NSR-10 CR10.3.6–CR10.3.7 con resistencias de diseño (ficha §10.6).
       const sy = crearSeccion(d, true);
-      const phiPnx = x.phiPn, phiPny = capacidad(sy, Pu, Muy).phiPn;
+      const { phiPn: phiPny, traccion: ty } = capacidad(sy, Pu, Muy);
+      traccion ||= ty;
+      const phiPnx = x.phiPn;
       const phiPo = sx.phiC * resultado.Po;
       const phiPn = Math.min(resultado.phiPnMax, 1 / (1 / phiPnx + 1 / phiPny - 1 / phiPo));
       Object.assign(resultado, { phiPnx, phiPny, phiPn });
@@ -44,8 +48,9 @@ function verificarColumna(datos) {
         avisos.push('Bresler pierde precisión porque una resistencia axial está por debajo del punto balanceado.');
       }
     }
+    Object.assign(resultado, detalleColumna(d, avisos, traccion));
     const relacion = Pu / resultado.phiPn;
-    return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia };
+    return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia && resultado.cumpleSeparacion };
   });
   return conObservaciones({ ...caso, avisos }, false, datos?.seccion);
 }

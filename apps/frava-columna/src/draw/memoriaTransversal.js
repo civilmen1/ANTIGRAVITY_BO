@@ -33,11 +33,11 @@ function controlesTransversal(d, r) {
 
 function memoriaTransversalHtml(d, r, meta) {
   const metodo = d.refuerzoTransversal === 'espiral' ? [
-    'C.7.10.4, p. 118. Diámetro transversal dt ≥ 10 mm. Para el paso entre ejes s, el paso libre s − dt debe estar entre 25 y 75 mm.',
-    'C.10.9.3, p. 160. Diámetro exterior del núcleo Dc = D − 2·recubrimiento. Ag/Ach = (D/Dc)². ρs,mín = 0.45·(Ag/Ach − 1)·f′c/mín(fyt, 700 MPa).',
+    'C.7.10.4, pp. 114–115. Diámetro transversal dt ≥ 10 mm. Para el paso entre ejes s, el paso libre s − dt debe estar entre 25 y 75 mm.',
+    'C.10.9.3, p. 161. Diámetro exterior del núcleo Dc = D − 2·recubrimiento. Ag/Ach = (D/Dc)². ρs,mín = 0.45·(Ag/Ach − 1)·f′c/mín(fyt, 700 MPa).',
     'Área de la barra At = π·dt²/4. Cuantía provista ρs = 4·At·(Dc − dt)/(Dc²·s). Paso máximo por cuantía = 4·At·(Dc − dt)/(Dc²·ρs,mín).',
   ] : [
-    'C.7.10.5, p. 119. Con diámetro longitudinal dl ≤ 32 mm, el diámetro del estribo dt debe ser al menos 10 mm. Para dl > 32 mm se requieren 12 mm.',
+    'C.7.10.5, pp. 115–116. Con diámetro longitudinal dl ≤ 32 mm, el diámetro del estribo dt debe ser al menos 10 mm. Para dl > 32 mm se requieren 12 mm.',
     'Separación máxima = mín(16·dl, 48·dt, menor dimensión de la sección).',
   ];
   return documentoColumna('transversal', d, r, meta, metodo, filasTransversal(r), '', controlesTransversal(d, r));

@@ -1,7 +1,7 @@
 const { graficasColumna } = require('./graficasColumna');
 const { desarrolloColumna } = require('./desarrolloColumna');
 const { desarrolloAxial } = require('./desarrolloAxial');
-const { esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, num, control, deDetalle, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
@@ -31,9 +31,12 @@ function metodoSeccion(d) {
   const circular = d.seccion === 'circular';
   return [
     circular
-      ? 'Sección circular con barras equidistantes. C.10.9.1 y C.10.9.2, p. 160. Mínimo 4 barras con estribos y 6 con espiral. El bloque es un segmento circular. Se toma h = D y se numeran las barras desde la fibra más comprimida.'
+      ? 'Sección circular con barras equidistantes. C.10.9.1, p. 160 y C.10.9.2, p. 161. Mínimo 4 barras con estribos y 6 con espiral. El bloque es un segmento circular. Se toma h = D y se numeran las barras desde la fibra más comprimida.'
       : 'Sección rectangular con armado perimetral simétrico (C.10.9.1, p. 160). nx y ny incluyen las esquinas. Para el eje Y se intercambian b y h, y las cantidades de barras por cara.',
-    'C.10.2, pp. 149–150. Se desprecia la tracción del hormigón. El acero tiene Es = 200000 MPa (C.8.5.2, p. 124) y esfuerzo limitado a ±fy. El índice i parte de cero y nb indica las barras de la capa.',
+    'Separación libre mínima de máx(1.5·db, 40 mm) (C.7.6.3, p. 107). Recubrimiento de referencia de 40 mm (C.7.7.1, pp. 108–109).',
+    circular || d.refuerzoTransversal === 'espiral' ? 'El confinamiento continuo de la cara no requiere grapas.'
+      : 'Las esquinas tienen apoyo. Con más de 150 mm libres se apoyan todas las interiores, en otro caso se alternan (C.7.10.5.3, p. 115). Las grapas X son paralelas a h y las Y a b.',
+    'C.10.2, pp. 149–150. Se desprecia la tracción del hormigón. El acero tiene Es = 200000 MPa (C.8.5.2, p. 125) y esfuerzo limitado a ±fy. El índice i parte de cero y nb indica las barras de la capa.',
     'Se suman las fuerzas en kN y sus momentos respecto al centro de la sección. En tracción pura Pn = −fy·Ast/1000 y Mn = 0.',
     'C.9.3.2 y C.10.3, pp. 135–136 y 151–152. Hasta el balance se usa φc = 0.65 con estribos o 0.75 con espiral. Luego φ aumenta linealmente hasta 0.90 en εt = 0.005 (5 ‰) y permanece constante.',
     `C.10.3.6, pp. 152–153. φPo = φc·Po. φPn,máx = α·φc·Po. α = ${factorAxial}.`,
@@ -41,8 +44,15 @@ function metodoSeccion(d) {
 }
 
 function filasSeccion(r) {
-  return [['Cuantía de acero', num(100 * r.cuantia, 2), '%'], ['Carga axial nominal Po', num(r.Po, 0), 'kN'],
-    ['Carga axial de diseño máxima φPn,máx', num(r.phiPnMax, 0), 'kN']];
+  const { separacion, separacionMinima, grapasX, grapasY, empalme } = r.detalle;
+  const filas = [['Cuantía de acero', num(100 * r.cuantia, 2), '%'], ['Carga axial nominal Po', num(r.Po, 0), 'kN'],
+    ['Carga axial de diseño máxima φPn,máx', num(r.phiPnMax, 0), 'kN'],
+    [separacion.y == null ? 'Separación libre · cuerda' : 'Separación libre X', num(separacion.x, 2), 'mm']];
+  if (separacion.y != null) filas.push(['Separación libre Y', num(separacion.y, 2), 'mm']);
+  filas.push(['Separación mínima', num(separacionMinima, 2), 'mm'],
+    ['Grapas X por nivel', grapasX, 'ud'], ['Grapas Y por nivel', grapasY, 'ud']);
+  if (empalme) filas.push(['Empalme a ' + (empalme.traccion ? 'tracción · clase B' : 'compresión'), num(empalme.longitud, 2), 'mm']);
+  return filas;
 }
 
 function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verificaciones, referencia = norma, entradaHtml) {
@@ -53,6 +63,11 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
     ? [control('Amplificación · C.10.10.2.1', r.delta, 1.4, '', cumple, false, 3, 'δ ≤ 1.4')]
     : [['Cuantía · C.10.9.1', num(r.cuantia, 5), '0.01 ≤ ρ ≤ ' + d.cuantiaMax, estado(r.cumpleCuantia)]]);
   if (tipo === 'verificar') controles.push(control('Resistencia axial', r.relacion, 1, '', r.relacion <= 1, false, 3, 'Pu/φPn ≤ 1'));
+  if (r.detalle) {
+    const { separacion, separacionMinima } = r.detalle;
+    controles.push(deDetalle(control('Separación libre · C.7.6.3', Math.min(...Object.values(separacion)),
+      separacionMinima, 'mm', r.cumpleSeparacion, true)));
+  }
   const a = d.armado;
   const seccion = d.seccion === 'circular' ? 'Ø' + (d.D ?? d.diametro) : (d.b ?? d.ancho) + ' × ' + (d.h ?? d.alto ?? d.altura);
   const datosResumen = [['Sección', seccion, 'mm']];

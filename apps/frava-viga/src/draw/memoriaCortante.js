@@ -5,7 +5,7 @@ const tipos = { ninguno: 'Ninguno', minimo: 'Mínimos', calculo: 'Calculados' };
 const cortante = documentoViga({
   tipo: 'cortante',
   metodo: [
-    'C.9.3.2.3 y C.11 (pp. 135–137, 177–191). φ = 0.75 y R = mín(√f′c; 8.3). Sin estribos si Vu ≤ 0.5·φVc, mínimos si 0.5·φVc < Vu ≤ φVc y calculados si Vu > φVc.',
+    'C.9.3.2.3 y C.11 (pp. 138, 177–191). φ = 0.75 y R = mín(√f′c; 8.3). Sin estribos si Vu ≤ 0.5·φVc, mínimos si 0.5·φVc < Vu ≤ φVc y calculados si Vu > φVc.',
     'C.11.4.2 y C.11.4.6.1. Se limita fyt a 420 MPa. Para Av,mín se usa la raíz sin limitar (C.11-13).',
     'C.11.4.5.1 y C.11.4.5.3. El máximo de separación se reduce a la mitad si Vs > 0.33·R·b·d. Se redondea hacia abajo a múltiplos de 10 mm.',
     'C.11-1, C.11-2 y C.11-15. La resistencia incluye los estribos provistos. C.11.4.7.9 limita el cortante requerido.',

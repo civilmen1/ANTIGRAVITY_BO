@@ -53,12 +53,19 @@ def peso_barra(db, largo):
 
 
 def planilla(caso):
-    """[(posición, diámetro mm, cantidad, longitud m)]: barras rectas y estribos sin ganchos."""
+    """[(posición, diámetro mm, cantidad, longitud m)]: barras rectas, estribos y grapas (C.7.10.5.3) sin ganchos."""
     nx, ny, db, rec, est = armado(caso)
     b, h = caso['datos']['b'], caso['datos']['h']
     perimetro = 2 * ((b - 2 * rec) + (h - 2 * rec)) / 1000
+    niveles = int(math.floor(caso['altura'] * 1000 / caso['separacionEstribos'] + 1e-9)) + 1
+    grapas = []
+    for eje, n, lado, largo in (('X', nx, b, h), ('Y', ny, h, b)):
+        libre = (lado - 2 * (rec + est + db / 2)) / (n - 1) - db
+        k = n - 2 if libre > 150 else (n - 2) // 2
+        if k:
+            grapas.append((f'Grapa {eje}', est, k * niveles, (largo - 2 * rec) / 1000))
     return [('Longitudinal', db, 2 * nx + 2 * (ny - 2), caso['altura']),
-            ('Estribo', est, int(math.floor(caso['altura'] * 1000 / caso['separacionEstribos'] + 1e-9)) + 1, perimetro)]
+            ('Estribo', est, niveles, perimetro)] + grapas
 
 
 def ajuste(xs, ys):

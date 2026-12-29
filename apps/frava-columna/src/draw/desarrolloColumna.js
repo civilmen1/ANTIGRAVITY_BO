@@ -2,7 +2,7 @@ const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { desarrollo, grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
-const { crearSeccion, dimensionesColumna } = require('../calc/seccion');
+const { crearSeccion, dimensionesColumna, ejeBarra } = require('../calc/seccion');
 const { areaCircular, bloqueCircular } = require('../calc/circular');
 
 function esbeltez(filas, d, r) {
@@ -114,6 +114,44 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
   if (Pu) fin(pt.phiPn > v.φPmax ? 'Rige φPn,máx' : 'Resistencia del eje', 'C.10.3.6', 'Pd = mín(φPn; φPmax)', capacidad, 'kN');
 }
 
+function pasosDetalle(d, { detalle }) {
+  const filas = [];
+  const { separacion, separacionMinima, empalme } = detalle;
+  const { diametro: db, recubrimiento, estribo, barrasX: nx, barrasY: ny, barras } = d.armado;
+  const v = { ...d, db, nx, ny, barras, recubrimiento, estribo };
+  const p = grupoPasos(filas, 'Detalle longitudinal', v);
+  v.d0 = p('Eje de barra exterior', 'Geometría', 'd0 = recubrimiento + estribo + db/2', ejeBarra(d.armado), 'mm');
+  const cita = 'C.7.6.3, p. 107';
+  p('Separación mínima', cita, 'smin = máx(1.5·db; 40)', separacionMinima, 'mm');
+  if (separacion.y == null) {
+    p('Separación libre · cuerda', cita, 's = (D − 2·d0)·sin(π/barras) − db', separacion.x, 'mm');
+  } else {
+    for (const [eje, n, lado] of [['X', 'nx', 'b'], ['Y', 'ny', 'h']]) {
+      const libre = separacion[eje.toLowerCase()];
+      p('Separación libre ' + eje, cita, 's' + eje + ' = (' + lado + ' − 2·d0)/(' + n + ' − 1) − db', libre, 'mm');
+      if (d.refuerzoTransversal !== 'espiral') {
+        const todas = libre > 150;
+        p('Grapas ' + eje + (todas ? ' · libre > 150 mm' : ' · libre ≤ 150 mm'), 'C.7.10.5.3, p. 115',
+          'g' + eje + ' = ' + (todas ? n + ' − 2' : '⌊(' + n + ' − 2)/2⌋'), detalle['grapas' + eje]);
+      }
+    }
+  }
+  if (empalme) {
+    v.s = Math.min(...Object.values(separacion));
+    p('Separación libre en empalme', 'C.7.6.4, p. 107', 'se = s − db', v.s - db, 'mm');
+    if (empalme.traccion) {
+      v.k = db <= 20 ? 2.1 : 1.7;
+      p('Empalme a tracción · clase B', 'C.12.15.1, p. 252 y C.12.17.2, p. 257',
+        'L = máx(300; 1.3·fy·db/(k·√fc))', empalme.longitud, 'mm');
+    } else {
+      const base = d.fy <= 420 ? '0.071·fy·db' : '(0.13·fy − 24)·db';
+      p('Empalme a compresión', 'C.12.16.1, p. 255',
+        'L = máx(300; ' + base + (d.fc < 21 ? '·4/3' : '') + ')', empalme.longitud, 'mm');
+    }
+  }
+  return filas;
+}
+
 function flexocompresion(filas, tablas, d, r, perfiles) {
   const s = crearSeccion(d);
   const v = { ...d, ...d.armado, ...dimensionesColumna(d), α: d.factorPnMax, nx: d.armado.barrasX, ny: d.armado.barrasY, φc: s.phiC, β1: s.beta1, Ast: s.Ast,
@@ -126,8 +164,9 @@ function flexocompresion(filas, tablas, d, r, perfiles) {
   p('Bloque equivalente', 'C.10.2.7.3', 'β1 = máx(0.65; 0.85 − 0.05·máx(0; fc − 28)/7)', s.beta1);
   p('Compresión pura', 'C.10.3.6', 'Po = (0.85·fc·(Ag − Ast) + fy·Ast)/1000', r.Po, 'kN');
   p('Máximo de diseño', 'C.10.3.6', 'φPn,máx = α·φc·Po', r.phiPnMax, 'kN');
-  v.d0 = p('Eje de barra exterior', 'Geometría', 'd0 = recubrimiento + estribo + diametro/2', v.recubrimiento + v.estribo + v.diametro / 2, 'mm');
+  v.d0 = ejeBarra(d.armado);
   v.εy = p('Deformación de fluencia', 'C.8.5.2', 'εy = 1000·fy/200000', v.fy / 200, '‰');
+  filas.push(...pasosDetalle(d, r));
   puntoEje(filas, tablas, v, s, 'X', r.Mu ?? d.Mux, r.phiPnx ?? r.phiPn, perfiles);
   if (r.biaxial) {
     puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny, perfiles);
@@ -144,4 +183,4 @@ function desarrolloColumna(tipo, d, r, perfiles = []) {
   return desarrollo(filas) + tablas.join('');
 }
 
-module.exports = { desarrolloColumna };
+module.exports = { pasosDetalle, desarrolloColumna };

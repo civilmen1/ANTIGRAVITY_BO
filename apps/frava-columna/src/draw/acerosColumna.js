@@ -1,3 +1,4 @@
+const { detalleColumna } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 
 function errorObra({ altura, separacionEstribos }) {
@@ -19,12 +20,27 @@ function despiece({ datos, altura, separacionEstribos }) {
   // C.7.10.4.4: 1,5 vueltas de anclaje en cada extremo.
   const longitud = espiral ? (altura * 1000 / separacionEstribos + 3) * Math.hypot(perimetro, separacionEstribos)
     : perimetro;
-  return { barrasX, barrasY, diametro, recubrimiento, estribo, cantidad, espiral,
+  const { grapasX, grapasY, separacion } = detalleColumna(datos).detalle;
+  const grapas = [];
+  for (const [eje, n, k, libre, largo] of [['X', barrasX, grapasX, separacion.x, h], ['Y', barrasY, grapasY, separacion.y, b]]) {
+    if (!k) continue;
+    const longitud = (largo - 2 * recubrimiento) / 1000;
+    const trazos = [];
+    for (let i = 1; i <= k; i++) {
+      // Con dos mitades iguales, alternar desde ambas esquinas hacia el centro.
+      const reflejar = n % 2 === 0 && k % 2 === 0 && i > k / 2;
+      const j = k === n - 2 ? i : reflejar ? n - 1 - 2 * (k + 1 - i) : 2 * i;
+      const u = (libre + diametro) * (j - (n - 1) / 2) / 1000;
+      trazos.push([-longitud / 2, longitud / 2].map(t => eje === 'X' ? [u, t] : [t, -u]));
+    }
+    grapas.push({ eje, longitud, trazos });
+  }
+  return { grapas, barrasX, barrasY, diametro, recubrimiento, estribo, cantidad, espiral,
     piezas: espiral ? 1 : estribos, longitud: longitud / 1000 };
 }
 
 function acerosCsv(caso) {
-  const { diametro, cantidad, estribo, espiral, piezas, longitud } = despiece(caso);
+  const { diametro, cantidad, estribo, espiral, piezas, longitud, grapas } = despiece(caso);
   let total = 0;
   function fila(posicion, db, n, longitud) {
     const peso = n * longitud * Math.PI * (db / 1000) ** 2 / 4 * 7850;
@@ -34,6 +50,7 @@ function acerosCsv(caso) {
   return ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg',
     fila('Longitudinal', diametro, cantidad, caso.altura),
     fila(espiral ? 'Espiral' : 'Estribo', estribo, piezas, longitud),
+    ...grapas.map(g => fila('Grapa ' + g.eje, estribo, piezas * g.trazos.length, g.longitud)),
     'Total,,,,' + total.toFixed(1), ''].join('\n');
 }
 

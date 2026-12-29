@@ -10,7 +10,8 @@ const caso = { tipo: 'diagrama', altura: 3.07, separacionEstribos: 150, datos };
 test('Despiece sin duplicar esquinas, con separación no divisible y valores predeterminados', () => {
   assert.equal(acerosCsv(caso), [
     'Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg',
-    'Longitudinal,20,10,3.07,75.7', 'Estribo,10,21,1.68,21.8', 'Total,,,,97.5', '',
+    'Longitudinal,20,10,3.07,75.7', 'Estribo,10,21,1.68,21.8',
+    'Grapa X,10,21,0.52,6.7', 'Grapa Y,10,21,0.32,4.1', 'Total,,,,108.3', '',
   ].join('\n'));
   assert.match(acerosCsv({ ...caso, altura: 4.2, separacionEstribos: 200 }), /Estribo,10,22,/);
 });
@@ -86,15 +87,17 @@ test('La isométrica proyecta los estribos y las barras de la sección sin dupli
     const [seccion, , iso] = datosPlanoColumna(modelo).grupos;
     const acero = v => v.trazos.filter(t => t.capa === 'S-CONC-RBAR');
     const longitudinales = acero(iso).filter(t => t.puntos.length === 2);
-    assert.equal(longitudinales.length, acero(seccion).length - 1);
+    // Las grapas llevan contorno propio y se repiten en cada nivel de estribos.
+    const grapas = acero(seccion).filter(t => t.contorno).length;
+    assert.equal(longitudinales.length, acero(seccion).length - 1 - grapas);
     const estribos = Math.floor(modelo.altura * 1000 / modelo.separacionEstribos) + 1;
-    assert.equal(acero(iso).length, longitudinales.length + estribos);
+    assert.equal(acero(iso).length, longitudinales.length + estribos * (1 + grapas));
   }
 });
 
-test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+test('La salida para PDF y SVG conserva el contenido aprobado en la tarea 184', () => {
   const meta = { fecha: '04/12/2026' };
   const html = planoColumnaHtml(caso, meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    'cb2c20df2d8f57e7043926d827cd191b8eed0390979a0cb56382639561a6c7d5');
+    'f97b23632181e864786f20930a7dbacacad8a6ef40204103b11679842655b839');
 });
