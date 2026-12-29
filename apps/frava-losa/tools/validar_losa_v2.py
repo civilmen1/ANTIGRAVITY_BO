@@ -124,7 +124,8 @@ def unaDireccion(d):
     cP, cNI, cNE, cV = coeficientes(tramo, vanos, ext, ln)
     b = 1000.0
     asmin = cuantia_temp(fy) * b * h                    # C.10.5.4
-    smax = min(3 * h, 450)                              # C.7.6.5 y C.10.5.4
+    fs = 2 * fy / 3                                     # C.10.6.4
+    smax = min(3 * h, 450, 380 * 280 / fs - 2.5 * rec, 300 * 280 / fs)  # C.7.6.5, C.10.5.4 y C.10-4
 
     def franja(c):
         if c is None:
@@ -145,7 +146,7 @@ def unaDireccion(d):
 
     fr = dict(positivo=franja(cP), negativoInterior=franja(cNI), negativoExterior=franja(cNE))
     Vu = cV * qu * ln
-    pvc = 0.75 * 0.17 * math.sqrt(fc) * b * dd / 1000
+    pvc = 0.75 * 0.17 * min(math.sqrt(fc), 8.3) * b * dd / 1000
     hmin = ln * 1000 / DIV_MACIZA[tramo] * (0.4 + fy / 700)
     stemp = math.floor(min(b * area(db) / asmin, 5 * h, 450) / 10 + 1e-9) * 10
     r = dict(pesoPropio=pp, qu=qu, d=dd, AsMin=asmin, sMax=smax, franjas=fr, Vu=Vu, phiVc=pvc, hMinimo=hmin,
