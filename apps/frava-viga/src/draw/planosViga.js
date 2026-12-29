@@ -80,9 +80,17 @@ function seccion(armado, perfil) {
   const px = columna(0), py = signo * (y - d.d / escala);
   v.linea([[px, py], [izq - 6, py - 2]], COTA);
   v.texto(izq - 9, py - 3, 'P1');
+  const [nivelP3] = nivelesPiel(armado);
   if (c.s) {
-    v.linea([[izq + r, 0], [izq - 6, 2]], COTA);
-    v.texto(izq - 9, 1, 'P2');
+    // Con acero de piel la marca sube para no señalar una de sus barras.
+    const py2 = nivelP3 === undefined ? 0 : y / 2;
+    v.linea([[izq + r, py2], [izq - 6, py2 + 2]], COTA);
+    v.texto(izq - 9, py2 + 1, 'P2');
+  }
+  if (nivelP3 !== undefined) {
+    const px3 = izq + (d.cc + diametroPiel / 2) / escala, py3 = nivelP3 / escala;
+    v.linea([[px3, py3], [izq - 6, py3 + 2]], COTA);
+    v.texto(izq - 9, py3 + 1, c.s ? 'P3' : 'P2');
   }
   const capas = n2 ? ` · ${n1} + ${n2} en dos capas` : '';
   v.texto(0, -y - 16, 'P1 · ' + (n1 + n2) + ' Ø' + d.diametro + capas, 2.8);
