@@ -5,6 +5,28 @@ const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
 const { coeficientesMetodo3 } = require('./coeficientes');
 
+const { refuerzoTemperatura, aceroRectangular } = require('./tramo');
+
+// C.7.12.2 y C.13.3.1–2. Momento y áreas referidos al ancho b en mm.
+function armadoPanel({ h, fc, fy, diametro }, b = 1000, sMin = 10) {
+  const AsMin = refuerzoTemperatura(h, fy).As * (b / 1000);
+  const sMax = Math.min(2 * h, 450);
+  function armarFranja(M, d) {
+    if (M === null) return null;
+    const seccion = { b, d, fc, fy };
+    const AsReq = aceroRectangular(M, seccion);
+    const As = AsReq === null ? null : Math.max(AsMin, AsReq);
+    const base = { M, d, AsReq, As };
+    const sCalculo = As ? b * areaBarra(diametro) / As : 0;
+    const s = Math.floor(Math.min(sCalculo, sMax) / 10 + 1e-9) * 10;
+    if (s < sMin) return { ...base, s: null, cumple: false };
+    const AsProvisto = b * areaBarra(diametro) / s;
+    const { et, phiMn } = momentoNominal(seccion, AsProvisto);
+    return { ...base, sCalculo, s, AsProvisto, et, phiMn, cumple: phiMn >= M && et >= 0.004 };
+  }
+  return { AsMin, sMax, armarFranja };
+}
+
 function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20, diametro = 10,
   cargaMuerta = 0, cargaViva, pesoHormigon = 24, factorMuerta = 1.2, factorViva = 1.6 }) {
   exigir([la, lb, h, recubrimiento, pesoHormigon, factorMuerta, factorViva].every(positivo),
@@ -37,27 +59,7 @@ function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20
     MbNegDiscontinuo: [2, 3, 8].includes(caso) ? null : MbPos / 3,
   };
 
-  // NSR-10 C.7.12.2 y C.13.3.1–2. Franja de un metro, acero en mm²/m.
-  const b = 1000;
-  const cuantia = fy < 420 ? 0.002 : Math.max(0.0014, 0.0018 * 420 / fy);
-  const AsMin = cuantia * b * h;
-  const sMax = Math.min(2 * h, 450);
-  const area = areaBarra(diametro);
-  function armarFranja(M, d) {
-    if (M === null) return null;
-    // Ficha §8.6. Raíz menor racionalizada para φ = 0,90 y verificación con el acero provisto.
-    const demanda = M * 1e6 / 0.9 / fy;
-    const disc = d ** 2 - 4 * (fy / (1.7 * fc * b)) * demanda;
-    if (disc < 0) return { M, d, AsReq: null, As: null, s: null, cumple: false };
-    const AsReq = 2 * demanda / (d + Math.sqrt(disc));
-    const As = Math.max(AsMin, AsReq);
-    const sCalculo = b * area / As;
-    const s = Math.floor(Math.min(sCalculo, sMax) / 10 + 1e-9) * 10;
-    if (s < 10) return { M, d, AsReq, As, s: null, cumple: false };
-    const AsProvisto = b * area / s;
-    const { et, phiMn } = momentoNominal({ b, d, fc, fy }, AsProvisto);
-    return { M, d, AsReq, As, sCalculo, s, AsProvisto, et, phiMn, cumple: phiMn >= M && et >= 0.004 };
-  }
+  const { AsMin, sMax, armarFranja } = armadoPanel({ h, fc, fy, diametro });
   const armado = {
     aNeg: armarFranja(momentos.MaNeg, dA), aPos: armarFranja(MaPos, dA),
     aNegDiscontinuo: armarFranja(momentos.MaNegDiscontinuo, dA),
@@ -99,4 +101,4 @@ function calcularPanel(datos) {
   return salida;
 }
 
-module.exports = { calcularPanel };
+module.exports = { calcularPanel, armadoPanel };

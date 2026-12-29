@@ -5,7 +5,7 @@ import { idsMapas, mapasLosa } from '../draw/mapasLosa';
 import { vistaLosa } from '../draw/planosLosa';
 import { vistasLosa, notaVista } from '../draw/vistasLosa';
 
-const nombres = { acero: 'Acero', espesor: 'Espesor', momento: 'Momento' };
+const nombres = { punzonamiento: 'Mapa', acero: 'Acero', espesor: 'Espesor', momento: 'Momento' };
 
 export default function PanelLosa({ tipo, caso, medidas, ...props }) {
   const vistas = vistasLosa(tipo).map(([id, etiqueta]) => ({

@@ -2,6 +2,7 @@ function vistasLosa(tipo) {
   const vistas = [['planta', 'Planta'], ['perfil', 'Perfil']];
   if (tipo !== 'directo') vistas.unshift(['3d', '3D']);
   if (['unaDireccion', 'nervada'].includes(tipo)) vistas.push(['transversal', 'Transversal']);
+  if (tipo === 'sinVigas') vistas.push(['detalle', 'Detalle']);
   return vistas;
 }
 
@@ -16,6 +17,7 @@ function medidasEsquema(tipo, d, medidas) {
 }
 
 function notaVista(tipo, id, d, medidas) {
+  if (tipo === 'sinVigas') return id === 'planta' ? 'Dirección 1 horizontal. Acero superior discontinuo e inferior continuo.' : '';
   if (id === '3d') return '';
   if (tipo === 'directo') return id === 'perfil' ? 'Los apoyos y el espesor son esquemáticos.' : '';
   if (id === 'perfil' && tipo === 'nervada') return 'Corte longitudinal por el eje del nervio. El acero superior se representa de forma esquemática.';

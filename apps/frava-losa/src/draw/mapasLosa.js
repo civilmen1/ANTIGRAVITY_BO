@@ -1,6 +1,7 @@
 const { motores, campos } = require('../ui/datos');
 
 function idsMapas(tipo) {
+  if (tipo === 'sinVigas') return ['punzonamiento'];
   if (['directo', 'vigueta'].includes(tipo)) return ['momento'];
   return ['panel', 'unaDireccion', 'nervada'].includes(tipo) ? ['acero', 'espesor'] : [];
 }
@@ -11,6 +12,7 @@ function rango(v) {
 }
 
 function valorMapa(id, r, h) {
+  if (id === 'punzonamiento') return r.uso;
   if (id === 'momento') return r.Mo ?? r.Mu;
   if (id === 'acero') {
     const franjas = Object.values(r.armado ?? r.nervio ?? r.franjas);
@@ -23,11 +25,11 @@ function valorMapa(id, r, h) {
 function mapasLosa(tipo, caso, solo) {
   if (!caso?.ok || !caso.entrada || !caso.resultado) return [];
   const { entrada: d, resultado: r } = caso;
-  const x = tipo === 'panel' ? 'la' : 'ln';
+  const x = tipo === 'sinVigas' ? 'h' : tipo === 'panel' ? 'la' : 'ln';
   const directo = tipo === 'directo';
   const eje = k => ({ nombre: campos[k][0], unidad: campos[k][1], decimales: 2 });
   return idsMapas(tipo).filter(id => !solo || solo === id).map(id => {
-    const y = id === 'espesor' ? 'h' : directo ? 'qu' : 'cargaViva';
+    const y = id === 'punzonamiento' ? 'c1' : id === 'espesor' ? 'h' : directo ? 'qu' : 'cargaViva';
     const xs = rango(d[x]), ys = rango(d[y]);
     const valores = ys.map(b => xs.map(a => {
       const datos = { ...d, [x]: a, [y]: b };
@@ -37,6 +39,9 @@ function mapasLosa(tipo, caso, solo) {
     }));
     const mapa = { id, xs, ys, valores, ejeX: eje(x), ejeY: eje(y), decimales: 2,
       punto: { x: d[x], y: d[y], texto: 'Diseño' } };
+    if (id === 'punzonamiento') return { ...mapa, titulo: 'Punzonamiento · uso máximo', magnitud: 'vu/φvc',
+      unidad: '–', limite: { valor: 1, texto: 'Límite' },
+      nota: 'Con c2, luces, materiales y cargas externas fijos, varíe h y c1. Por encima de 1.00 se supera φvc. Revise aparte el límite de esquina. En blanco, geometría inválida.' };
     if (id === 'acero') return { ...mapa, titulo: 'Acero requerido máximo', magnitud: 'As',
       unidad: r.nervio ? 'mm²/nervio' : 'mm²/m',
       nota: 'Con espesor, materiales, apoyos y carga muerta adicional fijos, lea el mayor As requerido entre las secciones calculables.' };

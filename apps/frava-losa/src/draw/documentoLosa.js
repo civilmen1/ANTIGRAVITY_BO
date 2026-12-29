@@ -25,7 +25,10 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
   const controles = resumen.controles.map(([nombre, limite, ok, calculado, uso, clase]) =>
     [nombre, calculado, limite, estado(ok), uso, clase]);
   const datosResumen = tipo === 'directo' ? filas.slice(0, 4) : [['Espesor', d.h, 'mm']];
-  if (tipo === 'vigueta') {
+  if (tipo === 'sinVigas') {
+    datosResumen.push(['Columna', d.c1 + ' × ' + d.c2, 'mm'], ['Diámetro', d.diametro, 'mm'],
+      ['Empalme B', Math.ceil(r.empalme), 'mm'], ['Uso máximo de punzonamiento', num(r.uso, 2)]);
+  } else if (tipo === 'vigueta') {
     datosResumen.push(filas[2], ['Macizado', num(r.macizado, 2), 'm'], ['Acero de loseta', num(r.loseta.As, 0), 'mm²/m']);
   } else if (tipo !== 'directo') {
     const elementos = r.armado ?? r.nervio ?? r.franjas;
@@ -94,7 +97,7 @@ function metodoTramo(d) {
     'C.13.5.5, pp. 270–271. Los coeficientes aproximados se aplican solo a tramos continuos. Allí |M− interior| = wu·ln²/divisor, con divisor 12 si ln ≤ 3 m. ' + esfuerzos[d.tramo],
     'Flexión (C.9.3.2, pp. 135–137). Para bloque rectangular a = As·fy/(0.85·f’c·b), Mn = As·fy·(d − a/2)/10⁶ en kN·m. Se dimensiona con φ = 0.90 y se comprueba con el acero adoptado.',
     'C.7.12, p. 116. Para retracción y temperatura, As = ρ·1000·espesor y separación ≤ min(5·espesor, 450 mm). Se usa ρ = 0.002 si fy < 420 MPa y max(0.0014, 0.0018·420/fy) en otro caso.',
-    'C.11-3. Vc = 0.17·√f’c·b·d/1000 en kN antes de aumentos, con φ = 0.75. Tabla C.9.5(a). h mínimo = 1000·ln·(0.4 + fy/700)/K, con ln en m.',
+    'C.11-3. Vc = 0.17·mín(√f’c, 8.3)·b·d/1000 (C.11.1.2) en kN antes de aumentos, con φ = 0.75. Tabla C.9.5(a). h mínimo = 1000·ln·(0.4 + fy/700)/K, con ln en m.',
   ];
 }
 

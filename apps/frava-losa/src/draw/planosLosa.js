@@ -1,3 +1,4 @@
+const { armadoSinVigas, vistasSinVigas, datosSinVigas } = require('./planoSinVigas');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -285,7 +286,7 @@ function figura(v, P) {
 
 function datosPlanoLosa(modelo, meta = {}) {
   const { d, r } = modelo;
-  const { titulo, subtitulo, grupos, filas, notas } = r.armado ? datosPanel(modelo) : datosTramo(modelo);
+  const { titulo, subtitulo, grupos, filas, notas } = r.direcciones ? datosSinVigas(modelo, { barra, rectangulo }) : r.armado ? datosPanel(modelo) : datosTramo(modelo);
   return componerLamina({
     titulo, subtitulo, escala: 'S/E', grupos,
     filas: [["Hormigón f'c / acero fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'], ...filas,
@@ -362,6 +363,7 @@ function transversalMaciza({ ancho, d, barras, diametro }) {
 function grupoLosa(calculo, id, opciones) {
   const { entrada: d, resultado: r } = calculo;
   const { armadoLosa, armadoTramo, trazosLongitudinales } = require('./acerosLosa');
+  if (r.direcciones) return vistasSinVigas(armadoSinVigas(calculo), { barra, rectangulo }, id, opciones);
   if (r.Mo != null) return directo(d, r, id === 'planta');
   const tipo = r.armado ? 'panel' : r.nervio ? 'nervada' : r.tipoVigueta ? 'vigueta' : 'unaDireccion';
   const { ancho, extension } = medidasEsquema(tipo, d, opciones);

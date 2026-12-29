@@ -29,7 +29,7 @@ function memoriaUnaDireccionHtml(d, r, meta) {
   return documentoLosa('unaDireccion', d, r, meta, resumenUnaDireccion(d, r, true), [
     'Franja de un metro. b = 1000 mm, peso propio = γ·h/1000 y wu = qu·1 m.',
     ...metodoTramo(d),
-    'C.10.5.4 y C.7.12. As mínimo = ρ·1000·h. Para flexión, s ≤ min(3h, 450 mm). Se redondea 1000·π·Ø²/(4As) hacia abajo a decenas de mm sin exceder el límite correspondiente.',
+    'C.10.5.4 y C.7.12. As mínimo = ρ·1000·h. C.10.6.1 y C.10.6.4, p. 157. Con fs = 2fy/3 y cc igual al recubrimiento, s ≤ mín(3h, 450, 380·280/fs − 2.5·cc, 300·280/fs) mm. Se redondea 1000·π·Ø²/(4As) hacia abajo a decenas de mm sin exceder el límite correspondiente.',
     'K = 20, 24, 28 o 10 para tramo simple, extremo, interior o voladizo, respectivamente.',
   ]);
 }

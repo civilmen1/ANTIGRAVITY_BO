@@ -18,7 +18,7 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
   const [ancho, setAncho] = React.useState(tipo === 'nervada' ? '4.8' : '5');
   const [extensionSuperior, setExtension] = React.useState('1');
   const metros = valoresNumericos({ ancho, extensionSuperior }, ['ancho', 'extensionSuperior']);
-  const medidas = PlanoTramo && !errorTramo(r, metros.ancho, metros.extensionSuperior)
+  const medidas = PlanoTramo && tipo !== 'sinVigas' && !errorTramo(r, metros.ancho, metros.extensionSuperior)
     ? { ancho: metros.ancho, extension: metros.extensionSuperior } : undefined;
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;

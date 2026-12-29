@@ -1,0 +1,118 @@
+const { grupoPasos, pasoMinimo, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
+const { pasosDemanda, pasosResistencia } = require('../../../frava-viga/src/draw/desarrolloViga');
+const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
+const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
+const { desarrolloBase } = require('../../../frava-viga/src/calc/detalle');
+const { refuerzoTemperatura } = require('../calc/tramo');
+const { zonas } = require('../calc/sinVigas');
+
+function pasosSinVigas(filas, d, r) {
+  const { fy, h, diametro: db } = d;
+  const k = fy <= 420 ? 0 : 1;
+  const base = { ...d, ...r, db, dp: r.dPunzonamiento, rec: d.recubrimiento, Ab: areaBarra(db),
+    Amin: refuerzoTemperatura(h, fy).As, ha: r.hTabla[k], hb: r.hTabla[k + 1], ...desarrolloBase(d) };
+  const p = grupoPasos(filas, 'Aplicabilidad y detalle', base);
+  p('Relación de luces', 'C.13.6.1', 'R = máx(l1; l2)/mín(l1; l2)', r.relacion);
+  p('Límite de carga viva', 'C.13.6.1', 'Q = 2·(pesoPropio + cargaMuerta)', 2 * r.muerta, 'kN/m²');
+  p('Luz libre mayor', 'C.9.5(c)', 'lnMayor = máx(l1 − c1/1000; l2 − c2/1000)', r.lnMayor, 'm');
+  for (const i of [k, k + 1]) p('Espesor para ' + [280, 420, 520][i] + ' MPa', 'Tabla C.9.5(c)',
+    (i === k ? 'ha' : 'hb') + ' = lnMayor·1000/' + r.divisores[i], r.hTabla[i], 'mm');
+  p('Interpolación', 'Tabla C.9.5(c)', k ? 'fraccion = (fy − 420)/100' : 'fraccion = (fy − 280)/140', r.fraccion);
+  p('Espesor mínimo', 'C.9.5.3.2', 'hm = máx(125; ha + fraccion·(hb − ha))', r.hMinimo, 'mm');
+  p('Canto medio', 'C.11.11', 'dp = h − rec − db', base.dp, 'mm');
+  p('Área de barra', 'Geometría', 'Ab = π·db²/4', base.Ab, 'mm²');
+  pasoMinimo(filas, 'Aplicabilidad y detalle', h, fy, base.Amin);
+  p('Gancho', 'C.12.5', 'ldh = máx(150; 8·db; 0.24·fy·db/mín(√fc; 8.3))', r.ldh, 'mm');
+  p('Empalme B', 'C.12.15', 'B = máx(300; 1.3·fy·db/(K·mín(√fc; 8.3)))', r.empalme, 'mm');
+  for (const e of r.direcciones) {
+    const id = 'Dirección ' + e.direccion;
+    const datos = { ...base, ...e, le: e.lnEfectiva, bc: e.franjas.columna.ancho };
+    const q = grupoPasos(filas, id, datos);
+    q('Luz libre', 'Geometría', 'ln = l − c/1000', e.ln, 'm');
+    q('Canto útil', 'Capas', e.d > base.dp ? 'd = dp + db/2' : 'd = dp − db/2', e.d, 'mm');
+    q('Luz efectiva', 'C.13.6.2', 'le = máx(ln; 0.65·l)', e.lnEfectiva, 'm');
+    q('Momento estático', 'C.13-4', 'Mo = qu·lt·le²/8', e.Mo, 'kN·m');
+    if (e.extremo) q('Espacio para gancho', 'C.13.3.4', 'Ldisp = c − rec', e.c - d.recubrimiento, 'mm');
+    q('Franja de columna', 'C.13.2.1', 'bc = 500·mín(l; lt)', datos.bc, 'mm');
+    q('Franja central', 'C.13.2.1', 'bm = 1000·lt − bc', e.franjas.central.ancho, 'mm');
+    if (e.extremo) q('Incremento de reacción', 'Equilibrio del vano', 'extra = (0.70 − 0.26)·Mo/ln', e.extra, 'kN');
+    q('Viga ancha', 'C.11.11.1.1', 'Vu = qu·lt·(ln/2 − d/1000) + extra', e.cortante.Vu, 'kN');
+    pasosCorte(filas, id, e.cortante, e.lt, e.d, d.fc, { limite: true });
+    for (const [nombre, factor] of [['larga', .30], ['corta', .20], ['central', .22], ['retiro', .15]])
+      q('Longitud ' + nombre, 'Fig. C.13.3.8', 'L = ' + factor + '·ln', e.longitudes[nombre], 'm');
+    for (const [nombre, f] of Object.entries(e.franjas)) for (const [z, zona] of Object.entries(zonas)) {
+      const a = f[z];
+      if (!a) continue;
+      const grupo = id + ' · ' + nombre + ', ' + zona;
+      const b = f.ancho;
+      const seccion = { ...datos, ...a, b, Mu: a.M, AsMin: f.AsMin, coef: e.momentos[z] / e.Mo, reparto: a.M / e.momentos[z] };
+      const paso = grupoPasos(filas, grupo, seccion);
+      paso('Momento de franja', 'C.13.6.3–6', 'M = coef·Mo·reparto', a.M, 'kN·m');
+      pasosDemanda(filas, grupo, seccion);
+      if (a.As == null) continue;
+      paso('Acero mínimo', 'C.13.3.1', 'AsMin = Amin·b/1000', f.AsMin, 'mm²');
+      paso('Acero adoptado', 'C.13.3.1', 'As = máx(AsReq; AsMin)', a.As, 'mm²');
+      paso('Separación mínima', 'C.7.6.1', 'smin = db + máx(25; db)', f.sMin, 'mm');
+      paso('Separación calculada', 'C.13.3.2', 's = 10·⌊mín(Ab·b/As; 2·h; 450)/10⌋',
+        a.s ?? Math.floor(Math.min(a.sCalculo ?? base.Ab * b / a.As, f.sMax) / 10) * 10, 'mm',
+        red => 10 * Math.floor(Math.min(red(base.Ab) * red(b) / red(a.As), f.sMax) / 10));
+      if (!a.s) continue;
+      paso('Barras', 'Franja completa', 'N = ⌈b/s⌉', a.barras, 'ud');
+      paso('Acero provisto', 'Franja completa', 'Ap = Ab·b/s', a.AsProvisto, 'mm²');
+      pasosResistencia(filas, grupo, { ...a, ...momentoNominal(seccion, a.AsProvisto) }, seccion);
+    }
+  }
+  for (const c of r.columnas) pasosColumna(filas, base, c);
+}
+
+function pasosColumna(filas, base, c) {
+  const grupo = 'Columna ' + c.tipo + (c.direccion ?? '');
+  const [x, y] = c.lados, [tx, ty] = c.trib;
+  const datos = { ...base, ...c, x, y, tx, ty, mx: c.libres.includes(0) ? 1 : 2, my: c.libres.includes(1) ? 1 : 2 };
+  const p = grupoPasos(filas, grupo, datos);
+  for (const [i, letra] of ['x', 'y'].entries()) {
+    p('Lado ' + letra, 'C.11.11.1.2', letra + ' = c' + (i + 1) + ' + dp' + (c.libres.includes(i) ? '/2' : ''), c.lados[i], 'mm');
+    if (c.libres.includes(i)) p('Ancho aferente ' + letra, 'Borde al ras', 't' + letra + ' = l' + (i + 1) + '/2 + c' + (i + 1) + '/2000', c.trib[i], 'm');
+  }
+  p('Perímetro', 'C.11.11.1.2', 'bo = my·x + mx·y', c.bo, 'mm');
+  p('Área crítica', 'C.11.11.7', 'Ac = bo·dp', c.Ac, 'mm²');
+  if (!c.libres.length) {
+    [datos.e1, datos.e2] = base.direcciones.map(e => e.extra);
+    p('Reacción adicional', 'Equilibrio de vanos', 'extra = e1 + e2', c.extra, 'kN');
+  }
+  p('Cortante neto', 'Área aferente', 'Vu = qu·(tx·ty − x·y/10^6) + extra', c.Vu, 'kN');
+  p('Relación de lados', 'C.11-31', 'beta = máx(c1; c2)/mín(c1; c2)', c.beta);
+  p('Resistencia unitaria', 'C.11-31 a 33', 'φvc = 0.75·mín(√fc; 8.3)·mín(0.17·(1 + 2/beta); 0.083·(alfa·dp/bo + 2); 0.33)', c.phiVn, 'MPa');
+  p('Resistencia total', 'C.11.11.2', 'φVc = phiVn·Ac/1000', c.phiVc, 'kN');
+  p('Esfuerzo directo', 'C.11.11.7', 'v0 = Vu·1000/Ac', c.v0, 'MPa');
+  if (c.libres.length) p('Límite para γf = 1', 'C.13.5.3.3(a)', c.tipo === 'esquina' ? 'Vlim = 0.5·phiVc' : 'Vlim = 0.75·phiVc', c.limite, 'kN');
+  for (const t of c.transferencias) {
+    const i = t.direccion - 1, j = 1 - i;
+    const id = grupo + ' · D' + t.direccion + ' · ' + (t.gammaV ? 'excentricidad' : 'flexión');
+    const s = { ...datos, ...base.direcciones[i], ...t, at: c.trib[j], ct: base.direcciones[j].c, b: t.ancho, Mu: t.Mf };
+    const q = grupoPasos(filas, id, s);
+    q('Momento transferido', t.normal ? 'C.13.6.3.6' : 'C.13-7', t.normal ? 'M = 0.30·Mo·at/lt' : 'M = 0.07·0.5·qLu·at·ln²', t.M, 'kN·m');
+    if (c.tipo !== 'esquina') {
+      q('Centroide', 'Comentario p. 226', 'xg = (n·b1²/2 + b1·b2)/bo', t.xg, 'mm');
+      q('Inercia', 'Comentario p. 226', 'J = dp·(n·b1·((b1² + dp²)/12 + (b1/2 − xg)²) + b2·((b1 − xg)² + (m − 1)·xg²))', t.J, 'mm⁴');
+      q('Fracción inicial', 'C.13-1', 'gf = 1/(1 + 2/3·√(b1/b2))', t.gf);
+      q('Cara interna', 'C.11.11.7', 'vi = |v0 + (1 − gf)·M·10^6·(b1 − xg)/J|', t.dentro, 'MPa');
+      q('Cara externa', 'C.11.11.7', 've = |v0 − (1 − gf)·M·10^6·xg/J|', t.fuera, 'MPa');
+    }
+    q('Esfuerzo adoptado', 'C.11.11.7', t.gammaV ? 'vu = máx(dentro; fuera)' : 'vu = |Vu·1000/Ac|', t.vu, 'MPa');
+    q('Fracción de cortante', 'C.13.5.3', 'gammaV = 1 − gammaF', t.gammaV);
+    q('Momento por flexión', 'C.13.5.3', 'Mf = gammaF·M', t.Mf, 'kN·m');
+    q('Ancho efectivo', 'C.13.5.3.2', c.libres.includes(j) ? 'b = ct + 1.5·h' : 'b = ct + 3·h', t.ancho, 'mm');
+    pasosDemanda(filas, id, s);
+    if (t.s) q('Acero superior', 'C.13.5.3.4', 'Ad = Ab·b/s', t.AsDisponible, 'mm²');
+    if (t.barrasExtra == null) continue;
+    q('Barras extra', 'C.13.5.3.4', 'Ne = máx(0; ⌈(AsReq − AsDisponible)/Ab⌉)', t.barrasExtra, 'ud',
+      red => Math.max(0, Math.ceil((red(t.AsReq) - red(t.AsDisponible)) / red(base.Ab))));
+    q('Área final', 'C.13.5.3.4', 'Ap = AsDisponible + barrasExtra·Ab', t.AsProvisto, 'mm²');
+    if (t.AsProvisto) pasosResistencia(filas, id, t, s);
+  }
+  const [v1, v2] = c.transferencias.map(t => t.vu);
+  grupoPasos(filas, grupo, { ...datos, v1, v2 })('Uso de punzonamiento', 'C.11.11.7', 'U = máx(v1; v2)/phiVn', c.uso);
+}
+
+module.exports = { pasosSinVigas };
