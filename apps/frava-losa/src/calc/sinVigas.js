@@ -10,6 +10,16 @@ const { aceroRectangular } = require('./tramo');
 const zonas = { negInterior: 'apoyo interior', positivo: 'vano', negExterior: 'apoyo exterior' };
 const ejes = [0, 1];
 
+// C.13.3.4 y C.7.1.1–2. Gancho de las superiores de borde: 90° si cabe en el espesor. Si no, 180°.
+// `longitud` se suma a la recta medida hasta el exterior del doblez (diámetro interior 6db, tabla C.7.2).
+function ganchoBorde({ diametro: db, recubrimiento }, d) {
+  const libre = d + db / 2 - recubrimiento;
+  const recto = 16 * db <= libre;
+  const angulo = recto ? 90 : 180, alto = recto ? 16 * db : 8 * db, extension = recto ? 12 * db : Math.max(4 * db, 65);
+  return { angulo, alto, extension, libre, cabe: alto <= libre,
+    longitud: extension + Math.PI * angulo / 180 * 3.5 * db - 4 * db };
+}
+
 function disenarDireccion(p, eje, transversal, qu, fcCorte) {
   const { l, ln, d, extremo, vano } = eje;
   const { l: lt } = transversal;
@@ -35,7 +45,7 @@ function disenarDireccion(p, eje, transversal, qu, fcCorte) {
   const Vu = qu * lt * (ln / 2 - d / 1000) + extra;
   const phiVc = .75 * .17 * Math.sqrt(fcCorte) * lt * d;
   const longitudes = { larga: .30 * ln, corta: .20 * ln, central: .22 * ln, retiro: .15 * ln, entrega: .15 };
-  return { ...eje, lt, ...reparto, franjas, extra, longitudes, cortante: { Vu, phiVc, cumple: Vu <= phiVc } };
+  return { ...eje, lt, ...reparto, gancho: extremo ? ganchoBorde(p, d) : null, franjas, extra, longitudes, cortante: { Vu, phiVc, cumple: Vu <= phiVc } };
 }
 
 // Comentario C.11.11.7. El origen está en la cara exterior del perímetro.
@@ -171,6 +181,7 @@ function calcularSinVigas(datos) {
       avisos.push(prefijo + 'Amplíe la columna de borde para alojar la entrega inferior de 150 mm (fig. C.13.3.8).');
     }
     if (e.extremo && r.ldh > e.c - datos.recubrimiento) avisos.push(prefijo + 'El gancho no cabe. Amplíe la columna de borde (C.13.3.4 y C.12.5).');
+    if (e.gancho && !e.gancho.cabe) avisos.push(prefijo + 'El gancho de borde no cabe en el espesor. Aumente h o use barras más delgadas (C.13.3.4 y C.7.1).');
     for (const [nombre, f] of Object.entries(e.franjas)) for (const [z, zona] of Object.entries(zonas)) {
       if (f[z] && !f[z].cumple) avisos.push(prefijo + nombre + ', ' + zona + '. Aumente h o cambie Ø (C.7.6.1, C.10.3.5 y C.13.3.2).');
     }

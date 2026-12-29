@@ -21,8 +21,8 @@ const APPS = pedidas.length ? pedidas : TODAS;
 const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
-const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada)|muro-armado|vial-estructura-1)/;
-const CON_PLANILLA = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada))/;
+const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
+const CON_PLANILLA = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1))/;
 // Herramientas que abrían vacías hasta la tarea 154: sus documentos tienen que abrirse y se revisan aunque no haya referencia.
 const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
   'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0',
@@ -127,7 +127,7 @@ const revisarLamina = ([acero, planilla]) => {
     if (segmentos.some(([a, c]) => cruza(caja, a, c))) cruzados.push(t.textContent.trim().slice(0, 24));
   }
   if (cruzados.length) r.push(`textos cruzados por líneas: ${cruzados.map((x) => `«${x}»`).join(', ')}`);
-  if (planilla && ![...s.querySelectorAll('text')].some((t) => /sin ganchos/i.test(t.textContent))) r.push('la planilla debe avisar que sus longitudes son «sin ganchos, empalmes ni anclajes»');
+  if (planilla && ![...s.querySelectorAll('text')].some((t) => /sin ganchos|incluyen su gancho/i.test(t.textContent))) r.push('la planilla debe avisar que sus longitudes son «sin ganchos, empalmes ni anclajes» o que incluyen el gancho');
   if (planilla && !([...s.querySelectorAll('text')].some((t) => /PLANILLA DE ACEROS/.test(t.textContent)) && [...s.querySelectorAll('text')].some((t) => /^Total/.test(t.textContent.trim())))) r.push('falta la planilla de aceros con su total en la lámina');
   for (const c of s.querySelectorAll('text')) if (/\d,\d/.test(c.textContent)) r.push(`coma decimal en «${c.textContent.trim().slice(0, 40)}»`);
   return r;

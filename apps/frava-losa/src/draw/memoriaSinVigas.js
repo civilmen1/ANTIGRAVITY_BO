@@ -24,6 +24,7 @@ function resumenSinVigas(d, r) {
     dato(id + 'canto útil', e.d, 'mm', 1);
     dato(id + 'momento estático', e.Mo, 'kN·m');
     if (e.extremo) dato(id + 'espacio de gancho tras descontar recubrimiento', e.c - d.recubrimiento, 'mm', 1);
+    if (e.gancho) filas.push([id + 'gancho de borde', e.gancho.angulo + '°, alto ' + e.gancho.alto + ' de ' + num(e.gancho.libre, 0) + ' disponibles', 'mm']);
     for (const [nombre, f] of Object.entries(e.franjas)) {
       dato(id + 'ancho de franja ' + nombre, f.ancho, 'mm', 1);
       for (const [k, zona] of Object.entries(zonas)) {
@@ -82,7 +83,7 @@ function memoriaSinVigasHtml(d, r, meta) {
     'C.13.6.3.6, p. 275 y C.13-7, p. 278. Transferencia normal al borde de 0.30 Mo con el ancho aferente. En las demás direcciones se usa el desequilibrio de carga viva con vanos iguales.',
     'C.13.5.3, pp. 268–270. γv = 1 − γf. Se toma el máximo absoluto de Vu/Ac ± γv·M·c/J en las dos caras. El acero de γf M se concentra en c + 3h o c + 1.5h junto al borde paralelo. Si falla la excentricidad normal al borde se admite γf = 1 con Vu ≤ 0.75φVc.',
     'Figura C.13.3.8, p. 266. Superiores desde la cara, mitad de columna a 0.30 ln y resto a 0.20 ln, centrales a 0.22 ln. Inferiores de columna continuas, mitad central continua y resto hasta 0.15 ln del eje interior. Entrega exterior de 150 mm.',
-    'C.13.3.4 y C.13.3.8.5, p. 265. Gancho superior de borde y empalme inferior clase B con separación libre al menos igual a Ø.',
+    'C.13.3.4 y C.13.3.8.5, p. 265. Gancho superior de borde de 90° si cabe en el espesor y de 180° si no (C.7.1, p. 103). Empalme inferior clase B con separación libre al menos igual a Ø.',
   ]);
 }
 

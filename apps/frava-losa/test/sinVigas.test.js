@@ -67,7 +67,9 @@ for (const cambios of [{}, { vano1: 'interior' }, { vano2: 'extremo' },
     for (const [i, f] of modelo.barras.entries()) {
       const campos = csv[i + 1].split(',');
       assert.equal(Number(campos[2]), f.piezas.length);
-      for (const { puntos: [a, b] } of f.piezas) cerca(b[f.i] - a[f.i], f.longitud);
+      for (const { puntos: [a, b] } of f.piezas) {
+        cerca(b[f.i] - a[f.i] + (f.gancho?.longitud ?? 0) / 1000, f.longitud);
+      }
     }
     const extras = modelo.apoyos.flatMap(a => a.columna.transferencias).reduce((n, t) => n + t.barrasExtra, 0);
     assert.equal(modelo.barras.filter(f => !f.s).reduce((n, f) => n + f.cantidad, 0), extras);
@@ -85,6 +87,26 @@ for (const cambios of [{}, { vano1: 'interior' }, { vano2: 'extremo' },
     assert.match(planoLosaDxf(modelo), /AC1024/);
   });
 }
+
+test('Sin vigas · las superiores de borde se anclan con gancho dentro de la columna', () => {
+  for (const [cambios, angulo] of [[{}, 180], [{ h: 260, vano2: 'extremo' }, 90]]) {
+    const calculo = caso(cambios), { d, r, barras } = armadoSinVigas(calculo);
+    const borde = barras.filter(f => f.gancho);
+    assert.ok(borde.length >= 4);
+    for (const f of borde) {
+      assert.equal(f.gancho.angulo, angulo);
+      assert.ok(f.gancho.cabe);
+      for (const { puntos: [a], trazo } of f.piezas) {
+        cerca(a[f.i], (d.recubrimiento - r.direcciones[f.i].c / 2) / 1000);
+        const zs = trazo.map(p => p[2]);
+        assert.ok(Math.min(...zs) >= (d.recubrimiento + d.diametro / 2 - d.h / 2) / 1000 - 1e-9);
+      }
+    }
+    assert.match(planoLosaHtml(armadoSinVigas(calculo)), new RegExp('gancho de ' + angulo + '°'));
+    assert.doesNotMatch(planoLosaDxf(armadoSinVigas(calculo)), /sin ganchos/);
+  }
+  assert.ok(caso({ h: 125, diametro: 16 }).avisos.some(a => a.includes('no cabe en el espesor')));
+});
 
 test('Una dirección · controla la fisuración incluso con barras grandes', () => {
   const { entrada, resultado } = calcular('unaDireccion', { ...inicial.unaDireccion, diametro: 16, fc: 70 });

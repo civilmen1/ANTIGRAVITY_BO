@@ -297,21 +297,25 @@ function datosPlanoLosa(modelo, meta = {}) {
   }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
 }
 
-function personalizar(texto) {
+// La nota común supone barras rectas. Con gancho de borde, la longitud ya lo incluye.
+function personalizar(texto, modelo) {
+  if (modelo?.barras?.some(f => f.gancho)) {
+    texto = texto.replace('Longitudes rectas, sin ganchos, empalmes ni anclajes.', 'Las de borde (ext) incluyen su gancho. Sin empalmes.');
+  }
   return texto.replaceAll('FRAVA Canal v', 'FRAVA Losa v')
     .replace('CUADRO DE DATOS HIDRÁULICOS', 'CUADRO DE DATOS DE DISEÑO')
     .replace('>S/E<', '>Indicadas<').replace('\nS/E\n', '\nIndicadas\n');
 }
 
 function planoLosaHtml(...args) {
-  return personalizar(laminaA3Html(datosPlanoLosa(...args)).html);
+  return personalizar(laminaA3Html(datosPlanoLosa(...args)).html, args[0]);
 }
 
 function planoLosaDxf(...args) {
   const datos = datosPlanoLosa(...args);
   const { dxf } = dxfLaminaComun(datos);
   // Cerrar rectángulos, perfiles de tres nervios y T invertidas. Trazo fino para las T.
-  return personalizar(circulosDxf(dxf, datos.grupos[1]))
+  return personalizar(circulosDxf(dxf, datos.grupos[1]), args[0])
     .replace(/(  8\nS-CONC\n100\nAcDbPolyline\n 90\n(?:4|8|16)\n 70\n)0\n/g, (_, cabecera) => cabecera + '1\n')
     .replace(/(  8\nS-CONC\n)(100\nAcDbPolyline\n 90\n8\n)/g, '$1370\n18\n$2');
 }

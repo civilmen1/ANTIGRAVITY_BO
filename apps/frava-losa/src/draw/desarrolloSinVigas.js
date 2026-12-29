@@ -33,6 +33,10 @@ function pasosSinVigas(filas, d, r) {
     q('Luz efectiva', 'C.13.6.2', 'le = máx(ln; 0.65·l)', e.lnEfectiva, 'm');
     q('Momento estático', 'C.13-4', 'Mo = qu·lt·le²/8', e.Mo, 'kN·m');
     if (e.extremo) q('Espacio para gancho', 'C.13.3.4', 'Ldisp = c − rec', e.c - d.recubrimiento, 'mm');
+    if (e.gancho) {
+      q('Altura para el gancho', 'C.7.1', 'hg = d + db/2 − rec', e.gancho.libre, 'mm');
+      q('Alto del gancho de ' + e.gancho.angulo + '°', 'C.7.1 y tabla C.7.2', 'alto = ' + (e.gancho.angulo === 90 ? 16 : 8) + '·db', e.gancho.alto, 'mm');
+    }
     q('Franja de columna', 'C.13.2.1', 'bc = 500·mín(l; lt)', datos.bc, 'mm');
     q('Franja central', 'C.13.2.1', 'bm = 1000·lt − bc', e.franjas.central.ancho, 'mm');
     if (e.extremo) q('Incremento de reacción', 'Equilibrio del vano', 'extra = (0.70 − 0.26)·Mo/ln', e.extra, 'kN');

@@ -39,15 +39,26 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
     const cara = e.c / 2000, mitad = e.franjas.columna.ancho / 2000;
     const z = (e.d - d.h / 2) / 1000;
     const inferior = extremo ? cara - L.entrega : 0;
+    // Las superiores de borde llegan al exterior de la losa y bajan con su gancho (C.13.3.4).
+    const inicioBorde = (recubrimiento - e.c / 2) / 1000;
+    const { gancho } = e;
+    const doblar = (fin, u) => {
+      const db = diametro / 1000, x = inicioBorde + db / 2, bajo = z - (gancho.alto - diametro) / 1000;
+      const bajada = [punto(i, x, u).concat(z), punto(i, x, u).concat(gancho.angulo === 90 ? bajo : z - 7 * db)];
+      if (gancho.angulo === 180) bajada.push(punto(i, x + (4 * diametro + gancho.extension) / 1000, u).concat(z - 7 * db));
+      return [...bajada.reverse(), [...punto(i, fin, u), z]];
+    };
     function agregar(nombre, inicio, fin, u, superior, s, apoyo) {
+      const borde = superior && nombre.endsWith(' ext');
       const posicion = (i + 1) + ' ' + nombre + (s ? ' c/' + s : '');
       let fila = barras.find(f => f.posicion === posicion);
       if (!fila) {
-        fila = { posicion, i, superior, s, cantidad: 0, longitud: fin - inicio, piezas: [] };
+        fila = { posicion, i, superior, s, cantidad: 0, gancho: borde ? gancho : null,
+          longitud: fin - inicio + (borde ? gancho.longitud / 1000 : 0), piezas: [] };
         barras.push(fila);
       }
       const puntos = [inicio, fin].map(x => [...punto(i, x, u), superior ? z : -z]);
-      fila.piezas.push({ puntos, apoyo });
+      fila.piezas.push({ puntos, trazo: borde ? doblar(fin, u) : puntos, apoyo });
       fila.cantidad++;
     }
     for (const [clave, f] of Object.entries(e.franjas)) {
@@ -87,7 +98,7 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
         distribuir(armado, true, (u, k) => {
           const largo = col ? k % 2 ? L.corta : L.larga : L.central;
           const marca = (col ? k % 2 ? 'Col 20%' : 'Col 30%' : 'Central 22%') + (borde ? ' ext' : ' int');
-          agregar(marca, borde ? cara : x - cara - largo, x + cara + largo, u, true, armado.s);
+          agregar(marca, borde ? inicioBorde : x - cara - largo, x + cara + largo, u, true, armado.s);
         });
       }
     }
@@ -99,10 +110,10 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
       const origen = columna.libres.includes(j) ? -t.c / 2000 : xy[j] - ancho / 2;
       if (!tr.barrasExtra) continue;
       const existentes = barras.filter(f => f.i === i && f.superior && f.s)
-        .flatMap(f => f.piezas).filter(({ puntos: [a, b] }) => borde ? a[i] === cara : a[i] < x && x < b[i])
+        .flatMap(f => f.piezas).filter(({ puntos: [a, b] }) => borde ? a[i] === inicioBorde : a[i] < x && x < b[i])
         .flatMap(({ puntos: [a] }) => columna.libres.includes(j) ? [a[j]] : [a[j], 2 * xy[j] - a[j]]);
       for (const u of posicionesExtra(origen, origen + ancho, existentes, tr.barrasExtra)) {
-        agregar('Extra ' + (borde ? 'ext' : 'int'), borde ? cara : x - cara - L.larga,
+        agregar('Extra ' + (borde ? 'ext' : 'int'), borde ? inicioBorde : x - cara - L.larga,
           x + cara + L.larga, u, true, null, apoyo);
       }
     }
@@ -144,7 +155,7 @@ function planta(m, { rectangulo, barra }) {
       dimension(v, [u, nivel], [w, nivel], metros((w - u) / k), !i, i ? -4 : 4);
     }
   }
-  for (const f of barras) for (const { puntos } of f.piezas) barra(v, puntos.map(transformar), f.superior);
+  for (const f of barras) for (const { trazo } of f.piezas) barra(v, trazo.map(transformar), f.superior);
   v.texto(0, -57, 'Trazo continuo inferior · Discontinuo superior');
   return v;
 }
@@ -167,9 +178,9 @@ function cortes({ d, r }, { rectangulo, barra }) {
         if (col) v.linea([[x - c, nivel - y], [x - c, nivel - y - 4], [x + c, nivel - y - 4], [x + c, nivel - y]], hormigon);
         if (!(borde ? f.negExterior : f.negInterior)?.s) continue;
         for (const l of col ? [L.larga, L.corta] : [L.central]) {
-          const u = x - signo * (c + k * l), w = borde ? x + c : x + signo * (c + k * l);
+          const u = x - signo * (c + k * l), w = borde ? x - c + d.recubrimiento * k / 1000 : x + signo * (c + k * l);
           const h = nivel + z + (l === L.corta ? 1.7 : 0);
-          barra(v, [[w, h], [u, h]], false);
+          barra(v, borde ? [[w, h - .8], [w, h], [u, h]] : [[w, h], [u, h]], false);
           v.linea([[u, h], [u, h + .8]], cota);
         }
       }
@@ -214,7 +225,7 @@ function detalle({ d, r, critico, barras }, { rectangulo, barra }) {
   const rotulos = ['Perímetro a d/2 = ' + (r.dPunzonamiento / 2).toFixed(1) + ' mm',
     'bo = ' + c.bo.toFixed(1) + ' mm', 'vu / φvc = ' + c.uso.toFixed(2) + (c.tipo === 'esquina' ? ' · Vu / límite = ' + (c.Vu / c.limite).toFixed(2) : ''),
     ...c.transferencias.map(t => 'D' + t.direccion + ' · extra superior ' + (t.barrasExtra ?? '—') + ' Ø' + d.diametro),
-    'Integridad · 2 inferiores por eje', 'Gancho ' + Math.ceil(r.ldh) + ' / B ' + Math.ceil(r.empalme) + ' mm'];
+    'Integridad · 2 inferiores por eje', (r.direcciones.some(e => e.gancho) ? 'Gancho ldh ' : 'ldh ') + Math.ceil(r.ldh) + ' / B ' + Math.ceil(r.empalme) + ' mm'];
   rotulos.forEach((t, i) => v.texto(27, 15 - i * 6.5, t));
   return v;
 }
@@ -231,7 +242,7 @@ function isometrica({ d, r, barras, apoyos }, camara) {
     caras.push(...extruir([[w - b, -h], [w + b, -h], [w + b, -h - .8], [w - b, -h - .8]],
       u - a, u + a, { relleno: '#758994' }));
   }
-  return proyectarArmado(v, caras, barras.flatMap(f => f.piezas.map(p => p.puntos)), camara);
+  return proyectarArmado(v, caras, barras.flatMap(f => f.piezas.map(p => p.trazo)), camara);
 }
 
 function vistasSinVigas(m, util, id, camara) {
@@ -241,6 +252,7 @@ function vistasSinVigas(m, util, id, camara) {
 
 function datosSinVigas(m, util) {
   const { d, r } = m;
+  const ganchos = r.direcciones.filter(e => e.gancho).map(e => e.gancho.angulo + '° en D' + e.direccion).join(' y ');
   return { titulo: 'LOSA SIN VIGAS', subtitulo: 'Armado por franjas y punzonamiento',
     grupos: ['planta', 'perfil', 'detalle', '3d'].map(id => vistasSinVigas(m, util, id)),
     filas: [['Ejes D1 × D2', d.l1 + ' × ' + d.l2 + ' m'], ['h / recubrimiento', d.h + ' / ' + d.recubrimiento + ' mm'],
@@ -248,10 +260,11 @@ function datosSinVigas(m, util) {
       ['qu / uso vu', r.qu.toFixed(2) + ' kN/m² / ' + r.uso.toFixed(2)]],
     notas: ['D1 horizontal y D2 vertical. Col = franja de columna. Separaciones c/ en mm. Negativos desde la cara (fig. C.13.3.8).',
       'Cortes con barras desplazadas para distinguir longitudes. Inferiores 150 mm dentro del apoyo exterior. Retiro desde el eje interior.',
-      'Columna inferior continua. Central inferior con mitad continua y resto recortado (rec). Extra superior con extensión de 30%.',
+      'Columna inferior continua. Central, mitad continua y resto recortado (rec). Extra superior al 30%.',
       'Un panel con dos apoyos por dirección. No duplique las barras sobre apoyos interiores compartidas con el panel vecino.',
       'Las cantidades incluyen el borde paralelo y el ajuste de las medias franjas para pasar dos inferiores por dirección dentro de la jaula.',
-      'Separación conjunta de las barras de 30% y 20%. Alternar las dos longitudes. Gancho de borde y empalme B según memoria.'] };
+      'Barras de 30% y 20% alternadas, con separación conjunta. Empalme B según memoria.',
+      ...(ganchos ? ['Superiores de borde (ext) hasta el exterior de la losa con gancho de ' + ganchos + ' (C.13.3.4).'] : [])] };
 }
 
 module.exports = { armadoSinVigas, vistasSinVigas, datosSinVigas };
