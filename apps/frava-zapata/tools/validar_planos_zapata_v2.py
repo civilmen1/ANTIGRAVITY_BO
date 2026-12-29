@@ -7,8 +7,8 @@ Contrato: `node tools/planos_zapata.js entrada.json carpeta` acepta además `tip
 
 Zapata combinada (m): planta L × B con L horizontal; las columnas con su centro en x = a1 y x = a1 + s desde el
 borde izquierdo, sobre el eje longitudinal. Corte longitudinal L × h. La planilla lleva el acero longitudinal
-inferior y superior (barras de L − 2·recubrimiento) y el transversal bajo cada columna (barras de B −
-2·recubrimiento); el transversal mínimo del resto se rotula por área, porque el cálculo no elige barras para él.
+inferior y superior (barras de L − 2·recubrimiento), el transversal bajo cada columna (barras de B −
+2·recubrimiento), los ganchos que pida el anclaje y los pasadores; el transversal mínimo del resto se rotula por área, porque el cálculo no elige barras para él.
 
 Cabezal (m): planta B × L con B horizontal (dirección X), columna centrada y un círculo por pilote, de su
 diámetro, en la retícula centrada. Corte B × h. Planilla como la de la zapata aislada.
@@ -46,10 +46,13 @@ def planilla(caso):
     ref = v2.referencia({'tipo': caso['tipo'], 'datos': d})
     rec, db = d.get('recubrimiento', 75), d.get('diametro', 16)
     if caso['tipo'] == 'cabezal':
-        return [('X', db, ref['flexionX']['barras'], ref['B'] - 2 * rec / 1000),
-                ('Y', db, ref['flexionY']['barras'], ref['L'] - 2 * rec / 1000)]
-    return [(pos, db, ref[k]['barras'], d['L'] - 2 * rec / 1000) for k, pos in LONGITUDINALES] + \
-           [(pos, db, ref[k]['barras'], d['B'] - 2 * rec / 1000) for k, pos in TRANSVERSALES]
+        return [(eje, db, ref['flexion' + eje]['barras'], p1.largo_barra(luz, rec, db, *[ref['anclaje' + eje]['tipo']] * 2))
+                for eje, luz in (('X', ref['B']), ('Y', ref['L']))] + [p1.fila_pasadores('Pasadores', ref['pasadores'])]
+    filas = [(pos, db, ref[k]['barras'], p1.largo_barra(d['L'], rec, db, *(ref['anclaje' + k[12:] + n]['tipo'] for n in '12')))
+             for k, pos in LONGITUDINALES]
+    filas += [(pos, db, ref[k]['barras'], p1.largo_barra(d['B'], rec, db, *[ref['anclajeTransversal' + k[-1]]['tipo']] * 2))
+              for k, pos in TRANSVERSALES]
+    return filas + [p1.fila_pasadores('Pasadores C' + n, ref['pasadores' + n]) for n in '12']
 
 
 def cajas_de(doc):
