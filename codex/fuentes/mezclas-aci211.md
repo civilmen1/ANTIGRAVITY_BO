@@ -182,6 +182,28 @@ TMN_mm;aire_F1_pct;aire_F2_F3_pct
 ```
 (§C.4.4.1: tolerancia y reducciones no transcritas; ver PDF p. 75.) No hay en Drive una tabla de durabilidad de CBH-87 ni de NB 1225001.
 
+### 3.1 Aire, cementantes y cloruros (NSR-10, PDF p. 73-78, leídas en imagen)
+
+- **Límite S1/S2 en suelo.** El PDF de Drive corta la celda («0.10 ≤ SO4 < 0»). El 0.20 se deduce de la fila S2, que empieza en 0.20.
+- **C.4.4.1 (p. 77).** Tolerancia del aire incorporado ±1.5 %. Con f'c > 35 MPa se puede reducir el aire de la tabla en 1 %. Los contenidos valen para la mezcla total.
+- **Tabla C.4.4.2 (p. 78), solo F3.** Máximos en % del total de cementantes, contando lo que ya trae el cemento adicionado: ceniza u otras puzolanas 25; escoria 50; humo de sílice 10; suma de las tres 50; puzolanas más humo de sílice 35.
+- **Sulfatos, tabla C.4.3.1 (p. 74).** S1: II, IP(MS), IS(<70)(MS), MS. S2: V, IP(HS), IS(<70)(HS), HS. S3: los de S2 **y además** puzolana o escoria, en cantidad no menor que la probada por experiencia o ensayada según C.4.5.1.
+  - Nota ‡: tipo I o III u otro, si su C3A es menor que 8 % (S1) o 5 % (S2).
+  - Nota †: en agua marina, otros pórtland con C3A de hasta 10 % si a/mc ≤ 0.40.
+  - Cloruro de calcio: no se permite en S2 ni S3.
+  - Inferencia propia, no dicha por la tabla: un cemento apto para S2 se acepta también en S1.
+- **Tabla C.4.5.1 (p. 78).** Expansión máxima por ASTM C1012 de otra combinación de cementantes. S1: 0.10 % a 6 meses. S2: 0.05 % a 6 meses, o 0.10 % a 12 meses si no se alcanza el primero. S3: 0.10 % a 18 meses. Es la vía para un cemento boliviano IP sin designación MS o HS.
+- **Cloruros (p. 74 y 76).** Ion cloruro soluble en agua, en % del peso de cemento, medido entre 28 y 42 días: C0 1.00, C1 0.30, C2 0.15; preesforzado 0.06 siempre. CR4.3.1: se puede estimar primero el total sumando los componentes. Si excede el límite, puede hacer falta el ensayo, porque una parte es insoluble o queda fijada en el cemento.
+
+### 3.2 Mezclas de prueba (NSR-10 C.5.3.3.2 y C.5.4, PDF p. 85-86)
+
+- Materiales de la obra. Varias dosificaciones que **abarquen f'cr** y cumplan C.4.
+- Asentamiento dentro del rango especificado; con aire incorporado, dentro de su tolerancia.
+- Por mezcla, al menos **dos** cilindros de 150 × 300 mm o **tres** de 100 × 200 mm, a 28 días o a la edad fijada para f'c.
+- CR5.3.3.2(e): los resultados se analizan con gráfica o regresión para obtener la a/mc.
+- CR5.3.3: con f'c > 35 MPa y mezclas de laboratorio, puede ser adecuado aumentar f'cr.
+- C.5.4.1: sin registros ni mezclas de prueba, f'cr ≥ f'c + 8.3 MPa, con aprobación del diseñador y nunca con f'c > 35 MPa.
+
 ## 4. Dosificaciones reales de proyecto (para contraste, no son el método)
 
 **DOSIF (PTAR Puchukollo, LABOMAT, 2021), PDF p. 5** — cemento Viacha Especial IP-40, asentamiento 9 cm (p. 4), control «Buenas» CBH, sin aditivos; dosificación en peso por 50 kg de cemento:
