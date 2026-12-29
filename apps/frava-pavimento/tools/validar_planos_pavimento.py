@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validador independiente de la lámina y de la exportación a Civil 3D de FRAVA Pavimento (tarea 095).
+"""Validador independiente de la lámina y de la exportación a Civil 3D de FRAVA Pavimento (tareas 095 y 192).
 Lo escribe Claude; Codex no lo modifica.
 
 Comprueba:
@@ -43,6 +43,17 @@ def casos():
          'via': {**via, 'carriles': 4, 'anchoCarril': 3.65, 'bombeo': 2.5}, 'datos': {
              'W18': 8.0e6, 'R': 90, 'So': 0.45, 'pt': 2.5, 'CBR': 5, 'carpeta': {'E': 2760},
              'base': {'CBR': 80}, 'subbase': {'CBR': 30}}},
+        {'id': 'flexible-cemento', 'tipo': 'flexible', 'proyecto': 'Tramo de prueba', 'via': via, 'datos': {
+            'W18': 4.0e6, 'R': 90, 'So': 0.44, 'pt': 2.5, 'Mr': 5161 / PSI, 'carpeta': {'E': 3000, 'espesor': 10},
+            'base': {'tratamiento': 'cemento', 'Qc': 4.0}, 'subbase': {'CBR': 30}}},
+        {'id': 'flexible-asfalto', 'tipo': 'flexible', 'proyecto': 'Tramo de prueba', 'via': via, 'datos': {
+            'W18': 9.0e5, 'R': 90, 'So': 0.44, 'pt': 2.5, 'carpeta': {'estabilidad': 9.0},
+            'estaciones': [{'meses': 4, 'Mr': 30}, {'meses': 8, 'Mr': 60}],
+            'base': {'tratamiento': 'asfalto', 'estabilidad': 5.0}, 'subbase': {'CBR': 30}}},
+        {'id': 'rigido-tratada', 'tipo': 'rigido', 'proyecto': 'Tramo de prueba', 'via': via, 'datos': {
+            'W18': 6.0e6, 'R': 90, 'So': 0.342, 'pt': 2.5, 'MR': 4.2, 'CV': 15, 'Ec': 27500, 'J': 3.2, 'Cd': 1.0,
+            'estaciones': [{'meses': 4, 'Mr': 20}, {'meses': 8, 'Mr': 60}],
+            'subbase': {'espesor': 15, 'E': 5000, 'tipo': 'tratada'}, 'LS': 0}},
         {'id': 'rigido-dap04', 'tipo': 'rigido', 'proyecto': 'Tramo de prueba', 'via': via, 'datos': {
             'W18': 5970149, 'R': 90, 'So': 0.342, 'pi': 4.5, 'pt': 1.5, 'Sc': 650 / PSI, 'Ec': 4.0e6 / PSI,
             'J': 3.2, 'Cd': 1.0, 'Mr': 5161 / PSI, 'subbase': {'espesor': 15.24, 'E': 15000 / PSI},
@@ -84,6 +95,14 @@ def revisar_dxf(caso, ruta):
             lam.falla(f'{nombre}: falta el rótulo «e = {e * 100:.1f} cm»')
     pedidos = [f"{via['bombeo']:.1f} %", f'{calzada:.2f}']
     pedidos.append(f"SN = {ref['SNtotal']:.2f}" if caso['tipo'] == 'flexible' else f"k = {ref['k']:.1f} MPa/m")
+    nombre_capa = {'cemento': 'Base tratada con cemento', 'asfalto': 'Base tratada con asfalto'}.get(
+        caso['datos'].get('base', {}).get('tratamiento'))
+    if caso['datos'].get('subbase', {}).get('tipo') == 'tratada':
+        nombre_capa = 'Subbase tratada'
+    if nombre_capa:
+        pedidos.append(nombre_capa)
+        if lam.hay_texto(tx, ('Subbase' if caso['tipo'] == 'rigido' else 'Base') + ' granular'):
+            lam.falla(f'{nombre}: la capa tratada sigue rotulada como granular')
     for valor in pedidos:
         if not lam.hay_texto(tx, valor):
             lam.falla(f'{nombre}: falta el rótulo «{valor}»')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validador independiente (Claude) de las memorias de FRAVA Pavimento (tarea 094).
+"""Validador independiente (Claude) de las memorias de FRAVA Pavimento (tareas 094 y 192).
 
 Corre `node tools/memorias_pavimento.js`, que escribe en tools/salida/memorias_pavimento/ un <id>.html y un <id>.json
 ({tipo, entrada, resultado}) por caso. Recalcula cada caso con validar_pavimento.py y compara los números impresos.
@@ -22,6 +22,14 @@ CASOS = {   # id → (tipo, condición sobre la referencia)
     'flexible-guayara': ('flexible', lambda r, e: 'Mr' in e and r['cumple'] is True),
     'flexible-cbr': ('flexible', lambda r, e: 'CBR' in e and 'Mr' not in e),
     'rigido-dap04': ('rigido', lambda r, e: r['kRf'] is not None and e.get('LS') == 1),
+    'flexible-cemento': ('flexible', lambda r, e: e['base'].get('tratamiento') == 'cemento' and 'Qc' in e['base']
+                         and r['SN1'] is None),
+    'flexible-asfalto': ('flexible', lambda r, e: e['base'].get('tratamiento') == 'asfalto' and 'estabilidad' in e['base']
+                         and 'estabilidad' in e['carpeta']),
+    'flexible-estaciones': ('flexible', lambda r, e: len(e['estaciones']) >= 2 and r['contraste'] and r['cumple'] is True),
+    'flexible-contraste': ('flexible', lambda r, e: r['contraste'] and r['cumple'] is False),
+    'rigido-estaciones': ('rigido', lambda r, e: len(e['estaciones']) >= 2 and 'MR' in e and r['contraste']
+                          and r['contraste']['cumple']),
     'transito-flota': ('transito', lambda r, e: len(e['vehiculos']) >= 3 and e.get('crecimiento', 0) > 0),
 }
 
@@ -47,6 +55,25 @@ FILAS = {  # (etiqueta exacta, función sobre la referencia, decimales)
         ('Factor de crecimiento G', lambda r: r['G'], 3),
         ('Ejes equivalentes W18', lambda r: r['W18'], 0),
     ],
+}
+EXTRA = {  # filas que solo van cuando el dato existe
+    'flexible': [
+        ('Daño relativo medio uf', lambda r: r['ufMedio'], 4),
+        ('Mr de subrasante', lambda r: r['Mr'], 3),
+        ('Ejes equivalentes con la estructura adoptada', lambda r: r['contraste'] and r['contraste']['W18adoptado'], 0),
+    ],
+    'rigido': [
+        ('S’c de diseño', lambda r: r['Sc'], 3),
+        ('Daño relativo medio ur', lambda r: r.get('urMedio'), 2),
+        ('Reacción efectiva k', lambda r: r.get('kEfectivo'), 1),
+        ('Ejes equivalentes con la estructura adoptada', lambda r: r['contraste'] and r['contraste']['W18adoptado'], 0),
+    ],
+}
+FRASES = {  # texto que la memoria debe llevar
+    'flexible-cemento': ('DAP-03 p. 67', 'tratada con cemento', 'espesor constructivo'),
+    'flexible-asfalto': ('DAP-03 p. 68', 'tratada con asfalto', 'DAP-03 p. 60', 'espesor constructivo'),
+    'flexible-estaciones': ('DAP-03 p. 57', '1.18'),
+    'rigido-estaciones': ('DAP-04 p. 27', 'DAP-04 pp. 31–32'),
 }
 CITAS = {'flexible': ('AASHTO 1993', 'DAP-03'), 'rigido': ('AASHTO 1993', 'DAP-04'), 'transito': ('AASHTO 1993',)}
 
@@ -128,7 +155,23 @@ def main():
 
         filas = filas_tabla(doc)
         for etiqueta, campo, dec in FILAS[tipo]:
-            revisar_valor(cid, filas, etiqueta, campo(ref), dec)
+            v = campo(ref)
+            if v is None:
+                if etiqueta in filas:
+                    falla(f'{cid}: «{etiqueta}» no se aplica y no debe aparecer')
+            else:
+                revisar_valor(cid, filas, etiqueta, v, dec)
+        for etiqueta, campo, dec in EXTRA.get(tipo, []):
+            v = campo(ref)
+            if v is None:
+                if etiqueta in filas:
+                    falla(f'{cid}: «{etiqueta}» no se aplica y no debe aparecer')
+            else:
+                revisar_valor(cid, filas, etiqueta, v, dec)
+        plano = texto(doc)
+        for f in FRASES.get(cid, ()):
+            if f not in plano:
+                falla(f'{cid}: la memoria debe decir «{f}»')
         if tipo == 'flexible':
             for n, capa in enumerate(ref['capas'], 1):
                 revisar_valor(cid, filas, f'Coeficiente de capa a{n}', capa['a'], 3)

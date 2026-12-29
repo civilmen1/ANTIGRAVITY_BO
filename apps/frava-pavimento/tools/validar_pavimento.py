@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validador independiente del diseño de pavimentos AASHTO 1993 de FRAVA Pavimento (tarea 093).
-Lo escribe Claude; Codex no lo modifica.
+Ampliado en la tarea 192: bases tratadas, módulo efectivo por estaciones, módulo de rotura promedio, contraste del
+tránsito con la estructura adoptada y tiempo de drenaje. Lo escribe Claude; Codex no lo modifica.
 
 Reimplementa desde las fuentes (codex/fuentes/pavimentos-aashto93.md, con archivo y página de cada fórmula):
   - factores de equivalencia de carga (LEF) flexible y rígido (DAP-03 p. 46, DAP-04 p. 12) y los compara además con
@@ -11,7 +12,7 @@ Reimplementa desde las fuentes (codex/fuentes/pavimentos-aashto93.md, con archiv
 Ejemplos de referencia: B1/B2 (TESA Guayaramerín, Bolivia), B3 (DAP-03 Ej. 1) y B5 (DAP-04 Ej. 1).
 
 Contrato con la app: `node tools/casos_pavimento.js entrada.json salida.json` (lo escribe Codex).
-  - Entrada: lista de casos {id, tipo: 'lef' | 'transito' | 'flexible' | 'rigido', datos}.
+  - Entrada: lista de casos {id, tipo: 'lef' | 'transito' | 'flexible' | 'rigido' | 'drenaje', datos}.
   - Salida: lista {id, ok, errores, resultado}.
 Uso: python3 tools/validar_pavimento.py   (desde apps/frava-pavimento) → termina con «N fallas».
 """
@@ -146,9 +147,45 @@ def redondear(D, paso):
     return math.ceil(D / paso - 1e-9) * paso
 
 
+LB_KN = 0.0044482216          # kN por libra
+UF = 1.18e8                   # DAP-03 p. 57
+
+# (pendiente, módulo de referencia en psi, término, mínimo, máximo) de Ullidtz: DAP-03 p. 60, 67 y 68.
+ULLIDTZ = {'carpeta': (0.40, 0.44, 0.20, 0.44), 'cemento': (0.52, 0.08, 0.10, 0.28), 'asfalto': (0.30, 0.33, 0.10, 0.30)}
+
+
+class Rechazo(Exception):
+    pass
+
+
+def coef(tipo, E):
+    """Coeficiente de capa. El máximo se recorta; por debajo del mínimo la fuente no alcanza y el caso se rechaza."""
+    if tipo in ULLIDTZ:
+        p, t, lo, hi = ULLIDTZ[tipo]
+        a = p * math.log10(E / 435000) + t
+    else:
+        a = 0.249 * math.log10(E) - 0.977 if tipo == 'base' else 0.227 * math.log10(E) - 0.839
+        lo, hi = 0.06, 0.20                                            # DAP-03 p. 61 y 64
+    if a < lo - 1e-12:
+        raise Rechazo(f'a = {a:.3f} < {lo}')
+    return min(a, hi)
+
+
+def mr_efectivo(estaciones):
+    """Daño relativo medio y módulo efectivo en psi (DAP-03 p. 57)."""
+    if abs(sum(e['meses'] for e in estaciones) - 12) > 1e-9:
+        raise Rechazo('los meses no suman 12')
+    uf = sum(e['meses'] * UF * (e['Mr'] * PSI_MPA) ** -2.32 for e in estaciones) / 12
+    return uf, (uf / UF) ** (-1 / 2.32)
+
+
 def modulo(capa, base):
     if 'E' in capa:
         return capa['E'] * PSI_MPA
+    if 'Qc' in capa:
+        return 452689 * math.exp(0.0007 * capa['Qc'] * PSI_MPA)        # DAP-03 p. 67
+    if 'estabilidad' in capa:
+        return 83962 * math.exp(0.0009 * capa['estabilidad'] / LB_KN)  # DAP-03 p. 68
     cbr = capa['CBR']
     return 4511 * cbr ** 0.4189 if base else 5229 * cbr ** 0.2963   # DAP-03 p. 61 y 64
 
@@ -156,21 +193,39 @@ def modulo(capa, base):
 def flexible(d):
     Zr = zr(d['R'])
     dpsi = d.get('pi', 4.2) - d['pt']
-    Mr = d['Mr'] * PSI_MPA if 'Mr' in d else 1500 * d['CBR']           # DAP-03 p. 59
+    uf = None
+    if 'estaciones' in d:
+        uf, Mr = mr_efectivo(d['estaciones'])
+    else:
+        Mr = d['Mr'] * PSI_MPA if 'Mr' in d else 1500 * d['CBR']       # DAP-03 p. 59
     car, bas, sub = d['carpeta'], d['base'], d['subbase']
     Eb, Es = modulo(bas, True), modulo(sub, False)
-    a1 = car['a'] if 'a' in car else min(0.44, max(0.20, 0.40 * math.log10(car['E'] * PSI_MPA / 435000) + 0.44))
-    a2 = bas['a'] if 'a' in bas else 0.249 * math.log10(Eb) - 0.977
-    a3 = sub['a'] if 'a' in sub else 0.227 * math.log10(Es) - 0.839
+    trat = bas.get('tratamiento', 'granular')
+    if (trat == 'granular' and Eb > 40000) or Es > 40000:              # DAP-03 p. 72–73
+        raise Rechazo('el método por capas vale hasta 40 ksi')
+    if trat != 'granular' and bas.get('m', 1.0) != 1:                  # la tabla de m es de capas granulares, p. 70
+        raise Rechazo('m solo corrige capas granulares')
+    if 'estabilidad' in car:                                           # DAP-03 p. 60
+        lb = car['estabilidad'] / LB_KN
+        Ec = 0.0428 * lb ** 2 + 92.452 * lb + 74683
+    else:
+        Ec = car['E'] * PSI_MPA if 'E' in car else None
+    a1 = car['a'] if 'a' in car else coef('carpeta', Ec)
+    a2 = bas['a'] if 'a' in bas else coef('base' if trat == 'granular' else trat, Eb)
+    a3 = sub['a'] if 'a' in sub else coef('subbase', Es)
     m2, m3 = bas.get('m', 1.0), sub.get('m', 1.0)
     paso = d.get('redondeo', 1.0)
     minCA, minBG = minimos(d['W18'])
     minSB = d.get('subbaseMin', 4.0 * CM_IN)
-    SN1 = sn_requerido(d['W18'], Zr, d['So'], dpsi, Eb)
+    SN1 = sn_requerido(d['W18'], Zr, d['So'], dpsi, Eb) if trat == 'granular' else None
     SN2 = sn_requerido(d['W18'], Zr, d['So'], dpsi, Es)
     SN3 = sn_requerido(d['W18'], Zr, d['So'], dpsi, Mr)
-    D1r = SN1 / a1 * CM_IN
-    D1 = max(redondear(D1r, paso), minCA)
+    if SN1 is None:                                                    # espesor constructivo, DAP-03 p. 73
+        D1r = max(minCA, car.get('espesor', 0))
+        D1 = D1r
+    else:
+        D1r = SN1 / a1 * CM_IN
+        D1 = max(redondear(D1r, paso), minCA)
     S1 = a1 * D1 / CM_IN
     D2r = max(0.0, (SN2 - S1) / (a2 * m2) * CM_IN)
     D2 = max(redondear(D2r, paso), minBG)
@@ -178,11 +233,22 @@ def flexible(d):
     D3r = max(0.0, (SN3 - S1 - S2) / (a3 * m3) * CM_IN)
     D3 = max(redondear(D3r, paso), minSB)
     S3 = a3 * m3 * D3 / CM_IN
-    return {'Zr': Zr, 'Mr': Mr / PSI_MPA, 'SN1': SN1, 'SN2': SN2, 'SN3': SN3,
+    contraste = None
+    if 'transito' in d:
+        t = d['transito']
+        w0, w1 = transito(t)['W18'], transito({**t, 'SN': S1 + S2 + S3})['W18']
+        if abs(w0 / d['W18'] - 1) > 1e-6:
+            raise Rechazo('W18 no sale de ese tránsito')
+        q = flexible({**{k: v for k, v in d.items() if k != 'transito'}, 'W18': w1})
+        contraste = {'supuesto': t['SN'], 'adoptado': S1 + S2 + S3, 'W18supuesto': w0, 'W18adoptado': w1,
+                     'diferencia': (w1 / w0 - 1) * 100,
+                     'cumple': (S1 >= q['SN1'] - 1e-9 if q['SN1'] is not None else True)
+                     and S1 + S2 >= q['SN2'] - 1e-9 and S1 + S2 + S3 >= q['SN3'] - 1e-9}
+    return {'Zr': Zr, 'Mr': Mr / PSI_MPA, 'ufMedio': uf, 'SN1': SN1, 'SN2': SN2, 'SN3': SN3, 'contraste': contraste,
             'capas': [{'a': a1, 'm': 1.0, 'Dreq': D1r, 'D': D1, 'SN': S1},
                       {'a': a2, 'm': m2, 'Dreq': D2r, 'D': D2, 'SN': S2},
                       {'a': a3, 'm': m3, 'Dreq': D3r, 'D': D3, 'SN': S3}],
-            'SNtotal': S1 + S2 + S3, 'cumple': S1 + S2 + S3 >= SN3 - 1e-9}
+            'SNtotal': S1 + S2 + S3, 'cumple': S1 + S2 + S3 >= SN3 - 1e-9 and (contraste is None or contraste['cumple'])}
 
 
 # ---------------------------------------------------------------- rígido (DAP-04)
@@ -191,13 +257,15 @@ LS_AJUSTE = {0: lambda k: k, 1: lambda k: 0.8545 * k ** 0.8363, 2: lambda k: 0.8
 
 
 def k_diseno(d):
-    """Devuelve (kInf, kRf, k) en pci."""
+    """Devuelve (kInf, kRf, k) en pci. En subbase granular ESB no pasa de 4·Mr (DAP-04 p. 22)."""
     if 'k' in d:
         return None, None, d['k'] / PCI_MPAM
     Mr = d['Mr'] * PSI_MPA
     sb = d.get('subbase')
     if sb:
         DSB, ESB = sb['espesor'] / CM_IN, sb['E'] * PSI_MPA
+        if sb.get('tipo', 'granular') == 'granular':
+            ESB = min(ESB, 4 * Mr)
         lD, lE, lM = math.log(DSB), math.log(ESB), math.log(Mr)
         kinf = math.exp(-2.807 + 0.1253 * lD ** 2 + 1.062 * lM + 0.1282 * lD * lE - 0.4114 * lD
                         - 0.0581 * lE - 0.1317 * lD * lM)
@@ -216,10 +284,71 @@ def k_diseno(d):
 
 
 def rigido(d):
+    if 'estaciones' in d:
+        return rigido_estacional(d)
+    r = rigido_simple(d)
+    return con_contraste(d, r)
+
+
+def con_contraste(d, r):
+    r['contraste'] = None
+    if 'transito' in d:
+        t = d['transito']
+        w0, w1 = transito(t)['W18'], transito({**t, 'D': r['D']})['W18']
+        if abs(w0 / d['W18'] - 1) > 1e-6:
+            raise Rechazo('W18 no sale de ese tránsito')
+        q = rigido({**{k: v for k, v in d.items() if k != 'transito'}, 'W18': w1})
+        r['contraste'] = {'supuesto': t['D'], 'adoptado': r['D'], 'W18supuesto': w0, 'W18adoptado': w1,
+                          'diferencia': (w1 / w0 - 1) * 100, 'cumple': q['Dreq'] <= r['D'] + 1e-9}
+    return r
+
+
+def rigido_estacional(d):
+    """k efectivo por daño relativo (DAP-04 p. 27). El daño depende de D: se toma la menor losa, de media en media
+    pulgada, cuyo k efectivo pide un espesor que no la supera."""
+    est = d['estaciones']
+    if abs(sum(e['meses'] for e in est) - 12) > 1e-9:
+        raise Rechazo('los meses no suman 12')
+    Ec = d['Ec'] * PSI_MPA if 'Ec' in d else 57000 * math.sqrt(d['fc'] * PSI_MPA)
+    n = 4.22 - 0.32 * d['pt']
+    base = {k: v for k, v in d.items() if k not in ('estaciones', 'LS', 'transito')}
+    filas = []
+    for e in est:
+        c = {**base, 'Mr': e['Mr']}
+        if 'E' in e:
+            c['subbase'] = {**d['subbase'], 'E': e['E']}
+        kinf, krf, k = k_diseno(c)
+        filas.append({'kInf': kinf * PCI_MPAM, 'kRf': None if krf is None else krf * PCI_MPAM, 'k': k})
+    Ds = 3.0
+    while Ds <= 40:
+        x = [Ds ** 0.75 - 18.42 / (Ec / f['k']) ** 0.25 for f in filas]
+        if min(x) > 0:
+            u = [v ** n for v in x]
+            um = sum(e['meses'] * v for e, v in zip(est, u)) / 12
+            keff = Ec / (18.42 / (Ds ** 0.75 - um ** (1 / n))) ** 4
+            k = LS_AJUSTE[d.get('LS', 0)](keff)
+            sub = {q: v for q, v in base.items() if q not in ('Mr', 'subbase', 'roca')}
+            r = rigido_simple({**sub, 'k': k * PCI_MPAM})
+            if r['D'] / CM_IN <= Ds + 1e-9:
+                r.update({'D': Ds * CM_IN, 'k': k * PCI_MPAM, 'kEfectivo': keff * PCI_MPAM, 'urMedio': um,
+                          'estaciones': [{'kInf': f['kInf'], 'kRf': f['kRf'], 'ur': v} for f, v in zip(filas, u)]})
+                return con_contraste(d, r)
+        Ds += 0.5
+    raise Rechazo('sin espesor entre 3 y 40 pulgadas')
+
+
+def rotura_promedio(d):
+    """S'c promedio desde el módulo de rotura especificado (DAP-04 p. 31–32). CV en %."""
+    if 'Sc' in d:
+        return d['Sc']
+    return (d['MR'] - 0.2) / (1 - d.get('IQI', 1.10) * d['CV'] / 100)
+
+
+def rigido_simple(d):
     Zr = zr(d['R'])
     pt = d['pt']
     dpsi = d.get('pi', 4.5) - pt
-    Sc = d['Sc'] * PSI_MPA
+    Sc = rotura_promedio(d) * PSI_MPA
     Ec = d['Ec'] * PSI_MPA if 'Ec' in d else 57000 * math.sqrt(d['fc'] * PSI_MPA)   # DAP-04 p. 31
     kinf, krf, k = k_diseno(d)
     J, Cd = d['J'], d.get('Cd', 1.0)
@@ -238,12 +367,112 @@ def rigido(d):
             b = m
     Din = (a + b) / 2
     Dad = redondear(Din, 0.5)
-    return {'Zr': Zr, 'Ec': Ec / PSI_MPA, 'kInf': None if kinf is None else kinf * PCI_MPAM,
+    return {'Zr': Zr, 'Sc': Sc / PSI_MPA, 'Ec': Ec / PSI_MPA, 'kInf': None if kinf is None else kinf * PCI_MPAM,
             'kRf': None if krf is None else krf * PCI_MPAM, 'k': k * PCI_MPAM,
             'Dreq': Din * CM_IN, 'D': Dad * CM_IN}
 
 
+# ---------------------------------------------------------------- drenaje (DAP-03 p. 70–71 y 75)
+def drenaje(d):
+    s, g = d['bombeo'], d.get('pendiente', 0.0)
+    iR = math.hypot(s, g)
+    LR = d['ancho'] * math.sqrt(1 + (g / s) ** 2)
+    T = d['porosidad'] * LR / (2.0 * iR / 100 * d['permeabilidad'])
+    q = next(n for n, lim in (('Excelente', 2 / 24), ('Buena', 1), ('Aceptable', 7), ('Mala', 30), ('Muy mala', math.inf))
+             if T <= lim + 1e-12)
+    return {'iR': iR, 'LR': LR, 'T50': T, 'calidad': q}
+
+
 # ---------------------------------------------------------------- casos
+def casos_192():
+    """Bases tratadas, estaciones, rotura promedio, contraste del tránsito y drenaje."""
+    P = PSI_MPA
+    b = {'W18': 4.0e6, 'R': 90, 'So': 0.44, 'pt': 2.5, 'Mr': 5161 / P, 'carpeta': {'E': 435000 / P},
+         'base': {'CBR': 80}, 'subbase': {'CBR': 30}}
+    g = {'W18': 6.0e6, 'R': 90, 'So': 0.342, 'pt': 2.5, 'Sc': 4.8, 'Ec': 27500, 'J': 3.2, 'Cd': 1.0, 'Mr': 5161 / P,
+         'subbase': {'espesor': 15, 'E': 100}, 'LS': 1}
+    c = []
+
+    def f(i, **k):
+        d = {**b, **k}
+        if 'estaciones' in k:
+            d.pop('Mr')
+        c.append({'id': i, 'tipo': 'flexible', 'datos': d})
+
+    def r(i, quitar=(), **k):
+        d = {q: v for q, v in {**g, **k}.items() if q not in quitar}
+        if 'estaciones' in k:
+            d.pop('Mr')
+        c.append({'id': i, 'tipo': 'rigido', 'datos': d})
+    for E in (500, 600, 689, 800, 940, 1200):
+        f(f'ctb-E{E}', base={'tratamiento': 'cemento', 'E': E * 1000 / P})
+    for q in (2.5, 4.0, 6.0):
+        f(f'ctb-Qc{q}', base={'tratamiento': 'cemento', 'Qc': q}, carpeta={'E': 3000, 'espesor': 10})
+    for E in (100, 200, 400, 500):
+        f(f'btb-E{E}', base={'tratamiento': 'asfalto', 'E': E * 1000 / P})
+    for s in (3.0, 6.0):
+        f(f'btb-S{s}', base={'tratamiento': 'asfalto', 'estabilidad': s}, W18=9.0e5)
+    f('ctb-a', base={'tratamiento': 'cemento', 'E': 4500, 'a': 0.16}, carpeta={'a': 0.42, 'espesor': 7.5})
+    f('ctb-poco', base={'tratamiento': 'cemento', 'E': 4500}, W18=1.0e5)
+    for s in (5.0, 8.0, 9.5):
+        f(f'marshall-{s}', carpeta={'estabilidad': s})
+    f('base-tope', base={'E': 39900 / P}, subbase={'E': 39900 / P})
+    f('est-2', estaciones=[{'meses': 4, 'Mr': 3000 / P}, {'meses': 8, 'Mr': 9000 / P}])
+    f('est-quincenas', estaciones=[{'meses': 0.5, 'Mr': 25}, {'meses': 3.5, 'Mr': 40}, {'meses': 8, 'Mr': 70}])
+    f('est-igual', estaciones=[{'meses': 1, 'Mr': 50}] * 12)
+    f('est-ctb', estaciones=[{'meses': 5, 'Mr': 30}, {'meses': 7, 'Mr': 60}], base={'tratamiento': 'cemento', 'E': 5000})
+    r('sc-inviaz', quitar=['Sc'], MR=4.2, CV=15, IQI=1.10)
+    r('sc-24', quitar=['Sc'], MR=4.5, CV=10, IQI=1.24)
+    r('sc-defecto', quitar=['Sc'], MR=4.0, CV=12)
+    r('esb-tope', subbase={'espesor': 20, 'E': 300})
+    r('esb-tratada', subbase={'espesor': 15, 'E': 5000, 'tipo': 'tratada'}, LS=0)
+    r('rest-2', estaciones=[{'meses': 4, 'Mr': 20}, {'meses': 8, 'Mr': 60}])
+    r('rest-E', estaciones=[{'meses': 4, 'Mr': 25, 'E': 80}, {'meses': 8, 'Mr': 60, 'E': 120}], roca=1.5, LS=2)
+    r('rest-sin', quitar=['subbase'], estaciones=[{'meses': 6, 'Mr': 30}, {'meses': 6, 'Mr': 45}], LS=0)
+    r('rest-trat', estaciones=[{'meses': 3, 'Mr': 25}, {'meses': 9, 'Mr': 55}], W18=3.0e7,
+      subbase={'espesor': 15, 'E': 5000, 'tipo': 'tratada'}, LS=0)
+    r('rest-igual', estaciones=[{'meses': 12, 'Mr': 40}])
+    flota = [{'nombre': 'Bus', 'tmda': 120, 'ejes': [{'tipo': 'sencillo', 'cargaT': 6}, {'tipo': 'sencillo', 'cargaT': 11}]},
+             {'nombre': 'Tres ejes', 'tmda': 260, 'ejes': [{'tipo': 'sencillo', 'cargaT': 7}, {'tipo': 'tandem', 'cargaT': 18}]}]
+    for n, SN, esc in ((1, 2.0, 1), (2, 5.0, 1), (3, 3.0, 8), (4, 9.0, 8)):
+        t = {'pavimento': 'flexible', 'SN': SN, 'pt': 2.5, 'anios': 20, 'crecimiento': 0.03, 'DS': 0.5, 'DL': 1.0,
+             'vehiculos': [{**v, 'tmda': v['tmda'] * esc} for v in flota]}
+        f(f'cont-f{n}', transito=t, W18=transito(t)['W18'])
+        f(f'cont-ctb{n}', transito=t, W18=transito(t)['W18'], base={'tratamiento': 'cemento', 'E': 5000})
+    for n, D, esc in ((1, 15.0, 1), (2, 25.0, 1), (3, 15.0, 20), (4, 40.0, 20), (5, 15.0, 2)):
+        t = {'pavimento': 'rigido', 'D': D, 'pt': 2.5, 'anios': 20, 'crecimiento': 0.03, 'DS': 0.5, 'DL': 1.0,
+             'vehiculos': [{**v, 'tmda': v['tmda'] * esc} for v in flota]}
+        r(f'cont-r{n}', transito=t, W18=transito(t)['W18'])
+        r(f'cont-re{n}', transito=t, W18=transito(t)['W18'], estaciones=[{'meses': 4, 'Mr': 20}, {'meses': 8, 'Mr': 60}])
+    for i, q in (('dap03-p75', dict(porosidad=0.15, permeabilidad=20, bombeo=2, pendiente=4, ancho=4)),
+                 ('plano', dict(porosidad=0.08, permeabilidad=0.5, bombeo=2.5, ancho=7.3)),
+                 ('rapido', dict(porosidad=0.05, permeabilidad=300, bombeo=3, pendiente=1, ancho=3.65)),
+                 ('malo', dict(porosidad=0.10, permeabilidad=1, bombeo=2, pendiente=0, ancho=8)),
+                 ('nulo', dict(porosidad=0.15, permeabilidad=0.05, bombeo=2, pendiente=6, ancho=7))):
+        c.append({'id': 'drenaje-' + i, 'tipo': 'drenaje', 'datos': q})
+    t = {'pavimento': 'flexible', 'SN': 3, 'pt': 2.5, 'anios': 20, 'vehiculos': flota}
+    w = transito(t)['W18']
+    for i, k in (('granular-40', dict(base={'E': 4500})), ('subbase-40', dict(subbase={'E': 4500})),
+                 ('ctb-debil', dict(base={'tratamiento': 'cemento', 'E': 2500})),
+                 ('btb-debil', dict(base={'tratamiento': 'asfalto', 'E': 400})),
+                 ('ctb-m', dict(base={'tratamiento': 'cemento', 'E': 5000, 'm': 1.1})),
+                 ('ctb-cbr', dict(base={'tratamiento': 'cemento', 'CBR': 80})),
+                 ('tratamiento', dict(base={'tratamiento': 'cal', 'E': 300})),
+                 ('carpeta-debil', dict(carpeta={'E': 500})), ('base-pobre', dict(base={'E': 80})),
+                 ('meses', dict(estaciones=[{'meses': 4, 'Mr': 30}, {'meses': 7, 'Mr': 60}])),
+                 ('estacion', dict(estaciones=[{'meses': 4, 'Mr': 0}, {'meses': 8, 'Mr': 60}])),
+                 ('vacias', dict(estaciones=[])), ('contraste', dict(transito=t, W18=2 * w)),
+                 ('contraste-tipo', dict(transito={**t, 'pavimento': 'rigido', 'D': 20}, W18=w))):
+        f('mal-' + i, **k)
+    c.append({'id': 'mal-dos-mr', 'tipo': 'flexible', 'datos': {**b, 'estaciones': [{'meses': 12, 'Mr': 40}]}})
+    r('mal-cv', quitar=['Sc'], MR=4.2, CV=45)
+    r('mal-iqi', quitar=['Sc'], MR=4.2, CV=15, IQI=1.4)
+    r('mal-sin-cv', quitar=['Sc'], MR=4.2)
+    r('mal-meses-r', estaciones=[{'meses': 13, 'Mr': 30}])
+    c.append({'id': 'mal-drenaje', 'tipo': 'drenaje', 'datos': dict(porosidad=0.15, permeabilidad=20, bombeo=0, ancho=4)})
+    return c
+
+
 def casos():
     c = []
     # B1/B2 TESA Guayaramerín (GUAY p. 1–2): a dados, Mr subrasante y de base en ksi.
@@ -326,13 +555,13 @@ def casos():
                                                      'J': 3.2, 'k': 50}},
         {'id': 'mal-eje', 'tipo': 'lef', 'datos': {'pavimento': 'flexible', 'eje': 'cuadruple', 'cargaT': 10, 'pt': 2.5, 'SN': 3}},
     ]
-    return c
+    return c + casos_192()
 
 
 def referencia(caso):
     d = caso['datos']
     return {'lef': lambda: {'LEF': lef(d)}, 'transito': lambda: transito(d), 'flexible': lambda: flexible(d),
-            'rigido': lambda: rigido(d)}[caso['tipo']]()
+            'rigido': lambda: rigido(d), 'drenaje': lambda: drenaje(d)}[caso['tipo']]()
 
 
 # ---------------------------------------------------------------- comprobaciones propias
@@ -358,6 +587,43 @@ def autoprueba():
         falla(f"autoprueba B5: {b5}")
 
 
+    # DAP-04 p. 32: 4,2 MPa especificados con CV 15 % dan 4,79–4,91 MPa. DAP-03 p. 75: 0,75 días.
+    for q, v in ((1.10, 4.79), (1.24, 4.91)):
+        if not cerca(rotura_promedio({'MR': 4.2, 'CV': 15, 'IQI': q}), v, 0, 0.006):
+            falla('autoprueba: módulo de rotura promedio')
+    t = drenaje({'porosidad': 0.15, 'permeabilidad': 20, 'bombeo': 2, 'pendiente': 4, 'ancho': 4})
+    if not (cerca(t['T50'], 0.75, 0, 0.005) and cerca(t['LR'], 8.94, 0, 0.005) and cerca(t['iR'], 4.47, 0, 0.005)):
+        falla(f'autoprueba drenaje: {t}')
+    # DAP-04 p. 27: con Ec = 5e6 psi y pt = 2,5 la ecuación general es la simplificada, k = 43,23·(D^0,75 − u^0,2924)^4.
+    k1 = 5e6 / (18.42 / (9 ** 0.75 - 100 ** (1 / 3.42))) ** 4
+    if not cerca(k1, 43.23 * (9 ** 0.75 - 100 ** 0.2924) ** 4, 0.01):
+        falla(f'autoprueba k efectivo: {k1}')
+    # Doce meses iguales no cambian el módulo ni la reacción.
+    x = {c['id']: c['datos'] for c in casos_192()}
+    a = rigido(x['rest-igual'])
+    if not cerca(a['Dreq'], rigido({**{k: v for k, v in x['rest-igual'].items() if k != 'estaciones'}, 'Mr': 40})['Dreq'], 1e-9):
+        falla('autoprueba: k efectivo con una sola estación')
+
+
+def comparar_extra(i, r, ref, claves):
+    for k in claves:
+        a, b = r.get(k), ref.get(k)
+        if b is None:
+            if a is not None:
+                falla(f'{i}: {k} debe ser null')
+        elif not cerca(a, b, 1e-4, 1e-4):
+            falla(f'{i}: {k} {a} ≠ {b:.5f}')
+    a, b = r.get('contraste'), ref['contraste']
+    if (a is None) != (b is None):
+        falla(f'{i}: contraste {a} ≠ {b}')
+    elif b:
+        for k in ('supuesto', 'adoptado', 'W18supuesto', 'W18adoptado', 'diferencia'):
+            if not cerca(a.get(k), b[k], 1e-4, 1e-3):
+                falla(f'{i}: contraste.{k} {a.get(k)} ≠ {b[k]:.5f}')
+        if a.get('cumple') is not b['cumple']:
+            falla(f"{i}: contraste.cumple {a.get('cumple')} ≠ {b['cumple']}")
+
+
 def comparar(caso, app, ref):
     i, t = caso['id'], caso['tipo']
     r = app.get('resultado') or {}
@@ -373,7 +639,8 @@ def comparar(caso, app, ref):
                                                   for a, b in zip(filas, ref['filas'])):
             falla(f'{i}: factores por vehículo distintos')
     elif t == 'flexible':
-        for k in ('Zr', 'SN1', 'SN2', 'SN3', 'SNtotal'):
+        comparar_extra(i, r, ref, ('Mr', 'ufMedio', 'SN1'))
+        for k in ('Zr', 'SN2', 'SN3', 'SNtotal'):
             if not cerca(r.get(k), ref[k], 1e-4, 1e-4):
                 falla(f'{i}: {k} {r.get(k)} ≠ {ref[k]:.5f}')
         capas = r.get('capas') or []
@@ -389,7 +656,21 @@ def comparar(caso, app, ref):
         esp = caso.get('_esperado')
         if esp and not all(cerca(b['D'], e, 0, 0.01) for b, e in zip(ref['capas'], esp['D'])):
             falla(f"{i}: el validador no reproduce los espesores publicados {esp['D']}")
+    elif t == 'drenaje':
+        for k in ('iR', 'LR', 'T50'):
+            if not cerca(r.get(k), ref[k], 1e-6):
+                falla(f'{i}: {k} {r.get(k)} ≠ {ref[k]:.5f}')
+        if r.get('calidad') != ref['calidad']:
+            falla(f"{i}: calidad {r.get('calidad')} ≠ {ref['calidad']}")
     elif t == 'rigido':
+        comparar_extra(i, r, ref, ('Sc', 'kEfectivo', 'urMedio'))
+        filas = r.get('estaciones') or []
+        if len(filas) != len(ref.get('estaciones') or []):
+            falla(f'{i}: faltan las estaciones en el resultado')
+        for a, b in zip(filas, ref.get('estaciones') or []):
+            for k in ('kInf', 'kRf', 'ur'):
+                if (b[k] is None) != (a.get(k) is None) or (b[k] is not None and not cerca(a[k], b[k], 1e-4)):
+                    falla(f'{i}: estación {k} {a.get(k)} ≠ {b[k]}')
         for k in ('Zr', 'Ec', 'kInf', 'kRf', 'k', 'Dreq', 'D'):
             a, b = r.get(k), ref[k]
             if b is None:
