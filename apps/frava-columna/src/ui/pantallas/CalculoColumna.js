@@ -22,7 +22,7 @@ import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
 
 export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...props }) {
   const axial = esAxial(tipo);
-  const caso = { tipo, datos: entrada, ...valoresNumericos(obra, Object.keys(obra)) };
+  const caso = { tipo, datos: entrada, resultado, ...valoresNumericos(obra, Object.keys(obra)) };
   const espiral = entrada?.seccion === 'circular' && entrada.refuerzoTransversal === 'espiral';
   const error = axial ? errorAxial(caso.altura, resultado) : errorObra(caso);
   const planilla = axial ? 'materiales' : 'aceros';
@@ -35,7 +35,7 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...p
     <Titulo>Datos de la obra</Titulo>
     <Campo etiqueta="Altura de la columna" unidad="m" valor={obra.altura}
       onChange={altura => cambiar({ ...obra, altura })} />
-    {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
+    {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : resultado?.sismo ? 'Separación en la zona central' : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
       onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />}
     {error && <Texto>{error}</Texto>}
     {ok && <>
@@ -65,8 +65,8 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...prev, seccion,
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
-  const aviso = avisoSeparacion(r?.cortante, medidas.separacionEstribos);
-  const faltaSeparacion = !!r?.cortante && !(medidas.separacionEstribos > 0);
+  const aviso = avisoSeparacion(r?.cortante, medidas.separacionEstribos, r?.sismo, entrada.armado?.estribo);
+  const faltaSeparacion = !!(r?.cortante || r?.sismo) && !(medidas.separacionEstribos > 0);
   const cumple = !faltaSeparacion && !aviso && (r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion));
   return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
@@ -110,7 +110,8 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       {armado && <>
         <Titulo>Detalle longitudinal · desarrollo numérico</Titulo>
         {!circular && d.refuerzoTransversal !== 'espiral' && <Texto>Las grapas X son paralelas a h y las Y a b. Se colocan en cada nivel de estribos.</Texto>}
-        {r.detalle.empalme && <Texto>Se empalman todas las barras en la misma sección. Si c es menor que dt en algún eje, se aplica tracción clase B.</Texto>}
+        {r.sismo && <Texto>Empalme a tracción clase B en la mitad central.</Texto>}
+        {!r.sismo && r.detalle.empalme && <Texto>Se empalman todas las barras en la misma sección. Si c es menor que dt en algún eje, se aplica tracción clase B.</Texto>}
         {pasosDetalle(entrada, r).map(([, concepto, cita, formula, cuenta, valor, unidad]) =>
           <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(Number(Number(n).toPrecision(6))))} = {Number(valor.toFixed(3))} {unidad}</Texto>)}
       </>}
@@ -120,6 +121,6 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!ok || faltaSeparacion} generar={meta => memoria(entrada, r, { ...meta, medidas })} />
-    {armado && <PlanoColumna {...props} obra={obra} cambiar={cambiarObra} tipo={tipo} entrada={entrada} ok={ok} />}
+    {armado && <PlanoColumna {...props} obra={obra} cambiar={cambiarObra} tipo={tipo} entrada={entrada} resultado={r} ok={ok} />}
   </PanelColumna>;
 }

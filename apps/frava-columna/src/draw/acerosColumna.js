@@ -1,3 +1,4 @@
+const { verificarColumna } = require('../calc/verificar');
 const { detalleColumna } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 
@@ -9,15 +10,40 @@ function errorObra({ altura, separacionEstribos }) {
   }
 }
 
-function avisoSeparacion(cortante, separacion) {
-  const limite = cortante?.separacionMaxima;
+function avisoSeparacion(cortante, separacion, sismo, estribo = 10) {
+  if (sismo?.espiral && separacion < 25 + estribo) return 'El paso libre de obra debe ser ≥ 25 mm (C.7.10.4.3).';
+  const limite = sismo?.separacionCentral ?? cortante?.separacionMaxima;
   if (limite != null && positivo(separacion) && separacion > limite) {
     return limite === 0 ? 'No hay separación admisible en pasos de 10 mm. Revise el armado.'
       : `Separación de obra de ${separacion} mm excesiva. Use como máximo ${limite} mm.`;
   }
 }
 
-function despiece({ datos, altura, separacionEstribos }) {
+// Cotas en mm. Compartir el mismo índice de nivel en el despiece, la elevación y la jaula.
+function nivelesEstribos(H, s, sismo) {
+  if (!sismo) return { piezas: Math.floor(H / s + 1e-9) + 1 };
+  const sc = Math.min(s, sismo.separacionConfinada);
+  if (!sc) return { piezas: 0, sc };
+  if (sc < s) {
+    const n = Math.ceil(sismo.longitudConfinada / sc - 1e-9);
+    const R = H - 2 * n * sc;
+    if (R > 0) {
+      const m = Math.ceil(R / s - 1e-9);
+      const piezas = 2 * n + m + 1;
+      // Avanzar desde los dos extremos con el paso de obra. El sobrante queda en el centro.
+      const nivel = i => {
+        const j = Math.min(i, piezas - 1 - i);
+        const z = j <= n ? j * sc : n * sc + (j - n) * s;
+        return i === j ? z : H - z;
+      };
+      return { piezas, sc, nivel };
+    }
+  }
+  const piezas = Math.floor(H / sc + 1e-9) + 1;
+  return { piezas, sc, nivel: i => H / 2 + (i - (piezas - 1) / 2) * sc };
+}
+
+function despiece({ datos, altura, separacionEstribos, resultado }) {
   const error = errorObra({ altura, separacionEstribos });
   if (error) throw new Error(error);
   const { b, h, D, armado } = datos;
@@ -25,12 +51,18 @@ function despiece({ datos, altura, separacionEstribos }) {
   const circular = datos.seccion === 'circular';
   const espiral = circular && datos.refuerzoTransversal === 'espiral';
   const cantidad = circular ? armado.barras : 2 * barrasX + 2 * (barrasY - 2);
-  const estribos = Math.floor(altura * 1000 / separacionEstribos + 1e-9) + 1;
+  if (!resultado && ['moderada', 'especial'].includes(datos.disipacion)) {
+    const ver = verificarColumna(datos);
+    if (!ver.ok) throw new Error(ver.errores.join(' '));
+    resultado = ver.resultado;
+  }
+  const sismo = resultado?.sismo;
+  const niveles = espiral ? { piezas: 1 } : nivelesEstribos(altura * 1000, separacionEstribos, sismo);
   const perimetro = circular ? Math.PI * (D - 2 * recubrimiento - estribo) : 2 * (b + h - 4 * recubrimiento);
   // C.7.10.4.4: 1,5 vueltas de anclaje en cada extremo.
   const longitud = espiral ? (altura * 1000 / separacionEstribos + 3) * Math.hypot(perimetro, separacionEstribos)
     : perimetro;
-  const { grapasX, grapasY, separacion } = detalleColumna(datos).detalle;
+  const { grapasX, grapasY, separacion } = resultado?.detalle ?? detalleColumna(datos).detalle;
   const grapas = [];
   for (const [eje, n, k, libre, largo] of [['X', barrasX, grapasX, separacion.x, h], ['Y', barrasY, grapasY, separacion.y, b]]) {
     if (!k) continue;
@@ -46,7 +78,7 @@ function despiece({ datos, altura, separacionEstribos }) {
     grapas.push({ eje, longitud, trazos });
   }
   return { grapas, barrasX, barrasY, diametro, recubrimiento, estribo, cantidad, espiral,
-    piezas: espiral ? 1 : estribos, longitud: longitud / 1000 };
+    ...(sismo ? { sismo } : {}), ...niveles, longitud: longitud / 1000 };
 }
 
 function acerosCsv(caso) {

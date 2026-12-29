@@ -23,7 +23,7 @@ function datosEntrada(tipo, d, separacion) {
     const valor = typeof v === 'number' ? Number(v.toPrecision(10)) : typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
     return [nombre, valor, unidad, origen];
   });
-  if (separacion != null) filas.push(['Separación transversal adoptada', separacion, 'mm', 'Obra']);
+  if (separacion != null) filas.push([d.disipacion && d.disipacion !== 'minima' ? 'Separación de obra en el centro' : 'Separación transversal adoptada', separacion, 'mm', 'Obra']);
   const croquis = d.seccion === 'circular' && armado
     ? '<figure style="max-width:150px;margin:auto">' + croquisCircular(d) + '</figure>' : '';
   return '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']) + croquis;
@@ -87,8 +87,8 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
     datosResumen.push(['Peso total', num(r.pesoTotal, 1), 'kg']);
   }
   const perfiles = [];
-  const separacion = r.cortante ? (datos?.medidas?.separacionEstribos ?? separacionInicial) : undefined;
-  if (r.cortante && !(Number.isFinite(separacion) && separacion > 0)) throw new Error('La separación de obra debe ser positiva.');
+  const separacion = r.cortante || r.sismo ? (datos?.medidas?.separacionEstribos ?? separacionInicial) : undefined;
+  if ((r.cortante || r.sismo) && !(Number.isFinite(separacion) && separacion > 0)) throw new Error('La separación de obra debe ser positiva.');
   const desarrollo = d.forma || r.clase ? desarrolloAxial(d, r) : desarrolloColumna(tipo, d, r, perfiles, controles, separacion);
   const caso = { ok: true, entrada: d, resultado: r, ...datos?.medidas };
   return documentoHtml({ app: 'Columna', prefijo: 'FC', titulo, meta, tipo: tipo === 'acero-armada' ? 'acero' : tipo, entrada: d, subtitulo: grupo,

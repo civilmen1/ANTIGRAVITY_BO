@@ -1,3 +1,4 @@
+const { sismoColumna } = require('./sismo');
 const { detalleColumna } = require('./detalle');
 const { conObservaciones } = require('./observaciones');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
@@ -22,7 +23,7 @@ function capacidad({ h, dt, punto, resumen: { phiPnMax } }, Pu, Mu) {
 }
 
 function verificarColumna(datos) {
-  const avisos = [];
+  const avisos = [], notas = [];
   const caso = resolverCaso(datos, d => {
     const { Pu, Mux = 0, Muy = 0 } = d;
     exigir(positivo(Pu), 'Solo se admite compresión. Pu debe ser positivo.');
@@ -49,16 +50,21 @@ function verificarColumna(datos) {
         avisos.push('Bresler pierde precisión porque una resistencia axial está por debajo del punto balanceado.');
       }
     }
-    Object.assign(resultado, detalleColumna(d, avisos, traccion));
+    const sismico = d.disipacion != null && d.disipacion !== 'minima';
+    Object.assign(resultado, detalleColumna(d, avisos, sismico || traccion));
     const cortante = cortanteColumna(d, resultado.detalle, avisos);
     if (cortante) resultado.cortante = cortante;
+    if (sismico) resultado.sismo = sismoColumna(d, resultado, avisos, notas);
+    const lo = resultado.sismo?.corteLo;
     const relacion = Pu / resultado.phiPn;
     return { ...resultado, relacion, cumple: relacion <= 1 && resultado.cumpleCuantia && resultado.cumpleSeparacion
+      && (resultado.sismo?.cumple ?? true) && (lo?.x?.cumple ?? true) && (lo?.y?.cumple ?? true)
       && (cortante?.x?.cumple ?? true) && (cortante?.y?.cumple ?? true) };
   });
+  caso.notas.push(...notas);
   const corte = caso.resultado?.cortante;
   if (corte) {
-    caso.notas.push('Vu y Pu deben corresponder a la misma combinación de cargas. No se incluyen los requisitos sísmicos de C.21.');
+    caso.notas.push('Vu y Pu deben corresponder a la misma combinación de cargas.' + (caso.resultado.sismo ? '' : ' No se incluyen los requisitos sísmicos de C.21.'));
     if (corte.x && corte.y) caso.notas.push('Cada dirección de cortante se revisa por separado.');
     if (datos.refuerzoTransversal === 'espiral') caso.notas.push('Verifique además el paso de la espiral según C.10.9.3 en Refuerzo transversal.');
   }

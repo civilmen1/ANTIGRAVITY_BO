@@ -27,8 +27,8 @@ function refuerzo(caso) {
 
 function seccion(caso) {
   const { b, h, circular } = dimensionesColumna(caso.datos);
-  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral, grapas = [] } = refuerzo(caso);
-  const escala = elegirEscala(Math.max(b / 70, h / 60));
+  const { barrasX, barrasY, recubrimiento, estribo, diametro, cantidad, espiral, grapas = [], sismo, sc } = refuerzo(caso);
+  const escala = elegirEscala(Math.max(b / 70, h / (sismo && !espiral ? 52 : 60)));
   const v = grupo([-78, 38], escala / 1000, 'SECCIÓN', 106);
   v.ancho = 100;
   const ilustrativo = caso.tipo === 'transversal' && caso.datos.recubrimiento == null;
@@ -75,8 +75,15 @@ function seccion(caso) {
   const transversal = espiral ? `Espiral Ø${estribo} paso `
     : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
   const apoyo = grapas.map((g, i) => ' · P' + (i + 3) + ' ' + g.trazos.length + (g.trazos.length === 1 ? ' grapa ' : ' grapas ') + g.eje).join('');
-  v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm' + apoyo);
+  if (sismo && !espiral) {
+    v.texto(0, -y - 20, 'P2 · Ø' + estribo + apoyo);
+    v.texto(0, -y - 25, rotuloZonas(sc, caso.separacionEstribos));
+  } else v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm' + apoyo);
   return v;
+}
+
+function rotuloZonas(sc, s) {
+  return sc ? `c/${sc} en Lo · c/${s} en el centro (mm)` : 'Sin separación admisible en Lo';
 }
 
 function isometrica(caso, escena, corte, opciones) {
@@ -104,7 +111,7 @@ function isometrica(caso, escena, corte, opciones) {
     caras = extruir([[-y, 0], [y, 0], [y, altura], [-y, altura]], -x, x, material);
   }
   if (!corte) return proyectarArmado(v, caras, [], opciones);
-  const { estribo, recubrimiento, espiral, piezas, grapas = [] } = refuerzo(caso);
+  const { estribo, recubrimiento, espiral, piezas, nivel, grapas = [] } = refuerzo(caso);
   const e = (recubrimiento + estribo / 2) / 1000;
   const x = b / 2000 - e, y = h / 2000 - e;
   const barras = corte.trazos.filter(t => t.capa === ACERO && !t.contorno).slice(1).map(({ puntos: [a, b] }) => {
@@ -122,7 +129,7 @@ function isometrica(caso, escena, corte, opciones) {
       }));
     }
   } else for (let i = 0; i < piezas; i++) {
-    const z = altura / 2 + (i - (piezas - 1) / 2) * paso;
+    const z = nivel ? nivel(i) / 1000 : altura / 2 + (i - (piezas - 1) / 2) * paso;
     barras.push(circular ? Array.from({ length: 25 }, (_, j) => anillo(j, z))
       : [[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[-x,-y,z]]);
     for (const { trazos } of grapas) for (const [a, b] of trazos) {
@@ -163,30 +170,45 @@ function isometrica(caso, escena, corte, opciones) {
 
 function elevacionArmada(caso, corte) {
   const { b } = dimensionesColumna(caso.datos);
-  const { recubrimiento, diametro, estribo, espiral, piezas } = refuerzo(caso);
+  const { recubrimiento, espiral, piezas, nivel, sismo, sc } = refuerzo(caso);
+  const zonas = sismo && !espiral;
   const paso = caso.separacionEstribos;
-  const largo = Math.min(caso.altura * 1000, 4 * paso);
-  const escala = elegirEscala(Math.max(b / 60, largo / 48));
+  const largo = zonas ? caso.altura * 1000 : Math.min(caso.altura * 1000, 4 * paso);
+  const escala = elegirEscala(Math.max(b / 60, largo / (zonas ? 40 : 48)));
   const v = grupo([-78, -55], escala / 1000, 'DETALLE TRANSVERSAL', 72);
   v.ancho = 104;
-  v.texto(0, 25, 'Escala 1:' + escala + ' · Tramo representativo');
+  v.texto(0, 25, 'Escala 1:' + escala + (zonas ? ' · Altura completa' : ' · Tramo representativo'));
   const x = b / (2 * escala), y = largo / (2 * escala), a = x - recubrimiento / escala;
   v.linea([[-x,-y-5],[x,-y-5],[x,y-5],[-x,y-5]], CONC);
   const linea = pts => {
     v.linea(pts, ACERO);
     v.trazos.at(-1).contorno = '#B52323';
   };
-  const u = a - (estribo + diametro / 2) / escala;
+
   const ejes = corte.trazos.filter(t => t.capa === ACERO && !t.contorno).slice(1).map(({ puntos: [a, b] }) =>
     ((a[0] + b[0]) / 2 - corte.centro[0]) * corte.factor * 1000 / escala);
   for (const lado of new Set(ejes)) linea([[lado, -y - 5], [lado, y - 5]]);
-  const n = espiral ? Math.floor(largo / paso) : Math.min(piezas, 5);
+  if (zonas) {
+    const Lo = sismo.longitudConfinada;
+    v.texto(0, 19, rotuloZonas(sc, paso));
+    const pie = -y - 5, cota = x + 10;
+    const fin = pie + Math.min(Lo, largo) / escala;
+    for (const z of [pie, fin]) v.linea([[x + 1, z], [cota + 1, z]], FINO);
+    dimension(v, [pie, cota], [fin, cota], 'Lo', true, 4);
+    v.texto(0, -32, 'Lo = ' + Number(Lo.toFixed(2)) + ' mm por extremo');
+    for (let i = 0; i < piezas; i++) {
+      const z = pie + nivel(i) / escala;
+      linea([[-a, z], [a, z]]);
+    }
+  }
+  const n = zonas ? 0 : espiral ? Math.floor(largo / paso) : Math.min(piezas, 5);
   for (let i = 0; i < n; i++) {
     const z = (i - (n - (espiral ? 0 : 1)) / 2) * paso / escala - 5;
     linea([[-a, z], [a, z + (espiral ? paso / (2 * escala) : 0)]]);
   }
+  if (sismo && espiral) v.texto(0, -34, 'Lo = ' + Number(sismo.longitudConfinada.toFixed(2)) + ' mm · Paso único');
   if (ejes.length) v.texto(-a - 6, -6, 'P1');
-  v.texto(a + 5, -3, 'P2');
+  v.texto(zonas ? -a - 6 : a + 5, -3, 'P2');
   return v;
 }
 
@@ -292,12 +314,20 @@ function planoHormigon(caso) {
     if (!ver.ok) throw new Error(ver.errores.join(' '));
     filas.push(['Pu', d.Pu + ' kN'], ['Mux / Muy', (d.Mux ?? 0) + ' / ' + (d.Muy ?? 0) + ' kN·m'],
       ['Pu/φPn', ver.resultado.relacion.toFixed(3), true]);
+    caso = { ...caso, resultado: ver.resultado };
+    const { sismo, cortante } = ver.resultado;
+    const aviso = avisoSeparacion(cortante, caso.separacionEstribos, sismo, d.armado.estribo);
+    if (aviso) notasEmpalme.push(aviso);
+    if (sismo) {
+      const maximo = sismo.separacionEmpalme;
+      notasEmpalme.push((sismo.des ? 'DES' : 'DMO') + ' · Empalme en la mitad central.' +
+        (maximo == null ? '' : ' Separación máxima en el empalme de ' + maximo + ' mm.'));
+      if (!sismo.cumple) notasEmpalme.push('No cumple el confinamiento sísmico (C.21). Revise el armado.');
+    }
     if (ver.resultado.cortante) {
       const ejes = ['Vux', 'Vuy'].filter(k => d[k]);
       filas.push([ejes.join(' / '), ejes.map(k => d[k]).join(' / ') + ' kN']);
-      const aviso = avisoSeparacion(ver.resultado.cortante, caso.separacionEstribos);
-      if (aviso) notasEmpalme.push(aviso);
-      if ([ver.resultado.cortante.x, ver.resultado.cortante.y].some(t => t && !t.cumple)) {
+      if ([cortante.x, cortante.y, sismo?.corteLo?.x, sismo?.corteLo?.y].some(t => t && !t.cumple)) {
         notasEmpalme.push('No cumple a cortante. Revise la sección y el armado (C.11.4.7.9).');
       }
     }
@@ -312,6 +342,7 @@ function planoHormigon(caso) {
     notas: ['Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',
       d.seccion === 'circular' && d.refuerzoTransversal === 'espiral'
         ? 'El paso de la espiral es dato del calculista (NSR-10 C.7.10 y C.21).'
+        : caso.resultado?.sismo ? 'El paso central es dato de obra. En ambos extremos rige el confinamiento de C.21.'
         : 'La separación de estribos es dato del calculista (NSR-10 C.7.10 y C.21).',
       ...(d.refuerzoTransversal === 'espiral' ? [] : ['Primer estribo a no más de s/2 de la zapata o losa (C.7.10.5.4).']),
       ...notasEmpalme],
@@ -396,14 +427,14 @@ function vistaColumna(tipo, caso, vista, opciones = {}) {
   if (vista === 'planta') return svgGrupo(corte, figura);
   if (vista === '3d') {
     // Acotar el detalle de jaulas muy densas durante la edición del paso.
-    const tramo = obra.altura * 1000 / obra.separacionEstribos > 200;
+    const tramo = !obra.resultado?.sismo && obra.altura * 1000 / obra.separacionEstribos > 200;
     if (tramo) obra.altura = 200 * obra.separacionEstribos / 1000;
     const iso = isometrica(obra, null, corte, opciones);
     if (tramo) iso.rotulos[1].valor = 'Tramo representativo · Sin escala';
     return svgGrupo(iso, figura);
   }
   const perfil = elevacionArmada(obra, corte);
-  perfil.texto(0, -34, 'P2 · ' + obra.separacionEstribos.toFixed(2) + ' mm');
+  if (!obra.resultado?.sismo) perfil.texto(0, -34, 'P2 · ' + obra.separacionEstribos.toFixed(2) + ' mm');
   return svgGrupo(perfil, figura);
 }
 

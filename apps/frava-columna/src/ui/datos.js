@@ -11,13 +11,14 @@ const seccion = { seccion: 'rectangular', D: 500, barras: 8, b: 400, h: 400, fc:
 const inicial = {
   ...inicialAxial,
   diagrama: seccion,
-  verificar: { ...seccion, Pu: 900, Mux: 150, Muy: 0, Vux: 0, Vuy: 0, fyt: 420 },
+  verificar: { ...seccion, disipacion: 'minima', lu: 2700, Pu: 900, Mux: 150, Muy: 0, Vux: 0, Vuy: 0, fyt: 420 },
   transversal: { seccion: 'rectangular', b: 400, h: 500, D: 500, refuerzoTransversal: 'estribos',
     diametroLongitudinal: 20, diametroTransversal: 10, separacion: 300, fc: 25, fyt: 420, recubrimiento: 40 },
   esbeltez: { seccion: 'rectangular', D: 300, b: 300, h: 300, fc: 25, lu: 4500, k: 1, Pu: 500, M2: 40, M1: 40, betaDns: 0.6, cargaTransversal: false },
 };
 const editable = { ayuda: 'parámetro de norma, editable' };
 const campos = {
+  disipacion: ['Capacidad de disipación'],
   seccion: ['Sección'], D: ['Diámetro D', 'mm'], barras: ['Número de barras'],
   diametroLongitudinal: ['Diámetro longitudinal', 'mm'], diametroTransversal: ['Diámetro transversal', 'mm'],
   separacion: ['Separación de estribos', 'mm'], paso: ['Paso de la espiral', 'mm'], fyt: ['Acero transversal fyt', 'MPa'],
@@ -41,15 +42,18 @@ function completar(d) {
 const motores = { diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
 function calcular(tipo, datos) {
   if (Object.hasOwn(inicialAxial, tipo)) return calcularAxial(tipo, datos);
-  const { seccion, refuerzoTransversal, cargaTransversal, ...numeros } = completar(datos);
+  const { seccion, refuerzoTransversal, cargaTransversal, disipacion, ...numeros } = completar(datos);
   const circular = seccion === 'circular';
   for (const k of circular ? ['b', 'h', 'barrasX', 'barrasY'] : ['D', 'barras']) delete numeros[k];
   if (tipo === 'transversal' && refuerzoTransversal === 'estribos') {
     for (const k of ['fc', 'fyt', 'recubrimiento']) delete numeros[k];
   }
+  const sismico = tipo === 'verificar' && disipacion && disipacion !== 'minima';
+  if (tipo === 'verificar' && !sismico) delete numeros.lu;
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
   // Un campo borrado no debe activar un valor por defecto del motor.
   for (const k in entrada) if (entrada[k] == null) entrada[k] = NaN;
+  if (sismico) entrada.disipacion = disipacion;
   if (circular || tipo === 'transversal') entrada.seccion = seccion;
   if (tipo === 'esbeltez') entrada.cargaTransversal = cargaTransversal;
   else entrada.refuerzoTransversal = refuerzoTransversal;
