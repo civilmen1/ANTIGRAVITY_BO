@@ -15,7 +15,7 @@ import { OBRAS } from '../menu';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { acerosCsv, errorObra } from '../../draw/acerosColumna';
+import { acerosCsv, errorObra, avisoSeparacion, separacionInicial } from '../../draw/acerosColumna';
 import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 
 import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
@@ -54,7 +54,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
   const { C } = useTema();
   const [d, cambiar] = useState(inicial[tipo]);
   const { entrada, resultado: r, ok, errores, avisos, notas } = useMemo(() => calcular(tipo, d), [tipo, d]);
-  const [obra, cambiarObra] = useState({ altura: '3.00', separacionEstribos: '150' });
+  const [obra, cambiarObra] = useState({ altura: '3.00', separacionEstribos: String(separacionInicial) });
   const medidas = valoresNumericos(obra, Object.keys(obra));
   const texto = Object.fromEntries(Object.entries(completar(d)).map(([k, v]) => [k, String(v)]));
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
@@ -65,7 +65,9 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...prev, seccion,
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
-  const cumple = r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion);
+  const aviso = avisoSeparacion(r?.cortante, medidas.separacionEstribos);
+  const faltaSeparacion = !!r?.cortante && !(medidas.separacionEstribos > 0);
+  const cumple = !faltaSeparacion && !aviso && (r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion));
   return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
     {props.cabecera}
@@ -114,10 +116,10 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
       </>}
       {props.detalle?.(r, entrada)}
     </>}
-    <Mensajes mensajes={avisos} />
+    <Mensajes mensajes={aviso ? [...avisos, aviso] : avisos} />
     <Mensajes mensajes={notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
-      deshabilitado={!ok} generar={meta => memoria(entrada, r, { ...meta, medidas })} />
+      deshabilitado={!ok || faltaSeparacion} generar={meta => memoria(entrada, r, { ...meta, medidas })} />
     {armado && <PlanoColumna {...props} obra={obra} cambiar={cambiarObra} tipo={tipo} entrada={entrada} ok={ok} />}
   </PanelColumna>;
 }

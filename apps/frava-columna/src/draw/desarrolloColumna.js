@@ -1,3 +1,5 @@
+const { separacionInicial } = require('./acerosColumna');
+const { pasosCortante } = require('./cortanteColumna');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { desarrollo, grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
@@ -152,7 +154,7 @@ function pasosDetalle(d, { detalle }) {
   return filas;
 }
 
-function flexocompresion(filas, tablas, d, r, perfiles) {
+function flexocompresion(filas, tablas, d, r, perfiles, controles, separacion) {
   const s = crearSeccion(d);
   const v = { ...d, ...d.armado, ...dimensionesColumna(d), α: d.factorPnMax, nx: d.armado.barrasX, ny: d.armado.barrasY, φc: s.phiC, β1: s.beta1, Ast: s.Ast,
     Po: r.Po, φPmax: r.phiPnMax, φPn: r.phiPn, φPnx: r.phiPnx, φPny: r.phiPny };
@@ -172,14 +174,15 @@ function flexocompresion(filas, tablas, d, r, perfiles) {
     puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny, perfiles);
     grupoPasos(filas, 'Resultado', v)('Bresler con máximo axial', 'CR10.3.6–7', 'φPn = mín(φPmax; 1/(1/φPnx + 1/φPny − 1/(φc·Po)))', r.phiPn, 'kN');
   }
+  if (r.cortante) pasosCortante(filas, controles, v, r, separacion);
   if (d.Pu) grupoPasos(filas, 'Resultado', v)('Uso axial', 'C.10.3.6', 'Uso = Pu/φPn', r.relacion);
 }
 
-function desarrolloColumna(tipo, d, r, perfiles = []) {
+function desarrolloColumna(tipo, d, r, perfiles = [], controles = [], separacion = separacionInicial) {
   const filas = [], tablas = [];
   if (tipo === 'esbeltez') esbeltez(filas, d, r);
   else if (tipo === 'transversal') transversal(filas, d, r);
-  else flexocompresion(filas, tablas, d, r, perfiles);
+  else flexocompresion(filas, tablas, d, r, perfiles, controles, separacion);
   return desarrollo(filas) + tablas.join('');
 }
 

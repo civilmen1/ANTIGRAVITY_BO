@@ -4,6 +4,8 @@ const { dimensionesColumna } = require('./seccion');
 const { areaCircular } = require('./circular');
 const { norma } = require('./observaciones');
 
+const limiteEstribos = (dl, db, b, h) => Math.min(16 * dl, 48 * db, b, h);
+
 function calcularTransversal(datos) {
   const caso = resolverCaso(datos, d => {
     const { circular, b, h } = dimensionesColumna(d);
@@ -13,7 +15,7 @@ function calcularTransversal(datos) {
     if (refuerzoTransversal === 'estribos') {
       // C.7.10.5.1 y C.7.10.5.2, dimensiones en mm.
       const diametroMinimo = dl <= 32 ? 10 : 12;
-      const separacionMaxima = Math.min(16 * dl, 48 * db, b, h);
+      const separacionMaxima = limiteEstribos(dl, db, b, h);
       const cumpleDiametro = db >= diametroMinimo, cumpleSeparacion = separacion <= separacionMaxima;
       return { diametroMinimo, separacionMaxima, cumpleDiametro, cumpleSeparacion,
         cumple: cumpleDiametro && cumpleSeparacion };
@@ -53,4 +55,4 @@ function calcularTransversal(datos) {
   return caso;
 }
 
-module.exports = { calcularTransversal };
+module.exports = { calcularTransversal, limiteEstribos };

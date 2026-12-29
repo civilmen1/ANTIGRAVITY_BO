@@ -11,7 +11,7 @@ const seccion = { seccion: 'rectangular', D: 500, barras: 8, b: 400, h: 400, fc:
 const inicial = {
   ...inicialAxial,
   diagrama: seccion,
-  verificar: { ...seccion, Pu: 900, Mux: 150, Muy: 0 },
+  verificar: { ...seccion, Pu: 900, Mux: 150, Muy: 0, Vux: 0, Vuy: 0, fyt: 420 },
   transversal: { seccion: 'rectangular', b: 400, h: 500, D: 500, refuerzoTransversal: 'estribos',
     diametroLongitudinal: 20, diametroTransversal: 10, separacion: 300, fc: 25, fyt: 420, recubrimiento: 40 },
   esbeltez: { seccion: 'rectangular', D: 300, b: 300, h: 300, fc: 25, lu: 4500, k: 1, Pu: 500, M2: 40, M1: 40, betaDns: 0.6, cargaTransversal: false },
@@ -26,6 +26,8 @@ const campos = {
   diametro: ['Diámetro longitudinal', 'mm'], recubrimiento: ['Recubrimiento', 'mm'], estribo: ['Diámetro transversal', 'mm'],
   factorPnMax: [factorAxial, '', editable], cuantiaMax: [cuantiaMaxima, 'fracción', editable],
   Pu: ['Carga axial Pu', 'kN'], Mux: ['Momento Mux', 'kN·m'], Muy: ['Momento Muy', 'kN·m'],
+  Vux: ['Cortante Vux', 'kN', { teclado: 'numbers-and-punctuation', ayuda: 'Paralelo a h, acompaña a Mux.' }],
+  Vuy: ['Cortante Vuy', 'kN', { teclado: 'numbers-and-punctuation', ayuda: 'Paralelo a b, acompaña a Muy.' }],
   lu: ['Longitud libre lu', 'mm'], k: ['Factor de longitud efectiva k'], betaDns: ['Fracción sostenida βdns'],
   M1: ['Momento menor M1', 'kN·m', { teclado: 'numbers-and-punctuation', ayuda: 'Negativo en doble curvatura.' }],
   M2: ['Momento mayor M2', 'kN·m'], cargaTransversal: ['Carga transversal entre apoyos'],
