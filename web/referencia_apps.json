@@ -2088,6 +2088,24 @@
     "k de diseño · 35.00 MN/m³"
    ]
   },
+  "costos": {
+   "entradas": [
+    "35",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "numeros": [
+    "Año 0 para inversión y anual para mantenimiento. Excel guarda la inversión consolidada. Al importar, verifica el nivel de servicio.",
+    "Ejemplo publicado en 1998 por la FHWA. Los importes del ejemplo no son precios de Bolivia."
+   ]
+  },
   "losa": {
    "entradas": [
     "0.2286",

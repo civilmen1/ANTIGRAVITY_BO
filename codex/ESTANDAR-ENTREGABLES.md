@@ -141,5 +141,5 @@ Los otros temas de la lámina del usuario se cumplen en obra y en la contrataci�
 espesor y grado de compactación por capa, programar y presupuestar la conservación, vincular pagos a niveles de servicio verificables y aceptar alternativas
 que demuestren un desempeño igual o superior.
 
-Ninguna app compara costos todavía. Se incorpora por tareas y la primera es Pavimento. Mientras tanto, las memorias de las apps no afirman que una solución sea la más
-económica.
+La primera app que lo aplica es Pavimento, en «Comparación económica» (tarea 194). Se incorpora a las demás por tareas y con la misma forma. Mientras tanto,
+las memorias de las otras apps no afirman que una solución sea la más económica.
