@@ -82,7 +82,7 @@ test('El croquis y el reparto identifican el pasador crítico y distribuyen medi
     const { entrada, resultado } = calcular('pasadores', { ...inicial.pasadores, posicion });
     const { filas, svg } = repartoPasadores(entrada, resultado);
     assert.equal(filas.length, resultado.pasadores + 1);
-    assert.equal(filas[posicion === 'borde' ? 1 : 7][2], '1.000');
+    assert.equal(filas[posicion === 'borde' ? 1 : 7][2], '1.00');
     const carga = filas.slice(1).reduce((s, fila) => s + Number(fila[3]), 0);
     assert.ok(Math.abs(carga - entrada.P / 2) <= resultado.pasadores * 0.005);
     assert.ok(memorias.pasadores(entrada, resultado).includes(svg));

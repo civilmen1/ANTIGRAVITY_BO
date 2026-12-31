@@ -3,21 +3,13 @@ const { comparar, DECISIONES_INFILTRACION, METODOS_INFILTRACION } = require('../
 const { control, esc, num, fila, codigoDocumento, tablaTrazabilidad } = require('./controlDocumento');
 
 const unidadP = 'm³/s por km';
-const formato = (valor, unidad) => {
-  if (unidad === '%') return num(valor, 2);
-  if (valor && (unidad === unidadP || unidad === 'km⁻¹')) return num(valor, Math.max(0, 2 - Math.floor(Math.log10(Math.abs(valor)))));
-  if (valor && Math.abs(valor) < 0.0001) return num(valor * 1e6, 3) + ' × 10⁻⁶';
-  return num(valor, unidad === 'm' ? 3 : 4);
-};
-// Las pantallas y la vista 3D también consumen estas filas.
-const formatoPantalla = valor => valor != null && valor !== 0 && Math.abs(valor) < 0.001
-  ? valor.toExponential(5) : num(valor, 'significativos');
+const formato = valor => num(valor);
 const conUnidades = (filas, mostrar = formato) => filas.map(([dato, valor, unidad]) => [dato, mostrar(valor, unidad), unidad]);
 const recomendacion = (revestir) => revestir ? 'Se recomienda revestir' : 'No se recomienda revestir';
 const tabla = (filas) => `<table>${filas.map((datos) => fila(...datos)).join('')}</table>`;
 const lista = (items) => `<ul>${items.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>`;
 
-function resultadosInfiltracion(r, mostrar = formatoPantalla) {
+function resultadosInfiltracion(r, mostrar = formato) {
   return [
     ...conUnidades([
       ['Pérdida por infiltración P', r.P, unidadP], ['Caudal final Qf', r.Qf, 'm³/s'],
@@ -28,7 +20,7 @@ function resultadosInfiltracion(r, mostrar = formatoPantalla) {
   ];
 }
 
-function resultadosRevestimiento(r, mostrar = formatoPantalla) {
+function resultadosRevestimiento(r, mostrar = formato) {
   const metodos = [['Uginchus (ec. 2.10)', r.uginchus], ['Factor de Uginchus', r.factor], ['Hinds', r.hinds]];
   return conUnidades([
     ...metodos.flatMap(([nombre, { P, tasa }]) => [[nombre, P, unidadP], [`Tasa · ${nombre}`, tasa, 'm/día']]),
@@ -38,7 +30,7 @@ function resultadosRevestimiento(r, mostrar = formatoPantalla) {
 }
 
 const ENCABEZADOS_COMPARACION = ['Método', `P (${unidadP})`, 'Qf (m³/s)', 'Tasa (m/día)'];
-function filasComparacion(comparacion, mostrar = formatoPantalla) {
+function filasComparacion(comparacion, mostrar = formato) {
   return comparacion.map(({ nombre, P, Qf, tasa }) => [nombre, mostrar(P, unidadP), mostrar(Qf), mostrar(tasa)]);
 }
 
@@ -51,7 +43,7 @@ function memoriaInfiltracionHtml(r, meta = {}, comparacion = r.ok ? comparar(r.e
   const avisos = [...new Set([...r.avisos, ...comparacion.flatMap(({ nombre, avisos, errores }) =>
     [...avisos, ...errores.map((mensaje) => `${nombre}: ${mensaje}`)])])];
   return documentoCanal('infiltracion', r, { titulo, subtitulo: 'Canal trapezoidal · Villón, cap. 2', codigo, meta,
-    avisos, notas: DECISIONES_INFILTRACION,
+    avisos, notas: DECISIONES_INFILTRACION.filter(t => !t.startsWith('Hinds:')),
     valido: r.ok,
     controles: r.ok ? [control('Davis · Villón p. 39', r.tasa, 0.46, 'm/día', r.revestir ? 'Aviso' : 'Cumple', false, 4)] : [],
     resumen: r.ok ? [['Caudal final', num(r.Qf), 'm³/s'], ['Eficiencia', num(100 * r.eficiencia, 2), '%'], ['Tirante', num(r.y), 'm']] : [],
@@ -68,13 +60,14 @@ function memoriaInfiltracionHtml(r, meta = {}, comparacion = r.ok ? comparar(r.e
         ['Caudal inicial Q₀', e.Q0, 'm³/s'], ['Solera b', e.b, 'm'], ['Talud Z', e.Z, 'H:1V'],
         ['Manning n', e.n], ['Pendiente S', e.S, 'm/m'], ['Longitud L', e.L, 'km'],
         ...(rev ? [['Espesor del revestimiento e', rev.espesor, 'm']] : []),
-      ]),
+      ], x => num(x, 'dato')),
       ['Método', METODOS_INFILTRACION[e.metodo].nombre], ...(e.clase ? [['Clase', e.clase]] : []),
     ])}
     <h2>Método y ecuaciones</h2>
     <p>Tirante normal por Manning. A = (b + Z·y)·y, p = b + 2·y·√(1 + Z²), T = b + 2·Z·y y v = Q/A.</p>
     ${lista(Object.values(METODOS_INFILTRACION).map(({ nombre, ecuacion, pagina, formula }) =>
       `${nombre}, ec. ${ecuacion}, p. ${pagina}: P = ${formula}.`))}
+    ${lista(DECISIONES_INFILTRACION.filter(t => t.startsWith('Hinds:')))}
     <p>Ec. 2.9, p. 38. r = P/Q, Qf = Q₀·(1 − r·L), pérdida total = Q₀ − Qf, eficiencia = Qf/Q₀.</p>
     <p>La tasa diaria equivale a P·86400/(p·1000). Davis recomienda revestir si supera 0.46 m/día (p. 39).</p>
     ${rev ? `<p>Ec. 2.10, p. 39. P = 1000·K·(y/e)·(b + y·√(1 + Z²)). Alternativas de la p. 39:

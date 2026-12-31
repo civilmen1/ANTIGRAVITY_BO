@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { diametroPielInicial } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { areaBarra, seccionViga } = require('../calc/seccion');
@@ -50,7 +51,7 @@ function planilla(filas, decimales) {
   for (const [pos, db, n, largo] of filas) {
     const peso = n * largo * areaBarra(db) / 1e6 * 7850;
     total += peso;
-    csv.push([pos, db, n, largo.toFixed(decimales), peso.toFixed(1)].join(','));
+    csv.push([pos, db, n, numeroVisible(largo, decimales), peso.toFixed(1)].join(','));
   }
   return [...csv, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
 }

@@ -65,7 +65,7 @@ test('La llamada de puntera sale por la izquierda y se lee debajo de la zapata y
   assert.ok(v.trazos.some(({ puntos: p }) => p.length === 4 && p[0][0] > u && p[1][0] < u &&
     p.at(-1)[0] === x && Math.abs(p.at(-1)[1] - y - 4) < 1e-8));
   assert.equal(require('node:crypto').createHash('sha256').update(planoMuroHtml('armado', salida, meta)).digest('hex'),
-    '8600dd6a0a2ed7c18102667803441969d07e372a71fc229484b352ee98e7853c');
+    '18c054d5ebb109dbb0960868c5ecdad5602934b8f6f94709e9f24eef0e5e69fc');
 });
 
 test('La planilla cuenta el gancho en el eje de la puntera y omite secciones inviables', () => {
@@ -73,7 +73,7 @@ test('La planilla cuenta el gancho en el eje de la puntera y omite secciones inv
   const { entrada, resultado } = salidaArmado({ B: 2.6, puntera: 0.3, kh: 0 });
   const filas = planillaMuro(entrada, resultado);
   assert.equal(resultado.puntera.anclaje.tipo, 'gancho');
-  assert.equal(filas.find(f => f[0] === 'Puntera')[4], '2.666');
+  assert.equal(filas.find(f => f[0] === 'Puntera')[4], '2.67');
   assert.equal(filas.find(f => f[0] === 'Temperatura')[3], '20.00');
   assert.match(acerosMuroCsv(filas), /\nTotal,,,,,\d+\.\d{2}\n$/);
   const delgada = salidaArmado({ H: 7.5, B: 5.2, puntera: 1.2, espesorBase: .7, espesorZapata: .3 });

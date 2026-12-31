@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { vigueta, fabricante, fechasFichas } = require('../calc/catalogoSobopret');
 const { seccionNervada } = require('./planoNervada');
 
@@ -46,13 +47,13 @@ function materialesViguetaCsv({ d, r, ancho, nervios }) {
   const filas = [
     ['Posicion', 'Cantidad', 'Unidad', 'Longitud_m', 'Peso_kg'],
     // El contrato CSV representa la ausencia de serie con None.
-    ['Vigueta ' + (r.serie ?? 'None'), n, 'ud', r.largoVigueta.toFixed(3), (n * r.largoVigueta * vigueta.pesoLineal).toFixed(2)],
+    ['Vigueta ' + (r.serie ?? 'None'), n, 'ud', numeroVisible(r.largoVigueta), (n * r.largoVigueta * vigueta.pesoLineal).toFixed(2)],
     ['Complementos', Math.ceil(r.cantidades.complementos * area - 1e-9), 'ud', '', ''],
-    ['Hormigón de carpeta y nervios', (r.cantidades.hormigon * area).toFixed(3), 'm3', '', ''],
+    ['Hormigón de carpeta y nervios', numeroVisible(r.cantidades.hormigon * area), 'm3', '', ''],
   ];
   if (r.macizado) {
     const volumen = 2 * r.macizado * ancho * r.altoComplemento / 1000 * r.anchoComplemento / d.paso;
-    filas.push(['Hormigón de macizado', volumen.toFixed(3), 'm3', '', '']);
+    filas.push(['Hormigón de macizado', numeroVisible(volumen), 'm3', '', '']);
   }
   return filas.map(f => f.join(',')).join('\n') + '\n';
 }

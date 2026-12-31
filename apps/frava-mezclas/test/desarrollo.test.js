@@ -29,5 +29,5 @@ test('La salida para PDF y SVG incluye las verificaciones de durabilidad de la t
 
   const html = documentoMezclas(calcularObra('diseno', ejemplo).casos, meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    'cf7d4d5d5d12b7cef2d7b5ecb32022dc322fd406ecce34bdbdc41352ac728714');
+    '02b2ade2155c054a33c750684e0a9140731db040f325b1684a7ff9923b3ee4e2');
 });

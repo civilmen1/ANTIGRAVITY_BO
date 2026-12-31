@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, publicable } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
@@ -118,7 +119,7 @@ export default function Poblacion(props) {
       <Titulo n="04">Coeficientes</Titulo>
       <DatosNumericos campos={['k1']} etiquetas={ETIQUETAS} d={d} set={set} />
       <Campo etiqueta={ETIQUETAS.k2[0]} valor={d.k2} onChange={set('k2')}
-        placeholder={Number.isFinite(r.k2) ? r.k2.toFixed(3) : undefined} ayuda={k2Ayuda} />
+        placeholder={Number.isFinite(r.k2) ? numeroVisible(r.k2) : undefined} ayuda={k2Ayuda} />
 
       <Titulo n="05">Incendio</Titulo>
       <Text style={s.nota}>{CITAS.incendio}</Text>
@@ -137,7 +138,7 @@ export default function Poblacion(props) {
               <Text style={s.encabezado}>{obra}</Text>
               <Text style={s.nota}>{criterio} · {fuente}</Text>
             </View>
-            <Text style={s.periodo}>{caudal.toFixed(3)} l/s</Text>
+            <Text style={s.periodo}>{numeroVisible(caudal)} l/s</Text>
           </View>
         ))}
       </> : <Mensajes mensajes={r.errores} error />}

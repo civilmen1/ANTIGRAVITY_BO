@@ -145,7 +145,7 @@ function desarrolloMezclas(casos) {
       dosificacion(pasos, { ...base, ...caso.entrada }, caso.resultado, k, v, tipo, catalogo);
     }
   }
-  return desarrolloHtml(pasos, { maxDecimales: 6 });
+  return desarrolloHtml(pasos, d);
 }
 
 module.exports = { desarrolloMezclas };

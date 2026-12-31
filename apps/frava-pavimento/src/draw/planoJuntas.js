@@ -1,7 +1,7 @@
 const { grupo } = require('../../../frava-agua/src/draw/planosAgua');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
 const { componerLamina, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
-const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
+const { datosRevision, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { personalizar, figuraPavimento, dxfPavimento, plantaJuntas, detalleJunta, JOIN, RBAR } = require('./planosPavimento');
 const { version } = require('../../app.json').expo;
 
@@ -35,7 +35,7 @@ function datosPlanoJuntas(r, meta = {}) {
   return componerLamina({
     titulo: 'JUNTAS DE PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos,
     filas: [
-      ['Espesor de losa', 'h = ' + metros(h), true], ['Reacción k', k + ' MN/m³'],
+      ['Espesor de losa', 'h = ' + metros(h), true], ['Reacción k', (meta.kCalculado ? num(k) : k) + ' MN/m³'],
       ['Carga de rueda', P + ' kN'], ["Resistencia f'c", fc + ' MPa'],
       ['Radio de rigidez relativa', metros(rp.l)],
       ['Esfuerzo portante', rp.esfuerzo.toFixed(1) + ' MPa', true],

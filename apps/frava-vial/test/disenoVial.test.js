@@ -31,7 +31,7 @@ for (const [obra, cambios] of [['Cajon', { HWadm: '0.1', vAdm: '2' }],
       for (const e of Object.values(r.elementos)) for (const v of [e.MuPos, e.MuNeg, e.Vu]) assert.ok(html.includes(v.toFixed(2)));
       assert.ok(html.includes(r.presionSuelo.qmax.toFixed(2)));
     } else {
-      for (const v of [r.Qd, r.HW ?? r.y, r.ySalida ?? r.Qmax]) assert.ok(html.includes(v.toFixed(3)));
+      for (const v of [r.Qd, r.HW ?? r.y, r.ySalida ?? r.Qmax]) assert.ok(html.includes(v.toFixed(2)));
     }
   });
 }

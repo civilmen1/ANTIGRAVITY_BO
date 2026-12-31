@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('./numero');
 const {grupoPasos, geometriaPasos, critico, normal, desarrolloCanalHtml} = require('./desarrolloHidraulico');
 const {G} = require('../calc/canal');
 
@@ -8,7 +9,7 @@ function perfilRapida(pasos, r, v) {
   const [a, b] = r.perfil, fin = r.perfil.at(-1);
   for (const f of new Set([a, b, fin])) {
     const {p: g} = geometriaPasos(
-        pasos, 'Perfil · x = ' + f.x.toFixed(3) + ' m, d = ' + f.d.toFixed(4) + ' m', {...v, z: v.z ?? 0}, f.d);
+        pasos, 'Perfil · x = ' + numeroVisible(f.x) + ' m, d = ' + numeroVisible(f.d) + ' m', {...v, z: v.z ?? 0}, f.d);
     g('Velocidad', 'V = Q/A', f.V, 'm/s');
     g('Froude', 'F = V/√(g·A/T)', f.F);
     g('Energía', 'E = y·cos(theta) + alfa·V²/(2·g)', f.E, 'm');
@@ -48,7 +49,7 @@ function pozaRapida(pasos, r, v) {
   v.k = c.relacionLongitud;
   const m = (nombre, formula, x) => p(nombre, formula, x, 'm');
   if (v.k != null)
-    m((c.tipo === 'USBR III' ? 'EM-25, fig. 12' : 'French, fig. 9.32') + ' · F1 = ' + r.F1.toFixed(3), 'LB = k·y2', c.LB);
+    m((c.tipo === 'USBR III' ? 'EM-25, fig. 12' : 'French, fig. 9.32') + ' · F1 = ' + numeroVisible(r.F1), 'LB = k·y2', c.LB);
   if (c.tipo === 'SAF') {
     m('Longitud', 'LB = 4.5·y2/F1^0.76', c.LB);
     m('Tirante requerido',
@@ -148,6 +149,6 @@ function desarrolloRapida(r) {
     c('Muro', 'Hm = factorMuro·y90', r.muro, 'm');
     c('Energía residual', 'Hres = d·cos(θ) + V²/(2·g)', r.Hres, 'm');
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 module.exports = {desarrolloRapida};

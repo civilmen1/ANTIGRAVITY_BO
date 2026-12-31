@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, publicable } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
@@ -103,7 +104,7 @@ export default function Aduccion(props) {
         placeholder={formato(perfil.at(-1)?.[1])} />
       <Opciones opciones={[['tanque', 'A tanque'], ['red', 'A red']]} valor={d.destino} onChange={set('destino')} acento={acento} />
       <Campo etiqueta="Caudal Q" unidad="l/s" valor={d.Q} onChange={set('Q')}
-        placeholder={caudalSugerido ? qPoblacion.toLocaleString('es-BO', { maximumFractionDigits: 3 }) : undefined}
+        placeholder={caudalSugerido ? numeroVisible(qPoblacion) : undefined}
         ayuda={caudalSugerido ? `${d.destino === 'red' ? 'Qmáx.h' : 'Qmáx.d'} de Población y caudales` : ETIQUETAS.Q[2].ayuda} />
       <DatosNumericos campos={d.destino === 'red' ? ['residual', 'Qmaxd', 'estiaje'] : ['estiaje']}
         etiquetas={ETIQUETAS} d={d} set={set} />

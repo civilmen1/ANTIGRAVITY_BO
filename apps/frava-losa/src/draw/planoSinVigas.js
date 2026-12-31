@@ -1,9 +1,10 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
 
 const hormigon = 'S-CONC', cota = 'C-ANNO-DIMS';
-const metros = x => x.toFixed(3);
+const metros = x => numeroVisible(x);
 const punto = (i, u, v) => i ? [v, u] : [u, v];
 
 // Dividir primero el hueco con mayor separación resultante. En un eje

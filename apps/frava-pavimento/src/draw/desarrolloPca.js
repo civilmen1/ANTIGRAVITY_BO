@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const tablas = require('../calc/tablasPca');
 const { KIP, P0 } = require('../calc/pca');
@@ -76,7 +77,7 @@ function pca(pasos, d, r) {
   const berma = d.berma ? 'conBerma' : 'sinBerma',
     junta = d.juntas ?? 'pasadores';
   Object.assign(v, { carga: f.carga, frecuencia: d.ejes[indice].por1000, P0: P0[tipo], kip: KIP, C2: d.berma ? 0.94 : 0.06 });
-  const eje = 'Eje ' + (indice + 1) + ' · ' + tipo + ' de ' + Number(f.carga.toPrecision(6)) + ' kN';
+  const eje = 'Eje ' + (indice + 1) + ' · ' + tipo + ' de ' + numeroVisible(f.carga) + ' kN';
   const tabla = (d.berma ? 'b' : 'a') + ' · D (in) / kd (pci)';
   interpolacion(
     pasos,
@@ -119,7 +120,10 @@ function pca(pasos, d, r) {
     ['erosion', 'Ne', 'E'],
   ]) {
     const texto = k === 'fatiga' ? 'fatiga' : 'erosión';
-    a('Daño por ' + texto, s + (indice + 1) + ' = ' + (v[N] == null ? 'n·0' : '100·n/' + N), f[k], '%');
+    // Si Nf es diminuto, sustituir su expresión para no amplificar el redondeo del divisor.
+    const divisor = N === 'Nf' && v[N] > 0 && v[N] < 1e-9 && f.relacion >= 0.55
+      ? '10^(11.737 − 12.077·SR)' : N;
+    a('Daño por ' + texto, s + (indice + 1) + ' = ' + (v[N] == null ? 'n·0' : '100·n/' + divisor), f[k], '%');
     if (r.filas.length > 1) {
       const suma = r.filas.map((fila, i) => {
         v[s + (i + 1)] = fila[k];

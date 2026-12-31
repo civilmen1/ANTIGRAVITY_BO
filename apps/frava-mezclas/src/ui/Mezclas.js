@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../frava-canal/src/draw/numero';
 import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
 import { vistasMezclas } from '../draw/vistasMezclas';
 import React, { useState } from 'react';
@@ -54,7 +55,7 @@ function Comparativa({ caso }) {
   return <>
     <Text style={[s.etiqueta, { color: r.cumple ? C.ok : C.mal }]}>{nombres[d.regla]} · {estado(r.cumple)}</Text>
     <Resultados valores={[['Agua de diseño', r.agua.toFixed(1), 'kg/m³'], ['Aire', r.aire.toFixed(1), '%'],
-      ['a/c máxima', r.acMaximo?.toFixed(2) ?? '—', ''], ['Grava compactada', r.volumenGrava.toFixed(3), 'm³/m³']]} />
+      ['a/c máxima', r.acMaximo?.toFixed(2) ?? '—', ''], ['Grava compactada', numeroVisible(r.volumenGrava), 'm³/m³']]} />
     {linea(Object.values(nombres), true)}
     {comparacion(r).map(([t, u, ...valores]) => <View key={t}>
       {t === 'Arena por bolsa' && <Titulo>Por bolsa de 50 kg</Titulo>}

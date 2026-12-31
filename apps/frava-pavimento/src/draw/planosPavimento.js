@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -209,7 +210,7 @@ function datosPlanoPavimento(caso, meta = {}) {
     ['Tránsito W18', String(d.W18), true], ['Confiabilidad R', d.R + ' %'], ['Desviación So', String(d.So)],
     ['ΔPSI', ((d.pi ?? (flexible ? 4.2 : 4.5)) - d.pt).toFixed(2)],
     ...(flexible ? [['Mr de subrasante', r.Mr.toFixed(2) + ' MPa'],
-      ...r.capas.map(({ a, m }, i) => [`a${i + 1} / m${i + 1}`, a.toFixed(3) + ' / ' + m.toFixed(2)])]
+      ...r.capas.map(({ a, m }, i) => [`a${i + 1} / m${i + 1}`, numeroVisible(a) + ' / ' + m.toFixed(2)])]
       : [['Reacción k', r.k.toFixed(1) + ' MPa/m'], ['Transferencia J', String(d.J)], ['Drenaje Cd', String(d.Cd ?? 1)]]),
     ['Carriles', String(via.carriles)], ['Ancho por carril', via.anchoCarril.toFixed(2) + ' m'],
   ];

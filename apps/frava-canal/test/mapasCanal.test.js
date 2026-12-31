@@ -18,8 +18,8 @@ for (const [S, cumple] of [[.001, true], [.08, false]]) {
     assert.equal(v.limite.valor, r.revestimiento.vMax);
     assert.equal(mapasCanal('canal', caso, 'tirante').length, 1);
     const [descarga, energia] = graficasCanal('canal', r);
-    assert.ok(descarga.xml.includes('Crítico · 1.000 / ' + r.yc.toFixed(3)));
-    assert.ok(energia.xml.includes('Diseño · ' + r.y.toFixed(3) + ' / ' + r.E.toFixed(3)));
+    assert.ok(descarga.xml.includes('Crítico · 1.00 / ' + r.yc.toFixed(2)));
+    assert.ok(energia.xml.includes('Diseño · ' + r.y.toFixed(2) + ' / ' + r.E.toFixed(2)));
     const html = memoriaHtml(r);
     assert.match(html, /Verificaciones[^]*Esquema de diseño[^]*Gráficas de diseño[^]*Observaciones/);
     assert.doesNotMatch(html, /NaN|Infinity|undefined/);
@@ -38,7 +38,7 @@ for (const [tipo] of TIPOS_AFORO) {
     const i = m.xs.findIndex(x => Math.abs(x - m.punto.x) < 1e-10);
     assert.ok(Math.abs(m.valores[6][i] - r.Q) < 1e-8);
     assert.match(vistasMapas('caudales', r)[0].generar().xml, /Diseño/);
-    assert.ok(graficasCanal('caudales', r)[0].xml.includes(r.Q.toFixed(4)));
+    assert.ok(graficasCanal('caudales', r)[0].xml.includes(r.Q.toFixed(2)));
   });
 }
 

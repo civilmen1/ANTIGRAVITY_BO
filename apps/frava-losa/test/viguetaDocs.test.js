@@ -51,7 +51,7 @@ test('El corte conserva las dimensiones de ficha y la planilla redondea módulos
     }
     const csv = materialesViguetaCsv(modelo).split('\n');
     const n = cantidad === 1 ? 11 : 18;
-    assert.equal(csv[1], ['Vigueta ' + modelo.r.serie, n, 'ud', '4.200', (n * 4.2 * 17).toFixed(2)].join(','));
+    assert.equal(csv[1], ['Vigueta ' + modelo.r.serie, n, 'ud', '4.20', (n * 4.2 * 17).toFixed(2)].join(','));
     assert.equal(csv[2], 'Complementos,' + (cantidad === 1 ? 41 : 34) + ',ud,,');
     assert.equal(csv.some(f => f.startsWith('Hormigón de macizado')), modelo.r.macizado > 0);
   }
@@ -74,9 +74,9 @@ test('La CLI conserva materiales sin serie y sigue con la siguiente lámina', t 
   assert.equal(existsSync(join(dir, 'doble-losa.dxf')), false);
   assert.equal(readFileSync(join(dir, 'doble-materiales.csv'), 'utf8'), [
     'Posicion,Cantidad,Unidad,Longitud_m,Peso_kg',
-    'Vigueta None,24,ud,6.700,2733.60',
+    'Vigueta None,24,ud,6.70,2733.60',
     'Complementos,75,ud,,',
-    'Hormigón de carpeta y nervios,4.505,m3,,', '',
+    'Hormigón de carpeta y nervios,4.50,m3,,', '',
   ].join('\n'));
   assert.ok(existsSync(join(dir, 'siguiente-losa.dxf')));
 });

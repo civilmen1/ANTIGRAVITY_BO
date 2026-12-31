@@ -214,7 +214,7 @@ for (const [nombre,motor,datos] of casosPurga) {
       ['Piso',r.piso],['Losa',e.eLosa],['Tapa',e.eTapa],['H. pobre',e.ePobre],['Eje sobre piso',r.ejePiso],
       ['Recubrimiento',e.recubrimiento],['Ventilación',r.ventilacion],
       ...(r.vaciado ? [['Boca de salida',e.cotaSalida],['Descarga',e.longitudDescarga]] : [])])
-      contiene(corte,nombre+' '+n.toFixed(2)+' m');
+      contiene(corte,nombre+' '+(n && Math.abs(n) < .1 ? n.toPrecision(2) : n.toFixed(2))+' m');
   });
 }
 

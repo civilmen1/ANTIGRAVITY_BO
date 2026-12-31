@@ -86,10 +86,10 @@ const ECUACIONES_POZA = {
   'USBR IV': 'LB = 6.9·(y₂ − y₁). Tirante adoptado = 1.10·y₂ dentro del intervalo 1.05–1.10·y₂.',
 };
 
-function filas(datos, campos, prefijo = '') {
+function filas(datos, campos, prefijo = '', entrada = false) {
   return campos.filter(([clave]) => datos[clave] != null).map(([clave, nombre, unidad]) => {
     const valor = datos[clave];
-    return fila(prefijo + nombre, typeof valor === 'number' ? num(valor, clave === 'cantidad' ? 0 : unidad === 'm' ? 3 : 4) : valor, unidad);
+    return fila(prefijo + nombre, typeof valor === 'number' ? num(valor, entrada ? 'dato' : clave === 'cantidad' ? 0 : 2) : valor, unidad);
   }).join('');
 }
 
@@ -217,7 +217,7 @@ function memoriaRapidaHtml(r, meta = {}) {
     dato: nombre, valor: typeof valor === 'number' ? num(valor, 4) : valor, fuente, estado,
   }));
   const contenido = r.ok ? `
-    <h2>Datos de entrada</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas])}</table>
+    <h2>Datos de entrada</h2><table>${filas(r.entrada, [...ENTRADAS, ...(trapezoidal ? [['z', 'Talud de la rápida (H:V)']] : []), ...modelo.entradas], '', true)}</table>
     <h2>Método y ecuaciones</h2>
     <div class="eq">q = Q/b, ${trapezoidal ? 'y꜀ por bisección de Q²·T/(g·A³) = 1, con A = d·(b + z·d), T = b + 2·z·d y P = b + 2·d·√(1 + z²),' : 'y꜀ = (q²/g)^(1/3),'} g = ${num(G, 2)} m/s²<br>${modelo.ecuaciones.join('<br>')}
     ${r.tipo === 'caida' ? `<br>Lj = ${ecuacionResalto}, Lt = Ld + Lj, escalón final = y₂/6` : ''}

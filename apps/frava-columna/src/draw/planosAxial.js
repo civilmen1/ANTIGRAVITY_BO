@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, escenaDatos } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
@@ -185,10 +186,10 @@ function planilla(caso, piezas) {
   const filas = [['Pieza', 'Cant.', 'L un. (m)', 'L tot. (m)', 'kg']];
   for (const [nombre, n, unidad, largo, peso] of filasMateriales(caso, piezas).slice(1)) {
     if (unidad === 'm3') {
-      v.texto(0,-19,'Volumen de madera · ' + Number(n).toPrecision(3) + ' m³');
+      v.texto(0,-19,'Volumen de madera · ' + numeroVisible(n) + ' m³');
       continue;
     }
-    filas.push([nombre,n,largo ? Number(largo).toFixed(3) : '',largo ? (n*largo).toFixed(3) : '',peso]);
+    filas.push([nombre,n,largo ? numeroVisible(largo) : '',largo ? numeroVisible(n*largo) : '',peso]);
   }
   filas.forEach((fila,i) => {
     const y = 23 - 7*i;
@@ -286,7 +287,7 @@ function planoAxial(caso) {
     ['Material', madera ? 'Grupo ' + d.grupo : `Fy = ${d.Fy ?? 250} MPa`],
     ['Carga axial', madera ? `N = ${d.N} kN` : `Pu = ${d.Pu} kN`],
     [madera ? 'Nadm' : 'φPn', (madera ? r.Nadm : r.phiPn).toFixed(1) + ' kN', true],
-    [madera ? 'N/Nadm' : 'Pu/φPn', r.relacion.toFixed(3)],
+    [madera ? 'N/Nadm' : 'Pu/φPn', numeroVisible(r.relacion)],
     ['Área', r.area.toFixed(1) + ' mm²'],
     ['Esbeltez X / Y', r.esbeltezX.toFixed(1) + ' / ' + r.esbeltezY.toFixed(1)],
     ['Veredicto', estado(r.cumple), true],

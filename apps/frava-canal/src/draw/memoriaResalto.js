@@ -85,9 +85,9 @@ function memoriaResaltoHtml(r, meta = {}) {
     <h2>Datos de entrada</h2>
     <table>
       ${fila('Sección', NOMBRES_SECCION[seccion])}
-      ${DIMENSIONES[seccion].map(([k, nombre, u]) => fila(nombre, num(dims[k]), u)).join('')}
-      ${fila('Caudal Q', num(Q), 'm³/s')}
-      ${fila(y1 == null ? 'Tirante dado y₂' : 'Tirante dado y₁', num(y1 ?? y2), 'm')}
+      ${DIMENSIONES[seccion].map(([k, nombre, u]) => fila(nombre, num(dims[k], 'dato'), u)).join('')}
+      ${fila('Caudal Q', num(Q, 'dato'), 'm³/s')}
+      ${fila(y1 == null ? 'Tirante dado y₂' : 'Tirante dado y₁', num(y1 ?? y2, 'dato'), 'm')}
     </table>
     <h2>Método y ecuaciones</h2>
     <p class="eq">M = Q²/(g·A) + A·ȳ · M₁ = M₂<br>

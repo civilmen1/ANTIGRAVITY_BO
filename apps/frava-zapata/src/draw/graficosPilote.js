@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { leerPerfil } = require('../calc/pilote');
 const { esfuerzoEfectivo } = require('../calc/esfuerzos');
 
@@ -37,7 +38,7 @@ function perfilPilote(d) {
   elementos.push(`<polyline points="${puntos.join(' ')}" stroke="${tinta}" stroke-width="2" fill="none"/>`);
   const leyenda = ['Arcilla en gris y arena en ocre. Estratos numerados desde la superficie.',
     c.nf == null ? 'Sin nivel freático indicado.' : 'Azul · nivel freático a ' + c.nf + ' m.',
-    criticas.length ? 'Naranja · profundidad crítica (m) ' + criticas.map(z => +z.toFixed(3)).join(' / ') : 'Sin profundidad crítica granular.'];
+    criticas.length ? 'Naranja · profundidad crítica (m) ' + criticas.map(z => +numeroVisible(z)).join(' / ') : 'Sin profundidad crítica granular.'];
   return { xml: svg(305, elementos.join('')), leyenda: leyenda.join(' ') };
 }
 

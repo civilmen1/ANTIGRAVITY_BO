@@ -110,7 +110,7 @@ test('tirolesa con fcc conserva el caudal de diseño y documenta la verificació
 test('la galería verifica con carga reducida en la longitud original', () => {
   const r = calcularToma({ ...galeria, fcc: 30 });
   assert.ok(r.ok, r.errores.join(' '));
-  assert.match(r.cambioClimatico.resultado, /Con reducción de 30 %.*2\.1 m/);
+  assert.match(r.cambioClimatico.resultado, /Con reducción de 30 %.*2\.10 m/);
   const Hreducida = 3.1;
   const qReducido = galeria.K * (Hreducida ** 2 - galeria.h ** 2) / galeria.R;
   assert.ok(Math.abs(r.cambioClimatico.caudal - qReducido * galeria.Lgaleria) < 1e-12);

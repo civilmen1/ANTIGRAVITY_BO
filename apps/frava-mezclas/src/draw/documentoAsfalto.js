@@ -115,7 +115,7 @@ function documentoAsfalto(d, { resultado: r, avisos, notas }, meta = {}) {
           : magnitudes[k][0] +
             (clave.endsWith('Min') ? ' mín.' : ' máx.') +
             (k === 'vma' && r.variable ? ' a Va 4 %' : ''),
-        +x.toFixed(4),
+        d.limites?.[clave] != null ? x : num(x),
         magnitudes[k]?.[1] ?? '',
         d.limites?.[clave] != null ? 'Ingresado' : 'Por defecto · ' + fuente,
       ];
@@ -171,7 +171,7 @@ function documentoAsfalto(d, { resultado: r, avisos, notas }, meta = {}) {
     )}
     <h3>Briquetas · lecturas sin corregir en SI</h3>
     ${tablaVial(
-      d.briquetas.map(b => [b.pb, b.aire, b.agua, b.sss, num(b.estabilidad, 5), num(b.flujo, 3)]),
+      d.briquetas.map(b => [b.pb, b.aire, b.agua, b.sss, num(b.estabilidad), num(b.flujo)]),
       ['Pb (%)', 'Aire (g)', 'Agua (g)', 'SSS (g)', 'Estabilidad (kN)', 'Flujo (mm)'],
     )}
     <h2>Método y ecuaciones</h2>${metodo}${desarrolloAsfalto(d, r)}

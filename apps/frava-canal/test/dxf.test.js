@@ -172,5 +172,5 @@ test('La salida para PDF y SVG conserva el contenido anterior al cambio de color
   const meta = { fecha: '04/12/2026' };
   const html = laminaHtml(calcularCanal(casos.A), meta).html;
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '72686059c081c5cb38ed04773151ec2af0253d113316a926d57a0f699ef8517d');
+    '3dfd4768d8a685f7bc1061c631a109ff5fa6fd140db9364a7e27ba4372a3700d');
 });

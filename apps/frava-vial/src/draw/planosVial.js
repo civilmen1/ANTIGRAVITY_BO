@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -281,7 +282,7 @@ function perfilCajon({ resistencia, hidraulica: { L, S, D, cotaEntrada }, estruc
     if (opciones.vista) {
       const salida = base + (ySalida - S * L) * k;
       v.linea([[x, salida], [x + 26, salida]], AGUA);
-      v.texto(x + 15, salida + 4, 'ys = ' + ySalida.toFixed(3) + ' m');
+      v.texto(x + 15, salida + 4, 'ys = ' + numeroVisible(ySalida) + ' m');
       return v;
     }
   }
@@ -326,10 +327,10 @@ function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax 
     dimension(v, [a[0], alto / 2 + 10], [b[0], alto / 2 + 10], 'T = ' + metros(T));
     const ejeAgua = (a[0] + b[0]) / 2;
     v.linea([[ejeAgua, a[1]], [ejeAgua, -alto / 2 - 9]], 'C-ANNO-DIMS');
-    v.texto(ejeAgua, -alto / 2 - 13, `y = ${y.toFixed(3)} m`);
+    v.texto(ejeAgua, -alto / 2 - 13, `y = ${numeroVisible(y)} m`);
     v.texto((izq[0] + x) / 2 - 6, -alto / 2 - 6, 'z1 = ' + z1);
     v.texto((der[0] + x) / 2 + 6, -alto / 2 - 6, 'z2 = ' + z2);
-    if (h > y) v.texto((b[0] + der[0]) / 2, alto / 2 + 6, 'Borde libre = ' + (h - y).toFixed(3) + ' m');
+    if (h > y) v.texto((b[0] + der[0]) / 2, alto / 2 + 6, 'Borde libre = ' + numeroVisible(h - y) + ' m');
     dimension(v, [izq[0], -alto / 2 - 21], [der[0], -alto / 2 - 21], 'Ancho superior = ' + metros(Tmax), false, -5);
     if (opciones.vista) return v;
   }
@@ -360,7 +361,7 @@ function seccionCuneta({ datos: { z1, z2, h, SL, longitud }, agua: { y, T, Tmax 
   detalle.linea(mojado, CUNETA);
   detalle.linea([[-40, 8], [40, 8]], AGUA);
   dimension(detalle, [-40, 16], [40, 16], 'T = ' + metros(T));
-  dimension(detalle, [-18, 46], [8, 46], 'y = ' + y.toFixed(3) + ' m', true, 5);
+  dimension(detalle, [-18, 46], [8, 46], 'y = ' + numeroVisible(y) + ' m', true, 5);
   detalle.linea([[fondo, -18], [47, -18]], 'C-ANNO-DIMS');
   detalle.linea([[40, 8], [47, 8]], 'C-ANNO-DIMS');
   for (const [lado, talud] of [[-1, z1], [1, z2]]) {
@@ -377,9 +378,9 @@ function datosPlanoVial(caso, vista, meta = {}) {
   const { escala, grupos } = cuneta ? seccionCuneta(caso) : perfil ? perfilCajon(caso) : seccionCajon(caso);
   const titulo = cuneta ? 'CUNETA EN V' : 'ALCANTARILLA CAJÓN';
   const subtitulo = perfil ? 'Perfil longitudinal' : 'Sección transversal';
-  const filas = [['Q de diseño', agua.Qd.toFixed(3) + ' m³/s', true]];
+  const filas = [['Q de diseño', numeroVisible(agua.Qd) + ' m³/s', true]];
   if (cuneta) {
-    filas.push(['Tirante y', agua.y.toFixed(3) + ' m'], ['Ancho T', metros(agua.T)],
+    filas.push(['Tirante y', numeroVisible(agua.y) + ' m'], ['Ancho T', metros(agua.T)],
       ['Profundidad h', metros(caso.datos.h)], ['Taludes H/V', `${caso.datos.z1} / ${caso.datos.z2}`],
       ['Velocidad', fijo(agua.V) + ' m/s'], ['Capacidad', estado(agua.cumple)]);
   } else {
@@ -388,7 +389,7 @@ function datosPlanoVial(caso, vista, meta = {}) {
       ['Celdas', String(d.celdas)], ["f'c / fy", `${d.fc} / ${d.fy} MPa`],
       ['Rec. losa superior / muros', `${rec.losaSuperior} / ${rec.muros} mm`],
       ['Rec. losa inferior int. / ext.', `${rec.losaInferiorInterior} / ${rec.losaInferiorExterior} mm`],
-      ['Fe', r.cargas.Fe.toFixed(3)], ['Corte', estado(Object.values(r.elementos).every(e => e.cumpleCorte))],
+      ['Fe', numeroVisible(r.cargas.Fe)], ['Corte', estado(Object.values(r.elementos).every(e => e.cumpleCorte))],
       ['qmax / qadm', `${fijo(r.presionSuelo.qmax)} / ${d.qadm ?? '—'} kPa`],
       ['Estructura', estado(r.cumple)], ['Hidráulica', estado(agua.cumple)]);
   }

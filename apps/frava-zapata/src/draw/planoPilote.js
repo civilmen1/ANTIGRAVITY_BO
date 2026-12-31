@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { carasPilote, reticulaPilotes } = require('./planoCabezal');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { cara, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -16,8 +17,8 @@ const suelo = e => e.tipo === 'cohesivo' ? '#c3d2df' : '#f2d59b';
 function materialesPiloteCsv({ entrada, resultado: r }) {
   const c = { ...defecto, ...entrada }, n = r.grupo?.pilotes ?? 1;
   const filas = [['Posicion', 'Cantidad', 'Unidad', 'Longitud_m'], ['Pilote ' + medida(c), n, 'ud', c.L]];
-  if (c.material !== 'acero') filas.push([nombres[c.material] + ' de pilotes', (n * r.areaPunta * c.L).toFixed(3), 'm3', '']);
-  if (c.instalacion === 'excavado') filas.push(['Perforación desde la superficie', (n * (c.cabeza + c.L)).toFixed(3), 'm', '']);
+  if (c.material !== 'acero') filas.push([nombres[c.material] + ' de pilotes', numeroVisible(n * r.areaPunta * c.L), 'm3', '']);
+  if (c.instalacion === 'excavado') filas.push(['Perforación desde la superficie', numeroVisible(n * (c.cabeza + c.L)), 'm', '']);
   return '\uFEFF' + filas.map(f => f.join(',')).join('\r\n') + '\r\n';
 }
 

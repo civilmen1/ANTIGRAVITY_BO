@@ -156,7 +156,7 @@ function desarrolloAforo(r, nombre) {
       }
     }
   }
-  return desarrolloHtml(pasos) +
+  return desarrolloHtml(pasos, r.entrada) +
       (r.tipo === 'parshall' && v.Hb > r.limiteSumergencia * r.Ha ?
            '<p>Flujo sumergido. Q es el caudal libre. Para obtener el caudal corregido, reste la corrección USBR correspondiente a W, Ha y Hb/Ha. El cálculo no cuantifica esa corrección.</p>' :
            '');

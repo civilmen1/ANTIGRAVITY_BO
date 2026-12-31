@@ -11,7 +11,7 @@ import { calcularTomaUI, camposGaleria, camposToma, DIAMETROS_MINIMOS_GALERIA,
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
 import { useTema, crearEstilos, F } from '../tema';
-import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { coeficienteVisible, CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETA_FCC = ['Reducción de caudal por cambio climático', '%', { ayuda: 'Opcional, de 0 a 80 %' }];
 const ETIQUETAS = {
@@ -128,7 +128,7 @@ export function ResultadosObra({ r, obtenerValores }) {
     <>
       <Resultados valores={obtenerValores(r)} />
       {r.coeficientes.map(({ nombre, valor, estado }) => (
-        <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
+        <Text key={nombre} style={s.coeficiente}>{nombre} = {coeficienteVisible(valor, r.entrada)} · {estado}</Text>
       ))}
       <Mensajes mensajes={r.avisos} />
       {r.cambioClimatico && <Mensajes mensajes={[r.cambioClimatico.resultado]} />}

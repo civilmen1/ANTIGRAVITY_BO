@@ -66,7 +66,7 @@ function bordo(pasos, Q, y, grupo = 'Bordo libre · USBR', coeficienteComun = fa
   return BL;
 }
 
-const desarrolloCanalHtml = pasos => desarrolloHtml(pasos, { maxDecimales: 6 });
+const desarrolloCanalHtml = desarrolloHtml;
 
 module.exports = {
   grupoPasos,

@@ -32,7 +32,7 @@ function svgPerfil(r, { ancho = 520, alto = 230 } = {}) {
     cotaMax = Math.max(cotaMax, fondo(0) + y, fondo(xFinal) + y);
   }
   const kV = (alto - 90) / (cotaMax - cotaMin);
-  const P = (x, z) => `${num(margen + (x - xMin) * kH, 2)},${num(42 + (cotaMax - z) * kV, 2)}`;
+  const P = (x, z) => `${(margen + (x - xMin) * kH).toFixed(2)},${(42 + (cotaMax - z) * kV).toFixed(2)}`;
   const solera = [P(0, fondo(0)), P(xFinal, fondo(xFinal))];
   const agua = filas.map(({ x, y }) => P(x, fondo(x) + y));
   const linea = (puntos, color, trazo = '') => `<polyline points="${puntos.join(' ')}" fill="none" stroke="${color}" stroke-width="1.5"${trazo ? ` stroke-dasharray="${trazo}" stroke-linecap="round"` : ''}/>`;
@@ -90,9 +90,9 @@ function memoriaRemansoHtml(r, meta = {}) {
     avisos: aviso ? [aviso] : [],
     resumen: [['Longitud', num(L), 'm'], ['Tirante crítico', num(yc), 'm'], ['Tirante final', num(filas.at(-1)?.y), 'm']],
     adicionales: `${tablaTrazabilidad([
-    { dato: 'Rugosidad n de Manning', valor: num(e.n, 4), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
+    { dato: 'Rugosidad n de Manning', valor: num(e.n, 'dato'), fuente: 'Dato de entrada', estado: 'SELECCIONADO' },
     ...dimensiones.filter(([k]) => k === 'z').map(([k, dato]) => ({
-      dato, valor: num(e.dims[k]), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
+      dato, valor: num(e.dims[k], 'dato'), fuente: 'Dato de entrada', estado: 'SELECCIONADO',
     })),
   ])}
   ${seccionValidacion('REM')}
@@ -101,12 +101,12 @@ function memoriaRemansoHtml(r, meta = {}) {
     secciones: `<h2>Datos de entrada</h2>
   <table>
   ${fila('Sección', NOMBRES_SECCION[e.seccion])}
-  ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, num(e.dims[k]), unidad)).join('')}
-  ${fila('Caudal Q', num(e.Q), 'm³/s')}
-  ${fila('Rugosidad n de Manning', num(e.n, 4))}
-  ${fila('Pendiente S₀', num(e.S0, 4), 'm/m')}
-  ${fila('Tirante inicial y₁', num(e.y1), 'm')}
-  ${directo ? fila('Tirante final y₂', num(e.y2), 'm') : fila('Paso Δx', num(e.dx), 'm')}
+  ${dimensiones.map(([k, nombre, unidad]) => fila(nombre, num(e.dims[k], 'dato'), unidad)).join('')}
+  ${fila('Caudal Q', num(e.Q, 'dato'), 'm³/s')}
+  ${fila('Rugosidad n de Manning', num(e.n, 'dato'))}
+  ${fila('Pendiente S₀', num(e.S0, 'dato'), 'm/m')}
+  ${fila('Tirante inicial y₁', num(e.y1, 'dato'), 'm')}
+  ${directo ? fila('Tirante final y₂', num(e.y2, 'dato'), 'm') : fila('Paso Δx', num(e.dx, 'dato'), 'm')}
   ${fila('Tramos solicitados', e.tramos)}
   </table>
   <h2>Método y ecuaciones</h2>

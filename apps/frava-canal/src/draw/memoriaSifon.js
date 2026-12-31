@@ -52,18 +52,18 @@ function memoriaSifonHtml(r, meta = {}) {
       control('Pérdidas · Villón p. 152', r.hT, r.deltaZ, 'm', r.hT <= r.deltaZ ? 'Cumple' : 'Aviso', false, 3),
       ['Velocidad · Villón p. 136', num(r.v, 4) + ' m/s', '1.6–3 m/s', r.v >= 1.6 && r.v <= 3 ? 'Cumple' : 'Aviso']] : [],
     adicionales: r.ok ? `${tablaTrazabilidad([
-      { dato: 'Ke', valor: num(e.Ke, 3), fuente: 'Villón, p. 140', estado: 'SELECCIONADO' },
-      { dato: 'n del barril', valor: num(e.nBarril, 4), fuente: 'El libro no da valor', estado: 'SELECCIONADO' },
+      { dato: 'Ke', valor: num(e.Ke, 'dato'), fuente: 'Villón, p. 140', estado: 'SELECCIONADO' },
+      { dato: 'n del barril', valor: num(e.nBarril, 'dato'), fuente: 'El libro no da valor', estado: 'SELECCIONADO' },
       { dato: 'Diámetro', valor: num(r.D), fuente: e.D == null ? 'Serie comercial, criterio de p. 145' : 'Dato de entrada', estado: 'SELECCIONADO' },
     ])}
     <h2>Validación</h2><p>Ejemplo de p. 153 con referencias derivadas de las ecuaciones.</p>
     <h2>Alcance</h2><p>Dimensionamiento hidráulico. El espesor de tubo y muros corresponde al diseño estructural.</p>` : '',
     secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla([
-      ['Caudal Q', num(e.Q), 'm³/s'], ['Solera b', num(e.b), 'm'], ['Talud Z', num(e.Z), 'H:1V'],
-      ['Pendiente S', num(e.S, 4), 'm/m'], ['Manning canal', num(e.n, 4)],
+      ['Caudal Q', num(e.Q, 'dato'), 'm³/s'], ['Solera b', num(e.b, 'dato'), 'm'], ['Talud Z', num(e.Z, 'dato'), 'H:1V'],
+      ['Pendiente S', num(e.S, 'dato'), 'm/m'], ['Manning canal', num(e.n, 'dato')],
       ...[6, 5, 2, 1].map((i) => [`Cota Z${i}`, num(e[`Z${i}`]), 'm']),
-      ['Longitud L', num(e.L), 'm'], ['Talud del barril', num(e.talud), 'H:1V'], ['Quiebres', e.quiebres],
-      ['Velocidad supuesta', num(e.vSupuesta), 'm/s'], ['Diámetro teórico', num(r.teorico), 'm'],
+      ['Longitud L', num(e.L, 'dato'), 'm'], ['Talud del barril', num(e.talud, 'dato'), 'H:1V'], ['Quiebres', e.quiebres],
+      ['Velocidad supuesta', num(e.vSupuesta, 'dato'), 'm/s'], ['Diámetro teórico', num(r.teorico), 'm'],
       ...[['fondoBarril', 'Cota del fondo indicada', 'm'], ['cotaTerreno', 'Cota del terreno', 'm'], ['cotaCauce', 'Cota del cauce', 'm'],
         ['An', 'Área neta de rejilla', 'm²'], ['Ag', 'Área bruta de rejilla', 'm²']]
         .filter(([clave]) => e[clave] != null).map(([clave, nombre, unidad]) => [nombre, num(e[clave]), unidad]),

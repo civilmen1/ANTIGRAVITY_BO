@@ -111,7 +111,7 @@ function escenaDatos(caras, {
 }
 
 function svg({ ancho, alto, poligonos, rotulos, flecha }, rotuloAlCostado) {
-  const puntosSvg = (puntos) => puntos.map(([u, v]) => `${num(u, 2)},${num(v, 2)}`).join(' ');
+  const puntosSvg = (puntos) => puntos.map(([u, v]) => `${u.toFixed(2)},${v.toFixed(2)}`).join(' ');
   const dibujo = poligonos.map(({ puntos, relleno, trazo, opacidad, guiones, parte }) => {
     const pts = puntosSvg(puntos);
     const atributo = parte ? ` data-parte="${esc(parte)}"` : '';
@@ -126,9 +126,9 @@ function svg({ ancho, alto, poligonos, rotulos, flecha }, rotuloAlCostado) {
   let flujo = '';
   if (flecha) {
     const { puntos, rotulo: { p: [x, y], texto } } = flecha;
-    const u = rotuloAlCostado ? x : num(x, 2);
+    const u = rotuloAlCostado ? x : x.toFixed(2);
     flujo = `<polygon id="flujo" points="${puntosSvg(puntos)}" fill="#FFFFFF" stroke="${TINTA}" stroke-width="0.75" stroke-linejoin="round"/>`
-      + `<text x="${u}" y="${num(y, 2)}" font-family="sans-serif" font-size="11" fill="${TINTA}" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">${esc(texto)}</text>`;
+      + `<text x="${u}" y="${y.toFixed(2)}" font-family="sans-serif" font-size="11" fill="${TINTA}" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">${esc(texto)}</text>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${dibujo}${textos}${flujo}</svg>`;
 }
@@ -194,7 +194,7 @@ function flechaFlujo(estaciones, proyectar, rotuloAlCostado) {
   const puntos = vertices.map(([avance, lateral]) => punto(avance, lateral));
   const [u, v] = punto(0.34, 0.72);
   // Conserva la separación histórica desde el vértice redondeado del SVG.
-  const x = rotuloAlCostado ? Math.max(...puntos.map(([u]) => Number(num(u, 2)))) + 5 : u;
+  const x = rotuloAlCostado ? Math.max(...puntos.map(([u]) => Number(u.toFixed(2)))) + 5 : u;
   return { puntos, rotulo: { p: [x, v], texto: 'Flujo' } };
 }
 
@@ -307,7 +307,7 @@ function svgCorteInfiltracion(r) {
   const x0 = 34 - ex.xmin * k;
   const y0 = (alto + 26 - 34) / 2 + (ex.ymin + ex.h / 2) * k;
   const flechas = flechasInfiltracion(g).map((puntos) => {
-    const pts = puntos.map(([x, y]) => `${num(x0 + k * x, 2)},${num(y0 - k * y, 2)}`).join(' ');
+    const pts = puntos.map(([x, y]) => `${(x0 + k * x).toFixed(2)},${(y0 - k * y).toFixed(2)}`).join(' ');
     return `<polyline data-parte="filtracion" points="${pts}" fill="none" stroke="${AGUA}" stroke-width="1.5"/>`;
   }).join('');
   const [[, perdida, unidad]] = r.revestimiento

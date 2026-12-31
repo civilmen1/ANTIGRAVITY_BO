@@ -38,7 +38,7 @@ function desarrolloPoblacion(r) {
     q('Diseño de red', 'Qr = máx(Qmaxh; Qmaxd + Qi)', r.componentes[3].caudal, 'L/s', r.citas.red);
     q('Comprobación adicional', 'Qa = Qmaxh + Qi', r.componentes[4].caudal, 'L/s');
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloCaptacion(r) {
@@ -68,7 +68,7 @@ function desarrolloCaptacion(r) {
     q('Llenado', 'hD = y/D', r.rebose.yD);
   }
   if (r.Vs != null) grupoPasos(pasos, 'Sedimentos', v)('Sólidos', 'Vs = Cs·ts·86400·Qdis/1000/ρs', r.Vs, 'm³');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloObraAgua(r) {
@@ -123,7 +123,7 @@ function desarrolloObraAgua(r) {
     if (Number.isFinite(tubo.Dmin)) q('Mínimo', 'Dmin = máx(Dh; limite)', tubo.Dmin, 'm');
     if (tubo.D) q('PVC ≥ mínimo · ' + tubo.nominal + '″', 'Dmm = comercial·1000', tubo.D * 1000, 'mm');
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { desarrolloPoblacion, desarrolloCaptacion, desarrolloObraAgua };

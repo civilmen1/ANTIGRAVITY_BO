@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import PanelZapata from '../PanelZapata';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -27,7 +28,7 @@ function Campos({ datos, cambiar, claves, automaticos = {} }) {
   return claves.map(k => {
     const [etiqueta, unidad] = etiquetas[k];
     const v = automaticos[k];
-    const ayuda = k in automaticos ? (Number.isFinite(v) ? 'En blanco · ' + +v.toFixed(4) : 'Requiere dato del estudio si aplica') : null;
+    const ayuda = k in automaticos ? (Number.isFinite(v) ? 'En blanco · ' + +numeroVisible(v) : 'Requiere dato del estudio si aplica') : null;
     return <View key={k}><Campo etiqueta={etiqueta} unidad={unidad} ayuda={ayuda}
       valor={String(datos[k] ?? '')} onChange={valor => cambiar({ [k]: valor })} /></View>;
   });

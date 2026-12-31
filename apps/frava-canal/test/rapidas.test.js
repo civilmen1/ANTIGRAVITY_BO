@@ -182,7 +182,7 @@ test('Memorias RAP: nueve secciones, esquema, trazabilidad y fuentes', () => {
       assert.match(html, /Poza al pie/);
       const cuerpo = html.match(/<table class="perfil">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/)[1];
       assert.deepEqual([...cuerpo.matchAll(/<tr><td class="n">([^<]+)/g)].map((m) => m[1]),
-        [0, 5, 10, 15, 20, 22].map((i) => r.perfil[i].x.toFixed(3)));
+        [0, 5, 10, 15, 20, 22].map((i) => r.perfil[i].x.toFixed(2)));
     }
   }
 });

@@ -9,7 +9,7 @@ function entradasObra(r) {
   const proyectista = 'Criterio del proyectista';
   const fuente = (campo, cita) => r.deAduccion?.includes(campo) ? `Aducción calculada · ${cita}` : cita;
   const capacidad = r.obra === 'tanque' ? [
-    ['Qmáx.d', fmt(e.Qmaxd, 3), 'l/s', fuente('Qmaxd', c.regulacion)],
+    ['Qmáx.d', fmt(e.Qmaxd, r.deAduccion?.includes('Qmaxd') ? 2 : 'dato'), 'l/s', fuente('Qmaxd', c.regulacion)],
     ['Alimentación', nombreDato(e.alimentacion), '', c.regulacion],
     ['Coeficiente C', fmt(e.C), '%', c.regulacion],
     ['Período de regulación', fmt(e.t), 'd', c.regulacion],
@@ -47,6 +47,8 @@ function memoriaObraAgua(r, meta, secciones) {
     subtitulo: 'NB 689 y Reglamento Técnico de Diseño de Aducciones · diciembre 2004',
     avisos: r.avisos, notas: r.notas, ...secciones, secciones: secciones.inicio + desarrolloObraAgua(r) + secciones.resultados });
   const tuberias = [
+    ...['Dentrada', 'Dsalida'].filter(k => r.entrada[k] != null)
+      .map(k => k + ' = ' + fmt(r.entrada[k] * 1000) + ' mm / 1000 = ' + fmt(r.entrada[k], 'dato') + ' m.'),
     'Rebose: Q = Cd·A·√(2gh); diámetro ≥ al de entrada.',
     'Limpieza: A₀ = 2·S·√H/(Cd·T·√(2g)). S en m², Q en m³/s, H y h en m, T en s.',
     'Se selecciona el siguiente diámetro del catálogo PVC. Verificar el diámetro interior con el fabricante.',

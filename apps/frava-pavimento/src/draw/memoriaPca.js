@@ -6,8 +6,7 @@ const { P0, KIP } = require('../calc/pca');
 
 const colores = { fatiga: '#005c88', erosion: '#af4014' };
 const nombres = { fatiga: 'Fatiga', erosion: 'Erosión', simple: 'Simple', tandem: 'Tándem', tridem: 'Trídem' };
-const decimal = (n, d = 1) => (Math.abs(n) >= 1e10 || (n > 0 && n < 0.5 * 10 ** -d)
-  ? n.toExponential(2) : num(n, d)).replace('.', ',');
+const decimal = (n, d = 1) => num(n, d).replace('.', ',');
 const porcentaje = n => decimal(n, 2);
 const admisible = n => n == null ? 'ilimitado' : decimal(n, 0);
 

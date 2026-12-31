@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { accionesPantalla } = require('../calc/armado');
 const { prepararVoladizo } = require('../calc/voladizo');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
@@ -31,7 +32,7 @@ function grafica(titulo, nota, eje, unidad, series, categorias, dec = 1) {
   svg += texto(76, 16, unidad, 'start') + texto(287, 226, eje);
   for (let i = 0; i <= 4; i++) {
     const y = min + (max - min) * i / 4;
-    svg += texto(68, Y(y) + 4, y.toFixed(dec), 'end') + linea([[76, Y(y)], [498, Y(y)]], '#BBC8CD');
+    svg += texto(68, Y(y) + 4, numeroVisible(y, dec), 'end') + linea([[76, Y(y)], [498, Y(y)]], '#BBC8CD');
   }
   svg += linea([[76, 32], [76, 186]], '#112F45') + linea([[76, Y(0)], [498, Y(0)]], '#112F45');
   if (categorias) {
@@ -56,7 +57,7 @@ function grafica(titulo, nota, eje, unidad, series, categorias, dec = 1) {
       svg += linea([[76, y - 4], [100, y - 4]], color, trazo, 2);
     }
     const pico = datos.reduce((p, q) => q[1] > p[1] ? q : p);
-    svg += texto(110, y, nombre + ' · máx. ' + pico[1].toFixed(dec) +
+    svg += texto(110, y, nombre + ' · máx. ' + numeroVisible(pico[1], dec) +
       (categorias ? ' (' + categorias[pico[0]] + ')' : ''), 'start');
   });
   return figura(titulo, svg + '</svg>', nota);

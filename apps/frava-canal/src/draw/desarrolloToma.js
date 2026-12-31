@@ -148,6 +148,6 @@ function galeria(pasos, r, v) {
 function desarrolloToma(r) {
   const pasos = [];
   ({lateral: ventana, tirolesa, galeria})[r.tipo](pasos, r, {...r.entrada, ...r, g: G});
-  return desarrolloHtml(pasos);
+  return desarrolloHtml(pasos, r.entrada);
 }
 module.exports = {desarrolloToma};

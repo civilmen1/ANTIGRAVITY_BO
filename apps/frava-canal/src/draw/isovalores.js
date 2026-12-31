@@ -1,3 +1,4 @@
+const { num, divisiones } = require('./numero');
 const { AGUA, AGUA_CLARA, OBRA, TINTA, LINEA } = require('./vista3d');
 const { esc } = require('./controlDocumento');
 
@@ -138,7 +139,7 @@ function mapaIsovalores(m) {
       `<text x="${x}" y="${y}" font-size="10" text-anchor="${ancla}" fill="${color}" ${extra}>${esc(t)}</text>`;
   if (!extremos.length) return inicio + txt(180, 150, 'Sin valores válidos') + '</svg>';
   const [{ v: min }, { v: max }] = extremos;
-  const fijo = v => v.toFixed(m.decimales);
+  const fijo = v => num(v, m.decimales);
   const mixto = min < 0 && max > 0;
   // No crear bandas indistinguibles a la precisión solicitada.
   const etiquetas = new Set([fijo(min), fijo(max)]);
@@ -234,12 +235,16 @@ function mapaIsovalores(m) {
   }
   const nombre = e => e.nombre + ' (' + e.unidad + ')';
   textos.push(txt(164, 271, nombre(ejeX)), txt(10, 14, nombre(ejeY), 'start'));
-  for (let i = 0; i <= 4; i++) {
-    const x = xs[0] + dx * i / 4, y = ys[0] + dy * i / 4;
-    const u = 164 + Math.max(w, 160) * (i / 4 - .5),
-          v = 130 + Math.max(h, 75) * (m.ejeYAbajo ? i / 4 - .5 : .5 - i / 4);
-    lineas.push(curva(`M${X(x)} ${arriba + h}L${u} 241M${izq} ${Y(y)}L46 ${v}`, LINEA, .8));
-    textos.push(txt(u, 253, x.toFixed(ejeX.decimales)), txt(43, v + 3, y.toFixed(ejeY.decimales), 'end'));
+  for (const x of divisiones(xs[0], xs.at(-1), ejeX.decimales)) {
+    const u = 164 + Math.max(w, 160) * ((x - xs[0]) / dx - .5);
+    lineas.push(curva(`M${X(x)} ${arriba + h}L${u} 241`, LINEA, .8));
+    textos.push(txt(u, 253, num(x, ejeX.decimales)));
+  }
+  for (const y of divisiones(ys[0], ys.at(-1), ejeY.decimales)) {
+    const fraccion = (y - ys[0]) / dy;
+    const v = 130 + Math.max(h, 75) * (m.ejeYAbajo ? fraccion - .5 : .5 - fraccion);
+    lineas.push(curva(`M${izq} ${Y(y)}L46 ${v}`, LINEA, .8));
+    textos.push(txt(43, v + 3, num(y, ejeY.decimales), 'end'));
   }
   if (red.celdas.length < (xs.length - 1) * (ys.length - 1)) textos.push(txt(263, 290, 'Blanco · sin valor'));
   if (limite && !limiteRotulado) textos.push(txt(12, 290, limite.texto + ' ' + fijo(limite.valor), 'start', OBRA));

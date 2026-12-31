@@ -50,11 +50,11 @@ function memoriaDesarenadorHtml(r, meta = {}) {
   const lista = (items) => `<ul>${items.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>`;
   const tabla = (filas) => `<table>${filas.map((datos) => fila(...datos)).join('')}</table>`;
   const datos = r.ok ? [
-    ['Caudal Q', num(r.Q), 'm³/s'], ['Diámetro d', num(r.entrada.d), 'mm'],
-    ['Densidad del grano ρs', num(r.entrada.rhoS), 'g/cm³'], ['Tipo de grano', r.entrada.grano],
-    ['Profundidad inicial h', num(r.h), 'm'], ['Ancho de fondo de llegada', num(r.entrada.llegada.b), 'm'],
-    ['Talud de llegada', num(r.entrada.llegada.z), 'H:1V'], ['Manning n de llegada', num(r.entrada.llegada.n, 4)],
-    ['Pendiente de llegada', num(r.entrada.llegada.S, 4), 'm/m'],
+    ['Caudal Q', num(r.Q), 'm³/s'], ['Diámetro d', num(r.entrada.d, 'dato'), 'mm'],
+    ['Densidad del grano ρs', num(r.entrada.rhoS, 'dato'), 'g/cm³'], ['Tipo de grano', r.entrada.grano],
+    ['Profundidad inicial h', num(r.h), 'm'], ['Ancho de fondo de llegada', num(r.entrada.llegada.b, 'dato'), 'm'],
+    ['Talud de llegada', num(r.entrada.llegada.z, 'dato'), 'H:1V'], ['Manning n de llegada', num(r.entrada.llegada.n, 'dato')],
+    ['Pendiente de llegada', num(r.entrada.llegada.S, 'dato'), 'm/m'],
   ] : [];
   return documentoCanal('desarenador', r, { titulo, subtitulo: 'Lavado intermitente y baja velocidad', codigo, meta,
     css: `figure{text-align:center} svg{max-width:100%}`,

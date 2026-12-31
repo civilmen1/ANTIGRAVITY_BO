@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 const { seccionViga, areaBarra } = require('./seccion');
@@ -145,7 +146,7 @@ function calcularSismica(datos) {
   const { resultado: r, avisos, notas } = salida;
   if (!r) return salida;
   for (const c of r.controles) if (!c.cumple)
-    avisos.push(c.nombre + ' no cumple. Se exige ' + (c.minimo ? '≥ ' : '≤ ') + Number(c.limite.toFixed(3)) + ' ' + c.unidad + ' (' + c.cita + ').');
+    avisos.push(c.nombre + ' no cumple. Se exige ' + (c.minimo ? '≥ ' : '≤ ') + numeroVisible(c.limite) + ' ' + c.unidad + ' (' + c.cita + ').');
   if (r.empalme && !r.empalme.cabe) avisos.push('El empalme no cabe fuera de los tramos de 2h (C.21.5.2.3, p. 385).');
   if (Math.max(...Object.values(r.ldhNudo)) > datos.c1 - r.superior.cc)
     avisos.push('En apoyo extremo el gancho no cabe en c1 menos recubrimiento y estribo (' + (r.des ? 'C.21-9' : 'C.12.5.2') + ').');

@@ -60,7 +60,7 @@ function mapa(tipo, id, d, r) {
     ejeX = fuerza(kx); ejeY = eje('Longitud libre', 'm');
     campo = 'delta'; magnitud = 'δ'; limite = 1.4;
     titulo = 'Amplificación de momentos';
-    nota = 'Sección, rigidez, apoyos y momentos fijos. Por encima de δ = 1.400 se supera el límite.';
+    nota = 'Sección, rigidez, apoyos y momentos fijos. Por encima de δ = 1.40 se supera el límite.';
     // Despejar Pu en C.10-11 y dejar una muestra por encima del cruce.
     const critica = r.esbelta ? .75 * r.Pc : Infinity;
     const cruce = r.esbelta ? critica * (1 - r.Cm / limite) : 0;

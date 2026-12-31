@@ -28,7 +28,7 @@ const ESTRUCTURAS = {
       'Q = K·s·M·b·H³ᐟ². Krochin, Ejemplo 5.1 (VERIFICADO para b). Para (H − Z)/H se interpola la tabla 5.3 de Komov (SELECCIONADO, verificar). En descarga libre se usa s = 1.',
       'n = ⌈b/separación⌉, B = b + (n − 1)·barrote. Criterio de dimensionamiento (SELECCIONADO, verificar). α = acos(Vr/Vc), Krochin, ec. 5.1 (VERIFICADO).',
     ],
-    validacion: 'En el Ejemplo 5.1, Krochin adopta b = 2,8 m, 14 espacios y B = 4,1 m. El cálculo con b sin redondear (2,812 m) y redondeo hacia arriba del número de espacios da 15 espacios y B = 4,212 m.',
+    validacion: 'En el Ejemplo 5.1, Krochin adopta b = 2,8 m, 14 espacios y B = 4,1 m. El cálculo con b sin redondear (2,81 m) y redondeo hacia arriba del número de espacios da 15 espacios y B = 4,21 m.',
   },
   tirolesa: {
     nombre: 'Toma tirolesa de rejilla de fondo',
@@ -92,9 +92,9 @@ const formato = (v, u) => {
 const valorTabla = (v, titulo) => typeof v === 'string' ? esc(v)
   : titulo === 'Pasada' ? num(v, 0) : formato(v, titulo.endsWith('(m)') ? 'm' : '');
 
-function filas(objeto, campos) {
+function filas(objeto, campos, entrada = false) {
   return campos.filter(([clave]) => Number.isFinite(objeto[clave]))
-    .map(([clave, etiqueta, unidad]) => fila(etiqueta, ['nPorMetro','nRanurasPorMetro','barrotes'].includes(clave) || (clave === 'n' && objeto.barrotes != null) ? num(objeto[clave], 0) : formato(objeto[clave], unidad), unidad)).join('');
+    .map(([clave, etiqueta, unidad]) => fila(etiqueta, entrada ? num(objeto[clave], 'dato') : ['nPorMetro','nRanurasPorMetro','barrotes'].includes(clave) || (clave === 'n' && objeto.barrotes != null) ? num(objeto[clave], 0) : formato(objeto[clave], unidad), unidad)).join('');
 }
 
 function tabla(caption, encabezados, datos) {
@@ -152,7 +152,7 @@ function componentesGaleria(r) {
 
 function contenido(r, estructura, otraApp) {
   const metodo = [...estructura.metodo];
-  let datos = filas(r.entrada, estructura.datos);
+  let datos = filas(r.entrada, estructura.datos, true);
   let resultados = `<table>${filas(r, estructura.resultados)}</table>`;
   if (r.tipo === 'galeria') {
     const { nombre, formula, fuente } = r.metodo;
@@ -172,7 +172,7 @@ function contenido(r, estructura, otraApp) {
   }
   if (r.azud) {
     datos += filas(r.entrada.azud, [['L', 'Longitud neta del azud', 'm'], ['P', 'Altura del azud', 'm'],
-      ['Qcrecida', 'Crecida del azud', 'm³/s'], ['dn', 'Tirante aguas abajo', 'm']]);
+      ['Qcrecida', 'Crecida del azud', 'm³/s'], ['dn', 'Tirante aguas abajo', 'm']], true);
     metodo.push('Creager para longitud neta, Krochin, Ejemplos 5.4 y 5.5 (VERIFICADO). Q = C·L·H₀³ᐟ² y H₀ incluye la carga de velocidad de llegada.');
     resultados += `<table>${filas(r.azud, [['H0', 'Carga de energía de crecida H₀', 'm'], ['h', 'Carga sobre la cresta', 'm']])}</table>`;
     if (r.azud.colchon) {

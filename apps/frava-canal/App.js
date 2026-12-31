@@ -1,3 +1,4 @@
+import { num as numeroVisible } from './src/draw/numero';
 import { vistasCanal, vistasMapas } from './src/draw/disenoCanal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, Share, Alert, ActivityIndicator, BackHandler } from 'react-native';
@@ -62,7 +63,7 @@ const DOCUMENTOS = [
 
 const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon, alcantarilla: Alcantarilla, tomaCanal: TomaCanal, infiltracion: Infiltracion };
 
-const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
+const f = (x, d = 2) => (Number.isFinite(x) ? numeroVisible(x, d) : '—');
 
 const fechaDocumento = () => new Date().toLocaleDateString('es-BO');
 

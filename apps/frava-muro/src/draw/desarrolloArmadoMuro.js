@@ -164,7 +164,7 @@ function desarrolloArmadoMuro(d, r, barras) {
     if (resistencia) pasosResistencia(filas, nombre, { ...e, ...resistencia }, { b: 1000, fc, fy }, momento);
   }
   pasosDetalle(filas, d, r);
-  return desarrollo(filas);
+  return desarrollo(filas, d);
 }
 
 module.exports = { desarrolloArmadoMuro };

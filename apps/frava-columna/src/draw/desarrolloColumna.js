@@ -71,7 +71,7 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
   } else p('Eje neutro balanceado', 'C.10.3.2', 'c = 3·dt/(3 + εy)', pt.c, 'mm');
   const { c, et, phi, Pn, Mn } = pt;
   Object.assign(datos, { c, Pn, Mn, εt: 1000 * et, φ: phi, φPn: pt.phiPn });
-  const a = datos.a = p(Pu ? 'Bloque · c por bisección = ' + Number(c.toPrecision(6)) + ' mm' : 'Bloque comprimido', cita, 'a = mín(β1·c; h)', Math.min(β1 * c, h), 'mm');
+  const a = datos.a = p(Pu ? 'Bloque · c por bisección = ' + num(c) + ' mm' : 'Bloque comprimido', cita, 'a = mín(β1·c; h)', Math.min(β1 * c, h), 'mm');
   if (circular) {
     const { area, brazo } = bloqueCircular(h, a);
     datos.θ = p('Semiángulo', cita, 'θ = acos(1 − a/R)', Math.acos(1 - a / datos.R), 'rad');
@@ -185,7 +185,7 @@ function desarrolloColumna(tipo, d, r, perfiles = [], controles = [], separacion
   if (tipo === 'esbeltez') esbeltez(filas, d, r);
   else if (tipo === 'transversal') transversal(filas, d, r);
   else flexocompresion(filas, tablas, d, r, perfiles, controles, separacion);
-  return desarrollo(filas) + tablas.join('');
+  return desarrollo(filas, d) + tablas.join('');
 }
 
 module.exports = { pasosDetalle, desarrolloColumna };

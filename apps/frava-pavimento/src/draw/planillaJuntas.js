@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { calcularPasadores } = require('../calc/pasadores');
 const { calcularAmarre } = require('../calc/amarre');
 const { errorVia } = require('./civil3dPavimento');
@@ -50,7 +51,7 @@ function planillaJuntas({ L, carriles, pasador, barra }) {
     const n = losas * multiplicador * cantidad;
     const peso = n * longitud * Math.PI * (diametro / 1000) ** 2 / 4 * 7850;
     total += peso;
-    filas.push([nombre, diametro, +separacion.toFixed(6), longitud, n, peso.toFixed(2)].join(','));
+    filas.push([nombre, diametro, +numeroVisible(separacion), longitud, n, peso.toFixed(2)].join(','));
   }
   agregar('Pasadores', pasador, carriles);
   if (carriles > 1) agregar('Barras de amarre', barra, carriles - 1);

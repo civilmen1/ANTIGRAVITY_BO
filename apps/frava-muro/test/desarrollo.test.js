@@ -61,7 +61,7 @@ test('La verificación de flexión usa el acero provisto de cada elemento', () =
   const pasos = revisar('muro-armado-0', html);
   for (const e of [resultado.pantalla, resultado.puntera, resultado.talonZapata]) {
     const { phiMn, et } = momentoNominal({ ...entrada, b: 1000, d: e.d }, e.AsProvisto);
-    assert.ok(html.includes(`φMn = ${phiMn.toFixed(2)} kN·m/m, εt = ${et.toFixed(5)}`));
+    assert.ok(html.includes(`φMn = ${phiMn.toFixed(2)} kN·m/m, εt = ${et.toFixed(2 - Math.ceil(Math.log10(et)))}`));
     assert.ok(html.includes(`φMn ≥ Mu = ${e.Mu.toFixed(2)}`));
     assert.ok(pasos.some(p => p[0] === 'Momento resistente' && +p[3] === +phiMn.toPrecision(5)));
   }

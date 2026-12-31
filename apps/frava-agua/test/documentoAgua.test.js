@@ -63,5 +63,5 @@ test('El cierre de una malla conserva la precisión y el signo de valores distin
   const red = calcularRed(casosRed.cerrada);
   const html = memoriaRedHtml({ ...red, cierres: [{ h: -1e-8, q: -1e-5 }] });
   assert.match(html, /1 malla\./);
-  assert.match(html, /<td>0\.00000<\/td><td>-0\.00001<\/td>/);
+  assert.match(html, /<td>-0\.000000010<\/td><td>-0\.000010<\/td>/);
 });

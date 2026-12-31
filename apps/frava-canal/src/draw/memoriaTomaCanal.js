@@ -41,9 +41,9 @@ function memoriaTomaCanalHtml(r, meta = {}) {
     <h2>Validación</h2><p>Enunciado de la p. 181 y resultados derivados de las ecuaciones.
     El cálculo abarca el dimensionamiento hidráulico de una toma con una compuerta.</p>` : '',
     secciones: r.ok ? `<h2>Datos de entrada</h2>
-    <h3>Canal principal</h3>${tabla([...canal(e.principal), ['Fondo', num(e.principal.fondo), 'm']])}
+    <h3>Canal principal</h3>${tabla([...canal(e.principal), ['Fondo', num(e.principal.fondo, 'dato'), 'm']])}
     <h3>Canal lateral</h3>${tabla(canal(e.lateral))}
-    <h3>Tubería</h3>${tabla([['L', num(e.L), 'm'], ['Manning n', num(e.nTubo, 4)], ['Ke', num(e.Ke, 4)]])}
+    <h3>Tubería</h3>${tabla([['L', num(e.L, 'dato'), 'm'], ['Manning n', num(e.nTubo, 'dato')], ['Ke', num(e.Ke, 'dato')]])}
     <h2>Método y ecuaciones</h2>
     <p>Se calcula el tirante normal por Manning en cada canal. Con el caudal lateral Q, A requerida = Q/1.07
     (ec. 10.7) y D calculado = √(4A/π) (ec. 10.8). Para cada diámetro comercial se recalcula A = πD²/4

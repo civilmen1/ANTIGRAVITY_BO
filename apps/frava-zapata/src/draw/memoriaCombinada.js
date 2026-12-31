@@ -169,7 +169,7 @@ function desarrolloCombinada(datos, r) {
   grupo = 'Fuera de las franjas';
   paso('Acero transversal', 'As/m = As,mín,1/bfranja', `${r.transversal1.AsMin}/${r.transversal1.ancho}`, r.transversalMinimo, 'mm²/m', 'C.7.12.2.1');
   pasosUnion(filas, datos, r);
-  return { pasos: desarrollo(filas), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
+  return { pasos: desarrollo(filas, datos), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
 }
 
 // Conservar ambos lados de cada salto de V y las abscisas exactas usadas en el desarrollo.

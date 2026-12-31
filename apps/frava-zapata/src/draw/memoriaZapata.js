@@ -137,7 +137,7 @@ function memoriaZapataHtml(d, r, meta) {
 
   pasosUnion(filas, d, r);
   return documentoZapata(d, r, meta, metodo, filasZapata(r), verificacionesZapata(d, r),
-    undefined, '', null, desarrollo(filas));
+    undefined, '', null, desarrollo(filas, d));
 }
 
 module.exports = { memoriaZapataHtml, filasZapata, verificacionesZapata };

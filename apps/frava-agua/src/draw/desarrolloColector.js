@@ -107,7 +107,7 @@ function desarrolloColector(r, curva, incumplen) {
     p('Fondo', 'Z = mín(' + cotas.join('; ') + ')', c.fondo, 'm');
     p('Profundidad', 'H = terreno − Z', c.profundidad, 'm');
   }
-  return tramos.nota + camaras.nota + desarrolloCanalHtml(pasos);
+  return tramos.nota + camaras.nota + desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { seleccionColector, desarrolloColector };

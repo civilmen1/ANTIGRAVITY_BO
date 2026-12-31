@@ -181,5 +181,5 @@ function desarrolloCabezal(datos, r) {
     paso(nombre, `Plim = ${k}·f′c,p·Ag/1000`, `${k}·${datos.fcPilote ?? mat.fc}·${Ag}/1000`, valor, 'kN', 'C.15.11.3');
   }
   pasosUnion(filas, datos, r);
-  return desarrollo(filas);
+  return desarrollo(filas, datos);
 }

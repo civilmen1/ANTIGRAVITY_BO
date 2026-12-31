@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { contrastarTransito } = require('./transito');
@@ -43,7 +44,7 @@ function calcularRigido(datos) {
   if (MR != null) {
     if (datos.Sc != null || !positivo(MR) || !enRango(CV, 0, 30) || !enRango(IQI, 1.10, 1.24))
       errores.push('Con MR especificado omite Sc e ingresa CV de 0 a 30 % e IQI de 1.10 a 1.24.');
-    else notas.push(`La obra debe alcanzar el promedio S’c de ${Sc.toFixed(3)} MPa (DAP-04 pp. 31–32).`);
+    else notas.push(`La obra debe alcanzar el promedio S’c de ${numeroVisible(Sc)} MPa (DAP-04 pp. 31–32).`);
   }
   if (![Sc, J, Cd].every(positivo)) errores.push('Sc, J y Cd deben ser positivos.');
   if (!positivo(Ec ?? fc)) errores.push('Ingresa Ec o fc positivo en MPa.');

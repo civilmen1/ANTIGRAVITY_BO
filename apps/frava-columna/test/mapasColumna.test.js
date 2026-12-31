@@ -36,7 +36,7 @@ for (const Pu of [200, 500]) test('Amplificación y memoria con Pu = ' + Pu, () 
   assert.equal(m.limite.valor, 1.4);
   const html = memorias.esbeltez(caso.entrada, caso.resultado);
   assert.match(html, /Verificaciones[\s\S]*Esquema de diseño[\s\S]*Gráficas de diseño[\s\S]*Observaciones/);
-  assert.ok(html.includes('● Diseño (' + Pu.toFixed(2) + ', ' + caso.resultado.delta.toFixed(3) + ')'));
+  assert.ok(html.includes('● Diseño (' + Pu.toFixed(2) + ', ' + caso.resultado.delta.toFixed(2) + ')'));
   assert.ok(html.includes((.75 * caso.resultado.Pc).toFixed(1) + ' kN'));
 });
 

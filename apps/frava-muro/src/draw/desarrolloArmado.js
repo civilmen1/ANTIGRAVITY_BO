@@ -1,9 +1,9 @@
 const { desarrolloHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 
-function desarrollo(filas) {
+function desarrollo(filas, entrada) {
   const pasos = filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
     ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
-  return desarrolloHtml(pasos);
+  return desarrolloHtml(pasos, entrada);
 }
 
 function pasosCorte(filas, grupo, corte, ancho, di, fc, { aumento = 1, limite = false, unidad = 'kN' } = {}) {

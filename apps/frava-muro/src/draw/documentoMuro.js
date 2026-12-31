@@ -26,7 +26,7 @@ function datosEntrada(tipo, entrada) {
       else if (tipo === 'voladizo' && ['kh', 'q', 'mu', 'qadm', 'qadmSismo'].includes(k)) origen = 'COR-024 p. 8–10';
       else origen = 'FRAVA Muro · ejemplo';
     }
-    filas.push([prefijo + nombre, typeof v === 'boolean' ? (v ? 'Sí' : 'No') : Number(num(v, 4)), unidad, origen]);
+    filas.push([prefijo + nombre, typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v === original ? Number(num(v)) : num(v, 'dato'), unidad, origen]);
   }
   for (const [k, v] of Object.entries(entrada)) {
     if (k === 'hiladas') v.forEach((h, i) => {
