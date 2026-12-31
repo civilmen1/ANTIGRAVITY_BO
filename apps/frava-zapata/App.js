@@ -1,4 +1,11 @@
 import React, { useState } from 'react';
+import Costos, { useCostos } from '../frava-canal/src/costos/Costos';
+import * as config from './src/ui/datosCostos';
+import { memoriaCostosHtml } from './src/draw/memoriaCostos';
+import PanelZapata from './src/ui/PanelZapata';
+import { leerBytes } from '../frava-agua/src/data/archivos';
+import { escribirXlsx, leerXlsx } from '../frava-agua/src/calc/xlsx';
+import { filasTexto } from '../frava-agua/src/calc/tablaPuntos';
 import Armazon from '../frava-canal/src/ui/Armazon';
 import { configurarLeads } from '../frava-canal/src/data/leads';
 import { APP_ID, APP_VERSION } from './src/config';
@@ -11,11 +18,16 @@ import Pilote from './src/ui/pantallas/Pilote';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { pilote: Pilote, verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, cabezal: Cabezal };
+const configCostos = { ...config, memoriaCostosHtml, Panel: PanelZapata,
+  archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto,
+    numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
+const PANTALLAS = { costos: Costos, pilote: Pilote, verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, cabezal: Cabezal };
 
 export default function App() {
+  const conectarCostos = useCostos(configCostos);
   const [traspaso, setTraspaso] = useState(null);
   const conectar = (id, abrirObra) => ({
+    ...conectarCostos(abrirObra),
     traspaso: id === 'cabezal' ? traspaso : null,
     usarCabezal: valores => { setTraspaso(valores); abrirObra('cabezal'); },
   });

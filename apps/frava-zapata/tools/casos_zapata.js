@@ -5,7 +5,9 @@ const { dimensionarZapata } = require('../src/calc/dimensionar');
 const { calcularCombinada } = require('../src/calc/combinada');
 const { calcularCabezal } = require('../src/calc/cabezal');
 
+const { calcularCostos, disenoZapata } = require('../src/ui/datosCostos');
 const calculos = new Map([
+  ['costos', calcularCostos], ['costos-diseno', disenoZapata],
   ['pilote', calcularPilote],
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
   ['combinada', calcularCombinada], ['cabezal', calcularCabezal],

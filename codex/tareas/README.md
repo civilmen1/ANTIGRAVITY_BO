@@ -205,7 +205,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 194 | Pavimento: comparación económica de alternativas por costo de ciclo de vida | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 195 | Todas las apps: dos decimales como máximo | codex | apps/frava-* | ACEPTADA · integrada (1 ronda) |
 | 196 | Muro: comparación económica por costo de ciclo de vida | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
-| 197 | Zapata: comparación económica por costo de ciclo de vida | codex | apps/frava-zapata | En curso |
+| 197 | Zapata: comparación económica por costo de ciclo de vida | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
 

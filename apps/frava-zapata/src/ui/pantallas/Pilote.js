@@ -184,6 +184,7 @@ export default function Pilote(props) {
         {!g && <Texto>Sin grupo se conserva la retícula del cabezal. Verifique la capacidad del grupo antes del diseño.</Texto>}
         {(g?.nx > 3 || g?.ny > 3) && <Texto>El cabezal admite hasta tres pilotes por lado.</Texto>}
         {(d.seccion !== 'circular' || d.material !== 'hormigon') && <Texto>El cabezal solo verifica pilotes circulares de hormigón.</Texto>}
+        <Texto>El costo de los pilotes se compara desde Cabezal de pilotes.</Texto>
         <Boton texto="Usar en el cabezal" acento={props.acento} onPress={usar}
           deshabilitado={g?.nx > 3 || g?.ny > 3 || d.seccion !== 'circular' || d.material !== 'hormigon'} />
       </>}

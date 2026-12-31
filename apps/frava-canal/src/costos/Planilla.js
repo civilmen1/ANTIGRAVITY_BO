@@ -9,7 +9,7 @@ import { compartir } from '../data/compartir';
 import { escribirTexto } from '../data/almacen';
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, leer, csv, archivoCsv, habilitado,
-  exportar, importar, pedirDescarga, ocupado, archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto } }) {
+  exportar, importar, pedirDescarga, ocupado, archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt } }) {
   const { C } = useTema();
   const [texto, escribir] = useState('');
   const [error, informar] = useState('');
@@ -39,7 +39,7 @@ export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, lee
     const filas = plantilla && filasDatos(actual ? exportar : ejemplo);
     const nombre = actual ? hoja.toLowerCase() + '.xlsx' : plantilla ? 'plantilla-' + hoja.toLowerCase() + '.xlsx' : archivoCsv;
     pedirDescarga(() => {
-      const datos = plantilla ? escribirXlsx([{ nombre: hoja, filas,
+      const datos = plantilla ? escribirXlsx([{ nombre: hoja, filas, numFmt,
         anchos: filas[0].map((_, i) => i ? 20 : 34), congelarFila1: true }]) : csv();
       return compartir(escribirTexto(nombre, datos), { nombre, mimeType: plantilla ? xlsx : 'text/csv', titulo });
     }, (plantilla ? 'plantilla-' : 'csv-') + hoja);
