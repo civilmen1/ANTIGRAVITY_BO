@@ -206,7 +206,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 195 | Todas las apps: dos decimales como máximo | codex | apps/frava-* | ACEPTADA · integrada (1 ronda) |
 | 196 | Muro: comparación económica por costo de ciclo de vida | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 197 | Zapata: comparación económica por costo de ciclo de vida | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 198 | Columna: comparación económica por costo de ciclo de vida | codex | apps/frava-columna | En curso |
+| 198 | Columna: comparación económica por costo de ciclo de vida | codex | apps/frava-columna | EN CURSO |
 
 ## Ciclo automático
 
