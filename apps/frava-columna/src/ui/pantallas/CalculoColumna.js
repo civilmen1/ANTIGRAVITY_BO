@@ -16,9 +16,11 @@ import { OBRAS } from '../menu';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { acerosCsv, errorObra, avisoSeparacion, separacionInicial } from '../../draw/acerosColumna';
+import { acerosCsv, errorObra, veredictoColumna, separacionInicial } from '../../draw/acerosColumna';
 import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 
+import { positivo } from '../../../../frava-agua/src/calc/tanque';
+import { origenColumna } from '../datosCostos';
 import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
 
 export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...props }) {
@@ -45,6 +47,10 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...p
         nombreDxf={() => nombreDxf('Columna', tipo, new Date())} />
       <Boton texto={titulo + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !!error}
         onPress={() => props.pedirDescarga(csv, planilla + '-' + tipo)} />
+      {tipo === 'diagrama'
+        ? <Texto>El costo se compara desde Verificar una columna, donde se conocen las cargas.</Texto>
+        : <Boton texto="Llevar a la comparación económica" deshabilitado={!positivo(caso.altura)}
+          onPress={() => props.comparar(origenColumna(tipo, entrada), caso, resultado)} />}
       {!axial && <Texto>La planilla no incluye empalmes ni ganchos. Los agrega el calculista.</Texto>}
       {!!resultado?.caras?.length && <Texto>El peso excluye las placas y los extremos para soldar.</Texto>}
     </>}
@@ -66,9 +72,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...prev, seccion,
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
-  const aviso = avisoSeparacion(r?.cortante, medidas.separacionEstribos, r?.sismo, entrada.armado?.estribo);
-  const faltaSeparacion = !!(r?.cortante || r?.sismo) && !(medidas.separacionEstribos > 0);
-  const cumple = !faltaSeparacion && !aviso && (r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion));
+  const { aviso, faltaSeparacion, cumple } = veredictoColumna(entrada, r, medidas.separacionEstribos);
   return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
     {props.cabecera}

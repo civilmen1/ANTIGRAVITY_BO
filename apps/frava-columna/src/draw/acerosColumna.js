@@ -81,7 +81,7 @@ function despiece({ datos, altura, separacionEstribos, resultado }) {
     ...(sismo ? { sismo } : {}), ...niveles, longitud: longitud / 1000 };
 }
 
-function acerosCsv(caso) {
+function planillaAceros(caso) {
   const { diametro, cantidad, estribo, espiral, piezas, longitud, grapas } = despiece(caso);
   let total = 0;
   function fila(posicion, db, n, longitud) {
@@ -89,11 +89,24 @@ function acerosCsv(caso) {
     total += peso;
     return [posicion, db, n, longitud.toFixed(2), peso.toFixed(1)].join(',');
   }
-  return ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg',
+  const filas = [
     fila('Longitudinal', diametro, cantidad, caso.altura),
     fila(espiral ? 'Espiral' : 'Estribo', estribo, piezas, longitud),
     ...grapas.map(g => fila('Grapa ' + g.eje, estribo, piezas * g.trazos.length, g.longitud)),
-    'Total,,,,' + total.toFixed(1), ''].join('\n');
+  ];
+  return { filas, total };
 }
 
-module.exports = { separacionInicial, errorObra, avisoSeparacion, despiece, acerosCsv };
+function acerosCsv(caso) {
+  const { filas, total } = planillaAceros(caso);
+  return ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg', ...filas, 'Total,,,,' + total.toFixed(1), ''].join('\n');
+}
+
+function veredictoColumna(entrada, r, separacion) {
+  const aviso = avisoSeparacion(r?.cortante, separacion, r?.sismo, entrada.armado?.estribo);
+  const faltaSeparacion = !!(r?.cortante || r?.sismo) && !(separacion > 0);
+  const cumple = !faltaSeparacion && !aviso && (r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion));
+  return { aviso, faltaSeparacion, cumple };
+}
+
+module.exports = { veredictoColumna, planillaAceros, separacionInicial, errorObra, avisoSeparacion, despiece, acerosCsv };
