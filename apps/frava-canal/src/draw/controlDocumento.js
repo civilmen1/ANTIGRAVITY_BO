@@ -164,16 +164,14 @@ function control(nombre, valor, limite, unidad, cumple, minimo = false, decimale
   const demanda = minimo ? limite : valor;
   const capacidad = minimo ? valor : limite;
   const uso = capacidad > 0 && Number.isFinite(demanda) && demanda >= 0 ? demanda / capacidad : null;
-  const fila = [nombre, Number.isFinite(valor) ? medida(valor, cumple === false || cumple === 'No cumple' ? limite : undefined) : 'Sin solución',
+  return [nombre, Number.isFinite(valor) ? medida(valor, cumple === false || cumple === 'No cumple' ? limite : undefined) : 'Sin solución',
     criterio || (minimo ? '≥ ' : '≤ ') + medida(limite),
     typeof cumple === 'string' ? cumple : cumple == null ? 'No verificado' : cumple ? 'Cumple' : 'No cumple', uso];
-  if (fila[1] !== medida(valor) && Number.isFinite(valor)) fila.ajuste = { valor, unidad, texto: fila[1].split(' ')[0] };
-  return fila;
 }
 
 // La sexta columna es metadato interno y no se imprime.
 function deDetalle(fila) {
-  return Object.assign([...fila.slice(0, 4), fila[4], 'detalle'], fila.ajuste && { ajuste: fila.ajuste });
+  return [...fila.slice(0, 4), fila[4], 'detalle'];
 }
 
 function tablaControles(filas) {
@@ -230,7 +228,7 @@ function cuentaGrupo(pasos, grupo, datos, cita) {
   };
 }
 
-function filasDesarrollo(pasos, entrada) {
+function desarrolloHtml(pasos, entrada) {
   if (!pasos?.length) return '';
   const datos = new Set();
   function registrar(valor) {
@@ -239,9 +237,7 @@ function filasDesarrollo(pasos, entrada) {
   }
   registrar(entrada);
   const formato = maximumSignificantDigits => new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits });
-  const resultado = formato(5), operando = formato(6), ampliado = formato(9);
-  // Las inercias en millones de mm⁴ conservan resolución de 1 mm⁴.
-  const inercia = x => String(Number(Number(resultado.format(x)).toFixed(6)));
+  const operando = formato(6), ampliado = formato(9);
   const compacto = x => num(x, 'dato');
   // Respetar el máximo de cifras del desarrollo sin redondear dos veces.
   const cifra = (x, maximo) => {
@@ -265,47 +261,24 @@ function filasDesarrollo(pasos, entrada) {
     const constantes = new Set(formula.match(/\d+\.\d+/g));
     const cuenta = sustitucion.replace(/\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, n => {
       const x = Number(n);
+      if (x === 0) return '0';
       if (precision) return precision.format(x);
       if (datos.has(x) && n.replace('.', '').replace(/^0+/, '').length <= 6) return compacto(x);
-      if (constantes.has(n)) {
-        // Las constantes largas se sustituyen como fracciones decimales exactas.
-        if (n.replace('.', '').replace(/^0+/, '').length <= 6) return n;
-        return '(' + n.replace('.', '').replace(/^0+/, '') + '/' + 10 ** n.split('.')[1].length + ')';
-      }
+      if (constantes.has(n)) return n;
       return cifra(x, 6);
     }).replace(/\+ -/g, '− ').replace(/− -/g, '+ ').replaceAll('-', '−');
-    const impreso = (unidad === '10⁶ mm⁴' ? inercia(valor) : cifra(valor, 5)).replace('-', '−');
+    const impreso = cifra(valor, 5).replace('-', '−');
     filas += `<tr data-paso>
       <td><span class="concepto">${esc(concepto)}</span> <small class="cita">${esc(cita)}</small></td>
       <td><span class="formula">${esc(formula)}</span><br>= <span class="sustitucion">${esc(cuenta)}</span></td>
       <td class="valor">${esc(impreso)}</td><td class="unidad">${esc(unidad)}</td></tr>`;
   }
-  return filas;
-}
-
-function desarrolloHtml(pasos, entrada) {
-  const filas = filasDesarrollo(pasos, entrada);
-  if (!filas) return '';
   return `<h2>Desarrollo numérico</h2><p>Los valores se muestran con dos decimales como máximo; el cálculo conserva todas las cifras.</p><table class="desarrollo"><tbody>${filas}</tbody></table>`;
 }
 
 function documentoHtml({ app = 'Canal', prefijo = 'FC', tipo, entrada, titulo, subtitulo, meta,
   codigo = codigoDocumento(tipo, entrada, prefijo), resumen, secciones, figuras = '', controles = [],
   avisos = [], notas = [], adicionales = '', detalle = '', comparativa, css = '', valido = true }) {
-  // Mostrar cómo se obtiene la cifra de la verificación sin alterar el paso de ingeniería.
-  const ajustes = controles.filter(f => f.ajuste);
-  if (ajustes.length) {
-    const filas = ajustes.map(fila => {
-      const { valor, unidad, texto } = fila.ajuste;
-      const [abre, cierra] = Number(texto) < valor ? '⌊⌋' : '⌈⌉';
-      const factor = 10 ** (texto.split('.')[1]?.length ?? 0);
-      const redondeo = x => abre + '(' + x + ')·' + factor + cierra + '/' + factor;
-      return { concepto: 'Redondeo · ' + fila[0], formula: 'Vimp = ' + redondeo('V'),
-        sustitucion: redondeo(valor), valor: Number(texto), unidad };
-    });
-    secciones = secciones.replace(/(<table class="desarrollo"><tbody>[\s\S]*?)(<\/tbody>)/,
-      (_, inicio, fin) => inicio + filasDesarrollo(filas) + fin);
-  }
   const datos = { ...meta, app };
   const mensajes = [...avisos, ...notas];
   for (const [nombre, , limite, estado] of controles) {

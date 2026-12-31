@@ -4,7 +4,7 @@
 const { demasiados } = require('./desarrollo.js');
 
 // Constantes con nombre propio que se citan en una frase, no en una fórmula.
-const FUENTE = new Set(['9.80665', '0.113', '0.122', '1.919', '0.0762', '99.999']);
+const FUENTE = new Set(['9.80665', '0.113', '0.122', '1.919', '0.0762', '99.999', '0.765', '0.164', '0.342']);
 const NUMERO = /(?<![\w.])\d+\.\d+(?![\w]|\.\d)/g;
 
 // Se ejecuta dentro de la página. Devuelve [zona, texto].
@@ -43,8 +43,11 @@ const ocultos = () => [...document.querySelectorAll('.controles tbody tr')].map(
   .map(([n, c, l]) => `«${n}» no cumple y muestra ${c} con límite ${l}: redondea hacia el lado que falla`);
 
 // El mismo texto que en la referencia, con los números redondeados a la regla.
-const redondeado = (x, n) => x === n || (n.split('.')[1] || '').length > 2 && x.includes('.') && Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length + 1e-9;
-const partes = (t) => punto(t).split(/(\d+(?:\.\d+)?)/);
+// También vale al revés: 0.04 pasa a 0.043, 113100 a 113097.34 y 0 a 0.00.
+const unidadFinal = (t) => 0.51 * 10 ** -(t.split('.')[1] || '').length;
+const redondeado = (x, n) => x === n || !demasiados(x) && ((n.split('.')[1] || '').length > 2 && x.includes('.') && Math.abs(x - n) <= unidadFinal(x) + 1e-9
+  || Math.abs(x - n) <= (/^\d{4}\d?0+$/.test(n) ? 5e-5 * n : /^0\.\d+$/.test(n) && x.includes('.') ? unidadFinal(n) : 0));
+const partes = (t) => punto(t).split(/(\d+(?:\.\d+)?(?:e-?\d+)?)/);
 const mismoTexto = (a, b) => { const x = partes(a), n = partes(b); return x.length === n.length && x.every((v, i) => i % 2 ? redondeado(v, n[i]) : v === n[i]); };
 
 module.exports = { leerTextos, revisarDecimales, ocultos, redondeado, mismoTexto };

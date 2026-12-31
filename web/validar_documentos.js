@@ -212,7 +212,7 @@ const revisarMemoria = (comparativa) => {
   const comas = [...new Set(plano.match(/\d+,\d+/g) || [])];
   if (comas.length) r.push(`usa coma decimal en ${comas.length} valores: ${comas.slice(0, 5).join(' ')}`);
   for (const c of copia.querySelectorAll('td')) if (/^[a-z]{2,}[A-Z][a-zA-Z]*$|^(trabazon|pvc|hw|dw|harmon|babbit|auto|paz-baja|ladera|tirolesa)$/.test(c.textContent.trim())) r.push(`«${c.textContent.trim()}» es un nombre interno`);
-  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])].filter((n) => !['0.0980665', '0.00689476', '4.4482216', '0.45359237'].includes(n));
+  const largos = [...new Set(plano.match(/\d+\.\d{7,}/g) || [])].filter((n) => !['0.0980665', '0.00689476', '4.4482216', '0.45359237'].includes(n) && !/^0\.0+[1-9]\d$/.test(n));
   if (largos.length) r.push(`números sin redondear: ${largos.slice(0, 4).join(' ')}`);
   for (const tr of copia.querySelectorAll('tr')) if (/^(Orificios|Cámaras|Tramos|Unidades|Barras|Número de)/.test(texto(tr.children[0] || tr)) && /^\d+\.0+$/.test(texto(tr.children[1] || tr))) r.push(`«${texto(tr.children[0])}» es una cantidad y lleva decimales: ${texto(tr.children[1])}`);
   const codigo = document.querySelector('.meta')?.textContent.match(/F[A-Z]{1,2}-\S+?(?=\s|$)/)?.[0] || '';

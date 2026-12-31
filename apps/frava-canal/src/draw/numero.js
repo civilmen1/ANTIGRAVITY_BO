@@ -4,13 +4,17 @@ const fijos = [0, 1, 2].map(d => formato({ minimumFractionDigits: d, maximumFrac
 const pequeno = formato({ minimumSignificantDigits: 2, maximumSignificantDigits: 2 });
 const dato = formato({ maximumSignificantDigits: 21 });
 
+// Por debajo queda el residuo de la aritmética: un equilibrio que cierra en 3e-14 es cero.
+const RUIDO = 1e-9;
+
 function num(x, decimales = 2, limite) {
   const valor = Number(x);
   if (x == null || !Number.isFinite(valor)) return '—';
-  if (decimales === 'dato') return dato.format(valor);
-  const d = decimales === 'significativos' ? 2 : Math.min(2, decimales);
+  // Un dato escrito es entero o no pasa de seis cifras significativas; con más, viene de una conversión.
+  if (decimales === 'dato' && (Number.isInteger(valor) || dato.format(Math.abs(valor)).replace('.', '').replace(/^0+/, '').length <= 6)) return dato.format(valor);
+  const d = ['dato', 'significativos'].includes(decimales) ? 2 : Math.min(2, decimales);
   const magnitud = Math.abs(valor);
-  const esPequeno = magnitud > 0 && magnitud < 0.1;
+  const esPequeno = magnitud >= RUIDO && magnitud < 0.1;
   const texto = (esPequeno ? pequeno : fijos[d]).format(valor || 0);
   // Solo se pasa el límite cuando el motor ya determinó el incumplimiento.
   if (Number.isFinite(limite) && valor !== limite && Number(texto) === Number(num(limite, d))) {

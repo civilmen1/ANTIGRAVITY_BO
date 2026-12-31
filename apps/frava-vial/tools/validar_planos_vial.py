@@ -351,7 +351,7 @@ def revisar_cuneta(caso, ruta):
     if not ok:
         falla(f'{nombre}: no hay en C-ROAD-DTCH una sección en V de h = {h} m, z1 = {z1}, z2 = {z2}')
     tx = textos(doc)
-    for valor in (f"y = {ref['y']:.3f} m", f"T = {ref['T']:.2f} m"):
+    for valor in (f"y = {ref['y']:.2f} m", f"T = {ref['T']:.2f} m"):
         if not hay_texto(tx, valor):
             falla(f'{nombre}: falta el rótulo «{valor}»')
     print(f'{nombre}: revisada')

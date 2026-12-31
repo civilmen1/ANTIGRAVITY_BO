@@ -1,6 +1,7 @@
 import React from 'react';
 import { DatosNumericos, Mensajes, useHerramienta } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { num } from '../../../../frava-canal/src/draw/numero';
 import { recubrimientos } from '../../calc/cajonEstructura';
 import { TITULO_ESTRUCTURA, filasEstructura, memoriaEstructuraHtml } from '../../draw/memoriaEstructura';
 import { CAMPOS, inicialEstructura, formularioEstructura, opcionesEstructura } from '../datos';
@@ -18,7 +19,7 @@ export default function Estructura(props) {
     <CalculoVial {...props} accion="memoria-estructura" titulo={TITULO_ESTRUCTURA} calculo={r} otro={otro} tipo="estructura"
       filas={r.ok && filasEstructura(r.resultado)} memoria={memoriaEstructuraHtml}>
       {otro?.ok
-        ? <Mensajes mensajes={[`Desde hidráulica · ${nCeldas} celda(s) de ${B} × ${D} m`]} />
+        ? <Mensajes mensajes={[`Desde hidráulica · ${nCeldas} celda(s) de ${num(B)} × ${num(D)} m`]} />
         : <DatosNumericos {...campos} campos={['luz', 'altura', 'celdas']} />}
       <DatosNumericos {...campos} campos={['espesorLosaSuperior', 'espesorLosaInferior', 'espesorMuro', 'relleno']} />
       <Titulo>Materiales y suelo</Titulo>
