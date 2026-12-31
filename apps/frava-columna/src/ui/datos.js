@@ -41,6 +41,7 @@ function completar(d) {
 
 const motores = { diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
 function calcular(tipo, datos) {
+  if (tipo === 'costos') return require('./configCostos').calcular(datos);
   if (Object.hasOwn(inicialAxial, tipo)) return calcularAxial(tipo, datos);
   const { seccion, refuerzoTransversal, cargaTransversal, disipacion, ...numeros } = completar(datos);
   const circular = seccion === 'circular';

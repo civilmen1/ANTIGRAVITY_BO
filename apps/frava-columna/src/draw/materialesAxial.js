@@ -59,7 +59,7 @@ function piezasAxiales(caso, r, soloSeccion = false) {
   return { r, madera, nombre, cantidad, caras: caben ? reparto(caso, { caras }) : [] };
 }
 
-function filasMateriales(caso, piezas) {
+function planillaMateriales(caso, piezas) {
   const { datos: d, altura } = caso;
   const { r, madera, nombre, cantidad, caras } = piezas;
   let total = r.peso == null ? null : r.peso * altura;
@@ -74,11 +74,15 @@ function filasMateriales(caso, piezas) {
       ['Placa extrema cara ' + eje, 4, 'ud', w / 1000, '']);
   }
   filas.push(['Total', '', '', '', total?.toFixed(2)]);
-  return filas;
+  return { filas, total };
+}
+
+function filasMateriales(caso, piezas) {
+  return planillaMateriales(caso, piezas).filas;
 }
 
 function materialesCsv(caso) {
   return filasMateriales(caso, despieceAxial(caso)).map(f => f.join(',')).join('\n') + '\n';
 }
 
-module.exports = { piezasAxiales, esAxial, errorAxial, despieceAxial, filasMateriales, materialesCsv };
+module.exports = { planillaMateriales, piezasAxiales, esAxial, errorAxial, despieceAxial, filasMateriales, materialesCsv };

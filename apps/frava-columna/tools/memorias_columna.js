@@ -9,10 +9,26 @@ const { memoriaTransversalHtml } = require('../src/draw/memoriaTransversal');
 
 const { ejemplos } = require('../src/ui/datosAxiales');
 const { memoriaAxialHtml } = require('../src/draw/memoriaAxial');
-const memorias = { 'acero-armada': memoriaAxialHtml, madera: memoriaAxialHtml, transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
+const { fhwa, disenoColumna } = require('../src/ui/datosCostos');
+const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
+const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
+const memorias = { costos: memoriaCostosHtml, 'acero-armada': memoriaAxialHtml, madera: memoriaAxialHtml, transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
 const circular = { ...inicial.diagrama, seccion: 'circular', refuerzoTransversal: 'espiral' };
 const espiral = { ...inicial.transversal, seccion: 'circular', refuerzoTransversal: 'espiral', separacion: 50 };
 const casos = {
+  'costos-fhwa': ['costos', fhwa],
+  'costos-disenos': ['costos', {
+    periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',
+    precios: { moneda: 'unidades', fecha: '2026', fuente: 'Precios ficticios para probar el cálculo' },
+    alternativas: [
+      ['verificar', { ...inicial.verificar, Mux: 0, Pu: 120 }, [650, 8, 70]],
+      ['acero-armada', { ...ejemplos.cajon, L: 3000, Pu: 120 }, [9]],
+      ['madera', inicial.madera, [4500]],
+    ].map(([tipo, datos, precios]) => {
+      const { resultado } = disenoColumna({ tipo, datos, altura: 3, separacionEstribos: 150 });
+      return { ...resultado, partidas: resultado.partidas.map((p, i) => ({ ...p, precio: precios[i] })) };
+    }),
+  }],
   'armada-angulares': ['acero-armada', inicial['acero-armada']],
   'armada-canales': ['acero-armada', ejemplos['dos-canales']],
   'armada-cajon': ['acero-armada', ejemplos.cajon],
@@ -43,6 +59,7 @@ if (require.main === module) {
   for (const [id, [tipo, datos]] of Object.entries(casos)) {
     const { ok, errores, entrada, resultado } = calcular(tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'costos') writeFileSync(join(carpeta, id + '.csv'), csvCostos(entrada, resultado));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
     writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
   }

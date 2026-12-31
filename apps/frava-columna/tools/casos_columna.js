@@ -7,7 +7,9 @@ const { calcularEsbeltez } = require('../src/calc/esbeltez');
 
 const { calcularTransversal } = require('../src/calc/transversal');
 
+const { calcularCostos, disenoColumna } = require('../src/ui/datosCostos');
 const calculos = new Map([
+  ['costos', calcularCostos], ['costos-diseno', disenoColumna],
   ['acero-armada', calcularAcero], ['madera', calcularMadera],
   ['transversal', calcularTransversal],
   ['diagrama', calcularDiagrama], ['verificar', verificarColumna], ['esbeltez', calcularEsbeltez],

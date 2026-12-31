@@ -5,8 +5,9 @@ const { calcular, inicial } = require('../src/ui/datos');
 const { ejemplos } = require('../src/ui/datosAxiales');
 const { memoriaAxialHtml } = require('../src/draw/memoriaAxial');
 
-test('El menú abre los tres grupos y ofrece memoria, lámina, DXF y CSV para acero y madera', () => {
-  assert.deepEqual([...new Set(MENU.map(o => o.grupo))], ['Hormigón', 'Acero', 'Madera']);
+test('El menú abre los cuatro grupos y ofrece memoria, lámina, DXF y CSV para acero y madera', () => {
+  assert.deepEqual([...new Set(MENU.map(o => o.grupo))], ['Hormigón', 'Acero', 'Madera', 'Comparación']);
+  assert.equal(abrir('inicio', 'costos'), 'costos');
   for (const id of ['acero-armada', 'madera']) {
     assert.equal(abrir('inicio', id), id);
     assert.deepEqual(MENU.find(o => o.id === id).entregables, ['Memoria', 'Lámina', 'DXF', 'CSV']);
