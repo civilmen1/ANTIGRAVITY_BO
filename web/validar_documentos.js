@@ -18,7 +18,7 @@ const TODAS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'columna'
 const pedidas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
-const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos', 'muro-costos', 'zapata-costos', 'columna-costos', 'viga-costos'];
+const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos', 'muro-costos', 'zapata-costos', 'columna-costos', 'viga-costos', 'losa-costos'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
 const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
@@ -40,7 +40,9 @@ if (require('../apps/frava-zapata/src/ui/menu.js').OBRAS.some((o) => o.id === 'c
 // Obra de la tarea 198.
 if (require('../apps/frava-columna/src/ui/menu.js').MENU.some((o) => o.id === 'costos')) NUEVOS.push('columna-costos-0');
 // Obra de la tarea 199.
-if (require('../apps/frava-viga/src/ui/menu.js').OBRAS.some((o) => o.id === 'costos')) NUEVOS.push('viga-costos-0');
+if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-viga/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('viga-costos-0');
+// Obra de la tarea 200.
+if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-losa/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('losa-costos-0');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const { leerTextos, revisarDecimales, ocultos, redondeado } = require('./decimales.js');
 const fallas = new Set();
