@@ -10,7 +10,7 @@ import { calcularAforoUI, camposAforo, COEFICIENTES_M_VILLON, GARGANTAS, INICIAL
 import { Opciones, Titulo } from '../piezas';
 import { PanelDiseno } from '../panelEsquema';
 import { useTema, crearEstilos, F } from '../tema';
-import { CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
+import { coeficienteVisible, CAMPOS_CANAL, DatosNumericos, formato, Mensajes, Resultados, useHerramienta } from './Resalto';
 
 const ETIQUETAS = {
   ...CAMPOS_CANAL,
@@ -209,7 +209,7 @@ export default function Caudales(props) {
               [etiqueta, formato(r[clave], ['Q0', 'Q1', 'Q2'].includes(clave) ? 5 : undefined), unidad]),
           ]} />
           {r.coeficientes.map(({ nombre, valor, estado }) => (
-            <Text key={nombre} style={s.coeficiente}>{nombre} = {valor} · {estado}</Text>
+            <Text key={nombre} style={s.coeficiente}>{nombre} = {coeficienteVisible(valor, r.entrada)} · {estado}</Text>
           ))}
           <Mensajes mensajes={r.avisos} />
         </>

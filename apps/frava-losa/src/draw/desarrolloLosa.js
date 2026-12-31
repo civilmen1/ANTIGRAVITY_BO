@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { pasosDemanda, pasosResistencia } = require('../../../frava-viga/src/draw/desarrolloViga');
@@ -101,7 +102,7 @@ function flexion(filas, grupo, d, r, f) {
 function panel(filas, d, r) {
   const { la, caso, fc } = d;
   const c = r.coeficientes;
-  const tabla = ` · caso ${caso}, m = ${Number(r.m.toPrecision(5))}`;
+  const tabla = ` · caso ${caso}, m = ${numeroVisible(r.m)}`;
   const p = grupoPasos(filas, 'Panel · geometría', { ...d, ...r });
   p('Relación de luces', 'C.13.9', 'm = la/lb', r.m);
   p('Espesor mínimo', 'C.9-13', 'hm = máx(90; 1000·lb·(0.8 + fy/1400)/(36 + 9·lb/la))', r.hMinimo, 'mm');
@@ -165,7 +166,7 @@ function desarrolloLosa(tipo, d, r, zonas) {
   const filas = [];
   if (tipo === 'directo') {
     directo(filas, d, r);
-    return desarrollo(filas);
+    return desarrollo(filas, d);
   }
   const { h, hf, s, bw, fy, paso } = d;
   if (r.nervio) geometria(filas, d, r);
@@ -180,9 +181,7 @@ function desarrolloLosa(tipo, d, r, zonas) {
   p('Carga mayorada', 'C.9-2', 'qu = D + L', r.qu, 'kN/m²');
   if (r.direcciones) {
     require('./desarrolloSinVigas').pasosSinVigas(filas, d, r);
-    const { desarrolloHtml } = require('../../../frava-canal/src/draw/controlDocumento');
-    return desarrolloHtml(filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
-      ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero })), { maxDecimales: 6 });
+    return desarrollo(filas, d);
   }
   if (!ficha) {
     p('Canto útil', 'Geometría', (r.armado ? 'dA' : 'd') + ' = h − rec − db/2', r.dA ?? r.d, 'mm');
@@ -204,7 +203,7 @@ function desarrolloLosa(tipo, d, r, zonas) {
     pasoMinimo(filas, 'Repartición en loseta', hf ?? 50, fy ?? 420, r.loseta.As);
     grupoPasos(filas, 'Repartición en loseta', { hf: hf ?? 50 })('Separación máxima', 'C.7.12', 'sm = mín(5·hf; 450)', r.loseta.sMax, 'mm');
   }
-  return desarrollo(filas);
+  return desarrollo(filas, d);
 }
 
 module.exports = { divisoresTramo, desarrolloLosa };

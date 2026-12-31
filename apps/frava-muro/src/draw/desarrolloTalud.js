@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { detalleDovelas } = require('../calc/talud');
 const { RAD } = require('../calc/empujes');
 const { desarrollo, grupoPasos } = require('./desarrolloArmado');
@@ -20,13 +21,13 @@ function desarrolloTalud(d, r) {
   const total = grupoPasos(filas, 'Equilibrio del círculo crítico', { ΣS: t.resistente, ΣD: t.motor, ΣF: t.resistenteFellenius });
   total('Bishop · última iteración', cita, 'FS = ΣS/ΣD', r.FS);
   if (r.FSfellenius != null) total('Fellenius', 'GEO5-Y p. 41', 'FS = ΣF/ΣD', r.FSfellenius);
-  const n = (v, dec = 2) => v.toFixed(dec).replace('-', '−');
+  const n = (v, dec = 2) => numeroVisible(v, dec).replace('-', '−');
   // N/m conserva la precisión al sumar hasta 200 dovelas con dos decimales.
   const fuerza = valor => n(valor * 1000);
   const tabla = t.dovelas.map(a => [a.numero, n(a.x, 3), n(a.b, 3), n(a.h, 3), fuerza(a.W), n(a.alfa),
     n(a.u), n(a.ma, 3), fuerza(a.motor), fuerza(a.resistente)]);
   tabla.push(['Σ', '', '', '', '', '', '', '', fuerza(t.motor), fuerza(t.resistente)]);
-  return desarrollo(filas) + `<h3>Dovelas del círculo crítico</h3><p>Centro (${n(r.xc, 3)}, ${n(r.yc, 3)}) m, radio ${n(r.R, 3)} m.
+  return desarrollo(filas, d) + `<h3>Dovelas del círculo crítico</h3><p>Centro (${n(r.xc, 3)}, ${n(r.yc, 3)}) m, radio ${n(r.R, 3)} m.
     Longitudes en m, W, D y S en N/m y u en kPa. Para Bishop, ΣD = ${n(t.motor)} kN/m (motor)
     y ΣS = ${n(t.resistente)} kN/m (resistente). La conversión de N/m a kN/m divide por 1000.
     ${r.FSfellenius == null ? '' : 'La suma resistente de Fellenius es ' + n(t.resistenteFellenius) + ' kN/m.'}</p>` +

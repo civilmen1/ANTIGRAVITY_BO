@@ -20,7 +20,7 @@ function datosEntrada(tipo, d, separacion) {
     const [nombre, unidad] = campos[k === 'separacion' && d.refuerzoTransversal === 'espiral' ? 'paso' : k];
     const original = k === 'refuerzoTransversal' ? inicial[tipo][k] : ejemplo[k];
     const origen = v === original ? fuentes[k] || 'FRAVA Columna · ejemplo' : 'Usuario';
-    const valor = typeof v === 'number' ? Number(v.toPrecision(10)) : typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
+    const valor = typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
     return [nombre, valor, unidad, origen];
   });
   if (separacion != null) filas.push([d.disipacion && d.disipacion !== 'minima' ? 'Separación de obra en el centro' : 'Separación transversal adoptada', separacion, 'mm', 'Obra']);

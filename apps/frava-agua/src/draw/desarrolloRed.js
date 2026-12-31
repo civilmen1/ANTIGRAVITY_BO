@@ -106,7 +106,7 @@ function desarrolloAduccion(r) {
     }
     if (t === fin || previo && t.extremo && t.pEst > 0) p('Carga consumida', 'hf = estatica − Hp', t.estatica - t.piezo, 'm');
   }
-  return desarrolloHtml(pasos, { maxDecimales: 5 }).replace('</h2>', '</h2>' + nota + muestra.nota);
+  return desarrolloHtml(pasos, r.entrada).replace('</h2>', '</h2>' + nota + muestra.nota);
 }
 
 // El resultado guarda los cierres en orden de las aristas ajenas al árbol de recorrido.
@@ -134,8 +134,6 @@ function desarrolloRed(r, fallosTramos, fallosNudos) {
   const pasos = [], raiz = r.nudos.find(n => n.reservorio);
   if (!raiz || !r.tramos.length) return '';
   const { caminos, enlaces } = caminosRed(r, raiz);
-  // Los residuos se expresan al milésimo, sin conservar el signo de un cero redondeado.
-  const residuo = valor => Number(valor.toFixed(3)) + 0;
   const { tramos, nudos } = seleccionRed(r, fallosTramos, fallosNudos);
   const detallados = new Set([...tramos.filas, ...nudos.filas]);
   for (const t of r.tramos) {
@@ -166,7 +164,7 @@ function desarrolloRed(r, fallosTramos, fallosNudos) {
       return (signo > 0 ? '+ ' : '− ') + 'h' + j;
     }).join(' ').slice(2);
     const p = grupoPasos(pasos, 'Malla ' + (i + 1) + ' · ' + lazo.map(a => a.t.id).join(', '), v);
-    p('Cierre', 'Σh = ' + h, residuo(r.cierres[i].h), 'm');
+    p('Cierre', 'Σh = ' + h, r.cierres[i].h, 'm');
     const aportes = lazo.flatMap(({ t }, j) => t.Q ? ['h' + j + '/q' + j] : []);
     if (aportes.length) p('Suma de cocientes', 'Σ(h/Q) = ' + aportes.join(' + '),
       lazo.reduce((s, { t }) => s + (t.Q ? t.hf / t.Q : 0), 0), 'm/(L/s)');
@@ -182,7 +180,7 @@ function desarrolloRed(r, fallosTramos, fallosNudos) {
         v['q' + i] = t.b === n.id ? t.Q : -t.Q;
         return 'q' + i;
       }).join(' + ');
-      p('Balance neto', 'ΔQ = ' + suma + ' − demanda', residuo(flujos.reduce((s,t,i) => s + v['q' + i], 0) - v.demanda), 'L/s');
+      p('Balance neto', 'ΔQ = ' + suma + ' − demanda', (flujos.reduce((s,t,i) => s + v['q' + i], 0) - v.demanda), 'L/s');
       const camino = caminos.get(n.id);
       if (camino.length) {
         const { t, signo } = camino.at(-1);
@@ -194,7 +192,7 @@ function desarrolloRed(r, fallosTramos, fallosNudos) {
     p('Dinámica', 'Pd = H − z', n.presion, 'm.c.a.');
     p('Estática', 'Pe = Hr − z', n.estatica, 'm.c.a.');
   }
-  return tramos.nota + nudos.nota + desarrolloCanalHtml(pasos);
+  return tramos.nota + nudos.nota + desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { verificaciones, seleccion, seleccionRed, desarrolloAduccion, desarrolloRed };

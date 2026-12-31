@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
 const { habitantes } = require('./graficosPoblacion');
 const { calcularVertiente, DIAMETROS } = require('../calc/captacion');
@@ -113,7 +114,7 @@ function colector(id, r) {
     id, tramo: t.id, titulo: 'Llenado del tramo ' + t.id, magnitud: 'y/D', unidad: '–', decimales: 3,
     ejeX: pendiente, ejeY: caudal, escala: { x: .001, y: 1, valor: 1 }, punto: { x: t.S * 1000, y: t.Q, texto: 'Diseño' },
     limite: { valor: limite, texto: 'Máx' }, nota: 'Manning con Ø ' + (1000 * t.D).toFixed(2) + ' mm y rugosidad fija. Por encima de ' +
-      limite.toFixed(3) + ' se supera el llenado admisible del diseño.',
+      numeroVisible(limite) + ' se supera el llenado admisible del diseño.',
   });
 }
 

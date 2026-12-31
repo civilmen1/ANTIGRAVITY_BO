@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../draw/numero';
 import { vistasCanal, vistasMapas } from '../../draw/disenoCanal';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -24,7 +25,14 @@ export const CAMPOS_CANAL = {
   y2: ['Tirante aguas abajo y₂', 'm'],
 };
 
-export const formato = (valor, precision = 3) => Number.isFinite(valor) ? valor.toFixed(precision) : '—';
+export const formato = (valor, precision = 3) => Number.isFinite(valor) ? numeroVisible(valor, precision) : '—';
+// Una fórmula citada y los parámetros que ingresó el proyectista se conservan íntegros.
+export function coeficienteVisible(valor, entrada) {
+  if (!Number.isFinite(valor) || Object.values(entrada ?? {}).includes(valor)) return valor;
+  if (Number.isInteger(valor)) return valor;
+  return formato(valor, Number.isInteger(valor * 10) ? 1 : 2);
+}
+
 
 export function useHerramienta(inicial, calcular) {
   const [d, setD] = useState(inicial);

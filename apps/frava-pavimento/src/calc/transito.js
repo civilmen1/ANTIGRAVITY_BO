@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { factorEquivalencia } = require('./aashto93');
 
@@ -72,7 +73,7 @@ function contrastarTransito({ transito, ...datos }, salida, r, tipo, motor) {
     if (!cumple) {
       r.cumple = false;
       salida.avisos.push('La estructura no alcanza. En Tránsito ingresa ' +
-        (flexible ? 'SN = ' + adoptado.toFixed(4) : 'losa D = ' + adoptado.toFixed(2) + ' cm') + ' y vuelve a diseñar.');
+        (flexible ? 'SN = ' + numeroVisible(adoptado) : 'losa D = ' + adoptado.toFixed(2) + ' cm') + ' y vuelve a diseñar.');
     }
   }
   return { ...salida, ok: true, resultado: r };

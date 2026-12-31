@@ -19,11 +19,13 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
   const entrada = Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     const origen = v === inicial[tipo][k] ? fuentes[k] || 'FRAVA Losa · ejemplo' : 'Usuario';
-    return [nombre, opciones[k]?.[v] ?? Number(v.toPrecision(8)), unidad, origen];
+    return [nombre, opciones[k]?.[v] ?? v, unidad, origen];
   });
   const { filas } = resumen;
-  const controles = resumen.controles.map(([nombre, limite, ok, calculado, uso, clase]) =>
-    [nombre, calculado, limite, estado(ok), uso, clase]);
+  const controles = resumen.controles.map(f => {
+    const [nombre, limite, ok, calculado, uso, clase] = f;
+    return Object.assign([nombre, calculado, limite, estado(ok), uso, clase], { ajuste: f.ajuste });
+  });
   const datosResumen = tipo === 'directo' ? filas.slice(0, 4) : [['Espesor', d.h, 'mm']];
   if (tipo === 'sinVigas') {
     datosResumen.push(['Columna', d.c1 + ' × ' + d.c2, 'mm'], ['Diámetro', d.diametro, 'mm'],
@@ -65,8 +67,9 @@ function cargasTramo(r) {
 
 // Los resúmenes de Losa exponen el estado booleano junto al criterio.
 function controlLosa(nombre, valor, limite, unidad, ok, ...opciones) {
-  const [, calculado, criterio, , uso] = control(nombre, valor, limite, unidad, ok, ...opciones);
-  return [nombre, criterio, ok, calculado, uso];
+  const fila = control(nombre, valor, limite, unidad, ok, ...opciones);
+  const [, calculado, criterio, , uso] = fila;
+  return Object.assign([nombre, criterio, ok, calculado, uso], { ajuste: fila.ajuste });
 }
 
 function controlFlexion(nombre, f, unidad) {

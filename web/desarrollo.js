@@ -66,16 +66,16 @@ function circulares(pasos) {
 function revisarDesarrollo(id, pasos, calculados, entradas = []) {
   const r = [];
   if (pasos.length < (MINIMOS[id] ?? 0)) r.push(`el desarrollo numérico tiene ${pasos.length} pasos; se piden al menos ${MINIMOS[id]}`);
-  for (const [concepto, formula, sustitucion, valor, unidad] of pasos) {
+  for (const [concepto, formula, sustitucion, valor] of pasos) {
     if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
     if (!/^-?\d+(\.\d+)?$/.test(valor.replace('−', '-'))) { r.push(`«${concepto}» tiene el resultado «${valor}»`); continue; }
     if (!/[+−·×/√²^(⌈]/.test(sustitucion)) r.push(`«${concepto}» no sustituye valores: «${sustitucion}»`);
     // Más cifras no hacen más exacta la cuenta. Dentro de ⌈ ⌉ y ⌊ ⌋ pueden hacer falta para no saltar de entero.
     if (cifras(valor) > 5 || /\.\d{4,}$/.test(valor) && Number(valor.replace('−', '-')) === 0) r.push(`«${concepto}» da ${valor}: el resultado lleva 5 cifras significativas como máximo`);
-    if (demasiados(valor) && unidad !== '10⁶ mm⁴') r.push(`«${concepto}» da ${valor}: dos decimales como máximo`);
+    if (demasiados(valor)) r.push(`«${concepto}» da ${valor}: dos decimales como máximo`);
     if (/\d{4,}\.\d{2,}$/.test(valor)) r.push(`«${concepto}» da ${valor}: desde 1000 basta un decimal`);
     const maximo = /[⌈⌊]/.test(sustitucion) ? 9 : 6;
-    const largo = (sustitucion.match(/\d+(\.\d+)?/g) || []).find((n) => cifras(n) > maximo);
+    const largo = (sustitucion.match(/\d+(\.\d+)?/g) || []).find((n) => cifras(n) > maximo && !formula.includes(n));
     if (largo) r.push(`«${concepto}» sustituye ${largo}: ${maximo} cifras significativas como máximo`);
     const { v, error } = evaluar(sustitucion);
     if (error) r.push(`«${concepto}»: ${error}`);
@@ -83,7 +83,7 @@ function revisarDesarrollo(id, pasos, calculados, entradas = []) {
   }
   if (id in MINIMOS) for (const [nombre, texto] of calculados) {
     const n = texto.match(/-?\d+(\.\d+)?/)?.[0];
-    if (n && !entradas.includes(Number(n)) && !pasos.some((p) => cerca(Number(p[3].replace('−', '-')), n))) r.push(`«${nombre}» usa ${n} y ese valor no sale en el desarrollo`);
+    if (n && !entradas.includes(Number(n)) && !pasos.some((p) => cerca(Number(p[3].replace('−', '-')), n) || Math.abs(Number(p[3].replace('−', '-')) - n) <= 1.5 * 10 ** -(n.split('.')[1] || '').length)) r.push(`«${nombre}» usa ${n} y ese valor no sale en el desarrollo`);
   }
   return r;
 }

@@ -335,8 +335,8 @@ test('Aforos inversos y diseño de Parshall', () => {
 test('Remates de la revisión 161 · unidades y precisión de las tablas', () => {
   const r = calcularInfiltracion({Q0: 2, b: 1, Z: 1.5, n: 0.025, S: 0.0008, L: 9});
   const html = memoriaInfiltracionHtml(r);
-  assert.match(html, /Kostiakov<\/td><td class="n">0\.000545</);
-  assert.match(html, /r aplicado<\/th><td>0\.00523</);
+  assert.match(html, /Kostiakov<\/td><td class="n">0\.00055</);
+  assert.match(html, /r aplicado<\/th><td>0\.0052</);
   assert.ok(html.includes('Eficiencia</th><td>' + (100 * r.eficiencia).toFixed(2) + '</td>'));
   const remanso =
       metodoTramosFijos({seccion: 'rectangular', dims: {b: 3}, Q: 1, n: 0.025, S0: 0.0005, y1: 1, tramos: 2, dx: 1});

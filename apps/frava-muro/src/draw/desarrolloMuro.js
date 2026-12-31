@@ -174,7 +174,7 @@ function desarrolloMuro(d, r) {
     paso('Cortante', cita, 'τmax = T/B', j.tauMax, 'kPa');
     paso('Cortante admisible', cita, 'τadm = N/B·tan((25·gg/9.80665 − 10)·π/180) + 10·(0.03·Pu − 0.05)·9.80665', j.tauAdm, 'kPa');
   }
-  return desarrollo(filas);
+  return desarrollo(filas, d);
 }
 
 module.exports = { sismo, cargasMuro, presiones, desarrolloMuro };

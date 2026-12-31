@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('./numero');
 const { grupoPasos, desarrolloCanalHtml, geometriaPasos, normal, energia, bordo } = require('./desarrolloHidraulico');
 const { G } = require('../calc/canal');
 
@@ -38,13 +39,13 @@ function desarrolloTransicion(r) {
   const estado = geometriaPasos(pasos, grupo, v, s.y, 'AT');
   energia(estado, { V: s.V, E: s.E });
   estado.p('Comprobación de y · comparar con Ci', 'Ei = y + C1/A²', s.y + v.C1 / s.A ** 2, 'm');
-  const fuente = e.canalTierra && r.yc <= 1.5 ? 'Villón p. 23 · tierra, yc = ' + r.yc.toFixed(3) + ' m' : 'USBR';
+  const fuente = e.canalTierra && r.yc <= 1.5 ? 'Villón p. 23 · tierra, yc = ' + numeroVisible(r.yc) + ' m' : 'USBR';
   estado.p('Bordo interpolado', 'BL = BLf + t·(BLc − BLf)', s.BL, 'm', fuente);
   estado.p('Altura del muro', 'H = y + BL', s.altura, 'm');
   for (const f of r.secciones) {
     grupoPasos(pasos, 'Régimen por sección', { ...f, g: G })('Sección ' + f.i, 'Fr = V/√(g·A/T)', f.Fr);
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { desarrolloTransicion };

@@ -73,7 +73,7 @@ function amplificacion(d, r) {
   }
   puntos.sort((a, b) => a[0] - b[0]);
   return figura('Amplificación frente a carga axial', curva({ puntos, fin, punto: [d.Pu, r.delta],
-    ejeX: 'Pu (kN)', ejeY: 'δ (–)', dec: 3 }), 'Geometría, apoyos y momentos fijos. ' +
+    ejeX: 'Pu (kN)', ejeY: 'δ (–)', dec: 2 }), 'Geometría, apoyos y momentos fijos. ' +
     (r.esbelta ? 'δ crece sin límite al aproximarse a 0.75·Pc = ' + num(fin, 1) + ' kN. El máximo indicado es el muestreado.'
       : 'En la columna corta no se amplifican los momentos.'));
 }

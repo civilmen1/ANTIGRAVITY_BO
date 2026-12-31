@@ -22,7 +22,7 @@ function graficasPavimento(tipo, d, r, factores, solo) {
         datos.push({ x, etiqueta: String(x), total: s.ok ? s.resultado.G : null });
       }
       datos.push({ x: d.anios, etiqueta: String(d.anios), total: r.G });
-      return serieSvg({ datos, series: [['total', 'G']], ejeX: 'Periodo (años)', ejeY: 'Factor acumulado G (–)', dec: 3 });
+      return serieSvg({ datos, series: [['total', 'G']], ejeX: 'Periodo (años)', ejeY: 'Factor acumulado G (–)', dec: 2 });
     });
   }
   if (tipo === 'flexible') agregar('sn', 'Número estructural por capa',

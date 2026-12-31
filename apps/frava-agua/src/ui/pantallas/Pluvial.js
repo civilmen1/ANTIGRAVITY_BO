@@ -128,7 +128,7 @@ export default function Pluvial(props) {
       <DatosNumericos campos={['f', ...(d.estacion === 'propia' ? ['c', 'm', 'nIDF'] : [])]}
         etiquetas={etiquetas} d={d} set={set} />
       <Mensajes mensajes={RETORNOS.map(([nombre, min, aceptable, recomendado]) =>
-        `${nombre} · mínimo ${min}, aceptable ${aceptable}, recomendado ${recomendado} años`)} />
+        `${nombre.replace('1.000 ha', '1000 ha')} · mínimo ${min}, aceptable ${aceptable}, recomendado ${recomendado} años`)} />
       <Titulo>Ajuste climático</Titulo>
       <Mensajes mensajes={[NOTA_CLIMA]} />
       <Opciones opciones={[['', 'Sin ajuste / factor propio'], ...CLIMA.map(([id, f, cita]) =>

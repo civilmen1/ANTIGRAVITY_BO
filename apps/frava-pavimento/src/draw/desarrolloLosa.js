@@ -1,4 +1,4 @@
-const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
+const { cuentaGrupo, num } = require('../../../frava-canal/src/draw/controlDocumento');
 
 function radio(pasos, d, r) {
   const v = { E: 28, nu: 0.15, alphaT: 10.8, ...d, ...r };
@@ -47,7 +47,7 @@ function amarre(pasos, d, r) {
   p('Adherencia', 'u = F/t', r.adherencia, 'kPa');
 }
 
-function pasadores(pasos, d, r, factores) {
+function pasadores(pasos, d, r, factores, espesorCalculado) {
   const v = {
     ancho: 3.6,
     separacion: 0.3,
@@ -78,7 +78,7 @@ function pasadores(pasos, d, r, factores) {
   p('Pasador crítico', 'Pt = 0.5·P/ΣF', r.Pt, 'kN');
   const a = cuentaGrupo(pasos, 'Pasador · Friberg', v, 'MAR pp. 62–63');
   a(
-    d.diametro == null ? 'Tabla PCA 1975 para h = ' + d.h + ' m' : 'Diámetro ingresado',
+    d.diametro == null ? 'Tabla PCA 1975 para h = ' + (espesorCalculado ? num(d.h) : d.h) + ' m' : 'Diámetro ingresado',
     'db = diametro/1000',
     v.diametro / 1000,
     'm',

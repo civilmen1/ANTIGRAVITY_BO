@@ -7,7 +7,6 @@ import math
 
 def decimales(valor, dec):
     """Decimales con que se imprime `valor` si la magnitud pide `dec`."""
-    if dec <= 2 or not valor or abs(valor) >= 0.1 or round(valor, dec) == 0:
+    if not valor or not 1e-9 <= abs(valor) < 0.1:
         return min(dec, 2)
-    v = float(f'{valor:.1e}')
-    return min(dec, 1 - math.floor(math.log10(abs(v))))
+    return 1 - math.floor(math.log10(abs(float(f'{valor:.1e}'))))

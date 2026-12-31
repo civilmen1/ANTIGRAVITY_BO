@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -147,7 +148,7 @@ export function Drenaje({ flexible }) {
       <Texto>Ejemplo · DAP-03 pp. 70–71 y 75</Texto>
       <Campos d={d} cambiar={cambiar} lista={Object.keys(d)} />
       <Mensajes mensajes={errores} error /><Mensajes mensajes={avisos} />
-      {r && <Texto>iR {r.iR.toFixed(2)} % · LR {r.LR.toFixed(2)} m · T50 {r.T50.toFixed(3)} días · {r.calidad}. Elige el coeficiente en la tabla.</Texto>}
+      {r && <Texto>iR {r.iR.toFixed(2)} % · LR {r.LR.toFixed(2)} m · T50 {numeroVisible(r.T50)} días · {r.calidad}. Elige el coeficiente en la tabla.</Texto>}
     </>}
     <Texto>Tiempo para eliminar el 50 % del agua libre y porcentaje del tiempo cerca de la saturación.</Texto>
     <Cuadro filas={[['Calidad', '<1%', '1–5%', '5–25%', '>25%'], ...valores.map((v, i) => [calidad[i], ...v])]} />

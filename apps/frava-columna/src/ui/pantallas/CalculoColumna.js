@@ -1,3 +1,4 @@
+import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import PanelColumna from '../PanelColumna';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -113,7 +114,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
         {r.sismo && <Texto>Empalme a tracción clase B en la mitad central.</Texto>}
         {!r.sismo && r.detalle.empalme && <Texto>Se empalman todas las barras en la misma sección. Si c es menor que dt en algún eje, se aplica tracción clase B.</Texto>}
         {pasosDetalle(entrada, r).map(([, concepto, cita, formula, cuenta, valor, unidad]) =>
-          <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(Number(Number(n).toPrecision(6))))} = {Number(valor.toFixed(3))} {unidad}</Texto>)}
+          <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(numeroVisible(n)))} = {numeroVisible(valor)} {unidad}</Texto>)}
       </>}
       {props.detalle?.(r, entrada)}
     </>}

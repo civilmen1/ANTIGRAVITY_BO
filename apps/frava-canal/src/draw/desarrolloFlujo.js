@@ -63,7 +63,7 @@ function desarrolloCanal(r) {
   q('Altura de excavación', 'He = y + e', r.H + u.e, 'm');
   const excavacion = { circular: '(D + 2·e)·He', triangular: 'z·He²', parabolica: '4·√(2·(p + e)·He)·He/3' };
   q('Excavación', 'Exc = ' + (excavacion[e.seccion] ?? 'He·(b + 2·e + z·He)'), r.excavacionPorM, 'm³/m');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloResalto(r) {
@@ -91,13 +91,13 @@ function desarrolloResalto(r) {
   critico(pasos, r.entrada, r.yc);
   const v = { ...r, K: r.L == null ? null : r.L / r.altura };
   const p = grupoPasos(pasos, 'Balance del resalto', v);
-  p('Residuo relativo', 'Error = 100·|M1 − M2|/M1', Number((100 * Math.abs(r.M1 - r.M2) / r.M1).toFixed(3)), '%');
+  p('Residuo relativo', 'Error = 100·|M1 − M2|/M1', 100 * Math.abs(r.M1 - r.M2) / r.M1, '%');
   p('Pérdida', 'ΔE = E1 − E2', r.dE, 'm');
   p('Eficiencia', 'η = E2/E1', r.eficiencia);
   p('Altura', 'a = y2 − y1', r.altura, 'm');
   if (r.L != null)
     p('Longitud', 'L = K·a', r.L, 'm', seccion === 'rectangular' ? 'Fórmula práctica' : 'Sieñchin · z = ' + dims.z);
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloRemanso(r) {
@@ -135,7 +135,7 @@ function desarrolloRemanso(r) {
           (fin ? 'L = |' : 'x = ') + 'inicio + ' + terminos.join(' + ') + (fin ? '|' : ''), fin ? r.L : suma, 'm');
     }
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = {

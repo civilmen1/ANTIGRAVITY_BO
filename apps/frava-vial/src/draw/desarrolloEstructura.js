@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const { detalleEnvolvente, defecto, nombres, recubrimientos } = require('../calc/cajonEstructura');
 
@@ -59,7 +60,7 @@ function estructura(pasos, datos, r) {
         return caso.factor + '·' + k;
       });
       m(
-        (id.startsWith('muro') ? 'Muro ' : 'Vano ') + (t.columna + 1) + ' · x = ' + Number(t.x.toPrecision(6)) + ' m',
+        (id.startsWith('muro') ? 'Muro ' : 'Vano ') + (t.columna + 1) + ' · x = ' + numeroVisible(t.x) + ' m',
         clave + ' = ' + (t.suma < 0 ? 'máx(0; ' + suma.join(' + ') + ')' : suma.join(' + ')),
         g[clave],
         clave === 'Vu' ? 'kN/m' : 'kN·m/m'

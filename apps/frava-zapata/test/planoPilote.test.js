@@ -23,7 +23,7 @@ test('El bloque rectangular conserva X e Y y la perforación incluye la cabeza d
   const [[x, y], , [u, w]] = borde.puntos;
   assert.equal(((u - x) * planta.factor).toFixed(2), '4.20');
   assert.equal(((w - y) * planta.factor).toFixed(2), '2.40');
-  assert.match(materialesPiloteCsv(caso), /Perforación desde la superficie,81.000,m,/);
+  assert.match(materialesPiloteCsv(caso), /Perforación desde la superficie,81.00,m,/);
   assert.match(planoZapataHtml(caso), /PLANTA DEL GRUPO/);
 });
 

@@ -63,7 +63,7 @@ test('La planta de red conserva los resultados por tramo en PDF y DXF', () => {
   assert.doesNotMatch(dxf, /\d,\d/);
   for (const plano of [html, dxf]) {
     for (const t of r.tramos) {
-      for (const dato of [t.id, (1000 * t.D).toFixed(2), t.L.toFixed(2), t.Q.toFixed(3), t.v.toFixed(2)]) {
+      for (const dato of [t.id, (1000 * t.D).toFixed(2), t.L.toFixed(2), t.Q.toFixed(2), t.v.toFixed(2)]) {
         assert.ok(plano.includes(dato), dato);
       }
     }

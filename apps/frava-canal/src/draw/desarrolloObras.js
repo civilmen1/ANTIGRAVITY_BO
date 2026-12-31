@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('./numero');
 const {grupoPasos, desarrolloCanalHtml, normal, geometriaPasos, energia, bordo} = require('./desarrolloHidraulico');
 const {G} = require('../calc/canal');
 const {TIPOS_PERDIDA} = require('../calc/transiciones');
@@ -44,7 +45,7 @@ function desarrolloTomaCanal(r) {
   p('Pendiente de salida', 'S = |y2 − Sms − D|/Lsalida', r.pendiente, 'm/m');
   p('Muro de caja', 'H1 = Sme + D + 0.1016 + BL1', r.muros[0].altura, 'm');
   p('Muro de salida', 'H2 = y2 + BL2', r.muros[1].altura, 'm');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloPuenteCanal(r) {
@@ -54,7 +55,7 @@ function desarrolloPuenteCanal(r) {
   const v = {...e, ...r, g: G, Ke, Ks, L: e.L_conducto, nc: e.n_conducto};
   for (const s of [...r.secciones].reverse()) {
     const i = s.numero;
-    const titulo = 'Sección ' + i + ' · y = ' + s.y.toFixed(4) + ' m';
+    const titulo = 'Sección ' + i + ' · y = ' + numeroVisible(s.y) + ' m';
     const estado = i === 4 ? normal(pasos, canal, s.y, 'Sección 4') :
                              geometriaPasos(pasos, titulo, i === 1 ? canal : {Q: e.Q, b: r.b, z: 0}, s.y);
     energia(estado, {...s, V: s.v});
@@ -80,7 +81,7 @@ function desarrolloPuenteCanal(r) {
   p('Muros de transición', 'Ht = y1 + BL', r.muros[1].altura, 'm');
   p('Remanso', 'dy = y1 − yn', r.remanso, 'm');
   p('Límite', 'lim = 0.1·BLcanal', 0.1 * r.BLcanal, 'm');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function desarrolloDesarenador(r, metodo) {
@@ -112,7 +113,7 @@ function desarrolloDesarenador(r, metodo) {
   p('Simple', 'Ls = h·v/w', r.longitudes.simple, 'm');
   p('Levin', 'Ll = h·v/(w − wl)', r.longitudes.levin, 'm');
   p('Eghiazaroff', 'Le = h·v/(w − we)', r.longitudes.eghiazaroff, 'm');
-  p('Tabla K · v = ' + r.v.toFixed(4) + ' m/s (límites 0.20 y 0.50)', 'Lk = K·Ls', r.longitudes.K, 'm');
+  p('Tabla K · v = ' + numeroVisible(r.v) + ' m/s (límites 0.20 y 0.50)', 'Lk = K·Ls', r.longitudes.K, 'm');
   p((e.metodo ? 'Seleccionada' : 'Máxima') + ' · ' + metodo,
     'L = ⌈' + ({simple: 'Ls', levin: 'Ll', eghiazaroff: 'Le', K: 'Lk'})[r.adoptado] + '·10⌉/10', r.L, 'm', undefined,
     f => Math.ceil(f(r.longitudes[r.adoptado]) * 10) / 10);
@@ -139,7 +140,7 @@ function desarrolloDesarenador(r, metodo) {
   p('Velocidad', 'vs = Ql/l²', r.vs, 'm/s');
   bordo(pasos, r.Q, r.H);
   grupoPasos(pasos, 'Muro de la cámara', v)('Altura de muro', 'Hm = H + BL', r.alturaMuro, 'm');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = {

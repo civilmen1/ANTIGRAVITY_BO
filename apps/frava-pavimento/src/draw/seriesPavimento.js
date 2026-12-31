@@ -1,3 +1,4 @@
+const { num: numeroVisible, divisiones } = require('../../../frava-canal/src/draw/numero');
 // Las leyendas se sitúan fuera del área de trazado para que los máximos
 // de series coincidentes se lean también en impresión monocroma.
 function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, marcas = [], dec = 2 }) {
@@ -9,7 +10,7 @@ function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, ma
   const texto = (x, y, t, ancla = 'middle') => '<text x="' + x + '" y="' + y + '" text-anchor="' + ancla + '">' + t + '</text>';
   const linea = (x, y, fin, color, patron = 'none', ancho = 1) =>
     `<path d="M${x} ${y}H${fin}" stroke="${color}" stroke-width="${ancho}" stroke-dasharray="${patron}"/>`;
-  const fijo = v => Math.abs(v) >= 1e6 ? v.toExponential(dec) : v.toFixed(dec);
+  const fijo = v => numeroVisible(v, dec);
   const maximos = series.map(([k]) => datos.filter(p => Number.isFinite(p[k])).reduce(
     (a, p) => !a || p[k] > a[k] ? p : a, null));
   const max = Math.max(limite ?? 0, ...series.map(([k], i) => maximos[i]?.[k] ?? 0)) || 1;
@@ -21,9 +22,8 @@ function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, ma
   const x = (p, i) => barras || datos.length === 1 ? 66 + (i + .5) * ancho :
     66 + 348 * (p.x - datos[0].x) / (datos.at(-1).x - datos[0].x);
   let cuerpo = texto(6, 13, ejeY, 'start') + texto(240, fondo + 37, ejeX);
-  for (let i = 0; i <= 4; i++) {
-    const v = minimo + (escala - minimo) * i / 4;
-    cuerpo += texto(60, y(v) + 4, (i === 4 && max > escala ? '≥' : '') + fijo(v), 'end')
+  for (const [i, v] of divisiones(minimo, escala, dec).entries()) {
+    cuerpo += texto(60, y(v) + 4, (v === escala && max > escala ? '≥' : '') + fijo(v), 'end')
       + linea(66, y(v), 414, i ? '#B7C6CD' : '#334550');
   }
   if (minimo < 0) cuerpo += linea(66, y(0), 414, '#334550');

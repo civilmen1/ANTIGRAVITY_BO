@@ -61,7 +61,7 @@ function desarrolloSumidero(r) {
   q('Por captación', 'Ds = Qc·1000/q', r.distanciaCaptacion, 'm');
   q('Adoptada · Tabla 3 para I = ' + d.I, 'D = mín(Dc; Ds; Dt' +
     (Number.isFinite(r.distanciaCalle) ? '; Dv' : '') + ')', r.espaciamiento, 'm');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { desarrolloSumidero };

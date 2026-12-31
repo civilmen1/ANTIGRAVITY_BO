@@ -77,7 +77,7 @@ function entradaMemoria(tipo, filas, datos, campos, inicial = {}) {
     const dato = ingresado ? valor : defecto;
     const precision = unidad === 'mm' ? 2 : unidad === 'm' || /l\//i.test(unidad) ? 3 : 5;
     const visible = typeof dato === 'number' && !Number.isInteger(dato)
-      ? num(dato, precision) : nombreDato(dato);
+      ? num(dato, ingresado ? 'dato' : precision) : nombreDato(dato);
     return [nombre, visible, unidad,
       ingresado ? 'Ingresado' : defecto != null ? `Por defecto · ${cita}` : '—'];
   });

@@ -154,5 +154,5 @@ function desarrolloPilote(c, r) {
   paso('Carga por pilote', 'P = N/n + Fn', `${c.N}/${g?.pilotes ?? 1} + ${r.friccionNegativa}`, r.cargaPorPilote);
   if (r.limiteEstructural != null) paso('Capacidad del hormigón', 'Plim = 0.25·f′c·Ab·10^6/1000',
     `0.25·${fc}·${A}·10^6/1000`, r.limiteEstructural, 'kN', 'C.15.11.3');
-  return desarrollo(filas);
+  return desarrollo(filas, c);
 }

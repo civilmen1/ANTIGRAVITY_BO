@@ -43,10 +43,10 @@ function memoriaPuenteCanalHtml(r, meta = {}) {
     <p>Referencia derivada de las ecuaciones con datos complementarios para el enunciado de p. 132 (F-7.1).</p>
     <h2>Alcance</h2><p>Dimensionamiento hidráulico del conducto rectangular y sus transiciones. Pilas esquemáticas.</p>` : '',
     secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla([
-      ['Caudal', num(e.Q), 'm³/s'], ['Solera del canal', num(e.b_canal), 'm'], ['Talud', num(e.Z), 'H:1V'],
-      ['Pendiente', num(e.S, 4), 'm/m'], ['Manning del canal', num(e.n, 4)],
-      ['Longitud del conducto', num(e.L_conducto), 'm'], ['Manning del conducto', num(e.n_conducto, 4)],
-      ['Cota inicial', num(e.cota1), 'm'], ['Tipo de transición', TIPOS_PERDIDA[e.tipoPerdida].nombre],
+      ['Caudal', num(e.Q, 'dato'), 'm³/s'], ['Solera del canal', num(e.b_canal, 'dato'), 'm'], ['Talud', num(e.Z, 'dato'), 'H:1V'],
+      ['Pendiente', num(e.S, 'dato'), 'm/m'], ['Manning del canal', num(e.n, 'dato')],
+      ['Longitud del conducto', num(e.L_conducto, 'dato'), 'm'], ['Manning del conducto', num(e.n_conducto, 'dato')],
+      ['Cota inicial', num(e.cota1, 'dato'), 'm'], ['Tipo de transición', TIPOS_PERDIDA[e.tipoPerdida].nombre],
     ])}
     <h2>Método y ecuaciones</h2><div class="eq">
       <p>Villón, cap. 7, pp. 125–128. La sección 4 se fija en el tirante normal de Manning.

@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -313,7 +314,7 @@ function planoHormigon(caso) {
     const ver = verificarColumna(d);
     if (!ver.ok) throw new Error(ver.errores.join(' '));
     filas.push(['Pu', d.Pu + ' kN'], ['Mux / Muy', (d.Mux ?? 0) + ' / ' + (d.Muy ?? 0) + ' kN·m'],
-      ['Pu/φPn', ver.resultado.relacion.toFixed(3), true]);
+      ['Pu/φPn', numeroVisible(ver.resultado.relacion), true]);
     caso = { ...caso, resultado: ver.resultado };
     const { sismo, cortante } = ver.resultado;
     const aviso = avisoSeparacion(cortante, caso.separacionEstribos, sismo, d.armado.estribo);

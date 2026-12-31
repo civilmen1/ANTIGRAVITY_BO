@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../draw/numero');
 // Hidráulica de rápidas y caídas. Unidades SI.
 const { avisoAnchoMinimo } = require('./criterios');
 const { G, tiranteNormal, alturaMuro, DATOS_MURO_USBR, AVISO_MURO_POZA } = require('./canal');
@@ -188,7 +189,7 @@ function calcularPoza({ Q, b, y1, caida = 0, tipoPoza, dn, criterioBLPoza = 'can
     }
   }
   const deltaZ = poza && dn != null ? Math.max(0, poza.tiranteRequerido - dn) : null;
-  if (deltaZ > 0) r.avisos.push(`Tirante aguas abajo insuficiente: profundizar la poza en ΔZ = ${deltaZ.toFixed(3)} m`);
+  if (deltaZ > 0) r.avisos.push(`Tirante aguas abajo insuficiente: profundizar la poza en ΔZ = ${numeroVisible(deltaZ)} m`);
   return { ...r, y1, V1, F1, y2: resalto?.y2 ?? null, pozasAplicables, pozaRecomendada, poza, deltaZ, muros };
 }
 

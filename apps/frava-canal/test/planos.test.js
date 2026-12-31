@@ -1,3 +1,5 @@
+const formato = new Intl.NumberFormat('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rotuloDecimal = x => x && Math.abs(x) < .1 ? x.toLocaleString('en-US', { minimumSignificantDigits: 2, maximumSignificantDigits: 2 }) : formato.format(x);
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularResalto } = require('../src/calc/resalto');
@@ -13,9 +15,9 @@ const resalto = calcularResalto({ seccion: 'rectangular', dims: { b: 2 }, Q: 5, 
 const remanso = metodoDirecto({ seccion: 'trapezoidal', dims: { b: 2, z: 1.5 }, Q: 5,
   n: 0.015, S0: 0.001, y1: 2.5, y2: 1.3, tramos: 20 });
 const casos = [
-  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RE-01', resalto.y2.toFixed(3), '5.000 m³/s'],
-  ['Remanso', remanso, 'PERFIL DE FLUJO GRADUALMENTE VARIADO', 'RM-01', remanso.L.toFixed(3), '2.500 m'],
-  ...aforos.map(([r, titulo, rotulo]) => ['Aforo', r, titulo, 'AF-01', r.Q.toFixed(3), rotulo]),
+  ['Resalto', resalto, 'RESALTO HIDRÁULICO', 'RE-01', resalto.y2.toFixed(2), '5.00 m³/s'],
+  ['Remanso', remanso, 'PERFIL DE FLUJO GRADUALMENTE VARIADO', 'RM-01', remanso.L.toFixed(2), '2.50 m'],
+  ...aforos.map(([r, titulo, rotulo]) => ['Aforo', r, titulo, 'AF-01', rotuloDecimal(r.Q), rotulo]),
 ];
 
 for (const [modulo, r, titulo, codigo, valor, rotulo] of casos) {
@@ -248,9 +250,9 @@ for (const [r, campos, coeficiente] of [
 ]) {
   test(`AF-01 muestra los valores calculados de ${r.tipo}`, () => {
     const { html } = planos.laminaAforoHtml(r);
-    for (const campo of campos) assert.ok(html.includes((r[campo] ?? r.entrada[campo]).toFixed(3)), campo);
+    for (const campo of campos) assert.ok(html.includes((r[campo] ?? r.entrada[campo]).toFixed(2)), campo);
     const { valor, estado } = r.coeficientes.find(({ nombre }) => nombre === coeficiente);
-    assert.ok(html.includes(valor.toFixed(3)));
+    assert.ok(html.includes(valor.toFixed(2)));
     assert.ok(!html.includes(` · ${estado}`));
   });
 }
@@ -380,7 +382,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
       ...['Qdis', 'Qmax', 'L', 'mu', 'a', 't'].map((campo) => tirolesa.entrada[campo])],
     ['Barrotes esquemáticos', 'GTZ', 'French']],
   ['Toma', galeria, 'GALERÍA FILTRANTE', [galeria.Q, galeria.Ldis, galeria.conducto.D, galeria.conducto.V, galeria.orificios.Ve],
-    ['0.0003 m³/s/m', 'Dupuit, dos caras']],
+    ['0.00030 m³/s/m', 'Dupuit, dos caras']],
   ['Rapida', rapida, 'RÁPIDA Y POZA DISIPADORA',
     [rapida.entrada.Q, rapida.entrada.b, rapida.yc, rapida.y1, rapida.F1, rapida.y2, rapida.poza.LB,
       rapida.poza.tiranteRequerido, rapida.deltaZ, rapida.perfil.at(-1).muro, rapida.perfil.at(-1).muroAire],
@@ -399,7 +401,7 @@ for (const [modulo, r, titulo, valores, rotulos] of [
     const dxf = planos[`dxf${modulo}`](r);
     comprobarVentanas(html, dxf);
     for (const salida of [html, dxf]) {
-      for (const texto of [titulo, codigo, ...valores.map((v) => v.toFixed(3)), ...rotulos]) {
+      for (const texto of [titulo, codigo, ...valores.map(rotuloDecimal), ...rotulos]) {
         assert.ok(salida.includes(texto), texto);
       }
       assert.doesNotMatch(salida, /\b(?:undefined|NaN|null|Infinity)\b|__[^\r\n]+?__/);
@@ -639,7 +641,7 @@ test('TO-01 traza el arco de α entre la dirección del río y el eje de la toma
 test('TO-01 acota los cuatro anchos posteriores a la ventana con marcas y extensiones', () => {
   const { html } = planos.laminaTomaHtml(tomaLateral);
   const cotas = [...html.matchAll(/<polyline points="([^"]+)"(?: id="([^"]+)")?[^>]*stroke-width="0\.18"/g)];
-  for (const [i, ancho] of ['3.861', '2.756', '1.651', '1.300'].entries()) {
+  for (const [i, ancho] of ['3.86', '2.76', '1.65', '1.30'].entries()) {
     const indice = cotas.findIndex(([, , id]) => id === `ancho-transicion-${i + 1}`);
     assert.ok(indice >= 0, ancho);
     const [, linea] = cotas[indice];
@@ -713,8 +715,8 @@ test('RA-01 de USBR III muestra las cotas de longitud, posición y alturas', () 
 test('La lámina Parshall de diseño dibuja las cotas del canal y la garganta recomendada', () => {
   const r = disenarParshall({ Q: 0.7892874328707523, b: 0.92, z: 1.5, S: 0.0005, n: 0.013, H: 1.20 });
   const { html } = planos.laminaAforoHtml(r);
-  for (const rotulo of ['X cresta = 0.073 m', 'Fondo E1 = 100.000 m', 'Cresta E2 = 100.073 m',
-    'y arriba = 0.755 m', 'H canal = 1.200 m', 'BL = 0.445 m', 'W = 0.610 m']) {
+  for (const rotulo of ['X cresta = 0.073 m', 'Fondo E1 = 100.00 m', 'Cresta E2 = 100.07 m',
+    'y arriba = 0.75 m', 'H canal = 1.20 m', 'BL = 0.45 m', 'W = 0.61 m']) {
     assert.ok(html.includes(rotulo), rotulo);
   }
   assert.doesNotMatch(html, /NaN|undefined/);
@@ -760,7 +762,7 @@ test('TR-01 muestra ambas plantas, perfil, tres cortes y sus cotas de muro', () 
   for (const salida of [html, dxf]) {
     for (const etiqueta of [
       'TR-01', 'PLANTA · ALABEADA', 'PLANTA · RECTA', 'PERFIL LONGITUDINAL', 'VISTA ISOMÉTRICA',
-      'CORTE B–B · RECTANGULAR', 'CORTE C–C · L/2', 'CORTE D–D · TRAPEZOIDAL', 'Δh = 0.100 m',
+      'CORTE B–B · RECTANGULAR', 'CORTE C–C · L/2', 'CORTE D–D · TRAPEZOIDAL', 'Δh = 0.10 m',
     ]) assert.ok(salida.includes(etiqueta), etiqueta);
     assert.equal((salida.match(/H muro = /g) ?? []).length, 3);
     assert.equal((salida.match(/BL = /g) ?? []).length, 3);
@@ -885,7 +887,7 @@ test('TC-01 de la toma de canal a canal incluye escalas, cortes y datos hidrául
   for (const formato of [html, dxf]) {
     for (const texto of ['TC-01', 'Indicadas', 'VISTA ISOMÉTRICA', 'PLANTA', 'CORTE A–A', 'CORTE B–B', 'CORTE C–C',
       'Cota A =', 'Cota B =', 'Cota B′ =', 'Cota C =', 'Cota D =', 'Cota E =', 'H muro =',
-      'Altura de muro', 'Origen de cada criterio: ver memoria de cálculo', 'Compuerta 0.508 × 0.508 m', 'SLAC =', 'SLAL =', 'Sme =', 'Sms =', 'Δh =']) {
+      'Altura de muro', 'Origen de cada criterio: ver memoria de cálculo', 'Compuerta 0.51 × 0.51 m', 'SLAC =', 'SLAL =', 'Sme =', 'Sms =', 'Δh =']) {
       assert.ok(formato.includes(texto), texto);
     }
     assert.doesNotMatch(formato, /preliminar/i);
@@ -938,7 +940,7 @@ test('RA-01 trapezoidal acota talud y ancho superior con colchón rectangular', 
   assert.ok(r.colchon);
   const { html } = planos.laminaRapidaHtml(r);
   for (const dibujo of [html, planos.dxfRapida(r)]) {
-    for (const texto of ['CORTE B–B · RÁPIDA', 'Talud 1.000H:1V', 'Ancho superior =',
+    for (const texto of ['CORTE B–B · RÁPIDA', 'Talud 1.00H:1V', 'Ancho superior =',
       'd =', 'b = 0.50 m', 'H muro', 'CORTE C–C · COLCHÓN']) {
       assert.ok(dibujo.includes(texto), texto);
     }
@@ -993,7 +995,7 @@ for (const [nombre, resultados] of [
     }
   });
   const cotasPanel = {
-    Sifon: [/b = 1\.000 m/, /Barril Ø [\d.]+ m · L = 80\.000 m/, /Escala transversal exagerada ×3/],
+    Sifon: [/b = 1\.00 m/, /Barril Ø [\d.]+ m · L = 80\.00 m/, /Escala transversal exagerada ×3/],
     Desarenador: [/b = [\d.]+ m/, /L = [\d.]+ m/, /R = [\d.]+ m/],
     Alcantarilla: [/b = [\d.]+ m/, /L1 = [\d.]+ m/, /L2 = [\d.]+ m/],
   }[nombre];
@@ -1065,7 +1067,7 @@ test('la flecha de Bagatzi sigue el eje de la franja de agua', () => {
 test('la planta de Bagatzi acota L y muestra el caudal al inicio y al final del tramo', () => {
   const r = calcularInfiltracion({ ...bagatzi, espesor: 0.10, kRevestimiento: 2e-6 });
   const svg = planos.svgPlantaInfiltracion(r);
-  assert.match(svg, /Q₀ = 2\.000 m³\/s/);
-  assert.match(svg, new RegExp(`Q final = ${r.revestimiento.Qf.toFixed(3).replace('.', '\\.')} m³/s`));
-  assert.match(svg, /L = 9\.000 km/);
+  assert.match(svg, /Q₀ = 2\.00 m³\/s/);
+  assert.match(svg, new RegExp(`Q final = ${r.revestimiento.Qf.toFixed(2).replace('.', '\\.')} m³/s`));
+  assert.match(svg, /L = 9\.00 km/);
 });

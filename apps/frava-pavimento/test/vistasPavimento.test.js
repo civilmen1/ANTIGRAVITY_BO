@@ -54,7 +54,7 @@ test('Tránsito · años enteros, tasa nula, W18 en millones y crecimiento acumu
   assert.ok(m.xs.every(Number.isInteger));
   assert.equal(m.valores[m.ys.indexOf(0)][m.xs.indexOf(20)], caso.resultado.W18 / 1e6);
   const [g] = graficasPavimento('transito', caso.entrada, caso.resultado, null, 'anual');
-  assert.ok(g.xml.includes(caso.resultado.G.toFixed(3)));
+  assert.ok(g.xml.includes(caso.resultado.G.toFixed(2)));
 });
 
 test('Piso sin solución · conserva planta y zonas calculables, sin inventar espesor', () => {

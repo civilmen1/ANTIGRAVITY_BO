@@ -1,9 +1,9 @@
+const { num } = require('../../../frava-canal/src/draw/numero');
 const { texto, linea } = require('./graficosPoblacion');
 
 const sinCeroNegativo = texto => texto.replace(/^-0([.,]0+)?$/, '0$1');
 
-const formatoBO = (valor, decimales = 2) => Number.isFinite(valor)
-  ? sinCeroNegativo(valor.toLocaleString('es-BO', { useGrouping: false, minimumFractionDigits: decimales, maximumFractionDigits: decimales })) : '—';
+const formatoBO = (valor, decimales = 2) => num(valor, decimales).replace('.', ',');
 
 function progresiva(x, decimales = 2) {
   const unidades = Math.round(Math.abs(x) * 10 ** decimales);

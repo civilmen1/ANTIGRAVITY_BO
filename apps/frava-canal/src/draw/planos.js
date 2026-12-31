@@ -173,7 +173,7 @@ function componer(vistas, { panel = false } = {}) {
       const tituloY = ventana.ymax - 5;
       rotulos.push({ p: [centro, tituloY], valor: v.titulo, h: 2.5, capa: TEXTO });
       rotulos.push({ p: [centro, tituloY - 4.5],
-        valor: exageracion > 1 ? `${rotuloEscala} · Ordenadas exageradas ×${Number(exageracion.toFixed(3))} en el modelo` : rotuloEscala,
+        valor: exageracion > 1 ? `${rotuloEscala} · Ordenadas exageradas ×${num(exageracion)} en el modelo` : rotuloEscala,
         h: 2, capa: TEXTO });
     }
     for (const { puntos, capa, trazo, dx, dy, cota, auxiliares, relleno, id, nivel, color, contorno, opacidad, hueco, marcaCorte, linetype, medida, corte, directriz } of v.trazos) {
@@ -2051,10 +2051,10 @@ function tomaGaleria(r, vistaPrevia = false) {
       ubicar(pozo, 53, 59, [102.5, -72], 29, 38),
     ],
     filas: [
-      ['Tipo de captación', r.metodo.nombre], ['Aporte q', `${Number(r.q.toPrecision(7))} m³/s/m`],
+      ['Tipo de captación', r.metodo.nombre], ['Aporte q', `${num(r.q)} m³/s/m`],
       ['Caudal Q', caudal(r.Q)], ['Longitud Ldis', metros(r.Ldis)], ['Diámetro D', metros(r.conducto.D)],
       ['Velocidad V', `${num(r.conducto.V)} m/s`], ['Velocidad de entrada Ve', `${num(r.orificios.Ve)} m/s`],
-      ['Área abierta A', `${Number(r.orificios.A.toPrecision(5))} m²/m`],
+      ['Área abierta A', `${num(r.orificios.A)} m²/m`],
       ...r.forro.capas.map(({ nombre, espesorMin }) => [`Forro · ${nombre}`, metros(espesorMin)]),
       ['Cámaras de inspección', String(r.camaras.inspeccion.length)],
       ['Altura de muro del pozo', r.pozo.profundidad == null ? 'Sin dato' : metrosGaleria(r.pozo.profundidad + r.pozo.fuste)],

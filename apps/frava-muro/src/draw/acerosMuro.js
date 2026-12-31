@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { familia, perfilGancho } = require('../../../frava-zapata/src/draw/acerosZapata');
 const { doblez } = require('../../../frava-zapata/src/calc/union');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
@@ -65,7 +66,7 @@ function planillaMuro(entrada, r) {
     const peso = cantidad * longitud * areaBarra(db / 1000) * 7850;
     total += peso;
     const posicion = e === r.horizontal ? 'Horizontal' : e === r.temperatura ? 'Temperatura' : nombre;
-    return [posicion, db, e.separacion, cantidad.toFixed(2), longitud.toFixed(3), peso.toFixed(2)];
+    return [posicion, db, e.separacion, cantidad.toFixed(2), numeroVisible(longitud), peso.toFixed(2)];
   });
   return [...filas, ['Total', '', '', '', '', total.toFixed(2)]];
 }

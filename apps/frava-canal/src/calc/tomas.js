@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../draw/numero');
 // Obras de toma en unidades SI.
 const { avisoAnchoMinimo } = require('./criterios');
 const { resolverCarga } = require('./aforos');
@@ -18,7 +19,7 @@ function informarCambioClimatico(r, detalle, caudal, diseno) {
   let resultado = `Con reducción de ${fcc} %: ${detalle}`;
   if (Number.isFinite(caudal)) {
     const cumple = diseno != null && caudal >= diseno * (1 - 1e-12);
-    resultado += `. Caudal captado: ${Number(caudal.toPrecision(6))} m³/s. `;
+    resultado += `. Caudal captado: ${numeroVisible(caudal)} m³/s. `;
     resultado += diseno == null ? 'Indique Qdis para verificar el caudal de diseño.'
       : cumple ? 'Cumple el caudal de diseño.' : 'No alcanza el caudal de diseño.';
     Object.assign(r.cambioClimatico, { caudal, cumple: diseno == null ? null : cumple });
@@ -193,7 +194,7 @@ function lateral(e, r, coeficiente) {
     // La carga aguas abajo (H − Z) y el ancho libre de la obra se conservan.
     const cargaAbajo = H - Z;
     const capacidad = carga <= cargaAbajo ? 0 : b * factorCaptacion(carga, sumergencia(cargaAbajo / carga));
-    informarCambioClimatico(r, `carga H disponible de ${Number(carga.toPrecision(6))} m`, capacidad, Q);
+    informarCambioClimatico(r, `carga H disponible de ${numeroVisible(carga)} m`, capacidad, Q);
   }
 }
 
@@ -237,7 +238,7 @@ function tirolesa(e, r, coeficiente) {
     // Qdis es la base del escenario de disponibilidad; Qmax corresponde a la crecida.
     const disponible = Qdis * (1 - fcc / 100);
     const capacidad = factor * (L * (1 - obstruccion)) * Math.sqrt(2 * G * k * tiranteCritico(disponible));
-    informarCambioClimatico(r, `Qdis reducido a ${Number(disponible.toPrecision(6))} m³/s como caudal disponible`,
+    informarCambioClimatico(r, `Qdis reducido a ${numeroVisible(disponible)} m³/s como caudal disponible`,
       Math.min(disponible, capacidad), Qdis);
   }
 
@@ -555,7 +556,7 @@ function galeria(e, r, coeficiente) {
       const escenario = { avisos: [], errores: [] };
       const qReducido = caudalGaleria(caso, { ...datos, H: datos.h + carga }, escenario, () => {});
       if (positivo(qReducido * Ldis)) {
-        informarCambioClimatico(r, `carga H − h disponible de ${Number(carga.toPrecision(6))} m (criterio a verificar)`,
+        informarCambioClimatico(r, `carga H − h disponible de ${numeroVisible(carga)} m (criterio a verificar)`,
           qReducido * Ldis, datos.Qdis);
       } else {
         informarCambioClimatico(r, 'la carga reducida queda fuera del dominio del método.');

@@ -31,7 +31,7 @@ function memoriaTransicionHtml(r, meta = {}) {
       ['Espejo rectangular Tf', r.Tf, 'm'], ['Tirante rectangular yf', r.yf, 'm'], ['Velocidad rectangular Vf', r.Vf, 'm/s'],
       ['Altura de muro máxima', r.muros[0].altura, 'm'], ['Progresiva del muro máximo', r.muros[0].x, 'm'],
     ];
-    const tabla = (filas) => filas.map(([nombre, valor, unidad]) => fila(nombre, unidad === 'm' ? num(valor) : Number(valor.toFixed(4)), unidad)).join('');
+    const tabla = (filas) => filas.map(([nombre, valor, unidad]) => fila(nombre, filas === datos ? num(valor, 'dato') : num(valor), unidad)).join('');
     const trazabilidad = r.coeficientes.map(({ nombre, valor, fuente, estado }) => ({
       dato: nombre, valor: typeof valor === 'number' ? Number(valor.toFixed(4)) : valor, fuente, estado,
     }));

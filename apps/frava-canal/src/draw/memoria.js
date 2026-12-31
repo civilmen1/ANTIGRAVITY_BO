@@ -28,7 +28,7 @@ function memoriaHtml(r, meta = {}) {
     const relaciones = {
       trapezoidal: 'b = 2y(√(1+z²) − z)',
       rectangular: 'b = 2y',
-      triangular: e.z === 1 ? 'z = 1' : `z = ${num(e.z, 2)} (talud de entrada, óptimo teórico z = 1)`,
+      triangular: e.z === 1 ? 'z = 1' : `z = ${num(e.z, 'dato')} (talud de entrada, óptimo teórico z = 1)`,
     };
     relacion = `${relaciones[r.seccion]}. Fuente: geometría de máxima eficiencia hidráulica, Chow (1959).`;
   }
@@ -44,7 +44,7 @@ function memoriaHtml(r, meta = {}) {
   const rev = r.revestimiento;
   const referencia = suelo && rev !== REVESTIMIENTOS.tierra ? suelo : rev;
   const items = [
-    { dato: 'n de Manning utilizado', valor: num(e.n),
+    { dato: 'n de Manning utilizado', valor: num(e.n, 'dato'),
       fuente: e.n === referencia.n ? referencia.fuente : 'Valor introducido por el usuario',
       estado: e.n === referencia.n ? (referencia.estadoN ?? referencia.estado) : 'SELECCIONADO' },
     { dato: 'Velocidad máxima vMax', valor: num(rev.vMax, 2), unidad: 'm/s',
@@ -55,7 +55,7 @@ function memoriaHtml(r, meta = {}) {
       fuente: circular ? 'BL = D − y' : blTexto, estado: 'DERIVADO' },
   ];
   if (!circular && !parabolica && r.seccion !== 'rectangular') {
-    items.push({ dato: 'Talud z (H:V)', valor: num(e.z, 2),
+    items.push({ dato: 'Talud z (H:V)', valor: num(e.z, 'dato'),
       fuente: 'Dato de entrada', estado: 'SELECCIONADO' });
   }
   if (suelo) {
@@ -96,26 +96,26 @@ function memoriaHtml(r, meta = {}) {
   <table>
     ${fila('Sección', NOMBRES_SECCION[r.seccion])}
     ${fila('Criterio de diseño', r.criterio)}
-    ${fila('Caudal de diseño Q', num(e.Q), 'm³/s')}
-    ${fila('Pendiente longitudinal S', num(e.S, 4), 'm/m')}
+    ${fila('Caudal de diseño Q', num(e.Q, 'dato'), 'm³/s')}
+    ${fila('Pendiente longitudinal S', num(e.S, 'dato'), 'm/m')}
     ${r.Tdiseno != null ? fila('Espejo de diseño', num(r.Tdiseno), 'm') : ''}
     ${r.Hdiseno != null ? fila('Altura de diseño', num(r.Hdiseno), 'm') : ''}
     ${fila('Material', r.revestimiento.nombre)}
-    ${fila('n de Manning utilizado', num(e.n))}
+    ${fila('n de Manning utilizado', num(e.n, 'dato'))}
     ${fila('Velocidad máxima adoptada', num(r.revestimiento.vMax, 2), 'm/s')}
     ${suelo ? fila('Tipo de suelo', suelo.nombre)
       + fila('n de referencia del suelo', num(suelo.n))
       + fila('Velocidad máxima de referencia del suelo', num(suelo.vMax, 2), 'm/s')
       + fila('Fuente de los valores de referencia del suelo', suelo.fuente)
       + fila(`Talud mínimo recomendado (${suelo.estadoTalud}) · ${suelo.fuenteTalud}`, num(suelo.zMin, 2)) : ''}
-    ${fila('Talud z (H:V)', circular || parabolica || r.seccion === 'rectangular' ? '—' : num(e.z, 2))}
+    ${fila('Talud z (H:V)', circular || parabolica || r.seccion === 'rectangular' ? '—' : num(e.z, 'dato'))}
     ${circular ? fila('Diámetro D', num(r.diametro), 'm')
       : parabolica ? fila('Parámetro p', num(r.p), 'm')
         : fila('Ancho de fondo b', r.b > 0 ? num(r.b) : '—', r.b > 0 ? 'm' : '')}
     ${esTierra ? fila('Espesor de revestimiento e', 'sin revestimiento')
       : e.revestimiento === 'geomembrana' ? fila('Espesor de geomembrana', num(e.espesor * 1000, 1), 'mm')
         : fila('Espesor de revestimiento e', num(e.espesor * 100, 1), 'cm')}
-    ${fila('Longitud del tramo (para cómputos)', num(e.longitud), 'm')}
+    ${fila('Longitud del tramo (para cómputos)', num(e.longitud, 'dato'), 'm')}
   </table>
 
   <p>Valores de referencia del material (n = ${num(r.revestimiento.n)}, vMax = ${num(r.revestimiento.vMax, 2)} m/s).

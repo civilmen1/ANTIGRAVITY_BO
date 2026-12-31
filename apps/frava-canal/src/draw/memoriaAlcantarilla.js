@@ -51,10 +51,10 @@ function memoriaAlcantarillaHtml(r, meta = {}) {
     <h2>Validación</h2><p>Enunciado de la p. 167, con H = 1.00 m supuesto para el caso de referencia y resultados derivados de las ecuaciones.</p>
     <h2>Alcance</h2><p>Dimensionamiento hidráulico de un tubo circular. Muros y dentellones según fig. 9.2, sin cálculo estructural.</p>` : '',
     secciones: r.ok ? `<h2>Datos de entrada</h2>${tabla([
-      ['Caudal Q', num(e.Q), 'm³/s'], ['Solera b', num(e.b), 'm'], ['Talud zCanal', num(e.zCanal), 'H:1V'],
-      ['Manning del canal', num(e.n, 4)], ['Pendiente S', num(e.S, 4), 'm/m'],
-      ['Cobertura', num(e.cobertura), 'm'], ['Altura del canal H', num(e.H), 'm'], ['Cota A', num(e.cotaA), 'm'], ['Transición', e.transicion],
-      ['Cruce', TIPOS_CRUCE.find(([tipo]) => tipo === e.tipoCruce)[1]], ['Ancho del camino', num(e.anchoCamino), 'm'],
+      ['Caudal Q', num(e.Q, 'dato'), 'm³/s'], ['Solera b', num(e.b, 'dato'), 'm'], ['Talud zCanal', num(e.zCanal, 'dato'), 'H:1V'],
+      ['Manning del canal', num(e.n, 'dato')], ['Pendiente S', num(e.S, 'dato'), 'm/m'],
+      ['Cobertura', num(e.cobertura, 'dato'), 'm'], ['Altura del canal H', num(e.H, 'dato'), 'm'], ['Cota A', num(e.cotaA, 'dato'), 'm'], ['Transición', e.transicion],
+      ['Cruce', TIPOS_CRUCE.find(([tipo]) => tipo === e.tipoCruce)[1]], ['Ancho del camino', num(e.anchoCamino, 'dato'), 'm'],
     ])}
     <h2>Método y ecuaciones</h2>
     <p>Se calcula el tirante normal por Manning. Se elige D por la tabla 9.1, con área πD²/4, v = Q/A y hv = v²/(2g).</p>
@@ -62,7 +62,7 @@ function memoriaAlcantarillaHtml(r, meta = {}) {
     El desarrollo también las expresa en milímetros para distinguir diferencias menores de 0.001 m. El talud longitudinal mínimo es 4H:1V.</p>
     ${desarrolloAlcantarilla(r)}
     <h2>Resultados</h2>${tabla(resultadosAlcantarilla(r, true))}
-    <h2>Decisiones sobre la fuente</h2>${lista(DECISIONES_ALCANTARILLA)}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
+    <h2>Decisiones sobre la fuente</h2>${lista(DECISIONES_ALCANTARILLA.map(t => t.replace(/(da )(\d+\.\d+)/, (_, prefijo, valor) => prefijo + num(valor))))}` : `<h2>Errores</h2><ul>${r.errores.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>`,
   });
 }
 

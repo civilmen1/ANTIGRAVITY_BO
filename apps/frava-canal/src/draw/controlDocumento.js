@@ -58,14 +58,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
 }[c]));
 
-function num(x, d = 3) {
-  if (x == null) return '—';
-  const valor = Number(x);
-  if (!Number.isFinite(valor)) return '—';
-  return d === 'significativos'
-    ? valor.toLocaleString('es-BO', { useGrouping: false, maximumSignificantDigits: 7 })
-    : valor.toFixed(d);
-}
+const { num } = require('./numero');
 
 function fila(etiqueta, valor, unidad = '') {
   return `<tr><th scope="row">${esc(etiqueta)}</th><td>${esc(valor)}</td><td class="u">${esc(unidad)}</td></tr>`;
@@ -167,11 +160,11 @@ function pie(meta) {
 
 // El motor decide el estado. El uso se calcula antes de redondear para impresión.
 function control(nombre, valor, limite, unidad, cumple, minimo = false, decimales = 2, criterio = '') {
-  const medida = x => num(x, decimales) + (unidad ? ' ' + unidad : '');
+  const medida = (x, tope) => num(x, decimales, tope) + (unidad ? ' ' + unidad : '');
   const demanda = minimo ? limite : valor;
   const capacidad = minimo ? valor : limite;
   const uso = capacidad > 0 && Number.isFinite(demanda) && demanda >= 0 ? demanda / capacidad : null;
-  return [nombre, Number.isFinite(valor) ? medida(valor) : 'Sin solución',
+  return [nombre, Number.isFinite(valor) ? medida(valor, cumple === false || cumple === 'No cumple' ? limite : undefined) : 'Sin solución',
     criterio || (minimo ? '≥ ' : '≤ ') + medida(limite),
     typeof cumple === 'string' ? cumple : cumple == null ? 'No verificado' : cumple ? 'Cumple' : 'No cumple', uso];
 }
@@ -208,7 +201,7 @@ function resumenHtml(datos, controles, avisos, comparativa) {
   if (comparativa) texto = comparativa;
   if (avisos) texto += ' · ' + avisos + (avisos === 1 ? ' observación' : ' observaciones');
   const fichas = datos.map(([nombre, valor, unidad]) =>
-    `<div class="dato">${esc(nombre)}<b>${esc(String(valor ?? '').replace(/(\d+)[.,](\d{4,})/g, (_, a, b) => num(a + '.' + b, 3)))} ${esc(unidad)}</b></div>`);
+    `<div class="dato">${esc(nombre)}<b>${esc(typeof valor === 'number' && !Number.isInteger(valor) ? num(valor) : valor)} ${esc(unidad)}</b></div>`);
   return `<section class="resumen"><strong class="${fallos.length && !comparativa ? 'no' : ''}">${esc(texto)}</strong><div class="datos">${fichas.join('')}</div></section>`;
 }
 
@@ -235,18 +228,22 @@ function cuentaGrupo(pasos, grupo, datos, cita) {
   };
 }
 
-function desarrolloHtml(pasos, { maxDecimales } = {}) {
+function desarrolloHtml(pasos, entrada) {
   if (!pasos?.length) return '';
+  const datos = new Set();
+  function registrar(valor) {
+    if (typeof valor === 'number') datos.add(Math.abs(valor));
+    else if (valor && typeof valor === 'object') Object.values(valor).forEach(registrar);
+  }
+  registrar(entrada);
   const formato = maximumSignificantDigits => new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits });
-  const resultado = formato(5), operando = formato(6), ampliado = formato(9);
-  // Las inercias en millones de mm⁴ conservan resolución de 1 mm⁴.
-  const acotar = (texto, unidad, original) => {
-    const limite = unidad === '10⁶ mm⁴' ? 6 : maxDecimales;
-    if (limite == null || (texto.split('.')[1]?.length ?? 0) <= limite) return texto;
-    // Evitar un segundo redondeo sobre las cifras significativas ya impresas.
-    const base = unidad === '10⁶ mm⁴' ? Number(texto) : Number(original);
-    const corto = Number(base.toFixed(limite));
-    return corto === 0 && unidad !== '10⁶ mm⁴' ? texto : String(corto);
+  const operando = formato(6), ampliado = formato(9);
+  const compacto = x => num(x, 'dato');
+  // Respetar el máximo de cifras del desarrollo sin redondear dos veces.
+  const cifra = (x, maximo) => {
+    const d = Math.max(0, maximo - Math.trunc(Math.abs(x)).toString().length);
+    const texto = num(x, d);
+    return Math.abs(x) < 0.1 ? texto : compacto(texto);
   };
   let grupo, filas = '';
   for (const paso of pasos) {
@@ -256,20 +253,27 @@ function desarrolloHtml(pasos, { maxDecimales } = {}) {
       filas += `<tr class="grupo"><th colspan="4">${esc(grupo)}</th></tr>`;
     }
     // Solo se amplía el tramo entero si el redondeo cambia el número de barras o el espaciamiento.
-    const decimal = paso.entero && paso.entero(x => Number(operando.format(x))) !== valor ? ampliado : operando;
+    const discreto = /[⌈⌊]/.test(sustitucion);
+    let precision;
+    if (discreto && (!paso.entero || paso.entero(x => Number(num(x))) !== valor)) {
+      precision = paso.entero && paso.entero(x => Number(operando.format(x))) !== valor ? ampliado : operando;
+    }
+    const constantes = new Set(formula.match(/\d+\.\d+/g));
     const cuenta = sustitucion.replace(/\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, n => {
-      const texto = acotar(decimal.format(Number(n)), unidad, n);
-      // En operandos muy pequeños basta la precisión del resultado, salvo al discretizar.
-      return !paso.entero && /\.\d{7,}$/.test(texto) ? resultado.format(Number(n)) : texto;
-    })
-      .replace(/\+ -/g, '− ').replace(/− -/g, '+ ').replaceAll('-', '−');
-    const impreso = acotar(resultado.format(valor), unidad, valor).replace('-', '−');
+      const x = Number(n);
+      if (x === 0) return '0';
+      if (precision) return precision.format(x);
+      if (datos.has(x) && n.replace('.', '').replace(/^0+/, '').length <= 6) return compacto(x);
+      if (constantes.has(n)) return n;
+      return cifra(x, 6);
+    }).replace(/\+ -/g, '− ').replace(/− -/g, '+ ').replaceAll('-', '−');
+    const impreso = cifra(valor, 5).replace('-', '−');
     filas += `<tr data-paso>
       <td><span class="concepto">${esc(concepto)}</span> <small class="cita">${esc(cita)}</small></td>
       <td><span class="formula">${esc(formula)}</span><br>= <span class="sustitucion">${esc(cuenta)}</span></td>
       <td class="valor">${esc(impreso)}</td><td class="unidad">${esc(unidad)}</td></tr>`;
   }
-  return `<h2>Desarrollo numérico</h2><table class="desarrollo"><tbody>${filas}</tbody></table>`;
+  return `<h2>Desarrollo numérico</h2><p>Los valores se muestran con dos decimales como máximo; el cálculo conserva todas las cifras.</p><table class="desarrollo"><tbody>${filas}</tbody></table>`;
 }
 
 function documentoHtml({ app = 'Canal', prefijo = 'FC', tipo, entrada, titulo, subtitulo, meta,

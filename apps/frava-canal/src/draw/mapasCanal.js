@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('./numero');
 const { calcularCanal } = require('../calc/canal');
 const { metodoDirecto, metodoTramosFijos } = require('../calc/remanso');
 const { calcularInfiltracion } = require('../calc/infiltracion');
@@ -174,7 +175,7 @@ function mapasCanal(tipo, caso, solo) {
       ejeX.clave === 'vertice' ? 'La carga es el nivel menos la cota del vértice, con origen en el vértice de diseño. ' : '';
     const nota = particular + 'Solo varían ' + ejeX.nombre.toLowerCase() + ' y ' + ejeY.nombre.toLowerCase() +
       '. Los demás datos de entrada quedan fijos. ' + (Number.isFinite(tope)
-        ? texto + ' · ' + tope.toFixed(info.decimales) + ' ' + info.unidad + '. La línea gruesa marca ese límite si se alcanza.'
+        ? texto + ' · ' + numeroVisible(tope, info.decimales) + ' ' + info.unidad + '. La línea gruesa marca ese límite si se alcanza.'
         : 'Cada línea une puntos de igual ' + info.titulo.toLowerCase() + '.');
     return { id, ...info, xs, ys, valores, ejeX, ejeY, nota, punto: { x, y, texto: 'Diseño' },
       escala: { x: ejeX.escala, y: ejeY.escala, valor: 1 },

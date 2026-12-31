@@ -81,5 +81,5 @@ test('La salida para PDF y SVG conserva el contenido anterior al cambio de color
   const meta = { fecha: '04/12/2026' };
   const html = planoVialHtml(modelo, 'seccion', meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '0204f5cbc06f55a625b10c6a12f6596a0244abcb71f75754a8a741ab4b2e56b6');
+    'dfbae65916878e663dc1573845b3652357f2a47b957e6f9d5cc8a9e0835df5b2');
 });

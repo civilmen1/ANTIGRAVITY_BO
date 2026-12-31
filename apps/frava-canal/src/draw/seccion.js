@@ -8,6 +8,7 @@
 const { propiedades } = require('../calc/secciones');
 
 const { esc } = require('./controlDocumento');
+const { num } = require('./numero');
 const { ESCALAS, elegirEscala, laminaA3Html } = require('./laminaA3');
 const fmt = (x, d = 2) => Number(x).toFixed(d);
 // Colores de src/ui/tema.js.
@@ -260,19 +261,19 @@ function filasLamina(r) {
   return [
     ['Sección', NOMBRES_SECCION[r.seccion]],
     ['Criterio de diseño', r.criterio],
-    ['Caudal de diseño Q', `${fmt(r.entrada.Q, 3)} m³/s`],
-    ['Pendiente S', `${fmt(r.entrada.S * 1000, 2)} ‰ (${fmt(r.entrada.S * 100, 2)} %)`],
-    ['Rugosidad n (Manning)', fmt(r.entrada.n, 3)],
-    ['Talud z (H:V)', ['trapezoidal', 'triangular'].includes(r.seccion) ? fmt(r.entrada.z, 2) : '—'],
-    r.seccion === 'circular' ? ['Diámetro D', `${fmt(r.diametro)} m`]
-      : r.seccion === 'parabolica' ? ['Parámetro p', `${fmt(r.p)} m`]
-        : ['Ancho de fondo b', r.b > 0 ? `${fmt(r.b)} m` : '—'],
-    ['Tirante normal y', `${fmt(r.y, 3)} m`],
-    ['Tirante crítico yc', r.yc == null ? '—' : `${fmt(r.yc, 3)} m`],
-    ['Bordo libre BL', `${fmt(r.BL)} m`],
-    ['Altura total H', `${fmt(r.H)} m`],
-    ['Velocidad V', `${fmt(r.V)} m/s`],
-    ['Froude Fr', fmt(r.Fr, 2)],
+    ['Caudal de diseño Q', `${num(r.entrada.Q)} m³/s`],
+    ['Pendiente S', `${num(r.entrada.S * 1000, 2)} ‰ (${num(r.entrada.S * 100, 2)} %)`],
+    ['Rugosidad n (Manning)', num(r.entrada.n)],
+    ['Talud z (H:V)', ['trapezoidal', 'triangular'].includes(r.seccion) ? num(r.entrada.z, 2) : '—'],
+    r.seccion === 'circular' ? ['Diámetro D', `${num(r.diametro)} m`]
+      : r.seccion === 'parabolica' ? ['Parámetro p', `${num(r.p)} m`]
+        : ['Ancho de fondo b', r.b > 0 ? `${num(r.b)} m` : '—'],
+    ['Tirante normal y', `${num(r.y)} m`],
+    ['Tirante crítico yc', r.yc == null ? '—' : `${num(r.yc)} m`],
+    ['Bordo libre BL', `${num(r.BL)} m`],
+    ['Altura total H', `${num(r.H)} m`],
+    ['Velocidad V', `${num(r.V)} m/s`],
+    ['Froude Fr', num(r.Fr, 2)],
     ['Régimen', r.regimen],
   ];
 }

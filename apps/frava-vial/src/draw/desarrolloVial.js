@@ -95,7 +95,7 @@ function cajon(pasos, d, r) {
 function desarrolloVial(tipo, d, r) {
   const pasos = [];
   ({ CUN: cuneta, CAJ: cajon, EST: estructura })[tipo](pasos, d, r);
-  return desarrolloHtml(pasos);
+  return desarrolloHtml(pasos, d);
 }
 
 module.exports = { desarrolloVial };

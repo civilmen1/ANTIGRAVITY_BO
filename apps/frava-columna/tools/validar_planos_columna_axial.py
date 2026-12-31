@@ -248,7 +248,7 @@ def revisar_csv(caso, ruta):
         f = tabla.get(k)
         try:
             ok = f[1] == u and all(f[i] == '' if v is None else abs(float(f[i]) - v) <= t for i, v, t in
-                                   ((0, n, 0.0006), (2, largo, 0.006), (3, peso, 0.06)))
+                                   ((0, n, 0.0051 if n is not None and n >= 0.1 else 0.0006), (2, largo, 0.006), (3, peso, 0.06)))
         except (TypeError, ValueError, IndexError):
             ok = False
         if not ok:

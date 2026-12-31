@@ -249,7 +249,7 @@ def revisar_talud(caso, ruta, ruta_json):
                       f'pie, radio {R:.2f} m y extremos sobre el terreno en x = {x1:.2f} y x = {x2:.2f}')
     tx = lam.textos(doc)
     lim = vm.fs_min_talud(d)
-    for rotulo in ['SECCIÓN', 'VISTA ISOMÉTRICA', f'FS = {FS:.3f}', f'FS mínimo = {lim:.2f}', f'{H:.2f}', f'R = {R:.2f}']:
+    for rotulo in ['SECCIÓN', 'VISTA ISOMÉTRICA', f'FS = {FS:.2f}', f'FS mínimo = {lim:.2f}', f'{H:.2f}', f'R = {R:.2f}']:
         if not lam.hay_texto(tx, rotulo):
             lam.falla(f'{nombre}: falta el rótulo «{rotulo}»')
     veredicto = 'Cumple' if ref[0] >= lim else 'No cumple'

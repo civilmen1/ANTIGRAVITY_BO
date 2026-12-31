@@ -31,7 +31,7 @@ test('alcantarilla de Villón p. 167 con H supuesto', () => {
   assert.deepEqual(r.muros[1].dentellon, { profundidad: 0.6, ancho: 0.4 });
   assert.equal(r.muros[0].altura, r.cotaF - r.cotaB);
   assert.equal(r.muros[1].altura, r.cotaF - r.cotaC);
-  assert.match(memoriaAlcantarillaHtml(r), /0\.0828.*0\.0826/);
+  assert.match(memoriaAlcantarillaHtml(r), /0\.0828.*0\.083\./);
 });
 
 test('tabla 9.1 por material, errata de tierra y exigencia de concreto', () => {

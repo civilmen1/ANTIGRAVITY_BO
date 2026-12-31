@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { MINIMOS, KN_LB } = require('../calc/flexible');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const { PSI_MPA, CM_IN, factorEquivalencia } = require('../calc/aashto93');
@@ -165,7 +166,7 @@ function flexible(pasos, d, r) {
     );
     if (i < 2) {
       v.minin = [ca, bg][i];
-      p('Mínimo de tabla para W18 = ' + (Number.isInteger(d.W18) ? d.W18 : Number(d.W18.toPrecision(6))), 'minimo = minin·2.54', v.minimo, 'cm', 'DAP-03 p. 73');
+      p('Mínimo de tabla para W18 = ' + (Number.isInteger(d.W18) ? d.W18 : numeroVisible(d.W18)), 'minimo = minin·2.54', v.minimo, 'cm', 'DAP-03 p. 73');
     }
     if (sn == null) {
       v.propuesto = d.carpeta.espesor ?? 0;

@@ -70,7 +70,7 @@ function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, c
       detalle: columnas ? tablaVial(pruebas, ['Estado', 'Filas']) : '',
     avisos: r.avisos, notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}
-      <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}${desarrolloHtml(desarrollo)}
+      <h2>Método y ecuaciones</h2>${metodoHtml(ecuaciones)}${desarrolloHtml(desarrollo, d)}
       <h2>Resultados</h2>${tablaVial(resultados, columnas, columnas ? 'alternativas' : '')}` });
     return documento.replace(/<h2>\d+\. Observaciones<\/h2>/, titulo =>
       graficasViga(tipo, { ok: true, entrada: d, resultado: r }) + titulo);

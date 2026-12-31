@@ -108,6 +108,6 @@ function desarrolloAsfalto(d, r) {
       if (d.area) masa(m.nombre, 'T = U·obra', m.total, 'kg');
     });
   }
-  return desarrolloHtml(pasos, { maxDecimales: 6 });
+  return desarrolloHtml(pasos, { ...d, briquetas: d.briquetas.map(({ pb, aire, agua, sss }) => [pb, aire, agua, sss]) });
 }
 module.exports = { desarrolloAsfalto };

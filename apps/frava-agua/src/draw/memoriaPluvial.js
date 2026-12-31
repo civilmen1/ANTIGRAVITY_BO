@@ -78,7 +78,7 @@ function memoriaPluvialHtml(r, meta = {}, entrada) {
     ${desarrolloColector(r, curva, incumplen)}
     <h2>Resultados · Cuadro 1 · Cálculo hidráulico</h2><div class="cuadro-1">${tramos}</div>
     <h2>Cámaras</h2>${camaras}
-    <h2>Período de retorno</h2>${tabla(['Tipo', 'Mínimo (años)', 'Aceptable (años)', 'Recomendado (años)'], RETORNOS)}
+    <h2>Período de retorno</h2>${tabla(['Tipo', 'Mínimo (años)', 'Aceptable (años)', 'Recomendado (años)'], RETORNOS.map(([nombre, ...valores]) => [nombre.replace('1.000 ha', '1000 ha'), ...valores]))}
     `, r, traza([
       ['Método racional', 'Q = C·I·A·factor de área/360', 'm³/s', CITAS.racional],
       ['Estación IDF', curva?.nombre ?? 'Ecuación propia', '', curva?.rango ? `${CITAS.idf} ${curva.rango}.` : CITAS.idf],

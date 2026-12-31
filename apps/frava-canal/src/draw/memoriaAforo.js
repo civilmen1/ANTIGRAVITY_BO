@@ -190,7 +190,7 @@ function memoriaAforoHtml(r, meta = {}) {
   const dimension = estructura ? estructura.datos.find(([clave]) => clave === r.variableResuelta) : undefined;
   const datos = estructura ? estructura.datos
     .filter(([clave]) => clave !== r.variableResuelta && r.entrada[clave] != null)
-    .map(([clave, nombre, unidad]) => fila(nombre, clave === 'forma' ? r.entrada[clave] : num(r.entrada[clave], clave === 'N' ? 0 : unidad === 'm' ? 3 : 4), unidad)).join('') : '';
+    .map(([clave, nombre, unidad]) => fila(nombre, clave === 'forma' ? r.entrada[clave] : num(r.entrada[clave], 'dato'), unidad)).join('') : '';
   const derivados = estructura ? estructura.derivados
     .filter(([clave]) => Number.isFinite(r[clave]))
     .map(([clave, nombre, unidad]) => fila(nombre, num(r[clave], unidad === 'm' ? 3 : 4), unidad)).join('') : '';

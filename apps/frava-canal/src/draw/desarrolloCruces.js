@@ -61,7 +61,7 @@ function desarrolloAlcantarilla(r) {
   q('Pérdidas a verificar', 'Hreal = 1000·hT2', 1000 * r.hT2, 'mm');
   q('Muro de entrada', 'He = D + cobertura', r.muros[0].altura, 'm');
   q('Muro de salida', 'Hs = He + ΔZ', r.muros[1].altura, 'm');
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 function perfil(pasos, r, v) {
@@ -127,7 +127,7 @@ function desarrolloSifon(r) {
   q('Ahogamiento de salida', 'as = 100·(y2 − d)/d', r.ahogamientoSalida, '%');
   q('Remanso', 'Δy = y6 − y1', r.remanso, 'm');
   perfil(pasos, r, v);
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = {

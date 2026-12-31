@@ -50,13 +50,13 @@ test('El círculo indicado conserva centro y radio en un ARC nativo', () => {
   const salida = calcularCirculo(entrada);
   const dxf = planoMuroDxf('circulo', { entrada, ...salida });
   assert.match(dxf, /ARC\n[^]*C-TOPO-SLIP\n100\nAcDbCircle\n 10\n0\n 20\n16\n 30\n0\n 40\n17\n100\nAcDbArc/);
-  assert.ok(dxf.includes('FS = ' + salida.resultado.FS.toFixed(3)));
+  assert.ok(dxf.includes('FS = ' + salida.resultado.FS.toFixed(2)));
 });
 
 test('La memoria redondea la fricción sin modificar la entrada', () => {
   const { entrada, resultado } = calcular('gavion', inicial.gavion);
   const html = memoriaGavionHtml(entrada, resultado);
-  assert.ok(html.includes('0.5095'));
+  assert.ok(html.includes('0.51'));
   assert.ok(!html.includes(String(inicial.gavion.mu)));
   assert.equal(entrada.mu, inicial.gavion.mu);
 });
@@ -83,5 +83,5 @@ test('La salida para PDF y SVG conserva el contenido anterior al cambio de color
   const meta = { fecha: '04/12/2026' };
   const html = planoMuroHtml('voladizo', calcular('voladizo', inicial.voladizo), meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '3bd6ddddf1b3c7ef700bd2474f395ddd7fb3ec3eaa8b7c2031a1bdb0ce6fda99');
+    '6a9574e8f02fca662f4ecee9aef5e424413d21b0b950705525f131ee9317fcad');
 });

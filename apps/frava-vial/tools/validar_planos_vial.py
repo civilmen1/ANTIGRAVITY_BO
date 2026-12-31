@@ -37,6 +37,9 @@ sys.path.insert(0, AQUI)
 import validar_estructura as est  # noqa: E402
 import validar_hidraulica as hid  # noqa: E402
 
+sys.path.insert(0, os.path.join(AQUI, '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
 ESCALAS = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 750, 1000, 1250, 2000, 2500, 5000, 10000, 20000]
 GROSORES_ISO = {13, 18, 35, 70}       # centésimas de mm (ISO 128: 0.13 / 0.18 / 0.35 / 0.70)
 CAPAS_PEDIDAS = {'S-CONC': 70, 'S-CONC-RBAR': 35, 'C-STRM-INVT': 35, 'C-ROAD-DTCH': 70}
@@ -351,7 +354,7 @@ def revisar_cuneta(caso, ruta):
     if not ok:
         falla(f'{nombre}: no hay en C-ROAD-DTCH una sección en V de h = {h} m, z1 = {z1}, z2 = {z2}')
     tx = textos(doc)
-    for valor in (f"y = {ref['y']:.3f} m", f"T = {ref['T']:.2f} m"):
+    for valor in (f"y = {ref['y']:.{cifras_de(ref['y'], 2)}f} m", f"T = {ref['T']:.2f} m"):
         if not hay_texto(tx, valor):
             falla(f'{nombre}: falta el rótulo «{valor}»')
     print(f'{nombre}: revisada')

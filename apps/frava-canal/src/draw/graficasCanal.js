@@ -1,3 +1,4 @@
+const { num, divisiones } = require('./numero');
 const { esc } = require('./controlDocumento');
 const { calcularCanal, G } = require('../calc/canal');
 const { propiedades } = require('../calc/secciones');
@@ -17,19 +18,19 @@ const muestras = (a, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => i ===
 const finito = p => p && p.every(Number.isFinite);
 
 // Leyenda y marcas fuera del área de trazado, incluso si los tirantes casi coinciden.
-function curva(titulo, nota, horizontal, vertical, series, marcas = [], dec = 3) {
+function curva(titulo, nota, horizontal, vertical, series, marcas = [], dec = 2) {
   const puntos = [...series.flatMap(([, lista]) => lista), ...marcas.map(([, p]) => p)].filter(finito);
   if (!puntos.length) return null;
   const extremos = i => puntos.reduce(([a, b], p) => [Math.min(a, p[i]), Math.max(b, p[i])], [Infinity, -Infinity]);
   const [x0, x1] = extremos(0), [y0, y1] = extremos(1);
   const X = x => 78 + 402 * (x - x0) / (x1 - x0 || 1);
   const Y = y => 165 - 128 * (y - y0) / (y1 - y0 || 1);
-  let dibujo = texto(12, 16, vertical, 'start') + texto(508, 16, 'Máx. ' + y1.toFixed(dec), 'end');
-  for (let i = 0; i <= 4; i++) {
-    const x = 78 + 402 * i / 4, y = 165 - 32 * i;
-    dibujo += `<path d="M78 ${y}H480 M${x} 37V165" stroke="#ccd5da" fill="none"/>`;
-    if (x1 !== x0 || !i) dibujo += texto(x, 181, (x0 + (x1 - x0) * i / 4).toFixed(3));
-    if (y1 !== y0 || !i) dibujo += texto(70, y + 4, (y0 + (y1 - y0) * i / 4).toFixed(dec), 'end');
+  let dibujo = texto(12, 16, vertical, 'start') + texto(508, 16, 'Máx. ' + num(y1, dec), 'end');
+  for (const x of divisiones(x0, x1, 2)) {
+    dibujo += `<path d="M${X(x)} 37V165" stroke="#ccd5da" fill="none"/>` + texto(X(x), 181, num(x));
+  }
+  for (const y of divisiones(y0, y1, dec)) {
+    dibujo += `<path d="M78 ${Y(y)}H480" stroke="#ccd5da" fill="none"/>` + texto(70, Y(y) + 4, num(y, dec), 'end');
   }
   dibujo += texto(279, 198, horizontal) + '<path d="M78 37V165H480" fill="none" stroke="#182731"/>';
   let pie = 217;
@@ -43,7 +44,7 @@ function curva(titulo, nota, horizontal, vertical, series, marcas = [], dec = 3)
     const max = lista.filter(finito).reduce((a, p) => !a || p[1] > a[1] ? p : a, null);
     if (!max) return;
     dibujo += `<path d="${path} M14 ${pie - 4}h27" ${estilo} fill="none" stroke-width="1.8"/>` +
-      texto(49, pie, nombre + ' · máximo ' + max[1].toFixed(dec), 'start') +
+      texto(49, pie, nombre + ' · máximo ' + num(max[1], dec), 'start') +
       `<circle cx="${X(max[0])}" cy="${Y(max[1])}" r="2.6"/>`;
     pie += 16;
   });
@@ -52,7 +53,7 @@ function curva(titulo, nota, horizontal, vertical, series, marcas = [], dec = 3)
     const simbolo = (x, y) => i ? `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="white" stroke="black"/>`
       : `<circle cx="${x}" cy="${y}" r="4" fill="black"/>`;
     dibujo += simbolo(X(p[0]), Y(p[1])) + simbolo(27, pie - 4) +
-      texto(49, pie, nombre + ' · ' + p[0].toFixed(3) + ' / ' + p[1].toFixed(dec), 'start');
+      texto(49, pie, nombre + ' · ' + num(p[0]) + ' / ' + num(p[1], dec), 'start');
     pie += 16;
   });
   return { titulo, nota, xml: svg(pie, dibujo) };
@@ -62,15 +63,15 @@ function barras(titulo, nota, eje, filas, dec) {
   const datos = filas.filter(([, v]) => Number.isFinite(v));
   if (!datos.length) return null;
   const max = Math.max(...datos.map(([, v]) => v));
-  let dibujo = texto(10, 16, 'Método', 'start') + texto(190, 16, eje, 'start') + texto(510, 16, 'Máx. ' + max.toFixed(dec), 'end');
+  let dibujo = texto(10, 16, 'Método', 'start') + texto(190, 16, eje, 'start') + texto(510, 16, 'Máx. ' + num(max, dec), 'end');
   datos.forEach(([nombre, v], i) => {
     const y = 37 + 21 * i;
-    dibujo += texto(10, y, nombre, 'start') + texto(510, y, v.toFixed(dec), 'end') +
+    dibujo += texto(10, y, nombre, 'start') + texto(510, y, num(v, dec), 'end') +
       `<rect x="190" y="${y - 10}" width="${235 * v / (max || 1)}" height="12" fill="#315872"/>`;
   });
   const base = 31 + datos.length * 21;
   dibujo += `<path d="M190 24V${base}H425" stroke="black" fill="none"/>`;
-  for (let i = 0; i <= 3; i++) dibujo += texto(190 + 235 * i / 3, base + 15, (max * i / 3).toFixed(dec));
+  for (const v of divisiones(0, max, dec, 3)) dibujo += texto(190 + 235 * v / (max || 1), base + 15, num(v, dec));
   return { titulo, nota, xml: svg(base + 23, dibujo) };
 }
 
@@ -132,14 +133,14 @@ function graficasCanal(obra, r, comparacion) {
       'Para el mismo canal y caudal inicial, una barra mayor indica mayor pérdida por kilómetro.', 'P (m³/s por km)',
       (comparacion ?? comparar(d)).map(s => [s.nombre, s.P]), 6)];
     case 'desarenador': return [barras('Longitud por método', 'Con caudal, grano y profundidad fijos, compare cada longitud con la adoptada de ' +
-      r.L.toFixed(3) + ' m.', 'Longitud (m)', Object.entries(METODOS_LONGITUD).map(([k, nombre]) => [nombre, r.longitudes[k]]), 3)];
-    case 'sifon': return [perfil('Línea de energía y piezométrica', 'La caída de energía entre extremos es ' + r.hT.toFixed(3) + ' m.',
+      num(r.L) + ' m.', 'Longitud (m)', Object.entries(METODOS_LONGITUD).map(([k, nombre]) => [nombre, r.longitudes[k]]), 3)];
+    case 'sifon': return [perfil('Línea de energía y piezométrica', 'La caída de energía entre extremos es ' + num(r.hT) + ' m.',
       [['Energía', r.secciones.map(s => [s.x, s.H])], ['Piezométrica', r.secciones.map(s => [s.x, s.piezometrica])]])];
     case 'alcantarilla': return [perfil('Cotas y pérdidas en la alcantarilla',
-      'La diferencia entre niveles extremos es hT1 = ' + r.hT1.toFixed(3) + ' m. La pérdida por fricción es ' + r.hfE.toFixed(3) + ' m.',
+      'La diferencia entre niveles extremos es hT1 = ' + num(r.hT1) + ' m. La pérdida por fricción es ' + num(r.hfE) + ' m.',
       [['Solera', [[0, r.cotaA], [r.L1, r.cotaB], [r.L1 + r.L, r.cotaC], [r.L1 + r.L + r.L2, r.cotaD]]],
         ['Niveles extremos', [[0, r.NAEA], [r.L1 + r.L + r.L2, r.NASA]]]])];
-    case 'tomaCanal': return [perfil('Cotas y pérdidas en la toma', 'El desnivel entre canales es ' + r.dh.toFixed(3) + ' m.',
+    case 'tomaCanal': return [perfil('Cotas y pérdidas en la toma', 'El desnivel entre canales es ' + num(r.dh) + ' m.',
       [['Solera', [[0, r.cotaB], [d.L, r.cotaD], [d.L + r.Lsalida, r.cotaE]]],
         ['Niveles extremos', [[0, r.SLAC], [d.L + r.Lsalida, r.SLAL]]]])];
     default: return [];

@@ -30,6 +30,7 @@ export default function LaminaJuntas(props) {
     via: { carriles, anchoCarril }, L, pasadores, amarre: { h: pasadores.h, W: anchoCarril, diametro, fy },
   });
   const r = calculo.resultado;
+  const kCalculado = props.rigido?.k != null && !('k' in edicion);
   const csv = () => {
     const nombre = 'pavimento-juntas.csv';
     return compartir(escribirTexto(nombre, planillaJuntas(r)), { nombre, mimeType: 'text/csv', titulo: 'Acero por kilómetro' });
@@ -50,7 +51,7 @@ export default function LaminaJuntas(props) {
     {r && <>
       <Texto>Esfuerzo portante {r.rp.esfuerzo.toFixed(1)} MPa · Admisible {r.rp.admisible.toFixed(1)} MPa · {r.rp.cumple ? 'Cumple' : 'No cumple'}</Texto>
       <BotonesPlano {...props} principal accion={laminaJuntas.id} titulo={laminaJuntas.titulo}
-        generarHtml={meta => planoJuntasHtml(r, meta)} generarDxf={meta => planoJuntasDxf(r, meta)}
+        generarHtml={meta => planoJuntasHtml(r, { ...meta, kCalculado })} generarDxf={meta => planoJuntasDxf(r, { ...meta, kCalculado })}
         nombreDxf={() => nombreDxf('Pavimento', 'juntas', new Date())} />
       <Boton texto="Descargar planilla por km (CSV)" acento={props.acento} deshabilitado={props.ocupado}
         onPress={() => props.pedirDescarga(csv, 'planilla-juntas')} />

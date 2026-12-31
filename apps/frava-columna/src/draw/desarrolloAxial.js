@@ -145,7 +145,7 @@ function desarrolloAxial(d, r) {
   if (r.pesoTotal != null) p('Peso total', 'Longitud física', d.forma ? 'P = peso·L/1000' : 'P = peso·longitudFisica/1000', r.pesoTotal, 'kg');
   if (d.forma) acero(filas, d, r, v);
   else madera(filas, d, r, v);
-  return desarrollo(filas);
+  return desarrollo(filas, d);
 }
 
 module.exports = { desarrolloAxial };

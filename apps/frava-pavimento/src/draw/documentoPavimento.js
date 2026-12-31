@@ -7,13 +7,8 @@ const { OBRAS } = require('../ui/menu');
 
 const desarrollos = { ...require('./desarrolloAashto'), ...require('./desarrolloLosa'),
   ...require('./desarrolloCostos'), ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
-// Los recuentos enteros (p. ej. W18) se conservan completos. Si el redondeo
-// cae justo en un entero se mantiene la cifra decimal de la medición.
-const formatoEntrada = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 6 });
 function dato(x) {
-  if (typeof x !== 'number' || Number.isInteger(x)) return x;
-  const texto = formatoEntrada.format(x);
-  return !texto.includes('.') && Math.abs(x) < 100000 ? texto + '.0' : texto;
+  return typeof x === 'number' && !Number.isInteger(x) ? num(x, 'dato') : x;
 }
 
 function origen(tipo, clave, valor, ejemplo) {
@@ -28,6 +23,10 @@ function origen(tipo, clave, valor, ejemplo) {
   return ['DS', 'DL'].includes(clave) ? 'TESA-9 p. 9-7' : 'TESA-9 p. 9-6';
 }
 
+function heredado(origenes, clave) {
+  return origenes?.[clave] != null && origenes[clave] !== 'Usuario';
+}
+
 function datosEntrada(tipo, entrada, origenes) {
   const filas = [];
   const ejemplo = inicial[tipo];
@@ -36,8 +35,11 @@ function datosEntrada(tipo, entrada, origenes) {
     const capa = typeof valor === 'object';
     for (const [k, v] of Object.entries(capa ? valor : { [clave]: valor })) {
       const [nombre, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
-      filas.push([(capa ? clave + ' · ' : '') + nombre, dato(v), unidad,
-        origenes?.[k] ?? origen(tipo, k, v, capa ? ejemplo[clave]?.[k] : ejemplo[k])]);
+      const inicial = capa ? ejemplo[clave]?.[k] : ejemplo[k];
+      // Las resistencias del ejemplo se convierten de psi a MPa en datos.js.
+      const convertido = v === inicial && ['Mr', 'E', 'Sc', 'Ec'].includes(k);
+      filas.push([(capa ? clave + ' · ' : '') + nombre, convertido || heredado(origenes, k) ? num(v) : dato(v), unidad,
+        origenes?.[k] ?? origen(tipo, k, v, inicial)]);
     }
   }
   const flota = (entrada.vehiculos || []).flatMap(v => {
@@ -110,7 +112,8 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
     }
   }
   const pasos = [];
-  desarrollos[tipo](pasos, entrada, r, opciones.factores);
+  const datosIngresados = Object.fromEntries(Object.entries(entrada).filter(([k]) => !heredado(meta.origenes, k)));
+  desarrollos[tipo](pasos, entrada, r, opciones.factores, heredado(meta.origenes, 'h'));
   const datosResumen = opciones.resumen ?? seleccionar();
   if (r.estaciones) {
     const flexible = tipo === 'flexible';
@@ -154,7 +157,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
       .diseno figcaption{break-after:auto}
       @media print{.diseno svg text[font-size="2.3"]{font-size:2.8px}}`,
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
-      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos)}
+      <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos, datosIngresados)}
       ${tipo === 'costos' ? '<h2>Comparación económica</h2>' : '<h2>Resultados</h2>' + tablaVial(filas)}${detalle}`,
     detalle: '<p>' + esc(motivo) + '</p>' + figurasDiseno(tipo, { ok: true, entrada, resultado: r, via: meta.via }, opciones.factores) });
 }

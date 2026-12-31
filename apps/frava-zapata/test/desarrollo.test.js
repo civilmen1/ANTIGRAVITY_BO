@@ -54,7 +54,7 @@ for (const { id, tipo, datos } of [...casos('zapata', 'zapata_v2'), ...casos('za
     if (!ok) return assert.ok(errores.length && !resultado);
     const pasos = revisar('zapata-' + tipo + '-0', memoria(datos, resultado));
     if (tipo === 'cabezal' && (resultado.cortanteX.Vu === 0 || resultado.cortanteY.Vu === 0)) {
-      assert.ok(pasos.some(p => p[0] === 'Ningún pilote fuera de la sección' && p[3] === '0'));
+      assert.ok(pasos.some(p => p[0] === 'Ningún pilote fuera de la sección' && p[3] === '0.00'));
     }
     if (tipo === 'combinada') {
       assert.equal(pasos.filter(p => p[0] === 'Momento crítico').length, 2);

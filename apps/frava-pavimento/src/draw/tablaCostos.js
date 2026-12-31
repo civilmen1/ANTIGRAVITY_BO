@@ -1,7 +1,8 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { numero } = require('../../../frava-agua/src/calc/tablaPuntos');
 const { csvFilas } = require('./cargasPiso');
 const columnas = ['Alternativa', 'Año', 'Concepto', 'Costo', 'Usuario', 'Vida_años'];
-const dinero = n => n.toFixed(2);
+const dinero = n => numeroVisible(n);
 
 function filasCostos(alternativas) {
   return [columnas, ...alternativas.flatMap(a => [
@@ -53,12 +54,12 @@ function tablaAlternativas(r) {
 function tablaFlujo(a, n) {
   return [['Año', 'Concepto', 'Entidad', 'Usuario', 'Factor', 'Valor presente'],
     ...a.flujo.map(x => [x.anio === 'anual' ? '1 a ' + n : x.anio, x.concepto, dinero(x.costo), dinero(x.usuario),
-      x.factor.toFixed(4), dinero(x.costo * x.factor)]),
+      numeroVisible(x.factor), dinero(x.costo * x.factor)]),
     ['Total', '', '', '', '', dinero(a.VP)]];
 }
 function tablaSensibilidad(r) {
   return [['Tasa (%)', ...r.alternativas.map(a => a.nombre), 'Elegida'],
-    ...r.sensibilidad.map(x => [x.tasa.toFixed(2), ...x.VP.map(dinero), r.alternativas[x.elegida]?.nombre ?? 'Ninguna'])];
+    ...r.sensibilidad.map(x => [numeroVisible(x.tasa), ...x.VP.map(dinero), r.alternativas[x.elegida]?.nombre ?? 'Ninguna'])];
 }
 function csvCostos(d, r) {
   return csvFilas([['Moneda', d.precios.moneda, d.precios.fecha, d.precios.fuente], ['Tasa (%)', d.tasa, d.fuenteTasa],

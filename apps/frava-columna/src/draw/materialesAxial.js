@@ -1,3 +1,4 @@
+const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { calcularAcero } = require('../calc/compresionAcero');
 const { calcularMadera } = require('../calc/madera');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
@@ -64,12 +65,12 @@ function filasMateriales(caso, piezas) {
   let total = r.peso == null ? null : r.peso * altura;
   const filas = [['Posicion', 'Cantidad', 'Unidad', 'Longitud_m', 'Peso_kg'],
     [nombre, cantidad, 'ud', altura, total?.toFixed(2)]];
-  if (madera) filas.push(['Volumen de madera', (r.area * altura / 1e6).toFixed(6), 'm3', '', '']);
+  if (madera) filas.push(['Volumen de madera', numeroVisible(r.area * altura / 1e6), 'm3', '', '']);
   for (const { eje, diagonales, largo, w } of caras) {
     const n = 2 * diagonales.length;
     const peso = n * largo * d.anchoBarra * d.espesorBarra * 7850 / 1e9;
     total += peso;
-    filas.push([`Diagonal cara ${eje} ${d.anchoBarra} × ${d.espesorBarra}`, n, 'ud', (largo / 1000).toFixed(5), peso.toFixed(2)],
+    filas.push([`Diagonal cara ${eje} ${d.anchoBarra} × ${d.espesorBarra}`, n, 'ud', numeroVisible(largo / 1000), peso.toFixed(2)],
       ['Placa extrema cara ' + eje, 4, 'ud', w / 1000, '']);
   }
   filas.push(['Total', '', '', '', total?.toFixed(2)]);

@@ -1,6 +1,6 @@
 const { disenoVial } = require('./graficasVial');
 const { desarrolloVial } = require('./desarrolloVial');
-const { esc, control, documentoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
+const { esc, num, control, documentoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { expo } = require('../../app.json');
 const { filasEntrada } = require('../ui/datos');
 
@@ -20,7 +20,7 @@ function documentoVial({ otro, titulo, tipo, entrada, resultado, metodo, filas, 
   if (entrada.HWadm != null && tipo !== 'EST') controles.push(control('Carga de diseño · proyecto', resultado.HW, entrada.HWadm, 'm', cumple, false, 3));
   const html = documentoHtml({ app: 'Vial', prefijo: 'FV', tipo, entrada, titulo, subtitulo: 'Drenaje vial', meta,
     controles, avisos, notas, resumen: tipo === 'EST' ? filas.slice(0, 3) : tipo === 'CUN' ? filas.slice(0, 4) : [filas[0], filas[5], filas[7], filas[8]],
-    secciones: `<h2>Datos de entrada</h2>${tipo === 'EST' ? '' : tablaVial(filasEntrada(entrada).map(([k,x,u]) => [k, typeof x === 'number' ? Number(x.toPrecision(6)) : x, u]))}${generales}
+    secciones: `<h2>Datos de entrada</h2>${tipo === 'EST' ? '' : tablaVial(filasEntrada(entrada).map(([k, x, u]) => [k, typeof x === 'number' ? num(x, 'dato') : x, u]))}${generales}
       <h2>Método y ecuaciones</h2>${metodo}${desarrolloVial(tipo, entrada, resultado)}
       <h2>${tipo === 'EST' ? 'Resultados · Cargas' : 'Resultados'}</h2>${tablaVial(filas)}${detalle}
       ${curva ? '<h2>Curva de desempeño</h2>' + curva : ''}`,

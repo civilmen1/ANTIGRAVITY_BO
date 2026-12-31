@@ -53,7 +53,7 @@ function desarrolloInfiltracion(r, comparacion) {
     q('Caudal revestido', 'Qr = Q0·(1 − r·L)', rev.Qf, 'm³/s');
     q('Eficiencia revestida', 'ηr = 100·Qr/Q0', 100 * rev.eficiencia, '%');
   }
-  return desarrolloCanalHtml(pasos);
+  return desarrolloCanalHtml(pasos, r.entrada);
 }
 
 module.exports = { desarrolloInfiltracion };
