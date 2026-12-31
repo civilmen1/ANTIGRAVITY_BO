@@ -5,6 +5,7 @@ const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
 const motores = {
+  costos: require('../calc/costos').calcularCostos,
   drenaje: require('../calc/drenaje').calcularDrenaje,
   piso: require('../calc/piso').calcularPiso,
   pca: require('../calc/pca').calcularPca,
@@ -104,9 +105,10 @@ function entradaMotor(datos, grupo) {
   for (const [k, valor] of Object.entries(datos)) {
     if (valor === null) entrada[k] = null;
     else if (typeof valor === 'object') entrada[k] = entradaMotor(valor, k);
-    else if (['tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
+    else if (['concepto', 'unidad', 'fuente', 'fecha', 'moneda', 'fuenteTasa', 'cumple', 'origen', 'capa', 'tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
     else {
       const n = valoresNumericos(datos, [k])[k];
+      if (n == null && ['tasaMin', 'tasaMax', 'mantenimiento', 'usuarioInicial', 'usuario', 'vida', 'area'].includes(k)) continue;
       if (n == null && (['a', 'roca', 'IQI'].includes(k) || (k === 'E' && 'meses' in datos) || (k === 'espesor' && grupo === 'carpeta'))) continue;
       entrada[k] = n ?? NaN;
     }
@@ -115,7 +117,7 @@ function entradaMotor(datos, grupo) {
 }
 
 function calcular(tipo, datos) {
-  const entrada = entradaMotor(datos);
+  const entrada = entradaMotor(datos ?? {});
   const salida = motores[tipo](entrada);
   if (salida.ok) {
     const r = salida.resultado;

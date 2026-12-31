@@ -10,6 +10,9 @@ const OBRAS = [
 OBRAS.push({ id: 'pca', titulo: 'Rígido PCA 1984', grupo: 'Pavimentos',
   descripcion: 'Espesor por fatiga y erosión con los pesos de los ejes', entregables: ['Memoria', 'CSV'] });
 
+OBRAS.push({ id: 'costos', titulo: 'Comparación económica', grupo: 'Pavimentos',
+  descripcion: 'Costo del ciclo de vida y sensibilidad a la tasa real', entregables: ['Memoria', 'CSV'] });
+
 OBRAS.push(...[
   ['losa', 'Esfuerzos en la losa', 'Carga en esquina, interior y borde (Westergaard), alabeo térmico y fatiga'],
   ['juntas', 'Juntas transversales', 'Longitud máxima de losa, abertura de la junta y tracción por fricción'],
@@ -31,6 +34,7 @@ OBRAS.push({ id: 'piso', titulo: 'Piso con macrofibra', grupo: 'Pisos industrial
   descripcion: 'Estanterías, montacargas y apilado sobre losa apoyada en el suelo', entregables: ['Memoria', 'CSV'] });
 
 const TRAZOS = {
+  costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   piso: 'M2 15 H22 V20 H2 Z M5 3 V12 M2 9 L5 12 L8 9 M19 3 V12 M16 9 L19 12 L22 9 M12 15 V20',
   pca: 'M2 4 V20 H22 M5 5 L9 13 L14 16 L21 17 M5 9 L10 11 L15 14 L21 15',
   transito: 'M2 17 V6 H14 V17 M14 10 H19 L22 14 V17 H2 M5 19 H8 M16 19 H19',

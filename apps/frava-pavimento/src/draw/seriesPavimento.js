@@ -1,9 +1,9 @@
 // Las leyendas se sitúan fuera del área de trazado para que los máximos
 // de series coincidentes se lean también en impresión monocroma.
-function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, dec = 2 }) {
-  const colores = ['#12384B', '#AB501F', '#487989'];
-  const tonos = ['#173D54', '#8299A6', '#E0E7EA'];
-  const trazos = ['none', '8 4', '2 3'];
+function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, marcas = [], dec = 2 }) {
+  const colores = ['#12384B', '#AB501F', '#487989', '#6C417D', '#417243', '#9A3647'];
+  const tonos = ['#173D54', '#8299A6', '#E0E7EA', '#9369A0', '#689967', '#C66978'];
+  const trazos = ['none', '8 4', '2 3', '10 3 2 3', '5 2', '12 5'];
   const n = series.length;
   const inicio = 28 + 16 * n, fondo = inicio + 128;
   const texto = (x, y, t, ancla = 'middle') => '<text x="' + x + '" y="' + y + '" text-anchor="' + ancla + '">' + t + '</text>';
@@ -14,16 +14,20 @@ function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, de
     (a, p) => !a || p[k] > a[k] ? p : a, null));
   const max = Math.max(limite ?? 0, ...series.map(([k], i) => maximos[i]?.[k] ?? 0)) || 1;
   const escala = techo ?? max;
-  const y = v => fondo - 128 * Math.min(escala, v) / escala;
+  const valores = datos.flatMap(p => series.map(([k]) => p[k]).filter(Number.isFinite));
+  const minimo = marcas.length ? Math.min(escala * .95, ...valores) * .98 : barras ? Math.min(0, ...valores) : 0;
+  const y = v => fondo - 128 * (Math.min(escala, v) - minimo) / (escala - minimo);
   const ancho = 348 / datos.length;
   const x = (p, i) => barras || datos.length === 1 ? 66 + (i + .5) * ancho :
     66 + 348 * (p.x - datos[0].x) / (datos.at(-1).x - datos[0].x);
   let cuerpo = texto(6, 13, ejeY, 'start') + texto(240, fondo + 37, ejeX);
   for (let i = 0; i <= 4; i++) {
-    const v = escala * i / 4;
+    const v = minimo + (escala - minimo) * i / 4;
     cuerpo += texto(60, y(v) + 4, (i === 4 && max > escala ? '≥' : '') + fijo(v), 'end')
       + linea(66, y(v), 414, i ? '#B7C6CD' : '#334550');
   }
+  if (minimo < 0) cuerpo += linea(66, y(0), 414, '#334550');
+  for (const t of marcas) cuerpo += `<path d="M${x({ x: t })} ${inicio}V${fondo}" stroke="${t === diseno ? '#183848' : '#AC491C'}" stroke-dasharray="4 2"/>`;
   let ultimo = -Infinity;
   datos.forEach((p, i) => {
     const u = x(p, i);
@@ -48,7 +52,7 @@ function serieSvg({ datos, series, ejeX, ejeY, barras, limite, techo, diseno, de
       const a = x(p, i), b = y(p[k]);
       if (barras) {
         const w = ancho * .72 / n;
-        cuerpo += `<rect x="${a + (j - n / 2) * w}" y="${b}" width="${w * .94}" height="${fondo-b}" fill="${tonos[j]}" stroke="#263E4A" stroke-width=".6"/>`;
+        cuerpo += `<rect x="${a + (j - n / 2) * w}" y="${Math.min(b, y(0))}" width="${w * .94}" height="${Math.abs(y(0)-b)}" fill="${tonos[j]}" stroke="#263E4A" stroke-width=".6"/>`;
       } else {
         ruta += (unir ? 'L' : 'M') + a + ' ' + b;
         unir = true;

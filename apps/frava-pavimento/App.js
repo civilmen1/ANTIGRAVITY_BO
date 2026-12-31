@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Alert, Platform } from 'react-native';
+import Costos from './src/ui/pantallas/Costos';
+import { vacio, llevarDiseno } from './src/ui/datosCostos';
 import Armazon from '../frava-canal/src/ui/Armazon';
 import { configurarLeads } from '../frava-canal/src/data/leads';
 import { APP_ID, APP_VERSION } from './src/config';
@@ -16,10 +19,11 @@ import Amarre from './src/ui/pantallas/Amarre';
 
 configurarLeads({ app: APP_ID, version: APP_VERSION });
 
-const PANTALLAS = { piso: Piso, pca: Pca, transito: Transito, rigido: Rigido, flexible: Flexible,
+const PANTALLAS = { costos: Costos, piso: Piso, pca: Pca, transito: Transito, rigido: Rigido, flexible: Flexible,
   losa: Losa, juntas: Juntas, pasadores: Pasadores, amarre: Amarre };
 
 export default function App() {
+  const [costos, guardarCostos] = useState(vacio);
   const [apoyoPca, setApoyoPca] = useState(null);
   const [rigido, setRigido] = useState(null);
   const [transito, setTransito] = useState({});
@@ -27,6 +31,17 @@ export default function App() {
 
   const conectar = (id, abrirObra) => ({
     PanelPavimento,
+    costos, guardarCostos,
+    comparar: (tipo, entrada, resultado) => {
+      const nuevo = llevarDiseno(costos, tipo, entrada, resultado);
+      if (nuevo) guardarCostos(nuevo);
+      else {
+        const mensaje = 'Ya hay seis alternativas. Quita una antes de llevar otro diseño.';
+        if (Platform.OS === 'web') window.alert(mensaje);
+        else Alert.alert('Comparación económica', mensaje);
+      }
+      abrirObra('costos');
+    },
     rigido: id === 'juntas' && apoyoPca ? apoyoPca : rigido,
     seguirJuntas: (h, k) => {
       setApoyoPca({ D: h / 10, k, origen: 'Rígido PCA 1984' });

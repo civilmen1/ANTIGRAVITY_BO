@@ -12,7 +12,7 @@ import { escribirXlsx, leerXlsx } from '../../../../frava-agua/src/calc/xlsx';
 import { filasTexto } from '../../../../frava-agua/src/calc/tablaPuntos';
 const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, leer, csv, archivoCsv, habilitado,
-  importar, pedirDescarga, ocupado }) {
+  exportar, importar, pedirDescarga, ocupado }) {
   const { C } = useTema();
   const [texto, escribir] = useState('');
   const [error, informar] = useState('');
@@ -38,11 +38,12 @@ export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, lee
       informar(err.message || 'No se pudo leer la planilla. Pega las celdas en el campo de texto.');
     }
   }
-  function descargar(plantilla) {
-    const nombre = plantilla ? 'plantilla-' + hoja.toLowerCase() + '.xlsx' : archivoCsv;
+  function descargar(plantilla, actual = false) {
+    const filas = plantilla && filasDatos(actual ? exportar : ejemplo);
+    const nombre = actual ? hoja.toLowerCase() + '.xlsx' : plantilla ? 'plantilla-' + hoja.toLowerCase() + '.xlsx' : archivoCsv;
     pedirDescarga(() => {
-      const datos = plantilla ? escribirXlsx([{ nombre: hoja, filas: filasDatos(ejemplo),
-        anchos: filasDatos(ejemplo)[0].map((_, i) => i ? 20 : 34), congelarFila1: true }]) : csv();
+      const datos = plantilla ? escribirXlsx([{ nombre: hoja, filas,
+        anchos: filas[0].map((_, i) => i ? 20 : 34), congelarFila1: true }]) : csv();
       return compartir(escribirTexto(nombre, datos), { nombre, mimeType: plantilla ? xlsx : 'text/csv', titulo });
     }, (plantilla ? 'plantilla-' : 'csv-') + hoja);
   }
@@ -58,13 +59,14 @@ export default function Planilla({ hoja, titulo, ayuda, ejemplo, filasDatos, lee
     {!!error && <Text style={{ color: C.mal }}>{error}</Text>}
     {pendiente && <>
       <Cuadro filas={filasDatos(pendiente)} />
-      <Boton texto={'Reemplazar con ' + pendiente.length + ' filas'} onPress={() => {
+      <Boton texto={'Reemplazar con ' + pendiente.length + (exportar ? ' alternativas' : ' filas')} onPress={() => {
         importar(pendiente);
         revisar(null);
         escribir('');
       }} />
       <Boton texto="Cancelar" secundario onPress={() => revisar(null)} />
     </>}
+    {exportar && <Boton texto="Exportar Excel" deshabilitado={ocupado || !habilitado} onPress={() => descargar(true, true)} />}
     <Boton texto={hoja === 'EJES' ? 'Exportar CSV en kN' : 'Exportar CSV'} secundario deshabilitado={ocupado || !habilitado} onPress={() => descargar(false)} />
   </>;
 }

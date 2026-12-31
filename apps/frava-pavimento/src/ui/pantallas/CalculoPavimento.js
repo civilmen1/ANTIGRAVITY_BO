@@ -175,6 +175,8 @@ export default function CalculoPavimento({ PanelPavimento, children, tipo, calcu
       </Text>}
       <Resultados valores={filas(resultado)} />
       {detalle?.(resultado)}
+      {(['flexible', 'rigido'].includes(tipo) || (tipo === 'pca' && resultado.h != null)) &&
+        <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, entrada, resultado)} />}
       {resultado.contraste && <>
         <Titulo>Contraste del tránsito</Titulo>
         <Texto>W18 supuesto {resultado.contraste.W18supuesto.toFixed(0)} · adoptado {resultado.contraste.W18adoptado.toFixed(0)}
