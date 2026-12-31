@@ -5,7 +5,9 @@ const { calcularUnaDireccion } = require('../src/calc/unaDireccion');
 const { calcularNervada } = require('../src/calc/nervada');
 const { calcularVigueta } = require('../src/calc/vigueta');
 
+const { calcularCostos, disenoLosa } = require('../src/ui/datosCostos');
 const calculos = new Map([
+  ['costos', calcularCostos], ['costos-diseno', disenoLosa],
   ['panel', calcularPanel], ['directo', calcularDirecto],
   ['unaDireccion', calcularUnaDireccion], ['nervada', calcularNervada],
   ['vigueta', calcularVigueta],
