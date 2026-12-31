@@ -59,6 +59,9 @@ test('Actualizar cada diseño conserva sus precios y conservación', () => {
     const nuevo = llevarDiseno(d, tipo, entrada, { ...resultado, cumple: false });
     const b = nuevo.alternativas.filter(x => x.origen === tipo);
     assert.deepEqual(b, [{ ...a, cumple: false }]);
+    const limpio = llevarDiseno(fhwa, tipo, entrada, resultado);
+    assert.equal(limpio.tasa, undefined);
+    assert.ok(!limpio.alternativas.some(x => /^Alternativa/.test(x.nombre)));
     if (tipo === 'pca') assert.equal(a.partidas[0].espesor, resultado.h / 10);
   }
 });
@@ -74,6 +77,7 @@ test('Escapa entradas en memoria, gráficas y CSV', () => {
   assert.doesNotMatch(html, /<script>|<iframe>|<img>|<svg onload>/);
   const csv = csvCostos(d, r);
   for (const marca of ['=', '+', '@', '-']) assert.ok(csv.includes("'" + marca + '<'));
+  assert.ok(csv.includes(',-100.00,'), 'el residual se abre como número');
 });
 
 test('Las partidas por cantidad no requieren área y una alternativa excluida nunca gana', () => {

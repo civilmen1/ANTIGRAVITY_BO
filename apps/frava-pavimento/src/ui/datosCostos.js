@@ -15,6 +15,8 @@ const fhwa = {
 const origenes = { flexible: 'Flexible', rigido: 'Rígido', pca: 'Rígido PCA' };
 
 function llevarDiseno(d, tipo, entrada, resultado) {
+  // Los precios del ejemplo publicado no se mezclan con los de un proyecto.
+  if (d === fhwa) d = vacio;
   const alternativas = [...d.alternativas];
   let nombre = origenes[tipo];
   let i = alternativas.findIndex(a => a.origen === tipo);

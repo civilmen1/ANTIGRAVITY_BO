@@ -28,6 +28,8 @@ function graficasCostos(d, r, solo) {
   }
   for (const [id, clave, cambios] of [['tasa', 'VP', r.cambios], ['total', 'VPtotal', r.cambiosTotal]]) {
     if (solo && solo !== id) continue;
+    // Sin costos del usuario, la memoria no repite la misma curva.
+    if (!solo && id === 'total' && !alts.some(a => a.VPusuario > 0)) continue;
     const marcas = [d.tasa, ...cambios.map(c => c.tasa)];
     const lo = r.sensibilidad[0].tasa, hi = r.sensibilidad.at(-1).tasa;
     const tasas = new Set([...marcas, ...Array.from({ length: 41 }, (_, j) => lo + (hi - lo) * j / 40)]);

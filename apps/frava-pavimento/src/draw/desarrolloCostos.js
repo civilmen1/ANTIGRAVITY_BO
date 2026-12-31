@@ -6,8 +6,10 @@ function costos(pasos, d, r) {
   const v = { n, tasa: d.tasa };
   const p = cuentaGrupo(pasos, 'Descuento', v, 'FHWA-SA-98-079 p. 4');
   p('Tasa real anual', 'i = tasa/100', d.tasa / 100);
-  for (let k = 0; k <= n; k++) p('Factor del año ' + k, 'F' + k + ' = 1/(1 + i)^' + k, (1 + v.i) ** -k);
-  const serie = v.i === 0 ? 'n·F1' : '(1 − 1/(1 + i)^n)/i';
+  // Solo los años que entran en alguna cuenta.
+  const anios = new Set([0, n, ...r.alternativas.flatMap(a => a.flujo.map(x => x.anio)).filter(Number.isInteger)]);
+  for (const k of [...anios].sort((a, b) => a - b)) p('Factor del año ' + k, 'F' + k + ' = 1/(1 + i)^' + k, (1 + v.i) ** -k);
+  const serie = v.i === 0 ? 'n·F0' : '(1 − 1/(1 + i)^n)/i';
   p('Factor de la serie anual', 'S = ' + serie, r.alternativas[0].flujo[1].factor);
   r.alternativas.forEach((a, i) => {
     const datos = d.alternativas[i], xs = a.flujo.slice(2, -1);
@@ -44,7 +46,8 @@ function costos(pasos, d, r) {
     paso('Valor presente del usuario', 'VU = ' + ['U·F0', ...usuario.slice(1)].join(' + '), a.VPusuario, m);
     paso('Valor presente conjunto', 'VT = VP + VU', a.VPtotal, m);
   });
-  for (const [lista, campo] of [[r.cambios, 'VP'], [r.cambiosTotal, 'VPtotal']]) for (const c of lista) {
+  const conUsuario = r.alternativas.some(a => a.VPusuario > 0);
+  for (const [lista, campo] of [[r.cambios, 'VP'], [conUsuario ? r.cambiosTotal : [], 'VPtotal']]) for (const c of lista) {
     const valores = escenario(r.alternativas, n, c.tasa)[campo];
     const grupo = 'Cruce de ' + campo + ' · ' + r.alternativas[c.de].nombre + ' y ' + r.alternativas[c.a].nombre;
     const variables = { tasa: c.tasa, n };

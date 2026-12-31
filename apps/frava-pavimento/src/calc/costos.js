@@ -176,7 +176,8 @@ function calcularCostos(datos = {}) {
   });
   const decision = [];
   if (elegida !== elegidaTotal) decision.push('Con los costos del usuario se elegiría «' + alternativas[elegidaTotal].nombre + '».');
-  for (const lista of [cambios, cambiosTotal]) for (const c of lista)
+  const conUsuario = alternativas.some(a => a.VPusuario > 0);
+  for (const lista of conUsuario ? [cambios, cambiosTotal] : [cambios]) for (const c of lista)
     decision.push((lista === cambios ? 'La elección' : 'La elección con costos del usuario') + ' cambia de «' +
       alternativas[c.de].nombre + '» a «' + alternativas[c.a].nombre + '» al ' + c.tasa.toFixed(2) + ' %.');
   avisos.push(...decision);

@@ -8,7 +8,8 @@ const filasCargas = cargas => [columnas, ...cargas.map(c => claves.map(k => c[k]
 
 function csvFilas(filas) {
   const celda = v => {
-    const texto = /^[\s]*[=+@-]/.test(v) ? "'" + v : String(v);
+    // Un número negativo no es una fórmula: debe abrirse como número.
+    const texto = /^[\s]*[=+@-]/.test(v) && !/^-\d+(\.\d+)?$/.test(v) ? "'" + v : String(v);
     return /[",\r\n]/.test(texto) ? '"' + texto.replace(/"/g, '""') + '"' : texto;
   };
   return filas.map(f => f.map(celda).join(',')).join('\r\n') + '\r\n';

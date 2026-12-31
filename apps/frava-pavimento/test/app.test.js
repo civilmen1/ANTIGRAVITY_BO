@@ -1,20 +1,23 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calcular, inicial } = require('../src/ui/datos');
+const { vacio, fhwa } = require('../src/ui/datosCostos');
 const { casos, memorias } = require('../tools/memorias_pavimento');
 const { OBRAS, abrir, volver } = require('../src/ui/menu');
 
-test('Las nueve obras abren con memoria válida y conservan el historial', () => {
+test('Las diez obras dan una memoria válida y conservan el historial', () => {
+  // La comparación económica abre sin precios ni resultado: su memoria se revisa con el ejemplo publicado.
+  assert.equal(calcular('costos', vacio).ok, false);
   for (const { id } of OBRAS) {
     assert.equal(volver(abrir('inicio', id)), 'inicio');
-    const { entrada, resultado, ok } = calcular(id, inicial[id]);
+    const { entrada, resultado, ok } = calcular(id, id === 'costos' ? fhwa : inicial[id]);
     assert.ok(ok);
     const html = memorias[id](entrada, resultado, { revision: 1, revisiones: [
       { rev: 0, motivo: 'Emisión' }, { rev: 1, motivo: 'Ajuste de prueba' },
     ] });
     assert.deepEqual([...html.matchAll(/<h2>(.*?)<\/h2>/g)].map(m => m[1]), [
       '1. Datos de entrada', '2. Método y ecuaciones', '3. Desarrollo numérico',
-      '4. Resultados', '5. Verificaciones', '6. Observaciones', '7. Control del documento',
+      id === 'costos' ? '4. Comparación económica' : '4. Resultados', '5. Verificaciones', '6. Observaciones', '7. Control del documento',
     ]);
     assert.match(html, /Emisión.*Ajuste de prueba/s);
     assert.match(html, /Cálculo: FRAVA Pavimento v1\.1\.0/);
