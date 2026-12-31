@@ -189,7 +189,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 178 | Canal: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-canal | ACEPTADA · integrada (1 ronda) |
 | 179 | Agua: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 180 | Mezclas: vista previa 3D, planta y perfil, mapas de isovalores y gráficas de diseño | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
-| 182 | Portada: Mezclas también diseña asfalto | antigravity | web/inicio | Lista para lanzar en Antigravity |
+| 182 | Portada: Mezclas también diseña asfalto | antigravity | web/inicio | EN CURSO |
 | 181 | Cámaras de purga legibles en el celular y tres detalles de los mapas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 183 | Agua: cuatro requisitos de la NB 689 en purgas y ventosas | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 184 | Columna: separación, grapas y empalmes de las barras longitudinales | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
