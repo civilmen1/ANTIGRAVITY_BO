@@ -67,3 +67,11 @@ jobs:
         with:
           name: frava-muro-apk
           path: apps/frava-muro/android/app/build/outputs/apk/release/app-release.apk
+
+  publicar:
+    needs: apk
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publicar-apk.yml
+    with:
+      app: muro

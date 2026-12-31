@@ -71,3 +71,11 @@ jobs:
         with:
           name: frava-mezclas-apk
           path: apps/frava-mezclas/android/app/build/outputs/apk/release/app-release.apk
+
+  publicar:
+    needs: apk
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publicar-apk.yml
+    with:
+      app: mezclas

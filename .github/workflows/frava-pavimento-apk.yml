@@ -75,3 +75,11 @@ jobs:
         with:
           name: frava-pavimento-apk
           path: apps/frava-pavimento/android/app/build/outputs/apk/release/app-release.apk
+
+  publicar:
+    needs: apk
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publicar-apk.yml
+    with:
+      app: pavimento
