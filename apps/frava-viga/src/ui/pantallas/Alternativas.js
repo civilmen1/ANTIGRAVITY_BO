@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
+import { Texto, Titulo, Boton } from '../../../../frava-canal/src/ui/piezas';
 import { useTema, E, F, R } from '../../../../frava-canal/src/ui/tema';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { alternativas } from '../../draw/memoriaAlternativas';
 import { compararSecciones, inicialV2, resistencias, hormigon } from '../datos';
+import { alternativaFila } from '../datosCostos';
 import { Apoyo, PantallaVigaV2 } from './FlexionT';
 
 const inicio = { ...inicialV2.alternativas, hormigones: resistencias, anchos: [300, 400],
@@ -25,7 +26,8 @@ function Seleccion({ opciones, valores, cambiar, etiqueta = String }) {
   </View>;
 }
 
-function Tarjetas({ d, r }) {
+function Tarjetas({ d, r, comparar }) {
+  const [elegidas, elegir] = React.useState([]);
   const { C } = useTema();
   return <>
     <Texto>{alternativas.verificaciones(d, r).map(([etiqueta, n]) => etiqueta + ' · ' + n).join('   ')}</Texto>
@@ -38,6 +40,8 @@ function Tarjetas({ d, r }) {
           {fila.estado === 'no admisible' ? "No admisible como hormigón estructural (f'c < 17 MPa, C.1.1.1)" : estado}
         </Text>
         {fila.estado === 'cumple' && <>
+          <Casilla texto="Elegir para comparar" activa={elegidas.includes(i)}
+            cambiar={() => elegir(prev => prev.includes(i) ? prev.filter(j => j !== i) : [...prev, i])} />
           <Texto>{bw} × {h} mm · {armado}</Texto>
           <Texto>φMn {phiMn} ≥ Mu {mu} kN·m</Texto>
           <Texto>Flecha total {flecha} ≤ {num(fila.limiteTotal, 2)} mm</Texto>
@@ -45,11 +49,14 @@ function Tarjetas({ d, r }) {
         </>}
       </View>;
     })}
+    <Boton texto="Llevar las elegidas a la comparación económica" deshabilitado={!elegidas.length}
+      onPress={() => comparar(elegidas.map(i => alternativaFila(d, r.filas[i])))} />
   </>;
 }
 
 export default function Alternativas(props) {
-  return <PantallaVigaV2 {...props} memoria={alternativas} inicio={inicio} resolver={compararSecciones} tarjetas={(d, r) => <Tarjetas d={d} r={r} />}>
+  return <PantallaVigaV2 {...props} memoria={alternativas} inicio={inicio} resolver={compararSecciones}
+    tarjetas={(d, r) => <Tarjetas key={JSON.stringify(d)} d={d} r={r} comparar={props.comparar} />}>
     {({ d, set, setD, inputs, acento }) => <>
       <Apoyo {...{ d, setD, acento }} />
       <Titulo>Luz hasta 15 m y cargas</Titulo>
