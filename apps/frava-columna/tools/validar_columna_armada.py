@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validador independiente (Claude) de columnas armadas de acero y columnas de madera. Codex no lo modifica.
 Fuentes: codex/fuentes/columnas-acero-madera.md. Unidades: mm, kN, MPa; fuerzas de acero mayoradas, de madera en servicio."""
+import os
 import json, math, re, subprocess, sys, tempfile
 from html import unescape
 from pathlib import Path
@@ -348,7 +349,12 @@ def texto(html):
     return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', ' ', html))).replace('\u202f', ' ').replace('\xa0', ' ')
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def variantes(v, dec):
+    dec = cifras_de(v, dec)
     # Punto decimal: codex/ESTANDAR-ENTREGABLES.md, §1. Los miles, sin separador o con espacio.
     s = f'{v:,.{dec}f}'
     return {s.replace(',', c) for c in ('', ' ')}

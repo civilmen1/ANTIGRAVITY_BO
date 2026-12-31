@@ -260,7 +260,12 @@ def dos(v):
     return f'{v:.2f}'
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def igual(txt, v, dec=2):
+    dec = cifras_de(v, dec)
     try:
         return re.fullmatch(rf'-?\d+\.\d{{{dec}}}', txt.replace('−', '-')) and abs(float(txt.replace('−', '-')) - v) <= 0.6 * 10 ** -dec
     except ValueError:

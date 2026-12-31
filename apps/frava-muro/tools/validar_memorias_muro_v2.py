@@ -68,7 +68,12 @@ PROHIBIDO = ('preliminar', 'no se evalúa', 'No se incluyen el sismo', 'No se re
 falla = m1.falla
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def revisar(cid, filas, etiqueta, esperado, dec):
+    dec = cifras_de(esperado, dec)
     if etiqueta not in filas:
         falla(f'{cid}: falta la fila «{etiqueta}»')
         return

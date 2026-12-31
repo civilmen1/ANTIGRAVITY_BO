@@ -545,8 +545,8 @@ def revisar_memorias(lista, fallas):
         if re.search(r'preliminar', doc, re.I) or 'FRAVA Vial v' not in doc:
             fallas.append(f'{mid}: dice «preliminar» o falta «FRAVA Vial v»')
         ref = referencia(datos_caso[cid])
-        if f"{ref['cargas']['Fe']:.3f}" not in texto:
-            fallas.append(f'{mid}: no aparece Fe = {ref["cargas"]["Fe"]:.3f}')
+        if f"{ref['cargas']['Fe']:.2f}" not in texto:
+            fallas.append(f'{mid}: no aparece Fe = {ref["cargas"]["Fe"]:.2f}')
         for g, e in ref['elementos'].items():
             for cara in ('interior', 'exterior'):
                 c = e[cara]

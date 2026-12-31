@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validador independiente (Claude) del método PCA 1984. Codex no lo modifica. Fuente: codex/fuentes/pca84.md.
 Entradas: h mm, k MN/m³, MR MPa, cargas kN. Las tablas se leen de codex/fuentes/pca84-tablas.json."""
+import os
 import json, math, re, subprocess, sys, tempfile
 from html import unescape
 from pathlib import Path
@@ -219,7 +220,12 @@ CITAS = ['PCA', '1984', 'Packard', 'fatiga', 'erosión', 'Vásquez Varela', 'mó
 PROHIBIDAS = ['preliminar', 'undefined', 'NaN', 'Infinity', 'null']
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def variantes(v, dec):
+    dec = cifras_de(v, dec)
     # Punto decimal: codex/ESTANDAR-ENTREGABLES.md, §1. Los miles, sin separador o con espacio.
     s = f'{v:,.{dec}f}'
     return {s.replace(',', c) for c in ('', ' ')}

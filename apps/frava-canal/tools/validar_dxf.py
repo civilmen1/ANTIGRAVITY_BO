@@ -394,7 +394,7 @@ def validar(caso, escala, lamina, html, escalas, zona_isometrica):
         planta = por_vista["PLANTA · RÁPIDA COMPRIMIDA"]
         rotulos = [(e.dxf.text, path.bbox(text2path.make_paths_from_entity(e)))
                    for e in planta if e.dxftype() == "TEXT"]
-        revisados = {"Ancho superior = 2.220 m", "b = 0.50 m", "Rápida", "A–A"}
+        revisados = {"Ancho superior = 2.22 m", "b = 0.50 m", "Rápida", "A–A"}
         assert revisados <= {texto for texto, _ in rotulos}
         for (a, caja_a), (b, caja_b) in combinations(rotulos, 2):
             if a in revisados or b in revisados:

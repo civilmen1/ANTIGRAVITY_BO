@@ -64,8 +64,13 @@ def tiene(pts, x, y):
     return any(abs(p[0] - x) < TOL and abs(p[1] - y) < TOL for p in pts)
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def hay_valor(tx, v, dec):
     """El valor aparece escrito con `dec` decimales (se admite el redondeo de un valor 0,2 % distinto)."""
+    dec = cifras_de(v, dec)
     return any(lam.hay_texto(tx, f'{v * k:.{dec}f}') for k in (1, 0.998, 1.002))
 
 

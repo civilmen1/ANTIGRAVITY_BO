@@ -17,6 +17,7 @@ const oscuro = args.includes('--oscuro');
 const TODAS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'columna', 'viga', 'losa', 'mezclas'];
 const pedidas = args.filter((a) => !a.startsWith('--'));
 const APPS = pedidas.length ? pedidas : TODAS;
+const { revisarDecimales, mismoTexto } = require('./decimales.js');
 const vistas = new Map();
 const falla = (donde, m) => { const k = `${donde}: ${m}`; vistas.set(k, (vistas.get(k) || 0) + 1); };
 
@@ -160,6 +161,7 @@ const menuDe = (a) => { const m = require(path.join(__dirname, '..', 'apps', `fr
       for (const o of obras) {
         await boton(o).click(); await p.waitForTimeout(700);
         const datos = await p.evaluate(leerDatos);
+        for (const m of revisarDecimales(datos.numeros.map((t) => ['resultado', t]), datos.entradas)) falla(`${en} · ${o.id}`, m);
         if (crear) (ref[app] ??= {})[o.id] = datos;
         else {
           const antes = ref[app]?.[o.id];
@@ -168,7 +170,7 @@ const menuDe = (a) => { const m = require(path.join(__dirname, '..', 'apps', `fr
           else {
             if (JSON.stringify(antes.entradas) !== JSON.stringify(datos.entradas)) falla(`${en} · ${o.id}`, `cambiaron los datos iniciales: ${JSON.stringify(antes.entradas).slice(0, 90)} → ${JSON.stringify(datos.entradas).slice(0, 90)}`);
             const quedan = [...datos.numeros];
-            for (const n of antes.numeros) { const i = quedan.indexOf(n); if (i < 0) falla(`${en} · ${o.id}`, `ya no aparece «${n.slice(0, 80)}»`); else quedan.splice(i, 1); }
+            for (const n of antes.numeros) { let i = quedan.indexOf(n); if (i < 0) i = quedan.findIndex((x) => mismoTexto(x, n)); if (i < 0) falla(`${en} · ${o.id}`, `ya no aparece «${n.slice(0, 80)}»`); else quedan.splice(i, 1); }
           }
           await revisar(o.id);
           if (o === obras[0]) await p.screenshot({ path: path.join(capturas, `app-${app}-${colorScheme}-${ancho}-2-${o.id}.png`) });

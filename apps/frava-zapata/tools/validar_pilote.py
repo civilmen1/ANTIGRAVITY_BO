@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validador independiente (Claude) de la capacidad geotécnica del pilote y del grupo. Codex no lo modifica.
 Fuente: codex/fuentes/pilotes-capacidad.md. Unidades: m, kN, kPa, kN/m³, MPa para f’c, grados."""
+import os
 import json, math, re, subprocess, sys, tempfile
 from html import unescape
 from pathlib import Path
@@ -324,7 +325,12 @@ CITAS = ['Alva Hurtado', 'NAVFAC DM 7.2', 'GEO5', 'C.15.11.3', 'profundidad crí
 PROHIBIDAS = ['preliminar', 'undefined', 'NaN', '318-19']
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def variantes(v, dec):
+    dec = cifras_de(v, dec)
     # Punto decimal: codex/ESTANDAR-ENTREGABLES.md, §1. Los miles, sin separador o con espacio.
     s = f'{v:,.{dec}f}'
     return {s.replace(',', c) for c in ('', ' ')}

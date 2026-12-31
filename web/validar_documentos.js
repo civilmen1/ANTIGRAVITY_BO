@@ -34,7 +34,7 @@ if (require('../apps/frava-mezclas/src/ui/menu.js').OBRAS.some((o) => o.id === '
 // Obra de la tarea 194. Abre sin precios y sin memoria: el documento se revisa con el ejemplo publicado.
 if (require('../apps/frava-pavimento/src/ui/menu.js').OBRAS.some((o) => o.id === 'costos')) NUEVOS.push('pavimento-costos-0');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
-const redondeado = (x, n) => Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length;
+const { leerTextos, revisarDecimales, ocultos, redondeado } = require('./decimales.js');
 const fallas = new Set();
 const falla = (doc, m) => fallas.add(`${doc}: ${m}`);
 
@@ -274,16 +274,17 @@ const revisarMemoria = (comparativa) => {
         if (memoria && antes) {
           const quedan = [...actual.numeros]; const faltan = [];
           // La memoria de la estructura del cajón imprimía dos veces los mismos datos: ahí basta con que el número siga estando.
-          if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.some((x) => x === n || /\.\d{5,}$/.test(n) && redondeado(x, n))));
-          else for (const n of antes.numeros || []) { let k = quedan.indexOf(n); if (k < 0 && /\.\d{5,}$/.test(n)) k = quedan.findIndex((x) => /\.\d/.test(x) && redondeado(x, n)); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
+          if (id.startsWith('vial-estructura')) faltan.push(...antes.numeros.filter((n) => !actual.numeros.some((x) => redondeado(x, n))));
+          else for (const n of antes.numeros || []) { let k = quedan.indexOf(n); if (k < 0) k = quedan.findIndex((x) => redondeado(x, n)); if (k < 0) faltan.push(n); else quedan.splice(k, 1); }
           if (faltan.length) falla(id, `ya no aparecen ${faltan.length} números de las tablas: ${faltan.slice(0, 6).join(' ')}`);
         } else if (!memoria) {
-          const faltan = (antes?.lamina || []).filter((n) => !actual.lamina.includes(n));
+          const faltan = (antes?.lamina || []).filter((n) => !actual.lamina.some((x) => redondeado(x, n)));
           if (faltan.length) falla(id, `la lámina ya no muestra ${faltan.length} valores: ${faltan.slice(0, 8).join(' ')}`);
           if (LAMINAS[app]) for (const m of [...await hoja.evaluate(revisarLamina, [CON_ACERO.test(id), CON_PLANILLA.test(id)]), ...await hoja.evaluate(revisarSvg)]) falla(id, m);
         }
         // El redondeo de las memorias anteriores se corrige con el desarrollo numérico; por ahora se exige en los documentos nuevos.
         if (memoria) for (const m of await hoja.evaluate(revisarMemoria, COMPARATIVAS.includes(`${app}-${o.id}`))) if (!/^números sin redondear/.test(m) || NUEVOS.includes(id) || id in MINIMOS) falla(id, m);
+        for (const m of [...revisarDecimales(await hoja.evaluate(leerTextos)), ...await hoja.evaluate(ocultos)]) falla(id, m);
         if (memoria) {
           const { titulos, pasos, calculados, entradas } = await hoja.evaluate(leerDesarrollo);
           if (id in MINIMOS || pasos.length) {

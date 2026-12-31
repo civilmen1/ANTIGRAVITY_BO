@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validador independiente (Claude) de pisos industriales con macrofibra (TR34 según BarChip). Codex no lo modifica.
 Fuente: codex/fuentes/pisos-fibra-tr34.md. Entradas: mm, MPa, k en MN/m³, kN, kN/m, kN/m². Resultados en kN y mm."""
+import os
 import json, math, re, subprocess, sys, tempfile
 from html import unescape
 from pathlib import Path
@@ -293,7 +294,12 @@ CITAS = ['TR34', 'BarChip', 'EN 14651', 'punzonamiento', 'módulo de reacción',
 PROHIBIDAS = ['preliminar', 'undefined', 'NaN', 'Infinity', 'null']
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools'))
+from cifras import decimales as cifras_de  # noqa: E402
+
+
 def variantes(v, dec):
+    dec = cifras_de(v, dec)
     # Punto decimal: codex/ESTANDAR-ENTREGABLES.md, §1. Los miles, sin separador o con espacio.
     s = f'{v:,.{dec}f}'
     return {s.replace(',', c) for c in ('', ' ')}

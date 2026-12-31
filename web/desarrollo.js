@@ -33,6 +33,24 @@ const cerca = (v, impreso) => {
   return Math.abs(v - Number(impreso)) <= Math.max(0.005 * Math.abs(Number(impreso)), 0.51 * 10 ** -dec);
 };
 
+// Los operandos se imprimen con dos decimales (o dos cifras si son menores de 0.1). Cuánto puede cambiar la cuenta por ese redondeo:
+// cada número se mueve media unidad de su última cifra y se suman los cambios. Los exponentes enteros no se mueven.
+function holgura(texto, v) {
+  let suma = 0;
+  for (const m of texto.matchAll(/\d+(?:\.\d+)?/g)) {
+    const previo = texto[m.index - 1] || '';
+    if (/[\d.]/.test(previo) || previo === '^' && !m[0].includes('.')) continue;
+    const dec = (m[0].split('.')[1] || '').length, media = 0.5 * 10 ** -Math.max(2, dec);
+    const con = (x) => evaluar(texto.slice(0, m.index) + '(' + x.toFixed(9) + ')' + texto.slice(m.index + m[0].length)).v;
+    const c = [Number(m[0]) + media, Math.max(0, Number(m[0]) - media)].map(con).filter((x) => x !== undefined).map((x) => Math.abs(x - v));
+    if (c.length) suma += Math.max(...c);
+  }
+  return suma;
+}
+
+// Hasta dos decimales. Un valor menor de 0.1 lleva dos cifras significativas: 0.014 no se puede leer 0.01.
+const demasiados = (n) => { const x = n.replace('−', '-'), d = (x.split('.')[1] || '').length; return d > 2 && (Math.abs(Number(x)) >= 0.1 || Number(x) === 0 || cifras(x) > 2); };
+
 // Cifras significativas de un número escrito con decimales; un entero se escribe completo.
 const cifras = (n) => n.includes('.') ? n.replace(/[^\d]/g, '').replace(/^0+/, '').length : 0;
 
@@ -48,19 +66,20 @@ function circulares(pasos) {
 function revisarDesarrollo(id, pasos, calculados, entradas = []) {
   const r = [];
   if (pasos.length < (MINIMOS[id] ?? 0)) r.push(`el desarrollo numérico tiene ${pasos.length} pasos; se piden al menos ${MINIMOS[id]}`);
-  for (const [concepto, formula, sustitucion, valor] of pasos) {
+  for (const [concepto, formula, sustitucion, valor, unidad] of pasos) {
     if (!formula || !/[a-zA-Zφ]/.test(formula)) r.push(`«${concepto}» no muestra la fórmula con letras`);
     if (!/^-?\d+(\.\d+)?$/.test(valor.replace('−', '-'))) { r.push(`«${concepto}» tiene el resultado «${valor}»`); continue; }
     if (!/[+−·×/√²^(⌈]/.test(sustitucion)) r.push(`«${concepto}» no sustituye valores: «${sustitucion}»`);
     // Más cifras no hacen más exacta la cuenta. Dentro de ⌈ ⌉ y ⌊ ⌋ pueden hacer falta para no saltar de entero.
     if (cifras(valor) > 5 || /\.\d{4,}$/.test(valor) && Number(valor.replace('−', '-')) === 0) r.push(`«${concepto}» da ${valor}: el resultado lleva 5 cifras significativas como máximo`);
+    if (demasiados(valor) && unidad !== '10⁶ mm⁴') r.push(`«${concepto}» da ${valor}: dos decimales como máximo`);
     if (/\d{4,}\.\d{2,}$/.test(valor)) r.push(`«${concepto}» da ${valor}: desde 1000 basta un decimal`);
     const maximo = /[⌈⌊]/.test(sustitucion) ? 9 : 6;
     const largo = (sustitucion.match(/\d+(\.\d+)?/g) || []).find((n) => cifras(n) > maximo);
     if (largo) r.push(`«${concepto}» sustituye ${largo}: ${maximo} cifras significativas como máximo`);
     const { v, error } = evaluar(sustitucion);
     if (error) r.push(`«${concepto}»: ${error}`);
-    else if (!cerca(v, valor.replace('−', '-'))) r.push(`«${concepto}»: ${sustitucion} da ${Number(v.toPrecision(5))} y la memoria dice ${valor}`);
+    else if (!cerca(v, valor.replace('−', '-')) && Math.abs(v - Number(valor.replace('−', '-'))) > (/[⌈⌊]/.test(sustitucion) ? 0 : 1.05 * holgura(sustitucion, v) + 0.51 * 10 ** -(valor.split('.')[1] || '').length)) r.push(`«${concepto}»: ${sustitucion} da ${Number(v.toPrecision(5))} y la memoria dice ${valor}`);
   }
   if (id in MINIMOS) for (const [nombre, texto] of calculados) {
     const n = texto.match(/-?\d+(\.\d+)?/)?.[0];
@@ -69,7 +88,7 @@ function revisarDesarrollo(id, pasos, calculados, entradas = []) {
   return r;
 }
 
-module.exports = { revisarDesarrollo, circulares, evaluar, MINIMOS };
+module.exports = { demasiados, revisarDesarrollo, circulares, evaluar, MINIMOS };
 
 if (require.main === module) {
   const assert = require('node:assert/strict');
@@ -84,7 +103,14 @@ if (require.main === module) {
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '6', '6', 'kN']], [])[0], /no sustituye/);
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3', '6.00000', 'kN']], [])[0], /5 cifras/);
   assert.match(revisarDesarrollo('x', [['Cortante', 'Vu = qu·b', '2·3.0000001', '6.0', 'kN']], [])[0], /6 cifras/);
-  assert.equal(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014017', '']], []).length, 0);
+  assert.equal(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014', '']], []).length, 0);
+  assert.match(revisarDesarrollo('x', [['Deformación', 'εt = a·b', '2·0.0070087', '0.014017', '']], [])[0], /dos decimales/);
+  assert.match(revisarDesarrollo('x', [['Empuje', 'E = Ka·P', '0.333·100', '33.333', 'kN']], [])[0], /dos decimales/);
+  assert.equal(revisarDesarrollo('x', [['Empuje', 'E = Ka·P', '0.33·100', '33.3', 'kN']], []).length, 0);
+  assert.match(revisarDesarrollo('x', [['Empuje', 'E = Ka·P', '0.33·100', '34.1', 'kN']], [])[0], /la memoria dice/);
+  assert.match(revisarDesarrollo('x', [['Barras', 'n = ⌈A/a⌉', '⌈4.02/2.01⌉', '3', '']], [])[0], /la memoria dice/);
+  assert.deepEqual(['0.33', '0.014', '0.0018', '21.3', '5'].filter(demasiados), []);
+  assert.deepEqual(['0.333', '0.0140', '1.005', '0.000', '0.01402'].filter(demasiados).length, 5);
   assert.match(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['φVn', '9.0 kN']])[0], /no sale en el desarrollo/);
   assert.equal(revisarDesarrollo('viga-cortante-0', Array(7).fill(p), [['bw', '9.0 mm']], [9]).length, 0);
   assert.match(circulares([['Canto', 'd = h − rec', '10 − 2', '8', 'mm'], ['Espesor', 'h = d + rec', '8 + 2', '10', 'mm']])[0], /una con otra/);

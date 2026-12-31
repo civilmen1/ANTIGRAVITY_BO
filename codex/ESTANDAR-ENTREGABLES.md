@@ -33,11 +33,18 @@ Contrato verificado por `tools/validar_memorias_*.py` (tareas 086 y 090):
 
 8. **Una sola base** (`documentoHtml` en `apps/frava-canal/src/draw/controlDocumento.js`): numera las secciones y pone el resumen, el control
    y «Página n de m». Una memoria nueva no arma su propia página. Lo comprueba `web/validar_documentos.js` (tareas 146 y 147).
-9. **Resumen** en la primera página: veredicto, comprobación que rige con su uso, y de 2 a 6 datos que irían al plano (hasta tres decimales).
+9. **Resumen** en la primera página: veredicto, comprobación que rige con su uso, y de 2 a 6 datos que irían al plano (hasta dos decimales).
    Rige una comprobación de resistencia, estabilidad, servicio o hidráulica; las medidas mínimas de detalle solo si no cumplen.
    Con algún «Aviso» o «No verificado» dice «Con observaciones».
 10. **Verificaciones** en tabla `Comprobación | Calculado | Límite | Estado | Uso`. Calculado y límite van en la misma magnitud y con unidad.
 11. Punto decimal y miles sin separador en todo el documento, también en gráficos y observaciones.
+12. **Dos decimales como máximo.** Lo pidió el usuario: «todo cálculo con dos decimales máximo». Rige en memorias, láminas, gráficos, mapas, pantallas y planillas:
+    - Un valor distinto de cero y menor de 0.1 lleva **dos cifras significativas** (n = 0.014, cuantía 0.0018): con dos decimales se leería 0.01 o 0.00.
+    - Los datos salen como los escribió el proyectista (0.125 m) y las constantes, como en la fuente (0.375, 9.80665). No son resultados.
+    - Se redondea solo al escribir. El cálculo conserva todas las cifras y la memoria lo dice.
+    - Si el redondeo iguala un «No cumple» con su límite, se redondea hacia el lado que falla: 1.496 frente a 1.5 se escribe 1.49.
+    - Los archivos de intercambio (DXF, LandXML, SWMM, INP, planillas de WaterCAD y SewerCAD, Plant 3D) conservan su precisión.
+    Lo comprueban `web/decimales.js` y `web/desarrollo.js` (tarea 195).
 
 ### Desarrollo numérico
 
@@ -103,7 +110,7 @@ Cada exportación tiene un validador independiente escrito por Claude (`tools/va
 
 ## 6. Vista previa y gráficas de diseño
 
-Lo pidió el usuario: vista previa 3D, planta y perfil en todas las apps, y mapas de isovalores «siempre con los decimales» (tareas 170 en adelante).
+Lo pidió el usuario: vista previa 3D, planta y perfil en todas las apps, y mapas de isovalores «siempre con los decimales» (tareas 170 en adelante), con dos como máximo (§2, punto 12).
 
 - **Vista previa.** Toda obra con geometría muestra en pantalla `3D | Planta | Perfil | Mapa` con `PanelDiseno` (`apps/frava-canal/src/ui/panelEsquema.js`).
   Las vistas salen de las mismas funciones que dibujan la lámina: si cambia la lámina, cambia la vista. El 3D gira, se acerca y se restablece.
