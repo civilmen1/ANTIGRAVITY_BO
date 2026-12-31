@@ -1,3 +1,4 @@
+const { calcularCostos, disenoMuro } = require('../src/ui/datosCostos');
 const fs = require('node:fs');
 const { calcularEmpuje } = require('../src/calc/empujes');
 const { calcularVoladizo } = require('../src/calc/voladizo');
@@ -7,6 +8,7 @@ const { calcularGavion } = require('../src/calc/gavion');
 const { calcularCirculo, calcularTalud } = require('../src/calc/talud');
 
 const calculos = new Map([
+  ['costos', calcularCostos], ['costos-diseno', disenoMuro],
   ['armado', calcularArmado],
   ['empuje', calcularEmpuje], ['voladizo', calcularVoladizo],
   ['gravedad', calcularGravedad], ['gavion', calcularGavion],

@@ -57,7 +57,7 @@ function acerosMuro(entrada, r) {
   return barras;
 }
 
-function planillaMuro(entrada, r) {
+function despieceMuro(entrada, r) {
   const barras = acerosMuro(entrada, r);
   if (!r.pantalla.anclaje.sentido || barras.some(b => !b.e.separacion)) return null;
   let total = 0;
@@ -68,7 +68,11 @@ function planillaMuro(entrada, r) {
     const posicion = e === r.horizontal ? 'Horizontal' : e === r.temperatura ? 'Temperatura' : nombre;
     return [posicion, db, e.separacion, cantidad.toFixed(2), numeroVisible(longitud), peso.toFixed(2)];
   });
-  return [...filas, ['Total', '', '', '', '', total.toFixed(2)]];
+  return { filas: [...filas, ['Total', '', '', '', '', total.toFixed(2)]], total };
+}
+
+function planillaMuro(entrada, r) {
+  return despieceMuro(entrada, r)?.filas ?? null;
 }
 
 function acerosMuroCsv(filas) {
@@ -76,4 +80,4 @@ function acerosMuroCsv(filas) {
     filas.map(f => f.join(',')).join('\n') + '\n';
 }
 
-module.exports = { acerosMuro, planillaMuro, acerosMuroCsv };
+module.exports = { acerosMuro, despieceMuro, planillaMuro, acerosMuroCsv };

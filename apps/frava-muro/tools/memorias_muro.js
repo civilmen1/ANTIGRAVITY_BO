@@ -11,8 +11,21 @@ const { calcularArmado } = require('../src/calc/armado');
 const calcular = (tipo, datos) => calcularDatos(tipo, datos, tipo === 'armado' ? calcularArmado : undefined);
 
 const alto = { ...inicial.armado, H: 7.5, B: 5.2, puntera: 1.2 };
-const memorias = { armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
+const { fhwa, origenes, disenoMuro } = require('../src/ui/datosCostos');
+const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
+const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
+const memorias = { costos: memoriaCostosHtml, armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
 const casos = {
+  'costos-fhwa': fhwa,
+  'costos-disenos': {
+    periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',
+    precios: { moneda: 'unidades', fecha: '2026', fuente: 'Precios ficticios para probar el cálculo' },
+    alternativas: Object.keys(origenes).map(origen => {
+      const { resultado: a } = disenoMuro({ origen, datos: inicial[origen] });
+      const precios = { hormigon: 500, acero: 8, encofrado: 50, muro: 300, gaviones: 250 };
+      return { ...a, partidas: a.partidas.map(p => ({ ...p, precio: precios[p.clave] })) };
+    }),
+  },
   'armado-base': inicial.armado,
   'armado-sin-sismo': { ...inicial.armado, kh: 0 },
   'armado-gancho': { ...inicial.armado, kh: 0, B: 2.6, puntera: 0.3 },
@@ -36,6 +49,7 @@ if (require.main === module) {
     const tipo = id.split('-')[0];
     const { ok, errores, entrada, resultado } = calcular(tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'costos') writeFileSync(join(carpeta, id + '.csv'), csvCostos(entrada, resultado));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
     writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
   }

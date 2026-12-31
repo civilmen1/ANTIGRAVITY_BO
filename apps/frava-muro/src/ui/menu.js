@@ -8,7 +8,11 @@ const OBRAS = [
   ['talud', 'Estabilidad de taludes', 'Círculo crítico por Bishop simplificado, estático y con sismo'],
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Contención y taludes', entregables: ['Memoria', 'Plano', 'DXF', ...(id === 'armado' ? ['Aceros'] : [])] }));
 
+OBRAS.push({ id: 'costos', titulo: 'Comparación económica', grupo: 'Contención y taludes',
+  descripcion: 'Costo del ciclo de vida y sensibilidad a la tasa real', entregables: ['Memoria', 'CSV'] });
+
 const TRAZOS = {
+  costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   voladizo: 'M2 21 V18 H7 L9 3 H11 V18 H22 V21 Z M11 6 H22 M11 10 H17 M11 14 H17',
   armado: 'M2 21 V17 H6 L8 3 H13 V17 H22 V21 Z M10 5 V19 H4 M12 19 H20',
   gravedad: 'M3 21 L10 3 H15 L19 21 Z M16 7 H22 M17 12 H22 M18 17 H22',

@@ -1,3 +1,4 @@
+const { dato } = require('../../../frava-canal/src/costos/memoriaCostos');
 const { cuentaGrupo, desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { calcularTransito } = require('../calc/transito');
@@ -6,10 +7,7 @@ const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/dato
 const { OBRAS } = require('../ui/menu');
 
 const desarrollos = { ...require('./desarrolloAashto'), ...require('./desarrolloLosa'),
-  ...require('./desarrolloCostos'), ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
-function dato(x) {
-  return typeof x === 'number' && !Number.isInteger(x) ? num(x, 'dato') : x;
-}
+  ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
 
 function origen(tipo, clave, valor, ejemplo) {
   if (fuentes[tipo]) return origenLosa(tipo, clave, valor);
@@ -158,7 +156,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
       @media print{.diseno svg text[font-size="2.3"]{font-size:2.8px}}`,
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
       <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos, datosIngresados)}
-      ${tipo === 'costos' ? '<h2>Comparación económica</h2>' : '<h2>Resultados</h2>' + tablaVial(filas)}${detalle}`,
+      ${'<h2>Resultados</h2>' + tablaVial(filas)}${detalle}`,
     detalle: '<p>' + esc(motivo) + '</p>' + figurasDiseno(tipo, { ok: true, entrada, resultado: r, via: meta.via }, opciones.factores) });
 }
 

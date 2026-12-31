@@ -68,6 +68,7 @@ function completar(tipo, d) {
 
 // Otras apps importan datos desde documentoMuro. Solo los consumidores de armado cargan su motor.
 function calcular(tipo, d, motor = motores[tipo]) {
+  if (tipo === 'costos') return require('./configCostos').calcular(d);
   const { hiladas, inerciaRelleno, ...numeros } = completar(tipo, d);
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
   if (inerciaRelleno != null) entrada.inerciaRelleno = inerciaRelleno;

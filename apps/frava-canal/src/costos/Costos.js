@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
-import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
-import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
-import { Mensajes } from '../../../../frava-canal/src/ui/pantallas/Resalto';
-import { calcular } from '../datos';
-import { vacio, fhwa, origenes } from '../datosCostos';
-import { memoriaCostosHtml } from '../../draw/memoriaCostos';
-import { tablaAlternativas, decisionCostos, filasCostos, importarCostos, csvCostos } from '../../draw/tablaCostos';
-import { Cuadro } from './CalculoPavimento';
+import { Texto, Boton, Campo, Opciones, Titulo } from '../ui/piezas';
+import { BotonesMemoria } from '../ui/documento';
+import { Mensajes } from '../ui/pantallas/Resalto';
+import { esEjemplo, ejemplo as marcaEjemplo } from './datosCostos';
+import { num } from '../draw/numero';
+import { tablaAlternativas, decisionCostos, filasCostos, csvCostos } from './tablaCostos';
+import { Cuadro } from './Cuadro';
 import Planilla from './Planilla';
 
 const etiquetas = {
@@ -19,18 +18,18 @@ const etiquetas = {
   unidad: 'Unidad', precio: 'Precio unitario', anio: 'Año', costo: 'Costo', usuario: 'Usuario', vida: 'Vida (años)',
 };
 function campos(datos, guardar, lista) {
-  return lista.map(k => <Campo key={k} etiqueta={etiquetas[k]} valor={String(datos[k] ?? '')}
+  return lista.map(k => <Campo key={k} etiqueta={etiquetas[k]} valor={k === 'cantidad' && datos.clave && typeof datos[k] === 'number' ? num(datos[k]) : String(datos[k] ?? '')}
     teclado={['nombre', 'concepto', 'unidad', 'moneda', 'fecha', 'fuente', 'fuenteTasa'].includes(k) ? 'default' : 'decimal-pad'}
     onChange={v => guardar({ ...datos, [k]: v })} />);
 }
-function Lista({ partidas, filas, guardar }) {
+function Lista({ partidas, espesores, filas, guardar }) {
   const tipo = partidas ? 'partida' : 'intervención';
   return <>
     {filas.map((f, i) => {
       const editar = valor => guardar(filas.map((x, j) => i === j ? valor : x));
       const capa = 'espesor' in f;
       return <View key={i}>
-        {partidas && <Opciones valor={capa} opciones={[[true, 'Espesor'], [false, 'Cantidad']]}
+        {partidas && espesores && <Opciones valor={capa} opciones={[[true, 'Espesor'], [false, 'Cantidad']]}
           onChange={v => {
             if (v !== capa) editar({ concepto: f.concepto, precio: f.precio, [v ? 'espesor' : 'cantidad']: '' });
           }} />}
@@ -40,21 +39,22 @@ function Lista({ partidas, filas, guardar }) {
         <Boton texto={'Quitar ' + tipo} onPress={() => guardar(filas.filter((_, j) => i !== j))} />
       </View>;
     })}
-    <Boton texto={'Agregar ' + tipo} onPress={() => guardar([...filas, partidas ? { espesor: '' } : {}])} />
+    <Boton texto={'Agregar ' + tipo} onPress={() => guardar([...filas, espesores ? { espesor: '' } : {}])} />
   </>;
 }
-function Opcion({ a, guardar, quitar, acento }) {
+function Opcion({ a, espesores, guardar, quitar, acento }) {
   return <>
     {campos(a, guardar, ['nombre'])}
-    <Opciones acento={acento} opciones={[[true, 'Cumple'], [false, 'No cumple']]} valor={a.cumple}
-      onChange={cumple => guardar({ ...a, cumple })} />
+    {a.origen && !espesores ? <Texto>{a.cumple ? 'Cumple' : 'No cumple'}</Texto> :
+      <Opciones acento={acento} opciones={[[true, 'Cumple'], [false, 'No cumple']]} valor={a.cumple}
+      onChange={cumple => guardar({ ...a, cumple })} />}
     <Opciones acento={acento} opciones={[[false, 'Directa'], [true, 'Por partidas']]} valor={!!a.partidas}
       onChange={usar => {
         if (usar === !!a.partidas) return;
         const { partidas, inversion, ...resto } = a;
-        guardar(usar ? { ...resto, partidas: [{ espesor: '' }] } : resto);
+        guardar(usar ? { ...resto, partidas: [espesores ? { espesor: '' } : {}] } : resto);
       }} />
-    {a.partidas ? <Lista partidas filas={a.partidas} guardar={partidas => guardar({ ...a, partidas })} />
+    {a.partidas ? <Lista partidas espesores={espesores} filas={a.partidas} guardar={partidas => guardar({ ...a, partidas })} />
       : campos(a, guardar, ['inversion'])}
     {campos(a, guardar, ['usuarioInicial', 'mantenimiento'])}
     <Titulo>Intervenciones</Titulo>
@@ -63,16 +63,35 @@ function Opcion({ a, guardar, quitar, acento }) {
   </>;
 }
 
-export default function Costos({ costos: d, guardarCostos, PanelPavimento, ...props }) {
+export function useCostos(configCostos) {
+  const { vacio, llevarDiseno } = configCostos;
+  const [costos, guardarCostos] = useState(vacio);
+  return abrirObra => ({
+    configCostos, costos,
+    guardarCostos: d => guardarCostos(esEjemplo(costos) && d !== vacio ? { ...d, [marcaEjemplo]: true } : d),
+    comparar: (tipo, entrada, resultado) => {
+      const nuevo = llevarDiseno(costos, tipo, entrada, resultado);
+      if (nuevo) guardarCostos(nuevo);
+      else {
+        const mensaje = 'Ya hay seis alternativas. Quita una antes de llevar otro diseño.';
+        if (Platform.OS === 'web') window.alert(mensaje);
+        else Alert.alert('Comparación económica', mensaje);
+      }
+      abrirObra('costos');
+    },
+  });
+}
+
+export default function Costos({ costos: d, guardarCostos, configCostos, ...props }) {
+  const { Panel, archivos, calcular, importarCostos, memoriaCostosHtml, vacio, fhwa, origenes, procedencia, faltan, espesores } = configCostos;
   const [abierta, abrir] = useState(null);
-  const [ejemplo, marcar] = useState(false);
-  const caso = React.useMemo(() => calcular('costos', d), [d]);
+  const ejemplo = esEjemplo(d);
+  const caso = React.useMemo(() => calcular(d), [d]);
   const { entrada, resultado: r, errores, avisos, ok } = caso;
   const cambiar = alternativas => guardarCostos({ ...d, alternativas });
   function reemplazar() {
     const aceptar = () => {
       guardarCostos(ejemplo ? vacio : fhwa);
-      marcar(!ejemplo);
       abrir(null);
     };
     if (d === vacio || d === fhwa) return aceptar();
@@ -82,31 +101,32 @@ export default function Costos({ costos: d, guardarCostos, PanelPavimento, ...pr
     } else Alert.alert(pregunta, '', [{ text: 'Cancelar' }, { text: 'Reemplazar', onPress: aceptar }]);
   }
   const exportar = r && entrada.alternativas.map((a, i) => ({ ...a, inversion: r.alternativas[i].inversion }));
-  return <PanelPavimento key={ejemplo ? "ejemplo" : "datos"} tipo="costos" caso={caso} acento={props.acento} datos={<>
+  return <Panel key={ejemplo ? "ejemplo" : "datos"} tipo="costos" caso={caso} acento={props.acento} datos={<>
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Boton texto={ejemplo ? 'Vaciar datos' : 'Cargar ejemplo'} onPress={reemplazar} />
     <Texto>Ejemplo publicado en 1998 por la FHWA. Los importes del ejemplo no son precios de Bolivia.</Texto>
     {!ok && <Texto>Comparación económica no realizada · {d === vacio
-      ? 'Faltan tasa y fuente, moneda, fecha y fuente de precios, inversiones y nivel de servicio.'
+      ? faltan
       : errores.slice(0, 3).map(x => x.split(' · ').slice(1).join(' · ')).join(' ')}</Texto>}
+    {!ok && <Mensajes mensajes={avisos} />}
     {campos(d, guardarCostos, ['periodo', 'tasa', 'fuenteTasa', 'tasaMin', 'tasaMax'])}
     <Titulo>Precios constantes</Titulo>
     {campos(d.precios, precios => guardarCostos({ ...d, precios }), ['moneda', 'fecha', 'fuente'])}
-    {campos(d, guardarCostos, ['area'])}
+    {espesores && campos(d, guardarCostos, ['area'])}
     <Titulo>Alternativas</Titulo>
     <Texto>Indica el nivel de servicio de cada alternativa. Mantenimiento, costos del usuario y vida útil son opcionales.</Texto>
     {d.alternativas.map((a, i) => <View key={i}>
       <Boton texto={(abierta === i ? 'Cerrar · ' : 'Editar · ') + (a.nombre || 'Alternativa ' + (i + 1))}
         onPress={() => abrir(abierta === i ? null : i)} />
-      {a.origen && <Texto>Desde {origenes[a.origen]} · {a.origen === 'pca' ? '1984' : 'AASHTO 93'}</Texto>}
-      {abierta === i && <Opcion a={a} acento={props.acento}
+      {a.origen && <Texto>Desde {origenes[a.origen]} · {procedencia(a.origen)}</Texto>}
+      {abierta === i && <Opcion a={a} espesores={espesores} acento={props.acento}
         guardar={v => cambiar(d.alternativas.map((x, j) => i === j ? v : x))}
         quitar={d.alternativas.length > 2 ? () => { cambiar(d.alternativas.filter((_, j) => j !== i)); abrir(null); } : null} />}
     </View>)}
     {d.alternativas.length < 6 && <Boton texto="Agregar alternativa"
       onPress={() => { abrir(d.alternativas.length); cambiar([...d.alternativas, { nombre: '' }]); }} />}
-    <Planilla {...props} hoja="COSTOS" titulo="Planilla de costos" ejemplo={vacio.alternativas} filasDatos={filasCostos}
+    <Planilla {...props} archivos={archivos} hoja="COSTOS" titulo="Planilla de costos" ejemplo={vacio.alternativas} filasDatos={filasCostos}
       ayuda="Año 0 para inversión y anual para mantenimiento. Excel guarda la inversión consolidada. Al importar, verifica el nivel de servicio."
       leer={filas => importarCostos(filas, entrada.periodo, d.alternativas)}
       importar={filas => { cambiar(filas); abrir(null); }} exportar={exportar ?? []}
@@ -121,5 +141,5 @@ export default function Costos({ costos: d, guardarCostos, PanelPavimento, ...pr
     </>}
     <BotonesMemoria {...props} accion="memoria-costos" titulo="Comparación económica"
       deshabilitado={!ok} generar={meta => memoriaCostosHtml(entrada, r, meta)} />
-  </PanelPavimento>;
+  </Panel>;
 }
