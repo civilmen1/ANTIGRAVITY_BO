@@ -88,11 +88,11 @@ function configurarPorCantidad({ origenes, campos, recomendacion, alcance, aviso
     const diferencias = [];
     for (const k of Object.keys(campos)) {
       const [base, ...resto] = conDatos.filter(a => Number.isFinite(a.condiciones[k]));
-      const distinta = resto.find(a => Math.abs(a.condiciones[k] - base.condiciones[k]) > 1e-9);
-      if (!distinta) continue;
+      const distintas = resto.filter(a => Math.abs(a.condiciones[k] - base.condiciones[k]) > 1e-9);
+      if (!distintas.length) continue;
       const [nombre, unidad] = campos[k];
       const valor = a => Number(num(a.condiciones[k])) + (unidad ? ' ' + unidad : '') + ' en «' + a.nombre + '»';
-      diferencias.push(nombre + ': ' + valor(base) + ', ' + valor(distinta));
+      diferencias.push(nombre + ': ' + [base, ...distintas].map(valor).join(', '));
     }
     if (diferencias.length) mensajes.push('Las condiciones de diseño no son iguales · ' + diferencias.join('; ') +
       '. ' + recomendacion);
