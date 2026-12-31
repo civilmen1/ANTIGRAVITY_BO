@@ -163,7 +163,9 @@ const menuDe = (a) => { const m = require(path.join(__dirname, '..', 'apps', `fr
         if (crear) (ref[app] ??= {})[o.id] = datos;
         else {
           const antes = ref[app]?.[o.id];
-          if (!antes) falla(`${en} · ${o.id}`, 'no está en referencia_apps.json');
+          // La comparación económica (tarea 194) entra a la referencia al integrarla. Lo que ya se exige: abre sin precios ni resultado.
+          if (!antes && `${app}-${o.id}` === 'pavimento-costos') { if (!datos.entradas.length || !await p.getByText(/Comparación económica no realizada/).count()) falla(`${en} · ${o.id}`, 'debe abrir sin precios y decir «Comparación económica no realizada»'); }
+          else if (!antes) falla(`${en} · ${o.id}`, 'no está en referencia_apps.json');
           else {
             if (JSON.stringify(antes.entradas) !== JSON.stringify(datos.entradas)) falla(`${en} · ${o.id}`, `cambiaron los datos iniciales: ${JSON.stringify(antes.entradas).slice(0, 90)} → ${JSON.stringify(datos.entradas).slice(0, 90)}`);
             const quedan = [...datos.numeros];

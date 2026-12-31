@@ -18,7 +18,7 @@ const TODAS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'columna'
 const pedidas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
-const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo'];
+const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
 const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
@@ -31,6 +31,8 @@ const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduc
 if (require('../apps/frava-agua/src/ui/menu.js').OBRAS.some((o) => o.id === 'camarasPurga')) NUEVOS.push('agua-camarasPurga-0', 'agua-camarasPurga-1');
 // Obra de la tarea 171.
 if (require('../apps/frava-mezclas/src/ui/menu.js').OBRAS.some((o) => o.id === 'asfalto')) NUEVOS.push('mezclas-asfalto-0');
+// Obra de la tarea 194. Abre sin precios y sin memoria: el documento se revisa con el ejemplo publicado.
+if (require('../apps/frava-pavimento/src/ui/menu.js').OBRAS.some((o) => o.id === 'costos')) NUEVOS.push('pavimento-costos-0');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const redondeado = (x, n) => Math.abs(Number(x) - Number(n)) <= 0.51 * 10 ** -(x.split('.')[1] || '').length;
 const fallas = new Set();
@@ -250,6 +252,7 @@ const revisarMemoria = (comparativa) => {
     const menu = require(path.join(__dirname, '..', 'apps', `frava-${app}`, 'src', 'ui', 'menu.js'));
     for (const o of menu.MENU || menu.OBRAS) {
       await p.locator(`[role=button][aria-label^="${o.titulo}."]:visible`).first().click(); await p.waitForTimeout(500);
+      if (`${app}-${o.id}` === 'pavimento-costos') { await p.locator('[role=button]:visible').filter({ hasText: /^Cargar ejemplo$/ }).first().click(); await p.waitForTimeout(400); }
       const calcular = p.locator('[role=button]:visible').filter({ hasText: /^Calcular$/ });
       if (await calcular.count()) { await calcular.first().click(); await p.waitForTimeout(300); }
       const botones = p.locator('[role=button]:visible').filter({ hasText: /^Ver( |$)/ });
