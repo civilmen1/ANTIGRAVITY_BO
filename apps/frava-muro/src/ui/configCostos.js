@@ -15,16 +15,17 @@ function avisos({ alternativas }) {
   if (alternativas.some(a => a?.origen && a.partidas?.length))
     mensajes.push('Las cantidades son por metro de muro y no incluyen excavación, relleno, drenaje ni juntas. Agrégalos como partidas si cambian entre alternativas.');
   const muros = alternativas.filter(a => a?.condiciones);
+  const diferencias = [];
   for (const k of ['H', 'gamma', 'phi', 'i', 'q', 'kh', 'qadm']) {
     const [base, ...resto] = muros.filter(a => Number.isFinite(a.condiciones[k]));
     const distinta = resto.find(a => Math.abs(a.condiciones[k] - base.condiciones[k]) > 1e-9);
     if (!distinta) continue;
     const [nombre, unidad] = campos[k];
     const valor = a => Number(num(a.condiciones[k])) + (unidad ? ' ' + unidad : '') + ' en «' + a.nombre + '»';
-    mensajes.push('Las condiciones de diseño no son iguales · ' + nombre + ': ' + valor(base) + ', ' + valor(distinta) +
-      '. Compara muros que resuelvan el mismo tramo.');
-    break;
+    diferencias.push(nombre + ': ' + valor(base) + ', ' + valor(distinta));
   }
+  if (diferencias.length) mensajes.push('Las condiciones de diseño no son iguales · ' + diferencias.join('; ') +
+    '. Compara muros que resuelvan el mismo tramo.');
   return mensajes;
 }
 

@@ -43,8 +43,16 @@ jobs:
             gradle-
 
       # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
+      # El lector de Excel compartido toma fflate de FRAVA Agua.
+      - name: Dependencias de FRAVA Agua
+        working-directory: apps/frava-agua
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Dependencias
         run: npm ci
+
+      # Las pruebas leen los casos de tools/validar_*.py, que importan estas librerías.
+      - name: Librerías de Python de las pruebas
+        run: python3 -m pip install --break-system-packages ezdxf lxml
 
       - name: Pruebas del motor de cálculo
         run: npm test
