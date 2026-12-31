@@ -208,6 +208,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 197 | Zapata: comparación económica por costo de ciclo de vida | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 198 | Columna: comparación económica por costo de ciclo de vida | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 199 | Viga: comparación económica por costo de ciclo de vida | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
+| 200 | Losa: comparación económica por costo de ciclo de vida | codex | apps/frava-losa | En curso |
 
 ## Ciclo automático
 
