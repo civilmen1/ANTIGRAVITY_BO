@@ -204,7 +204,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 193 | Mezclas: aire medido, cemento para sulfatos, cloruros y mezclas de prueba | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
 | 194 | Pavimento: comparación económica de alternativas por costo de ciclo de vida | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 195 | Todas las apps: dos decimales como máximo | codex | apps/frava-* | ACEPTADA · integrada (1 ronda) |
-| 196 | Muro: comparación económica por costo de ciclo de vida | codex | apps/frava-muro | EN CURSO |
+| 196 | Muro: comparación económica por costo de ciclo de vida | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
