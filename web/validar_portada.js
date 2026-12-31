@@ -18,7 +18,7 @@ const TEXTOS = {
   zapata: 'Zapata aislada y combinada, capacidad de pilotes según los estratos y cabezal de pilotes',
   columna: 'Columnas de hormigón, de acero armadas con perfiles y de madera',
   losa: 'Losas en una y dos direcciones, en voladizo, nervadas y con vigueta pretensada',
-  mezclas: 'Hormigones H-10 a H-35 por ACI 211.1 y norma boliviana, y mezclas asfálticas por el método Marshall',
+  mezclas: 'Dosificación de hormigones H-10 a H-35 por ACI 211.1 y norma boliviana, y de mezclas asfálticas por Marshall',
 };
 const TIPOS = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const fallas = [];
