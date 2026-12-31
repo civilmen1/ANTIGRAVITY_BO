@@ -74,7 +74,7 @@ export function useCostos(configCostos) {
       const nuevo = llevarDiseno(costos, tipo, entrada, resultado);
       if (nuevo) guardarCostos(nuevo);
       else {
-        const mensaje = 'Ya hay seis alternativas. Quita una antes de llevar otro diseño.';
+        const mensaje = configCostos.avisoLimite ?? 'Ya hay seis alternativas. Quita una antes de llevar otro diseño.';
         if (Platform.OS === 'web') window.alert(mensaje);
         else Alert.alert('Comparación económica', mensaje);
       }
@@ -120,7 +120,7 @@ export default function Costos({ costos: d, guardarCostos, configCostos, ...prop
     {d.alternativas.map((a, i) => <View key={i}>
       <Boton texto={(abierta === i ? 'Cerrar · ' : 'Editar · ') + (a.nombre || 'Alternativa ' + (i + 1))}
         onPress={() => abrir(abierta === i ? null : i)} />
-      {a.origen && <Texto>Desde {origenes[a.origen]} · {procedencia(a.origen)}</Texto>}
+      {a.origen && <Texto>Desde {configCostos.tituloOrigen?.(a.origen) ?? origenes[a.origen]} · {procedencia(a.origen)}</Texto>}
       {abierta === i && <Opcion a={a} espesores={espesores} acento={props.acento}
         guardar={v => cambiar(d.alternativas.map((x, j) => i === j ? v : x))}
         quitar={d.alternativas.length > 2 ? () => { cambiar(d.alternativas.filter((_, j) => j !== i)); abrir(null); } : null} />}

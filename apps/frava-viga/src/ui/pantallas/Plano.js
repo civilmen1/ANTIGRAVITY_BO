@@ -5,14 +5,15 @@ import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../.
 import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
-import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { calcular, calcularSeccion, campos, camposForma, inicial, inicialV2, textoViga } from '../datos';
+import { calcularPlano } from '../plano';
+import { alternativaPlano } from '../datosCostos';
+import { campos, camposForma, inicial, inicialV2, textoViga } from '../datos';
 import { flexion } from '../../draw/memoriaFlexion';
 import { flexionT } from '../../draw/memoriaFlexionT';
 import { OBRAS } from '../menu';
 import { cortante } from '../../draw/memoriaCortante';
 import { estado } from '../../draw/documentoViga';
-import { armadoViga, acerosVigaCsv, cortanteAlma } from '../../draw/acerosViga';
+import { acerosVigaCsv } from '../../draw/acerosViga';
 import { planoVigaDxf, planoVigaHtml } from '../../draw/planosViga';
 
 const ejemplo = { L: inicial.flecha.L, ...inicial.flexion, barras: '', ...inicial.cortante };
@@ -21,20 +22,6 @@ const origenes = OBRAS.filter(o => ['flexion', 'flexionT'].includes(o.id)).map(o
 const formas = [['rectangular', 'Rectangular'], ['T', 'T'], ['L', 'L'], ['aislada', 'T aislada']];
 const { Vu, fyt, ramas } = inicial.cortante;
 const ejemploT = { ...inicialV2.flexionT, b: inicialV2.flexionT.bw, bf: 600, n1: '', n2: '', Vu, fyt, ramas };
-
-function calcularPlano(datos) {
-  const { L, Mu, barras, Vu, fyt, ramas, ...seccion } = datos;
-  const f = datos.forma ? calcularSeccion('flexionT', datos) : calcular('flexion', { ...seccion, Mu, barras });
-  const luz = valoresNumericos({ L }, ['L']).L;
-  let c;
-  try {
-    const base = datos.forma ? cortanteAlma(f, datos) : { ...seccion, Vu, fyt, ramas };
-    c = calcular('cortante', base);
-    return { f, c, luz, armado: armadoViga(luz, f, c) };
-  } catch (error) {
-    return { f, c, luz, error: error.message };
-  }
-}
 
 function Resumen({ memoria, salida }) {
   const { resultado, ok, avisos, errores } = salida;
@@ -53,7 +40,9 @@ export default function Plano(props) {
   const simple = useHerramienta(ejemplo, calcularPlano);
   const capas = useHerramienta(ejemploT, calcularPlano);
   const conCapas = origen === 'flexionT';
-  const { d, set, r: { f, c, luz, armado, error } } = conCapas ? capas : simple;
+  const { d, set, r } = conCapas ? capas : simple;
+  const { f, c, luz, armado, error } = r;
+  const alternativa = alternativaPlano(r);
   const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
   const caso = { ...f, entrada: { ...f.entrada, L: Number.isFinite(luz) && luz > 0 ? luz : undefined }, armado, corte: c?.resultado };
@@ -78,6 +67,8 @@ export default function Plano(props) {
   </>}>
     {c && <Resumen memoria={cortante} salida={c} />}
     {error && f.ok && (!c || c.ok) && <Mensajes mensajes={[error]} error />}
+    <Boton texto="Llevar a la comparación económica" deshabilitado={!alternativa}
+      onPress={() => props.comparar([alternativa])} />
     {armado && <ExportarPlano {...props} armado={armado} />}
   </PanelViga>;
 }

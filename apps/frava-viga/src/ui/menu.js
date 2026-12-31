@@ -11,7 +11,13 @@ const OBRAS = [
   ['sismica', 'Viga de pórtico sísmico', 'Disipación moderada o especial, cortante y confinamiento', ['Memoria', 'Plano A3', 'DXF', '3D', 'Aceros']],
 ].map(([id, titulo, descripcion, entregables = ['Memoria']]) => ({ id, titulo, descripcion, grupo: 'Vigas', entregables }));
 
+const MENU = [...OBRAS,
+  { id: 'costos', titulo: 'Comparación económica', grupo: 'Vigas', entregables: ['Memoria', 'CSV'],
+    descripcion: 'Costo del ciclo de vida por viga y sensibilidad a la tasa real' },
+];
+
 const TRAZOS = {
+  costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   sismica: 'M3 21 V4 H21 V21 M3 9 H21 M6 4 V9 M8 4 V9 M16 4 V9 M18 4 V9',
   flexionT: 'M2 3 H22 V8 H16 V21 H8 V8 H2 Z M11 18 H13 M11 15 H13',
   flechaT: 'M3 3 V21 M3 7 H22 M3 7 Q16 7 22 17 M19 15 L22 17 V13',
@@ -22,4 +28,4 @@ const TRAZOS = {
   flecha: 'M2 7 H22 M2 7 Q12 19 22 7 M12 2 V10 M9 7 L12 10 L15 7 M1 19 L4 15 L7 19 Z M17 19 L20 15 L23 19 Z',
 };
 
-module.exports = { OBRAS, TRAZOS, ...crearMenu(OBRAS) };
+module.exports = { OBRAS, MENU, TRAZOS, ...crearMenu(MENU) };

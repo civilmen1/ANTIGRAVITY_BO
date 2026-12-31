@@ -70,6 +70,7 @@ function textoViga(datos) {
 }
 
 function calcular(tipo, datos) {
+  if (tipo === 'costos') return require('./configCostos').calcular(datos);
   if (tipo === 'flechaT') datos = { apoyo: 'simple', ...servicio, ...datos };
   if (tipo === 'flechaT' || tipo === 'flexionT') datos = { separacionCapas: materiales.separacionCapas, ...datos };
   const claves = Object.keys(datos);

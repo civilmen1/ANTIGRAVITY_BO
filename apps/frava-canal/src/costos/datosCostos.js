@@ -18,21 +18,24 @@ const fhwa = {
 const ejemplo = Symbol('FHWA');
 const esEjemplo = d => d === fhwa || !!d[ejemplo];
 
-function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, transferir, clavePartida = 'clave', usarEspacioLibre, conservarCantidad }) {
+function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, nombreDiseno, transferir, clavePartida = 'clave', usarEspacioLibre, conservarCantidad }) {
   // Los precios del ejemplo publicado no se mezclan con los de un proyecto.
   if (esEjemplo(d)) d = vacio;
   const alternativas = [...d.alternativas];
-  let nombre = origenes[tipo];
+  let nombre = nombreDiseno ? nombreDiseno(entrada) : origenes[tipo];
   let i = alternativas.findIndex(a => a.origen === tipo);
   if (i < 0) i = alternativas.findIndex(a => a.nombre === nombre && !a.origen && !a.partidas && (a.inversion == null || a.inversion === ''));
   if (i < 0 && usarEspacioLibre) i = alternativas.findIndex(a => vacio.alternativas.includes(a));
-  if (i < 0) {
-    i = alternativas.length;
-    let sufijo = 2;
-    while (alternativas.some(a => a.nombre === nombre)) nombre = origenes[tipo] + ' ' + sufijo++;
-  }
+  if (i < 0) i = alternativas.length;
   if (i >= 6) return null;
   const { inversion, partidas = [], ...previo } = alternativas[i] ?? {};
+  if (previo.origen) nombre = previo.nombre;
+  if (nombreDiseno || i === alternativas.length) {
+    const base = nombre;
+    let sufijo = 2;
+    const clave = s => nombreDiseno ? s?.trim().toLowerCase() : s;
+    while (alternativas.some((a, j) => j !== i && clave(a.nombre) === clave(nombre))) nombre = base + ' ' + sufijo++;
+  }
   const nueva = transferir(tipo, entrada, resultado);
   const recibidas = nueva.partidas.map(p => {
     const anterior = partidas.find(x => x[clavePartida] === p[clavePartida]);
@@ -40,7 +43,7 @@ function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, transferir
     if (p.cantidad == null && anterior && conservarCantidad?.(anterior)) fila.cantidad = anterior.cantidad;
     return fila;
   });
-  alternativas[i] = { ...previo, nombre: previo.origen ? previo.nombre : nombre, origen: tipo, ...nueva,
+  alternativas[i] = { ...previo, nombre, origen: tipo, ...nueva,
     partidas: [...recibidas, ...partidas.filter(p => !p[clavePartida])] };
   return { ...d, alternativas };
 }
