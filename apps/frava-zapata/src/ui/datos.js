@@ -58,6 +58,7 @@ function completar(d, tipo) {
 }
 
 function calcular(tipo, datos) {
+  if (tipo === 'costos') return require('./configCostos').calcular(datos);
   const d = completar(datos, tipo);
   if (tipo === 'combinada') {
     for (const k of ['franja1', 'franja2']) if (!String(d[k] ?? '').trim()) delete d[k];

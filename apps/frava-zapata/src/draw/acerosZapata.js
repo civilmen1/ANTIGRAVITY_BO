@@ -52,17 +52,24 @@ function armadoZapata({ entrada: d, resultado: r }) {
   return { B, L, h, rec, db, barras, pasadores, Df: Math.max(d.Df ?? h, h), cx: d.cx, cy: d.cy };
 }
 
-function acerosZapataCsv(caso) {
+function despieceZapata(caso) {
   const { barras, pasadores } = armadoZapata(caso);
-  const filas = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
+  const filas = [];
   let total = 0;
   for (const { eje, db, cantidad, longitud } of [...barras, ...pasadores]) {
     const peso = cantidad * longitud * areaBarra(db / 1000) * 7850;
     total += peso;
-    filas.push([eje, db, cantidad, longitud.toFixed(2), peso.toFixed(1)].join(','));
+    filas.push({ eje, db, cantidad, longitud, peso });
   }
-  filas.push('Total,,,,' + total.toFixed(1));
-  return filas.join('\n') + '\n';
+  return { filas, total };
 }
 
-module.exports = { familia, perfilGancho, tieneArmado, armadoZapata, acerosZapataCsv };
+function acerosZapataCsv(caso) {
+  const { filas, total } = despieceZapata(caso);
+  return ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg',
+    ...filas.map(({ eje, db, cantidad, longitud, peso }) =>
+      [eje, db, cantidad, longitud.toFixed(2), peso.toFixed(1)].join(',')),
+    'Total,,,,' + total.toFixed(1), ''].join('\n');
+}
+
+module.exports = { familia, perfilGancho, tieneArmado, armadoZapata, despieceZapata, acerosZapataCsv };

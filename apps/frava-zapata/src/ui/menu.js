@@ -9,7 +9,11 @@ const OBRAS = [
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: ['pilote', 'cabezal'].includes(id) ? 'Pilotes' : 'Cimentaciones',
   entregables: id === 'pilote' ? ['Memoria', 'Plano', 'DXF', 'Materiales', 'CSV'] : ['Memoria', 'Plano', 'DXF', 'Aceros'] }));
 
+OBRAS.push({ id: 'costos', titulo: 'Comparación económica', grupo: 'Cimentaciones',
+  descripcion: 'Costo del ciclo de vida y sensibilidad a la tasa real', entregables: ['Memoria', 'CSV'] });
+
 const TRAZOS = {
+  costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   pilote: 'M2 5 H22 M9 2 H15 V20 L12 23 L9 20 Z M2 11 H9 M15 11 H22 M2 17 H9 M15 17 H22',
   combinada: 'M2 15 H22 V21 H2 Z M3 15 V3 H8 V15 M16 15 V3 H21 V15',
   cabezal: 'M2 9 H22 V14 H2 Z M9 9 V2 H15 V9 M4 14 V22 H7 V14 M17 14 V22 H20 V14',

@@ -77,6 +77,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />
     </>}
+    {salida?.ok && <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, salida.entrada, r)} />}
     <BotonesMemoria {...props} principal={!tanteo} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!salida?.ok} generar={meta => memoriaZapataHtml(salida.entrada, r, meta)} />
     {salida?.ok && r.flexionX.cumple && r.flexionY.cumple && <>

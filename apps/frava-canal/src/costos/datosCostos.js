@@ -1,3 +1,4 @@
+const { num } = require('../draw/numero');
 const { calcularCostos } = require('./motor');
 const { importarCostos } = require('./tablaCostos');
 
@@ -17,7 +18,7 @@ const fhwa = {
 const ejemplo = Symbol('FHWA');
 const esEjemplo = d => d === fhwa || !!d[ejemplo];
 
-function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, transferir, clavePartida = 'clave', usarEspacioLibre }) {
+function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, transferir, clavePartida = 'clave', usarEspacioLibre, conservarCantidad }) {
   // Los precios del ejemplo publicado no se mezclan con los de un proyecto.
   if (esEjemplo(d)) d = vacio;
   const alternativas = [...d.alternativas];
@@ -33,9 +34,12 @@ function llevarDiseno(d, tipo, entrada, resultado, { vacio, origenes, transferir
   if (i >= 6) return null;
   const { inversion, partidas = [], ...previo } = alternativas[i] ?? {};
   const nueva = transferir(tipo, entrada, resultado);
-  const recibidas = nueva.partidas.map(p => ({
-    ...partidas.find(anterior => anterior[clavePartida] === p[clavePartida]), ...p,
-  }));
+  const recibidas = nueva.partidas.map(p => {
+    const anterior = partidas.find(x => x[clavePartida] === p[clavePartida]);
+    const fila = { ...anterior, ...p };
+    if (p.cantidad == null && anterior && conservarCantidad?.(anterior)) fila.cantidad = anterior.cantidad;
+    return fila;
+  });
   alternativas[i] = { ...previo, nombre: previo.origen ? previo.nombre : nombre, origen: tipo, ...nueva,
     partidas: [...recibidas, ...partidas.filter(p => !p[clavePartida])] };
   return { ...d, alternativas };
@@ -61,7 +65,7 @@ function entradaMotor(datos, reglas, grupo) {
 function configurarCostos(config) {
   const reglas = {
     valoresNumericos: config.valoresNumericos,
-    textos: ['concepto', 'unidad', 'fuente', 'fecha', 'moneda', 'fuenteTasa', 'cumple', 'origen', 'nombre', config.clavePartida ?? 'clave'],
+    textos: ['concepto', 'nota', 'unidad', 'fuente', 'fecha', 'moneda', 'fuenteTasa', 'cumple', 'origen', 'nombre', config.clavePartida ?? 'clave'],
     opcional: k => ['tasaMin', 'tasaMax', 'mantenimiento', 'usuarioInicial', 'usuario', 'vida', 'area'].includes(k),
   };
   return {
@@ -74,6 +78,33 @@ function configurarCostos(config) {
   };
 }
 
+function configurarPorCantidad({ origenes, campos, recomendacion, alcance, avisosExtra, ...config }) {
+  function avisos({ alternativas }) {
+    if (!Array.isArray(alternativas)) return [];
+    const mensajes = [];
+    const transferidas = alternativas.filter(a => a?.origen && a.partidas?.length);
+    if (transferidas.length) mensajes.push(alcance, ...(avisosExtra?.(transferidas) ?? []));
+    const conDatos = alternativas.filter(a => a?.condiciones);
+    const diferencias = [];
+    for (const k of Object.keys(campos)) {
+      const [base, ...resto] = conDatos.filter(a => Number.isFinite(a.condiciones[k]));
+      const distinta = resto.find(a => Math.abs(a.condiciones[k] - base.condiciones[k]) > 1e-9);
+      if (!distinta) continue;
+      const [nombre, unidad] = campos[k];
+      const valor = a => Number(num(a.condiciones[k])) + (unidad ? ' ' + unidad : '') + ' en «' + a.nombre + '»';
+      diferencias.push(nombre + ': ' + valor(base) + ', ' + valor(distinta));
+    }
+    if (diferencias.length) mensajes.push('Las condiciones de diseño no son iguales · ' + diferencias.join('; ') +
+      '. ' + recomendacion);
+    return mensajes;
+  }
+  return configurarCostos({
+    ...config, origenes, avisos, espesores: false, usarEspacioLibre: true,
+    vacio: { precios: {}, alternativas: Object.values(origenes).slice(0, 2).map(nombre => ({ nombre })) },
+    faltan: 'Faltan período, tasa y fuente, moneda, fecha y fuente de precios, inversiones y nivel de servicio.',
+  });
+}
+
 function conTransferencia(config, transferir, numero) {
   const opciones = { ...config, transferir };
   return {
@@ -83,4 +114,4 @@ function conTransferencia(config, transferir, numero) {
   };
 }
 
-module.exports = { conTransferencia, entradaMotor, configurarCostos, fhwa, esEjemplo, ejemplo };
+module.exports = { configurarPorCantidad, conTransferencia, entradaMotor, configurarCostos, fhwa, esEjemplo, ejemplo };

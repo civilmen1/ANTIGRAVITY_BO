@@ -19,7 +19,7 @@ function entradaCostos(d, { tablaVial, espesores, descripcion }) {
   for (const a of d.alternativas) {
     html += '<h3>' + esc(a.nombre) + ' · ' + (a.cumple ? 'Cumple' : 'No cumple') + '</h3>';
     if (a.origen && descripcion) html += '<p>' + esc(descripcion(a.origen)) + '</p>';
-    if (a.partidas) html += tablaVial(a.partidas.map(p => [p.concepto, ...(espesores ? [dato(p.espesor ?? '—')] : []),
+    if (a.partidas) html += tablaVial(a.partidas.map(p => [p.nota ? p.concepto + ' · ' + p.nota : p.concepto, ...(espesores ? [dato(p.espesor ?? '—')] : []),
       p.clave && !espesores ? num(p.cantidad) : dato(p.cantidad ?? '—'), p.unidad ?? 'm³', dinero(p.precio)]), ['Partida', ...(espesores ? ['Espesor (cm)'] : []), 'Cantidad', 'Unidad', 'Precio']);
     html += tablaVial(filasCostos([a]).slice(1).map(([, anio, concepto, costo, usuario, vida]) =>
       [anio, concepto, costo === '' ? (anio === 0 ? 'Por partidas' : '—') : dinero(costo), usuario === '' ? '—' : dinero(usuario), vida || '—']),

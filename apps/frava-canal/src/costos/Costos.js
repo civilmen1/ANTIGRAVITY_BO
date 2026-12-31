@@ -35,6 +35,7 @@ function Lista({ partidas, espesores, filas, guardar }) {
           }} />}
         {campos(f, editar, partidas ? ['concepto', ...(capa ? ['espesor'] : ['cantidad', 'unidad']), 'precio']
           : ['concepto', 'anio', 'costo', 'usuario', 'vida'])}
+        {partidas && f.nota && <Texto>{f.nota}</Texto>}
         {partidas && capa && <Texto>Precio por m³</Texto>}
         <Boton texto={'Quitar ' + tipo} onPress={() => guardar(filas.filter((_, j) => i !== j))} />
       </View>;

@@ -57,6 +57,7 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
     </>}
     <Mensajes mensajes={avisos} />
     <Mensajes mensajes={notas} />
+    {salida?.ok && <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, salida.entrada, r)} />}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
     {ok && tieneArmado(r) && <>

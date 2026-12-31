@@ -9,10 +9,25 @@ const { memoriaZapataHtml } = require('../src/draw/memoriaZapata');
 const { memoriaCombinadaHtml } = require('../src/draw/memoriaCombinada');
 const { memoriaCabezalHtml } = require('../src/draw/memoriaCabezal');
 
-const memorias = { pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
+const { fhwa, disenoZapata } = require('../src/ui/datosCostos');
+const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
+const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
+const memorias = { costos: memoriaCostosHtml, pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
   combinada: memoriaCombinadaHtml, cabezal: memoriaCabezalHtml };
 
 const casos = {
+  'costos-fhwa': fhwa,
+  'costos-disenos': {
+    periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',
+    precios: { moneda: 'unidades', fecha: '2026', fuente: 'Precios ficticios para probar el cálculo' },
+    alternativas: ['verificar', 'cabezal'].map(origen => {
+      const { PD, PL } = inicial.verificar;
+      const { resultado: a } = disenoZapata({ origen, datos: { ...inicial[origen], PD, PL } });
+      const precios = { hormigon: 500, acero: 8, encofrado: 50, excavacion: 25, pilotes: 1200 };
+      return { ...a, partidas: a.partidas.map(p => ({ ...p, cantidad: p.clave === 'excavacion' && origen === 'cabezal'
+        ? 6 : p.cantidad, precio: precios[p.clave] })) };
+    }),
+  },
   'pilote-excavado': BASE,
   'pilote-hincado': { ...BASE, instalacion: 'hincado', seccion: 'cuadrada', d: .35, L: 10, N: 350 },
   'pilote-grupo': { ...BASE, N: 1700, grupo: { nx: 2, ny: 2, s: 1.8 } },
@@ -41,6 +56,7 @@ if (require.main === module) {
     const tipo = id === 'zapata-dimensionada' ? 'dimensionar' : id.split('-')[0];
     const { ok, errores, entrada, resultado } = tipo === 'pilote' ? { entrada: datos, ...calcularPilote(datos) } : calcular(tipo === 'zapata' ? 'verificar' : tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'costos') writeFileSync(join(carpeta, id + '.csv'), csvCostos(entrada, resultado));
     if (tipo === 'pilote') writeFileSync(join(carpeta, id + '-estratos.csv'), estratosCsv(entrada.estratos));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
     writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
