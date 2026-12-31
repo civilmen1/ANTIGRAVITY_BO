@@ -3,6 +3,7 @@ const { intervalo } = require('./mapasPavimento');
 const { serieSvg, mecanismos, curvaEspesor } = require('./seriesPavimento');
 
 function graficasPavimento(tipo, d, r, factores, solo) {
+  if (tipo === 'costos') return require('./graficasCostos').graficasCostos(d, r, solo);
   const figuras = [];
   function agregar(id, titulo, nota, generar) {
     if (!solo || id === solo) figuras.push({ id, titulo, nota, xml: generar() });

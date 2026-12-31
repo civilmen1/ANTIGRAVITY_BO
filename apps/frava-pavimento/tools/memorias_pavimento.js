@@ -14,7 +14,12 @@ const { csvEjes } = require('../src/draw/ejesPca');
 const { KIP } = require('../src/calc/pca');
 
 const { csvCargas } = require('../src/draw/cargasPiso');
+const { fhwa } = require('../src/ui/datosCostos');
+const { csvCostos } = require('../src/draw/tablaCostos');
+const prueba = { periodo: 35, tasa: 4, fuenteTasa: 'Caso de prueba',
+  precios: { moneda: 'unidades', fecha: '2026-01', fuente: 'Caso de prueba' } };
 const memorias = {
+  costos: require('../src/draw/memoriaCostos').memoriaCostosHtml,
   piso: require('../src/draw/memoriaPiso').memoriaPisoHtml,
   pca: memoriaPcaHtml,
   amarre: memoriaAmarreHtml,
@@ -38,6 +43,17 @@ const { Mr: mrRigido, Sc, ...rigido } = inicial.rigido;
 const { SN, ...flota } = inicial.transito;
 const conTransito = transito => ({ transito, W18: calcular('transito', transito).resultado.W18 });
 const casos = {
+  'costos-fhwa': fhwa,
+  'costos-partidas': { ...prueba, area: 100, alternativas: [
+    { nombre: 'Flexible', cumple: true, mantenimiento: 5, partidas: [
+      { concepto: 'Carpeta', espesor: 10, precio: 20 }, { concepto: 'Base', espesor: 20, precio: 10 }] },
+    { nombre: 'Rígido', cumple: true, inversion: 500, mantenimiento: 2 },
+    { nombre: 'Sección insuficiente', cumple: false, inversion: 200 },
+  ] },
+  'costos-cambio': { ...prueba, alternativas: [
+    { nombre: 'Con refuerzo', cumple: true, inversion: 100, intervenciones: [{ concepto: 'Refuerzo', anio: 15, costo: 200 }] },
+    { nombre: 'Sin refuerzo', cumple: true, inversion: 200 },
+  ] },
   'flexible-cemento': { ...inicial.flexible, carpeta: { E: 3000, espesor: 10 }, base: { tratamiento: 'cemento', Qc: 4 } },
   'flexible-asfalto': { ...inicial.flexible, carpeta: { estabilidad: 9 }, base: { tratamiento: 'asfalto', estabilidad: 5 } },
   'flexible-estaciones': { ...flexible, estaciones, ...conTransito({ ...flota, SN: 2 }) },
@@ -79,6 +95,7 @@ if (require.main === module) {
     const tipo = id.split('-')[0];
     const { ok, errores, entrada, resultado } = calcular(tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
+    if (tipo === 'costos') writeFileSync(join(carpeta, id + '.csv'), csvCostos(entrada, resultado));
     if (tipo === 'piso') writeFileSync(join(carpeta, id + '-cargas.csv'), csvCargas(entrada.cargas));
     if (tipo === 'pca') writeFileSync(join(carpeta, id + '-ejes.csv'), csvEjes(entrada.ejes));
     writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));

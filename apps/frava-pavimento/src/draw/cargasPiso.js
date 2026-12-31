@@ -6,12 +6,13 @@ const claves = ['nombre', 'tipo', 'valor', 'clase', 'ubicacion', 'apoyos', 'lado
 const columnas = ['Nombre', 'Tipo', 'Valor', 'Clase', 'Ubicación', 'Apoyos', 'Lado_mm', 'Placa_mm', 'X_mm', 'Y_mm'];
 const filasCargas = cargas => [columnas, ...cargas.map(c => claves.map(k => c[k] ?? ''))];
 
-function csvCargas(cargas) {
+function csvFilas(filas) {
   const celda = v => {
-    const texto = /^[\s]*[=+@-]/.test(v) ? "'" + v : String(v);
+    // Un número negativo no es una fórmula: debe abrirse como número.
+    const texto = /^[\s]*[=+@-]/.test(v) && !/^-\d+(\.\d+)?$/.test(v) ? "'" + v : String(v);
     return /[",\r\n]/.test(texto) ? '"' + texto.replace(/"/g, '""') + '"' : texto;
   };
-  return filasCargas(cargas).map(f => f.map(celda).join(',')).join('\r\n') + '\r\n';
+  return filas.map(f => f.map(celda).join(',')).join('\r\n') + '\r\n';
 }
 
 const normalizar = v => String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -39,4 +40,5 @@ function importarCargas(filas) {
   return cargas;
 }
 
-module.exports = { filasCargas, csvCargas, importarCargas, unidades };
+const csvCargas = cargas => csvFilas(filasCargas(cargas));
+module.exports = { csvFilas, filasCargas, csvCargas, importarCargas, unidades };

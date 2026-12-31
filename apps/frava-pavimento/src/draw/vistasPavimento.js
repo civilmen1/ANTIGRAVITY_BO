@@ -56,7 +56,7 @@ function piso3d(cargas, h, camara) {
 }
 
 function idsVistas(tipo, r) {
-  if (tipo === 'transito') return [];
+  if (tipo === 'transito' || tipo === 'costos') return [];
   if (tipo === 'pca') return r?.h == null ? [] : ['3d', 'perfil'];
   if (tipo === 'piso' && r?.h == null) return ['planta'];
   return ['3d', 'planta', 'perfil'];

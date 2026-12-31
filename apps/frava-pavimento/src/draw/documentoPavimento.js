@@ -6,7 +6,7 @@ const { campos, inicial, camposLosa, fuentes, origenLosa } = require('../ui/dato
 const { OBRAS } = require('../ui/menu');
 
 const desarrollos = { ...require('./desarrolloAashto'), ...require('./desarrolloLosa'),
-  ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
+  ...require('./desarrolloCostos'), ...require('./desarrolloPca'), ...require('./desarrolloPiso') };
 // Los recuentos enteros (p. ej. W18) se conservan completos. Si el redondeo
 // cae justo en un entero se mantiene la cifra decimal de la medición.
 const formatoEntrada = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 6 });
@@ -64,7 +64,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   const metodo = opciones.metodo || (losa ? esc(r.notas[0]) + '. MAR designa las láminas del curso. Se usan unidades SI coherentes.'
     : `AASHTO 1993 · Guía de diseño de estructuras de pavimento.
     Logaritmos decimales salvo ln. ${tipo === 'transito' ? '' : 'AASHTO 93 es un método empírico. Zr = Φ⁻¹(1 − R/100). Módulos en psi y espesores en pulgadas en las ecuaciones.'}`);
-  const controles = [];
+  const controles = opciones.controles ?? [];
   switch (tipo) {
     case 'flexible':
       controles.push(control('Número estructural · DAP-03 p. 72–73', r.SNtotal, r.SN3, '', r.SNtotal >= r.SN3 - 1e-9, true, 3));
@@ -111,7 +111,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   }
   const pasos = [];
   desarrollos[tipo](pasos, entrada, r, opciones.factores);
-  const datosResumen = seleccionar();
+  const datosResumen = opciones.resumen ?? seleccionar();
   if (r.estaciones) {
     const flexible = tipo === 'flexible';
     detalle += '<h3>Daño por estación</h3>' + tablaVial(r.estaciones.map(f => [
@@ -148,14 +148,14 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   }
   return documentoHtml({ app: 'Pavimento', prefijo: 'FP', tipo, entrada, titulo, meta,
     subtitulo: opciones.subtitulo || (losa ? 'Losa de hormigón · MAR' : 'Pavimentos · AASHTO 93'),
-    resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
+    comparativa: opciones.comparativa, resumen: datosResumen, controles, avisos: r.avisos, notas: r.notas,
     css: `svg.grafico{display:block;width:366px;max-width:100%;margin:auto}
       .diseno svg{display:block;width:100%;height:auto;max-height:110mm;margin:auto}
       .diseno figcaption{break-after:auto}
       @media print{.diseno svg text[font-size="2.3"]{font-size:2.8px}}`,
     secciones: `<h2>Datos de entrada</h2>${opciones.entradaHtml || datosEntrada(tipo, entrada, meta.origenes)}
       <h2>Método y ecuaciones</h2><p>${metodo}</p>${metodoHtml(ecuaciones)}${desarrolloHtml(pasos)}
-      <h2>Resultados</h2>${tablaVial(filas)}${detalle}`,
+      ${tipo === 'costos' ? '<h2>Comparación económica</h2>' : '<h2>Resultados</h2>' + tablaVial(filas)}${detalle}`,
     detalle: '<p>' + esc(motivo) + '</p>' + figurasDiseno(tipo, { ok: true, entrada, resultado: r, via: meta.via }, opciones.factores) });
 }
 

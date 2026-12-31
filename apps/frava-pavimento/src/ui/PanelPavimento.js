@@ -17,10 +17,12 @@ export default function PanelPavimento({ tipo, caso, ...props }) {
       return { xml: mapaIsovalores(m), nota: m.nota };
     } });
   }
-  if (tipo === 'transito') {
-    for (const [id, etiqueta] of [['flota', 'Vehículos'], ['anual', 'Acumulado']]) {
-      vistas.push({ id, etiqueta, generar: () => graficasPavimento(tipo, caso.entrada, caso.resultado, null, id)[0] });
-    }
+  const curvas = {
+    costos: [['flujo', 'Flujo'], ['componentes', 'Componentes'], ['tasa', 'Tasa'], ['total', 'Con usuario']],
+    transito: [['flota', 'Vehículos'], ['anual', 'Acumulado']],
+  };
+  for (const [id, etiqueta] of curvas[tipo] ?? []) {
+    vistas.push({ id, etiqueta, generar: () => graficasPavimento(tipo, caso.entrada, caso.resultado, null, id)[0] });
   }
   return <PanelDiseno {...props} valido={caso.ok} vistas={vistas} />;
 }
