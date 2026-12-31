@@ -44,3 +44,4 @@ yarn-error.*
 web/sitio/
 web/capturas/
 web/node_modules/
+__pycache__/
