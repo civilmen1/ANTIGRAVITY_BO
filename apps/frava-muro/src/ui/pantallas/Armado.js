@@ -77,6 +77,7 @@ export default function Armado(props) {
       })}
       <Titulo>Gancho · {estado(r.pantalla.anclaje.cumple)} · Junta · {estado(r.junta.cumple)}</Titulo>
       <Resultados valores={filasDetalle(r)} />
+      <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar('armado', entrada, r)} />
     </>}
     <Mensajes mensajes={salida.avisos} />
     <Mensajes mensajes={salida.notas} />

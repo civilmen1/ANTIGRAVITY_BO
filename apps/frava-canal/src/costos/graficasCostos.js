@@ -1,6 +1,6 @@
-const { esc } = require('../../../frava-canal/src/draw/controlDocumento');
-const { escenario } = require('../calc/costos');
-const { serieSvg } = require('./seriesPavimento');
+const { esc } = require('../draw/controlDocumento');
+const { escenario } = require('./motor');
+const { serieSvg } = require('./serieSvg');
 
 function graficasCostos(d, r, solo) {
   const figuras = [], n = d.periodo, alts = r.alternativas;
@@ -41,4 +41,8 @@ function graficasCostos(d, r, solo) {
   }
   return figuras;
 }
-module.exports = { graficasCostos };
+function vistasCostos(caso) {
+  return [['flujo', 'Flujo'], ['componentes', 'Componentes'], ['tasa', 'Tasa'], ['total', 'Con usuario']]
+    .map(([id, etiqueta]) => ({ id, etiqueta, generar: () => graficasCostos(caso.entrada, caso.resultado, id)[0] }));
+}
+module.exports = { graficasCostos, vistasCostos };

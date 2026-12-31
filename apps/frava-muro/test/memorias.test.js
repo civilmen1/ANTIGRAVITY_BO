@@ -46,7 +46,7 @@ test('Memorias conservan el control documental, observaciones y verificaciones a
     const { entrada, resultado } = calcular(tipo, d);
     const html = memorias[tipo](entrada, resultado, { proyecto: 'A & B' });
     assert.match(html, /A &amp; B/);
-    assert.match(html, /3\. Desarrollo numérico[\s\S]*4\. Resultados[\s\S]*7\. Control del documento/);
+    assert.match(html, tipo === 'costos' ? /3\. Desarrollo numérico[\s\S]*4\. Comparación económica[\s\S]*7\. Control del documento/ : /3\. Desarrollo numérico[\s\S]*4\. Resultados[\s\S]*7\. Control del documento/);
     assert.match(html, /Cálculo: FRAVA Muro v1\.1\.0/);
     const observaciones = html.split('6. Observaciones')[1];
     for (const m of [...resultado.notas, ...resultado.avisos]) assert.ok(observaciones.includes(m.replace(/(\d),(?=\d)/g, '$1.')));

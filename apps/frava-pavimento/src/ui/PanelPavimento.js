@@ -1,3 +1,4 @@
+import { vistasCostos } from '../../../frava-canal/src/costos/graficasCostos';
 import React from 'react';
 import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
 import { mapaIsovalores } from '../../../frava-canal/src/draw/isovalores';
@@ -8,6 +9,7 @@ import { graficasPavimento } from '../draw/graficasPavimento';
 const nombres = { '3d': '3D', planta: 'Planta', perfil: 'Perfil' };
 
 export default function PanelPavimento({ tipo, caso, ...props }) {
+  if (tipo === 'costos') return <PanelDiseno {...props} valido={caso.ok} vistas={vistasCostos(caso)} />;
   const vistas = idsVistas(tipo, caso.resultado).map(id => ({
     id, etiqueta: nombres[id], generar: camara => vistaPavimento(tipo, caso, id, camara),
   }));
@@ -18,7 +20,6 @@ export default function PanelPavimento({ tipo, caso, ...props }) {
     } });
   }
   const curvas = {
-    costos: [['flujo', 'Flujo'], ['componentes', 'Componentes'], ['tasa', 'Tasa'], ['total', 'Con usuario']],
     transito: [['flota', 'Vehículos'], ['anual', 'Acumulado']],
   };
   for (const [id, etiqueta] of curvas[tipo] ?? []) {

@@ -1,5 +1,5 @@
-const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
-const { cantidad, escenario } = require('../calc/costos');
+const { cuentaGrupo } = require('../draw/controlDocumento');
+const { cantidad, escenario } = require('./motor');
 
 function costos(pasos, d, r) {
   const n = d.periodo, m = d.precios.moneda;

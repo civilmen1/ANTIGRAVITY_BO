@@ -6,7 +6,7 @@ import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/p
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
-import { Cuadro } from '../../../../frava-pavimento/src/ui/pantallas/CalculoPavimento';
+import { Cuadro } from '../../../../frava-canal/src/costos/Cuadro';
 import { num } from '../../../../frava-canal/src/draw/controlDocumento';
 import { filasMuro, verificaciones, estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
@@ -85,6 +85,9 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
     {salida && <>
       <Mensajes mensajes={salida.errores} error />
       {salida.ok && <Resumen {...salida} />}
+      {tipo === 'voladizo' && <Texto>El costo del muro armado se compara desde Armado, donde se conoce el acero.</Texto>}
+      {salida.ok && ['gravedad', 'gavion'].includes(tipo) &&
+        <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, salida.entrada, salida.resultado)} />}
       <Mensajes mensajes={salida.avisos} />
       <Mensajes mensajes={salida.notas} />
     </>}

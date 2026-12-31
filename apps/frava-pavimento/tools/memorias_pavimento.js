@@ -15,7 +15,7 @@ const { KIP } = require('../src/calc/pca');
 
 const { csvCargas } = require('../src/draw/cargasPiso');
 const { fhwa } = require('../src/ui/datosCostos');
-const { csvCostos } = require('../src/draw/tablaCostos');
+const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
 const prueba = { periodo: 35, tasa: 4, fuenteTasa: 'Caso de prueba',
   precios: { moneda: 'unidades', fecha: '2026-01', fuente: 'Caso de prueba' } };
 const memorias = {

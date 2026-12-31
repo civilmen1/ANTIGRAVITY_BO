@@ -1,3 +1,4 @@
+const { csvFilas } = require('../../../frava-canal/src/costos/tablaCostos');
 const { numero } = require('../../../frava-agua/src/calc/tablaPuntos');
 const { leerCargas } = require('../calc/piso');
 
@@ -5,15 +6,6 @@ const unidades = { puntual: 'kN', lineal: 'kN/m', uniforme: 'kN/m²' };
 const claves = ['nombre', 'tipo', 'valor', 'clase', 'ubicacion', 'apoyos', 'lado', 'placa', 'x', 'y'];
 const columnas = ['Nombre', 'Tipo', 'Valor', 'Clase', 'Ubicación', 'Apoyos', 'Lado_mm', 'Placa_mm', 'X_mm', 'Y_mm'];
 const filasCargas = cargas => [columnas, ...cargas.map(c => claves.map(k => c[k] ?? ''))];
-
-function csvFilas(filas) {
-  const celda = v => {
-    // Un número negativo no es una fórmula: debe abrirse como número.
-    const texto = /^[\s]*[=+@-]/.test(v) && !/^-\d+(\.\d+)?$/.test(v) ? "'" + v : String(v);
-    return /[",\r\n]/.test(texto) ? '"' + texto.replace(/"/g, '""') + '"' : texto;
-  };
-  return filas.map(f => f.map(celda).join(',')).join('\r\n') + '\r\n';
-}
 
 const normalizar = v => String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function importarCargas(filas) {

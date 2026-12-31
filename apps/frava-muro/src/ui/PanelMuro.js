@@ -1,3 +1,4 @@
+import { vistasCostos } from '../../../frava-canal/src/costos/graficasCostos';
 import React from 'react';
 import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
 import { mapaIsovalores } from '../../../frava-canal/src/draw/isovalores';
@@ -8,6 +9,7 @@ const nombres = { '3d': '3D', planta: 'Planta', perfil: 'Perfil', uso: 'Uso', de
   acero: 'Acero', cortante: 'Cortante', centros: 'Centros', resistencia: 'Resistencia' };
 
 export default function PanelMuro({ tipo, caso, ...props }) {
+  if (tipo === 'costos') return <PanelDiseno {...props} valido={caso.ok} vistas={vistasCostos(caso)} />;
   const vistas = (['talud', 'circulo'].includes(tipo) ? ['3d', 'perfil'] : ['3d', 'planta', 'perfil'])
     .map(id => ({ id, etiqueta: nombres[id], generar: opciones => vistaMuro(tipo, caso, id, opciones) }));
   for (const id of idsMapas(tipo)) vistas.push({

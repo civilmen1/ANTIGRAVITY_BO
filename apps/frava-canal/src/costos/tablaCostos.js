@@ -1,6 +1,13 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
-const { numero } = require('../../../frava-agua/src/calc/tablaPuntos');
-const { csvFilas } = require('./cargasPiso');
+const { num: numeroVisible } = require('../draw/numero');
+function csvFilas(filas) {
+  const celda = v => {
+    // Un número negativo no es una fórmula: debe abrirse como número.
+    const texto = /^[\s]*[=+@-]/.test(v) && !/^-\d+(\.\d+)?$/.test(v) ? "'" + v : String(v);
+    return /[",\r\n]/.test(texto) ? '"' + texto.replace(/"/g, '""') + '"' : texto;
+  };
+  return filas.map(f => f.map(celda).join(',')).join('\r\n') + '\r\n';
+}
+
 const columnas = ['Alternativa', 'Año', 'Concepto', 'Costo', 'Usuario', 'Vida_años'];
 const dinero = n => numeroVisible(n);
 
@@ -12,7 +19,7 @@ function filasCostos(alternativas) {
   ])];
 }
 
-function importarCostos(filas, periodo, actuales = []) {
+function importarCostos(filas, periodo, actuales, numero) {
   const grupos = new Map(), errores = [];
   filas.forEach((fila, i) => {
     const c = columnas.map((_, j) => String(fila[j] ?? '').trim());
@@ -73,4 +80,4 @@ function decisionCostos(d, r) {
     (b ? ' y una diferencia de ' + dinero(b.VP - a.VP) + ' ' + m + ' frente a «' + b.nombre + '».' : '. Es la única que cumple.') +
     ' ' + r.decision.join(' ');
 }
-module.exports = { filasCostos, importarCostos, tablaAlternativas, tablaFlujo, tablaSensibilidad, csvCostos, decisionCostos, dinero };
+module.exports = { csvFilas, filasCostos, importarCostos, tablaAlternativas, tablaFlujo, tablaSensibilidad, csvCostos, decisionCostos, dinero };

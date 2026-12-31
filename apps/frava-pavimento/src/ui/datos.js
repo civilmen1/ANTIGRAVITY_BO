@@ -1,3 +1,4 @@
+const { entradaMotor } = require('../../../frava-canal/src/costos/datosCostos');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { PSI_MPA, CM_IN } = require('../calc/aashto93');
 const { calcularFlexible } = require('../calc/flexible');
@@ -5,7 +6,6 @@ const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
 const motores = {
-  costos: require('../calc/costos').calcularCostos,
   drenaje: require('../calc/drenaje').calcularDrenaje,
   piso: require('../calc/piso').calcularPiso,
   pca: require('../calc/pca').calcularPca,
@@ -98,26 +98,16 @@ const campos = {
   tmda: ['TMDA', 'veh/día'], cargaT: ['Carga del grupo', 't'],
 };
 
-// El formulario conserva el texto mientras se edita. Solo se omiten los opcionales vacíos.
-function entradaMotor(datos, grupo) {
-  if (Array.isArray(datos)) return datos.map(f => entradaMotor(f, grupo));
-  const entrada = {};
-  for (const [k, valor] of Object.entries(datos)) {
-    if (valor === null) entrada[k] = null;
-    else if (typeof valor === 'object') entrada[k] = entradaMotor(valor, k);
-    else if (['concepto', 'unidad', 'fuente', 'fecha', 'moneda', 'fuenteTasa', 'cumple', 'origen', 'capa', 'tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'].includes(k)) entrada[k] = valor;
-    else {
-      const n = valoresNumericos(datos, [k])[k];
-      if (n == null && ['tasaMin', 'tasaMax', 'mantenimiento', 'usuarioInicial', 'usuario', 'vida', 'area'].includes(k)) continue;
-      if (n == null && (['a', 'roca', 'IQI'].includes(k) || (k === 'E' && 'meses' in datos) || (k === 'espesor' && grupo === 'carpeta'))) continue;
-      entrada[k] = n ?? NaN;
-    }
-  }
-  return entrada;
-}
+const reglas = {
+  valoresNumericos,
+  textos: ['tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'],
+  opcional: (k, datos, grupo) => ['a', 'roca', 'IQI'].includes(k) ||
+    (k === 'E' && 'meses' in datos) || (k === 'espesor' && grupo === 'carpeta'),
+};
 
 function calcular(tipo, datos) {
-  const entrada = entradaMotor(datos ?? {});
+  if (tipo === 'costos') return require('./configCostos').calcular(datos);
+  const entrada = entradaMotor(datos ?? {}, reglas);
   const salida = motores[tipo](entrada);
   if (salida.ok) {
     const r = salida.resultado;

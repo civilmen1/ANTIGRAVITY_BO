@@ -9,7 +9,7 @@ const { calcularPasadores } = require('../src/calc/pasadores');
 const { calcularAmarre } = require('../src/calc/amarre');
 
 const calculos = new Map([
-  ['costos', require('../src/calc/costos').calcularCostos],
+  ['costos', require('../src/ui/datosCostos').calcularCostos],
   ['drenaje', require('../src/calc/drenaje').calcularDrenaje],
   ['piso', require('../src/calc/piso').calcularPiso],
   ['pca', require('../src/calc/pca').calcularPca],

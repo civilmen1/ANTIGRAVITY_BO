@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularCostos } = require('../src/calc/costos');
+const { calcularCostos, importarCostos } = require('../src/ui/datosCostos');
 const { calcular, inicial } = require('../src/ui/datos');
 const { fhwa, vacio, llevarDiseno } = require('../src/ui/datosCostos');
-const { filasCostos, importarCostos, csvCostos } = require('../src/draw/tablaCostos');
+const { filasCostos, csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
 const { escribirXlsx, leerXlsx } = require('../../frava-agua/src/calc/xlsx');
 const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
 

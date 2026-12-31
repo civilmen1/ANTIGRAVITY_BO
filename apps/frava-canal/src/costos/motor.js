@@ -9,7 +9,7 @@ const importe = x => Number.isFinite(x) && x >= 0;
 const positivo = x => importe(x) && x > 0;
 const cantidad = (p, area) => p.espesor == null ? p.cantidad : area * p.espesor / 100;
 
-function validar(d) {
+function validar(d, espesores) {
   const errores = [];
   const error = mensaje => errores.push('Comparación económica no realizada · ' + mensaje);
   const { periodo: n, tasa, tasaMin, tasaMax, precios, alternativas } = d;
@@ -17,7 +17,7 @@ function validar(d) {
   if (!importe(tasa) || tasa > 30) error('Tasa real de 0 a 30 %.');
   else if (!importe(tasaMin) || !importe(tasaMax) || tasaMin >= tasaMax || tasaMin > tasa || tasaMax < tasa)
     error('El intervalo de sensibilidad debe contener la tasa y tener amplitud positiva.');
-  if (d.area != null && !positivo(d.area)) error('El área debe ser positiva.');
+  if (espesores && d.area != null && !positivo(d.area)) error('El área debe ser positiva.');
   if (!texto(d.fuenteTasa)) error('Indica la fuente de la tasa.');
   for (const k of ['moneda', 'fecha', 'fuente']) if (!texto(precios?.[k])) error('Indica la ' + k + ' de los precios.');
   if (!Array.isArray(alternativas) || alternativas.length < 2 || alternativas.length > 6) {
@@ -41,6 +41,7 @@ function validar(d) {
       if (!texto(p?.concepto)) falta(fila + 'falta el concepto.');
       if (!importe(p?.precio)) falta(fila + 'indica un precio no negativo.');
       if (p?.espesor != null) {
+        if (!espesores) return falta(fila + 'indica cantidad y unidad.');
         if (d.area == null) falta(fila + 'indica el área en m².');
         if (!positivo(p.espesor)) falta(fila + 'espesor inválido.');
       } else if (!positivo(p?.cantidad) || !texto(p?.unidad)) falta(fila + 'revisa cantidad y unidad.');
@@ -74,14 +75,14 @@ function evaluar(a, n, tasa) {
   return { VP, VPusuario, VPtotal: VP + VPusuario, CAUE: VP / anual };
 }
 
-function alternativa(a, d, avisos) {
+function alternativa(a, d, avisos, avisoAlternativa) {
   const { periodo: n, tasa } = d;
   const inversion = a.inversion ?? a.partidas.reduce((s, p) => s + cantidad(p, d.area) * p.precio, 0);
   const intervenciones = [...(a.intervenciones ?? [])].sort((x, y) => x.anio - y.anio);
   const ultima = intervenciones.filter(x => x.vida != null).at(-1);
   const restante = ultima ? Math.max(0, ultima.vida - (n - ultima.anio)) : 0;
   const residual = ultima ? ultima.costo * (restante / ultima.vida) : 0;
-  if (!intervenciones.length) avisos.push(a.nombre + ' no incluye ninguna rehabilitación.');
+  avisoAlternativa?.(a, avisos);
   if (ultima && ultima.anio + ultima.vida < n) avisos.push(a.nombre + ' deja de dar el mismo servicio antes del final del período.');
   const flujo = [
     { anio: 0, concepto: 'Inversión', costo: inversion, usuario: a.usuarioInicial ?? 0 },
@@ -153,13 +154,12 @@ function cruces(alternativas, d, total) {
   return cambios;
 }
 
-function calcularCostos(datos = {}) {
+function calcularCostos(datos, config) {
   const { tasa, periodo: n, tasaMin = Math.max(0, tasa - 3), tasaMax = tasa + 3 } = datos ?? {};
   const d = { ...datos, tasaMin, tasaMax };
-  const errores = validar(d), avisos = [];
+  const errores = validar(d, config.espesores), avisos = config.avisos(d, !errores.length);
   if (errores.length) return { ok: false, errores, avisos, notas, resultado: null };
-  if (n < 35) avisos.push('Período menor de 35 años (FHWA p. 9).');
-  const alternativas = d.alternativas.map(a => alternativa(a, d, avisos));
+  const alternativas = d.alternativas.map(a => alternativa(a, d, avisos, config.avisoAlternativa));
   for (const a of alternativas) {
     if (![a.VP, a.VPtotal, a.CAUE].every(Number.isFinite))
       errores.push('Comparación económica no realizada · ' + a.nombre + ' · importes fuera de rango.');
