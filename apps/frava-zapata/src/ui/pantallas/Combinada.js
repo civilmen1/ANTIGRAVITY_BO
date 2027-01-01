@@ -1,5 +1,5 @@
 import PanelZapata from '../PanelZapata';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Texto, Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
@@ -24,7 +24,16 @@ export function Cimentacion({ tipo, base = inicial[tipo], etiquetas = campos, fo
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const texto = Object.fromEntries(Object.entries(completar(datos, tipo)).map(([k, v]) => [k, String(v)]));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={etiquetas} d={texto} set={set} />;
-  const salida = calcular(tipo, datos);
+  const losa = tipo === 'losaCimentacion';
+  const [confirmados, confirmar] = useState(datos);
+  useEffect(() => {
+    if (!losa || confirmados === datos) return;
+    const timer = setTimeout(() => confirmar(datos), 350);
+    return () => clearTimeout(timer);
+  }, [losa, datos, confirmados]);
+  const actual = losa ? confirmados : datos;
+  const calculado = useMemo(() => calcular(tipo, actual), [tipo, actual]);
+  const salida = actual === datos ? calculado : { ok: false, errores: [], avisos: [], notas: [] };
   const { ok, entrada, resultado: r, errores, avisos, notas } = salida;
   const titulo = OBRAS.find(o => o.id === tipo).titulo;
   const compartirAceros = () => {
@@ -38,8 +47,8 @@ export function Cimentacion({ tipo, base = inicial[tipo], etiquetas = campos, fo
     {props.cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Texto>Sustituya los valores del ejemplo por los datos del proyecto.</Texto>
-    {formulario(inputs, datos, set)}
-    {tipo !== 'corrida' && <>
+    {formulario(inputs, datos, set, cambiar)}
+    {!losa && tipo !== 'corrida' && <>
       <Titulo>Materiales y armado</Titulo>
       {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
     </>}

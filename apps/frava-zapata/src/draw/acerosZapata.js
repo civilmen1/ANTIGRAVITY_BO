@@ -2,6 +2,8 @@ const { doblez } = require('../calc/union');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 
 function tieneArmado(r) {
+  if (r?.fajas) return Object.values(r.armado).every(c => Object.values(c).every(g =>
+    Object.values(g).every(f => f.separacion > 0)));
   if (r?.brazo != null) return r.secundario ? !!r.flexion.barras : !!r.pasadores;
   if (r?.viga) return Boolean(r.viga.superior.barras && r.viga.inferior.barras &&
     r.zapata1.flexion.barras && tieneArmado(r.interior));
@@ -62,6 +64,22 @@ function armadoMedianera(d, r) {
 
 function armadoZapata({ entrada: d, resultado: r }) {
   if (!r.sinAcero && !tieneArmado(r)) throw new Error('La sección no cumple a flexión.');
+  if (r.fajas) {
+    const barras = [];
+    for (const [cara, titulo] of [['inferior', 'Inferior'], ['superior', 'Superior']]) {
+      for (const eje of ['X', 'Y']) {
+        const { db, rec, largo } = r.barras[cara][eje];
+        const tramos = r.fajas[eje].map(({ a, b, tipo }) => {
+          const s = r.armado[cara][eje][tipo].separacion;
+          return { a, b, n: Math.ceil(1000 * (b - a) / s - 1e-9) };
+        });
+        barras.push({ eje: titulo + ' · ' + eje, db, rec, cara, direccion: eje, tramos,
+          cantidad: tramos.reduce((s, t) => s + t.n, 1), longitud: largo });
+      }
+    }
+    const p = arranques(r.pasadores, 'Pasadores');
+    return { barras, pasadores: [{ ...p, cantidad: p.cantidad * r.columnas.length }] };
+  }
   if (r.viga) return armadoMedianera({ ...require('../calc/medianera').predeterminados, ...d }, r);
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const rec = d.recubrimiento ?? 75, db = d.diametro ?? 16;
