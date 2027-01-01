@@ -41,6 +41,11 @@ jobs:
             gradle-frava-canal-
             gradle-
 
+      # El lector de Excel compartido toma fflate de FRAVA Agua.
+      - name: Dependencias de FRAVA Agua
+        working-directory: apps/frava-agua
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
       # ubuntu-latest ya trae el Android SDK (ANDROID_HOME); setup-android fallaba aceptando licencias.
       - name: Dependencias
         run: npm ci
