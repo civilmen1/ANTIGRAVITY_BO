@@ -49,6 +49,8 @@ CASOS = [  # (caso, tipo, datos, ancho, extensión, cumple, hay acero)
     ('sin vigas de esquina', 'sinVigas', I('sinVigas', vano2='extremo'), 5, 1, True, True),
     ('sin vigas con ábaco', 'sinVigas', I('sinVigas', abaco='si'), 5, 1, True, True), ('sin vigas con ábaco interior', 'sinVigas', I('sinVigas', abaco='si', vano1='interior', hAbaco=110), 5, 1, True, True),
     ('sin vigas con ábaco de esquina', 'sinVigas', I('sinVigas', abaco='si', vano2='extremo', lAbaco1=2.6), 5, 1, True, True),
+    ('sin vigas con estribos', 'sinVigas', I('sinVigas', estribos='si', h=210, cargaViva=4), 5, 1, True, True), ('sin vigas con estribos en borde', 'sinVigas', I('sinVigas', estribos='si', c1=700, c2=400, cargaViva=8), 5, 1, None, True),
+    ('sin vigas con estribos que no hacen falta', 'sinVigas', I('sinVigas', estribos='si'), 5, 1, True, True),
 ]
 
 
@@ -63,6 +65,25 @@ def motores():
 
 KG = 7850 / 1e6
 area = lambda db: math.pi * db ** 2 / 4  # noqa: E731
+
+
+def acero_estribos(d, r):
+    # Juego de cada una de las cuatro columnas del panel: entero en la dirección del borde, medio en la compartida.
+    total, ln = 0, 1
+    for e in r['direcciones']:
+        ln *= e['l'] + (e['c'] / 2000 if e['extremo'] else 0)
+    for a in (0, 1):
+        for b in (0, 1):
+            libres = [i for i, u in enumerate((a, b)) if not u and r['direcciones'][i]['extremo']]
+            col = next(c for c in r['columnas'] if c['tipo'] == ('interior', 'borde', 'esquina')[len(libres)] and (len(libres) != 1 or c['direccion'] == libres[0] + 1))
+            e = col.get('estribos')
+            if not e:
+                continue
+            largo = 2 * (d['separacionRamas'] + d['diametroEstribo'] + d['h'] - 2 * d['recubrimiento']) + 12 * d['diametroEstribo']
+            kg = e['brazos'] * e['filas'] * d['ramasEstribo'] / 2 * largo / 1000 * area(d['diametroEstribo']) * KG
+            kg += sum((1 if i in libres else 2) * 2 * d['ramasEstribo'] * (d[f'c{i + 1}'] / 2 + (e['filas'] + 1) * d['sEstribo']) / 1000 for i in (0, 1)) * area(d['diametro']) * KG
+            total += kg * 0.5 ** (2 - len(libres))
+    return total / ln
 
 
 def acero_sin_vigas(d, r, barras):
@@ -103,7 +124,7 @@ def esperado(tipo, m, ancho, ext):
     if barras is None:
         kg = None
     elif tipo == 'sinVigas':
-        kg = acero_sin_vigas(d, r, barras)
+        kg = acero_sin_vigas(d, r, barras) + acero_estribos(d, r)
     else:
         kg = sum(b['cantidad'] * b['longitud'] for b in barras) * area(d['diametro']) * KG / (d['la'] * d['lb'] if tipo == 'panel' else ancho * d['ln'])
     h, enc = d['h'] / 1000, 1
@@ -114,9 +135,9 @@ def esperado(tipo, m, ancho, ext):
     return [(h, 'm³'), (kg, 'kg'), (enc, 'm²')]
 
 
-def nombre(tipo, d):
+def nombre(tipo, d, r=None):
     return {'panel': 'Panel sobre vigas · h {h:g}', 'unaDireccion': 'Maciza en una dirección · h {h:g}', 'nervada': 'Nervada · h {h:g} · s {s:g}',
-            'vigueta': 'Vigueta pretensada · h {h:g} · paso {paso:g}', 'sinVigas': 'Losa sin vigas' + (' con ábaco' if d.get('hAbaco') else '') + ' · h {h:g}'}[tipo].format(**d)
+            'vigueta': 'Vigueta pretensada · h {h:g} · paso {paso:g}', 'sinVigas': 'Losa sin vigas' + (' con ábaco' if d.get('hAbaco') else ' con estribos' if r and tipo == 'sinVigas' and any(c.get('estribos') for c in r['columnas']) else '') + ' · h {h:g}'}[tipo].format(**d)
 
 
 def transferencia():
@@ -129,8 +150,8 @@ def transferencia():
         if not s['ok'] or not r:
             falla(f'{cid}: no se pudo transferir: {s["errores"]}')
             continue
-        if r.get('cumple') is not m['r']['cumple'] or not str(r.get('origen')).startswith(tipo + '-') or r.get('nombre') != nombre(tipo, d):
-            falla(f'{cid}: «{r.get("nombre")}», {r.get("origen")}, cumple = {r.get("cumple")}; se esperaba «{nombre(tipo, d)}», {tipo}-…, {m["r"]["cumple"]}')
+        if r.get('cumple') is not m['r']['cumple'] or not str(r.get('origen')).startswith(tipo + '-') or r.get('nombre') != nombre(tipo, d, m['r']):
+            falla(f'{cid}: «{r.get("nombre")}», {r.get("origen")}, cumple = {r.get("cumple")}; se esperaba «{nombre(tipo, d, m["r"])}», {tipo}-…, {m["r"]["cumple"]}')
         quiere, ps = esperado(tipo, m, ancho, ext), r.get('partidas') or []
         if [p.get('unidad') for p in ps] != [u for _, u in quiere]:
             falla(f'{cid}: partidas en {[p.get("unidad") for p in ps]}, se esperaban {[u for _, u in quiere]}')
