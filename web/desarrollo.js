@@ -7,7 +7,7 @@ const MINIMOS = { 'zapata-verificar-0': 45, 'zapata-dimensionar-0': 45, 'viga-fl
   'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8, 'losa-sinVigas-0': 60,
   'columna-diagrama-0': 25, 'columna-verificar-0': 25, 'columna-esbeltez-0': 9, 'columna-transversal-0': 1, 'columna-acero-armada-0': 25, 'columna-madera-0': 8,
   'pavimento-transito-0': 6, 'pavimento-flexible-1': 8, 'pavimento-rigido-1': 8, 'pavimento-amarre-0': 8, 'pavimento-juntas-0': 7,
-  'pavimento-losa-0': 18, 'pavimento-pasadores-0': 12, 'pavimento-pca-0': 10, 'pavimento-piso-0': 20, 'pavimento-costos-0': 16, 'muro-costos-0': 16, 'zapata-costos-0': 16, 'columna-costos-0': 16, 'viga-costos-0': 16, 'losa-costos-0': 16, 'canal-costos-0': 16,
+  'pavimento-losa-0': 18, 'pavimento-pasadores-0': 12, 'pavimento-pca-0': 10, 'pavimento-piso-0': 20, 'pavimento-costos-0': 16, 'muro-costos-0': 16, 'zapata-costos-0': 16, 'columna-costos-0': 16, 'viga-costos-0': 16, 'losa-costos-0': 16, 'canal-costos-0': 16, 'agua-costos-0': 16,
   'vial-cajon-0': 14, 'vial-cuneta-0': 7, 'vial-estructura-0': 25,
   'canal-canal-0': 14, 'canal-resalto-0': 14, 'canal-remanso-0': 14, 'canal-transiciones-0': 22, 'canal-infiltracion-0': 14,
   'canal-alcantarilla-0': 24, 'canal-sifon-0': 26,
