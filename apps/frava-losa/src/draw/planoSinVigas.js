@@ -31,9 +31,12 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
     const xy = [x, y];
     const columna = r.columnas.find(c => r.direcciones.every((e, i) =>
       c.libres.includes(i) === (e.extremo && xy[i] === 0)));
-    apoyos.push({ xy, columna });
+    const apoyo = { xy, columna };
+    if (r.abaco) apoyo.limites = r.direcciones.map(({ lAbaco, c }, i) =>
+      [xy[i] - (columna.libres.includes(i) ? c / 2000 : lAbaco / 2), xy[i] + lAbaco / 2]);
+    apoyos.push(apoyo);
   }
-  const uso = c => Math.max(c.uso, c.transferencias.some(t => t.modo === 'flexion') ? c.Vu / c.limite : 0);
+  const uso = c => Math.max(c.uso, c.bordeAbaco ? uso(c.bordeAbaco) : 0, c.transferencias.some(t => t.modo === 'flexion') ? c.Vu / c.limite : 0);
   const critico = apoyos.reduce((a, b) => uso(a.columna) >= uso(b.columna) ? a : b);
   for (const [i, e] of r.direcciones.entries()) {
     const j = 1 - i, t = r.direcciones[j], { l, lt, extremo, longitudes: L } = e;
@@ -98,7 +101,7 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
         const armado = borde ? f.negExterior : f.negInterior;
         distribuir(armado, true, (u, k) => {
           const largo = col ? k % 2 ? L.corta : L.larga : L.central;
-          const marca = (col ? k % 2 ? 'Col 20%' : 'Col 30%' : 'Central 22%') + (borde ? ' ext' : ' int');
+          const marca = (col ? k % 2 ? 'Col 20%' : r.abaco?.califica ? 'Col 33%' : 'Col 30%' : 'Central 22%') + (borde ? ' ext' : ' int');
           agregar(marca, borde ? inicioBorde : x - cara - largo, x + cara + largo, u, true, armado.s);
         });
       }
@@ -133,18 +136,30 @@ function vista(centro, ancho, alto, titulo, minimo) {
 function planta(m, { rectangulo, barra }) {
   const { d, r, apoyos, barras } = m;
   const alcance = r.direcciones.map(e => e.l + e.c / 1000 + 2 * e.longitudes.larga);
-  const v = vista([-68, 35], 126, 124, 'PLANTA · D1 HORIZONTAL', Math.max(alcance[0] / .098, alcance[1] / .084));
+  const v = vista([-68, 35], 126, 124, 'PLANTA · D1 HORIZONTAL', Math.max(alcance[0] / .098, alcance[1] / (r.abaco ? .076 : .084)));
   const k = 1 / v.factor, x = d.l1 * k / 2, y = d.l2 * k / 2;
   const transformar = ([u, w]) => [u * k - x, w * k - y];
   const limites = r.direcciones.map(e => e.extremo ? -e.c / 2000 : 0);
   v.linea([[limites[0], limites[1]], [d.l1, limites[1]], [d.l1, d.l2], [limites[0], d.l2]].map(transformar), hormigon);
-  for (const { xy } of apoyos) {
+  for (const { xy, limites: huella } of apoyos) {
+    if (huella) {
+      const [[a, b], [c, d]] = huella;
+      v.linea([[a, c], [b, c], [b, d], [a, d], [a, c]].map(transformar), hormigon, [2, 1]);
+    }
     const [u, w] = transformar(xy);
     v.linea(rectangulo(d.c1 * k / 2000, d.c2 * k / 2000).map(([a, b]) => [a + u, b + w]), hormigon);
   }
   for (const [i, e] of r.direcciones.entries()) {
     const a = e.l * k / 2, b = e.lt * k / 2, central = e.franjas.central.ancho * k / 2000;
     const nivel = i ? -47 : 53;
+    if (r.abaco) {
+      const mitad = e.lAbaco * k / 2, base = i ? -54 : 42;
+      const borde = i ? -b - (r.direcciones[0].extremo ? d.c1 / 2000 : d.lAbaco1 / 2) * k : b + d.lAbaco2 * k / 2;
+      for (const u of [a - mitad, a + mitad]) {
+        v.linea([punto(i, u, borde + (i ? -1 : 1)), punto(i, u, base)], cota);
+      }
+      dimension(v, [a - mitad, base], [a + mitad, base], metros(e.lAbaco), !!i, i ? -4 : 4);
+    }
     for (const u of [-central, central]) v.linea([punto(i, -a, u), punto(i, a, u)], cota, [4, 1]);
     const marcas = [-b, -central, central, b];
     for (const u of marcas) {
@@ -163,7 +178,7 @@ function planta(m, { rectangulo, barra }) {
 
 function cortes({ d, r }, { rectangulo, barra }) {
   const largo = Math.max(...r.direcciones.map(e => e.l + e.c / 1000 + 2 * e.longitudes.larga));
-  const v = vista([65, -48], 130, 96, 'CORTES · COLUMNA Y CENTRAL', Math.max(largo / .118, d.h / 4));
+  const v = vista([65, -48], 130, 96, 'CORTES · COLUMNA Y CENTRAL', Math.max(largo / .118, d.h / 4, (d.hAbaco || 0) / 3));
   const k = 1 / v.factor, y = d.h * k / 2000;
   for (const [i, e] of r.direcciones.entries()) {
     const a = e.l * k / 2, c = e.c * k / 2000;
@@ -176,7 +191,20 @@ function cortes({ d, r }, { rectangulo, barra }) {
       v.linea(rectangulo((a - inicio) / 2, y).map(([u, w]) => [u + (a + inicio) / 2, nivel + w]), hormigon);
       for (const signo of [-1, 1]) {
         const x = signo * a, borde = signo < 0 && e.extremo;
-        if (col) v.linea([[x - c, nivel - y], [x - c, nivel - y - 4], [x + c, nivel - y - 4], [x + c, nivel - y]], hormigon);
+        if (col) {
+          const fondo = nivel - y, bajo = fondo - (d.hAbaco || 0) * k / 1000;
+          if (r.abaco) {
+            const mitad = e.lAbaco * k / 2, izq = x - (borde ? c : mitad), der = x + mitad;
+            v.linea([[izq, fondo], [izq, bajo], [der, bajo], [der, fondo]], hormigon);
+            if (signo > 0) {
+              const u = der + 4;
+              for (const h of [fondo, bajo]) v.linea([[der, h], [u, h]], cota);
+              dimension(v, [bajo, u], [fondo, u], '', true);
+              v.texto(u, bajo - 3, d.hAbaco + ' mm');
+            }
+          }
+          v.linea([[x - c, bajo], [x - c, bajo - 4], [x + c, bajo - 4], [x + c, bajo]], hormigon);
+        }
         if (!(borde ? f.negExterior : f.negInterior)?.s) continue;
         for (const l of col ? [L.larga, L.corta] : [L.central]) {
           const u = x - signo * (c + k * l), w = borde ? x - c + d.recubrimiento * k / 1000 : x + signo * (c + k * l);
@@ -187,10 +215,11 @@ function cortes({ d, r }, { rectangulo, barra }) {
       }
       const ini = e.extremo ? -a + c - L.entrega * k : -a;
       if (f.positivo.s) {
-        barra(v, [[ini, nivel - z], [a, nivel - z]], false);
+        const inferior = nivel - z - (col && r.abaco ? d.hAbaco * k / 1000 : 0);
+        barra(v, [[ini, inferior], [a, inferior]], false);
         if (!col) barra(v, [[e.extremo ? ini : ini + L.retiro * k, nivel - z - 2], [a - L.retiro * k, nivel - z - 2]], false);
       }
-      const texto = col ? 'Columna · 30% ' + metros(L.larga) + ' / 20% ' + metros(L.corta) + ' · inf. continua'
+      const texto = col ? (r.abaco?.califica ? 'Columna · 33% ' : 'Columna · 30% ') + metros(L.larga) + ' / 20% ' + metros(L.corta) + ' · inf. continua'
         : 'Central · 22% ' + metros(L.central) + ' · retiro 15% ' + metros(L.retiro) + ' · ½ continua';
       v.texto(0, nivel + 8, 'D' + (i + 1) + ' · ' + texto);
     }
@@ -200,17 +229,22 @@ function cortes({ d, r }, { rectangulo, barra }) {
 
 function detalle({ d, r, critico, barras }, { rectangulo, barra }) {
   const c = critico.columna;
-  const v = vista([-68, -62], 126, 68, 'SECCIÓN CRÍTICA · ' + c.tipo.toUpperCase() + (c.direccion ? ' ' + c.direccion : ''),
-    Math.max((d.c1 + 3 * d.h) / 54, (d.c2 + 3 * d.h) / 46));
+  const v = vista([-68, -62], 126, 68, (r.abaco ? 'SECCIONES CRÍTICAS · ' : 'SECCIÓN CRÍTICA · ') + c.tipo.toUpperCase() + (c.direccion ? ' ' + c.direccion : ''),
+    r.abaco ? (Math.max(d.lAbaco1, d.lAbaco2) * 1000 + r.dPunzonamiento - d.hAbaco) / 36 : Math.max((d.c1 + 3 * d.h) / 54, (d.c2 + 3 * d.h) / 46));
   const k = 1 / v.factor, x = d.c1 * k / 2000, y = d.c2 * k / 2000;
-  const margen = r.dPunzonamiento * k / 2000;
   const centro = ([a, b]) => [a - 30, b - 5];
-  v.linea(rectangulo(x, y).map(centro), hormigon);
-  const izq = c.libres.includes(0) ? -x : -x - margen, bajo = c.libres.includes(1) ? -y : -y - margen;
-  const puntos = [[x + margen, bajo], [x + margen, y + margen], [izq, y + margen]];
-  if (!c.libres.includes(0)) puntos.push([izq, bajo]);
-  if (!c.libres.includes(1)) puntos.unshift([izq, bajo]);
-  v.linea(puntos.map(centro), cota, [2, 1]);
+  const seccion = (a, b, dp) => {
+    const margen = dp * k / 2000;
+    const izq = c.libres.includes(0) ? -x : -a, bajo = c.libres.includes(1) ? -y : -b;
+    v.linea(rectangulo((a - izq) / 2, (b - bajo) / 2).map(([u, w]) => centro([u + (a + izq) / 2, w + (b + bajo) / 2])), hormigon);
+    const u = c.libres.includes(0) ? izq : izq - margen, w = c.libres.includes(1) ? bajo : bajo - margen;
+    const puntos = [[a + margen, w], [a + margen, b + margen], [u, b + margen]];
+    if (!c.libres.includes(0)) puntos.push([u, w]);
+    if (!c.libres.includes(1)) puntos.unshift([u, w]);
+    v.linea(puntos.map(centro), cota, [2, 1]);
+  };
+  seccion(x, y, r.dPunzonamiento);
+  if (r.abaco) seccion(d.lAbaco1 * k / 2, d.lAbaco2 * k / 2, r.dPunzonamiento - d.hAbaco);
   dimension(v, [-x - 30, -29], [x - 30, -29], d.c1 + ' mm', false, -3);
   dimension(v, [-y - 5, -55], [y - 5, -55], d.c2 + ' mm', true, -4);
   for (const f of barras) {
@@ -227,7 +261,9 @@ function detalle({ d, r, critico, barras }, { rectangulo, barra }) {
     'bo = ' + c.bo.toFixed(1) + ' mm', 'vu / φvc = ' + c.uso.toFixed(2) + (c.tipo === 'esquina' ? ' · Vu / límite = ' + (c.Vu / c.limite).toFixed(2) : ''),
     ...c.transferencias.map(t => 'D' + t.direccion + ' · extra superior ' + (t.barrasExtra ?? '—') + ' Ø' + d.diametro),
     'Integridad · 2 inferiores por eje', (r.direcciones.some(e => e.gancho) ? 'Gancho ldh ' : 'ldh ') + Math.ceil(r.ldh) + ' / B ' + Math.ceil(r.empalme) + ' mm'];
-  rotulos.forEach((t, i) => v.texto(27, 15 - i * 6.5, t));
+  if (r.abaco) rotulos.splice(3, 0, 'Ábaco · bo = ' + metros(c.bordeAbaco.bo) + ' mm',
+    'Exterior · vu / φvc = ' + metros(c.bordeAbaco.uso));
+  rotulos.forEach((t, i) => v.texto(27, 15 - i * (r.abaco ? 5.4 : 6.5), t));
   return v;
 }
 
@@ -238,9 +274,14 @@ function isometrica({ d, r, barras, apoyos }, camara) {
   const [x, y] = r.direcciones.map(e => e.extremo ? -e.c / 2000 : 0);
   const h = d.h / 2000;
   const caras = extruir([[y, -h], [d.l2, -h], [d.l2, h], [y, h]], x, d.l1, { relleno: '#CED4D9' });
-  for (const { xy: [u, w] } of apoyos) {
+  const bajo = -h - (d.hAbaco || 0) / 1000;
+  for (const { xy: [u, w], limites } of apoyos) {
+    if (limites) {
+      const [[x1, x2], [y1, y2]] = limites;
+      caras.push(...extruir([[y1, bajo], [y2, bajo], [y2, -h], [y1, -h]], x1, x2, { relleno: '#94A9B4' }));
+    }
     const a = d.c1 / 2000, b = d.c2 / 2000;
-    caras.push(...extruir([[w - b, -h], [w + b, -h], [w + b, -h - .8], [w - b, -h - .8]],
+    caras.push(...extruir([[w - b, bajo], [w + b, bajo], [w + b, bajo - .8], [w - b, bajo - .8]],
       u - a, u + a, { relleno: '#758994' }));
   }
   return proyectarArmado(v, caras, barras.flatMap(f => f.piezas.map(p => p.trazo)), camara);
@@ -253,18 +294,20 @@ function vistasSinVigas(m, util, id, camara) {
 
 function datosSinVigas(m, util) {
   const { d, r } = m;
+  const porcentaje = r.abaco?.califica ? '33%' : '30%';
   const ganchos = r.direcciones.filter(e => e.gancho).map(e => e.gancho.angulo + '° en D' + e.direccion).join(' y ');
   return { titulo: 'LOSA SIN VIGAS', subtitulo: 'Armado por franjas y punzonamiento',
     grupos: ['planta', 'perfil', 'detalle', '3d'].map(id => vistasSinVigas(m, util, id)),
     filas: [['Ejes D1 × D2', d.l1 + ' × ' + d.l2 + ' m'], ['h / recubrimiento', d.h + ' / ' + d.recubrimiento + ' mm'],
       ['Columna c1 × c2', d.c1 + ' × ' + d.c2 + ' mm'],
       ['qu / uso vu', r.qu.toFixed(2) + ' kN/m² / ' + r.uso.toFixed(2)]],
-    notas: ['D1 horizontal y D2 vertical. Col = franja de columna. Separaciones c/ en mm. Negativos desde la cara (fig. C.13.3.8).',
+    notas: [...(r.abaco ? [`Ábaco ${d.hAbaco} mm · ${d.lAbaco1} × ${d.lAbaco2} m`] : []),
+      'D1 horizontal y D2 vertical. Col = franja de columna. Separaciones c/ en mm. Negativos desde la cara (fig. C.13.3.8).',
       'Cortes con barras desplazadas para distinguir longitudes. Inferiores 150 mm dentro del apoyo exterior. Retiro desde el eje interior.',
-      'Columna inferior continua. Central, mitad continua y resto recortado (rec). Extra superior al 30%.',
+      'Columna inferior continua. Central, mitad continua y resto recortado (rec). Extra superior al ' + porcentaje + '.',
       'Un panel con dos apoyos por dirección. No duplique las barras sobre apoyos interiores compartidas con el panel vecino.',
       'Las cantidades incluyen el borde paralelo y el ajuste de las medias franjas para pasar dos inferiores por dirección dentro de la jaula.',
-      'Barras de 30% y 20% alternadas, con separación conjunta. Empalme B según memoria.',
+      'Barras de ' + porcentaje + ' y 20% alternadas, con separación conjunta. Empalme B según memoria.',
       ...(ganchos ? ['Superiores de borde (ext) hasta el exterior de la losa con gancho de ' + ganchos + ' (C.13.3.4).'] : [])] };
 }
 

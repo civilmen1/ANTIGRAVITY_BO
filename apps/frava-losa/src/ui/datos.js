@@ -13,7 +13,7 @@ const tramoInicial = { tramo: 'simple', vanos: 3, apoyoExterior: 'viga', fc: 21,
   cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 };
 
 const inicial = {
-  sinVigas: { l1: 6, l2: 5.5, c1: 450, c2: 450, h: 220, vano1: 'extremo', vano2: 'interior',
+  sinVigas: { abaco: 'no', hAbaco: 80, lAbaco1: 2.2, lAbaco2: 2, l1: 6, l2: 5.5, c1: 450, c2: 450, h: 220, vano1: 'extremo', vano2: 'interior',
     vanos1: 3, vanos2: 3, fc: 25, fy: 420, recubrimiento: 20, diametro: 12,
     cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 },
   vigueta: { paso: 500, h: 200, ln: 4.5, apoyo: 100, fc: 21, cargaMuerta: 1.5, cargaViva: 2,
@@ -27,6 +27,7 @@ const inicial = {
 };
 
 const campos = {
+  hAbaco: ['Proyección bajo la losa', 'mm'], lAbaco1: ['Lado del ábaco en 1', 'm'], lAbaco2: ['Lado del ábaco en 2', 'm'],
   c1: ['Columna c1', 'mm'], c2: ['Columna c2', 'mm'],
   vano1: ['Vano en dirección 1'], vano2: ['Vano en dirección 2'],
   vanos1: ['Vanos continuos en 1'], vanos2: ['Vanos continuos en 2'],
@@ -45,6 +46,7 @@ const campos = {
 };
 
 const opciones = {
+  abaco: { no: 'Sin ábaco', si: 'Con ábaco' },
   serie: Object.fromEntries(series.map(s => [s, s])),
   tramo: { simple: 'Simple', extremo: 'Extremo', interior: 'Interior', voladizo: 'Voladizo' },
   apoyoExterior: { libre: 'Libre', viga: 'Viga', columna: 'Columna' },
@@ -65,6 +67,14 @@ function calcular(tipo, datos) {
   if (entrada.tramo !== 'extremo') delete entrada.apoyoExterior;
   if (!['extremo', 'interior'].includes(entrada.tramo)) delete entrada.vanos;
   if (tipo === 'vigueta' && !entrada.serie) delete entrada.serie;
+  if (tipo === 'sinVigas') {
+    if (entrada.abaco !== 'si') {
+      delete entrada.hAbaco;
+      delete entrada.lAbaco1;
+      delete entrada.lAbaco2;
+    } else if (!entrada.hAbaco) entrada.hAbaco = NaN;
+    delete entrada.abaco;
+  }
   const salida = motores[tipo](entrada);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };

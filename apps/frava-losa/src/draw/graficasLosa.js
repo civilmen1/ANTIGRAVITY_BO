@@ -47,7 +47,9 @@ function comparaciones(tipo, d, r) {
   if (tipo === 'sinVigas') return barras('Punzonamiento por apoyo', 'Esfuerzo (MPa)',
     r.columnas.flatMap(c => {
       const titulo = c.tipo + (c.direccion ?? '');
-      return [[titulo + ' · vu', c.vuMax], [titulo + ' · φvc', c.phiVn, 1]];
+      const filas = [[titulo + ' · vu', c.vuMax], [titulo + ' · φvc', c.phiVn, 1]];
+      if (c.bordeAbaco) filas.push([titulo + ' · ábaco · vu', c.bordeAbaco.vuMax], [titulo + ' · ábaco · φvc', c.bordeAbaco.phiVn, 1]);
+      return filas;
     }), 'Con las cargas y dimensiones ingresadas, compare el esfuerzo máximo con la resistencia de cada perímetro.');
   const momento = 'Momento (kN·m/m)';
   if (tipo === 'panel') {
