@@ -217,7 +217,13 @@ const generadores = {
   capacidad,
   reacciones
 };
+const mapasLosa = {
+  presion: ['Presión de servicio', 'kPa', 'q'], asiento: ['Asiento', 'mm', 'asiento'],
+  inferiorX: ['Momento inferior X', 'kN·m/m'], inferiorY: ['Momento inferior Y', 'kN·m/m'],
+  superiorX: ['Momento superior X', 'kN·m/m'], superiorY: ['Momento superior Y', 'kN·m/m'],
+};
 function idsMapas(tipo) {
+  if (tipo === 'losaCimentacion') return Object.keys(mapasLosa);
   return {
     verificar: ['presion', 'bulbo', 'uso'],
     dimensionar: ['presion', 'bulbo', 'uso'],
@@ -233,6 +239,14 @@ function idsMapas(tipo) {
 function mapasZapata(tipo, caso, id) {
   if (!caso?.ok || !caso.entrada || !caso.resultado) return [];
   const { entrada: d, resultado: r } = caso;
+  if (tipo === 'losaCimentacion') return idsMapas(tipo).filter(k => !id || k === id).map(k => {
+    const [titulo, unidad, clave = k] = mapasLosa[k];
+    return { id:k, titulo, unidad, magnitud:k === 'asiento' ? 's' : k === 'presion' ? 'q' : 'M' + k.at(-1), igual:true, decimales:2, ejeX:eje('X'), ejeY:eje('Y'),
+      xs:r.mapa.xs, ys:r.mapa.ys, valores:r.mapa[clave],
+      contorno:r.columnas.map(c=>columna(c.x,d.cx,d.cy).map(([x,y])=>[x,y+c.y])),
+      limite:k==='presion'?{valor:d.qadm,texto:'qadm'}:undefined,
+      nota:k==='presion'?'Presión bruta con peso propio y sobrecarga.':k==='asiento'?'Asiento elástico de Winkler.':'Envolvente nodal con torsión. El armado usa el promedio de cada faja fuera de las columnas.' };
+  });
   if (tipo === 'corrida') return idsMapas(tipo).filter(k => !id || k === id).map(k => mapaCorrida(d, r, k));
   if (tipo === 'medianera') return idsMapas(tipo).filter(k => !id || k === id).map(k => mapaMedianera(d,r,k));
   const datos = {...d, B: r.B ?? d.B, L: r.L ?? d.L, h: r.h ?? d.h };
@@ -240,6 +254,6 @@ function mapasZapata(tipo, caso, id) {
 }
 
 module.exports = {
-  mapasZapata,
+  mapasLosa, mapasZapata,
   idsMapas
 };

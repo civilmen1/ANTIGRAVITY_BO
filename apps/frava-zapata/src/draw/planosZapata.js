@@ -215,6 +215,7 @@ function figuraZapata(v, P) {
 }
 
 function gruposZapata(caso, vista, opciones) {
+  if (caso.resultado.fajas) return require('./planoLosa').planoLosa(caso, { rect, colocarPasadores, vista, opciones });
   const { entrada: d, resultado: r } = caso;
   if (r.brazo != null) return require('./planoCorrida').planoCorrida(caso, { rect, posiciones, isometricaZapata, vista, opciones });
   if (r.viga) return require('./planoMedianera').planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opciones });

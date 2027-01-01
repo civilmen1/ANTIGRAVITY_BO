@@ -6,10 +6,11 @@ const { calcular } = require('./datos');
 const config = require('./configCostos');
 
 function transferir(origen, d, r) {
-  const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
+  const B = r.B ?? d.B, L = r.A ?? r.L ?? d.L, h = r.h ?? d.h;
   const cabezal = origen === 'cabezal';
   const medianera = origen === 'medianera';
-  const condiciones = origen === 'corrida' ? { PD: d.PD, PL: d.PL, M: d.MD + d.ML, L }
+  const condiciones = origen === 'losaCimentacion' ? { carga: r.carga, qadm: d.qadm, A: r.A, B }
+    : origen === 'corrida' ? { PD: d.PD, PL: d.PL, M: d.MD + d.ML, L }
     : medianera || origen === 'combinada'
     ? { columnas: 2, PD: d.PD1 + d.PD2, PL: d.PL1 + d.PL2 }
     : { columnas: 1, PD: d.PD, PL: d.PL, Mx: d.MxD + d.MxL, My: d.MyD + d.MyL };

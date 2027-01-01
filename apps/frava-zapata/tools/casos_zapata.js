@@ -10,6 +10,7 @@ const calculos = new Map([
   ['costos', calcularCostos], ['costos-diseno', disenoZapata],
   ['pilote', calcularPilote],
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['losaCimentacion', require('../src/calc/losaCimentacion').calcularLosaCimentacion],
   ['corrida', require('../src/calc/corrida').calcularCorrida],
   ['medianera', require('../src/calc/medianera').calcularMedianera],
   ['combinada', calcularCombinada], ['cabezal', calcularCabezal],

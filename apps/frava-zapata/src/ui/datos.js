@@ -30,6 +30,10 @@ const inicial = {
 };
 
 const campos = {
+  vx: ['Voladizo X', 'm'], vy: ['Voladizo Y', 'm'], malla: ['Paso máximo de malla', 'm'],
+  k: ['Balasto k para el ancho real de la losa', 'kN/m³'], sobrecarga: ['Sobrecarga uniforme', 'kPa'],
+  recubrimientoSuperior: ['Recubrimiento superior', 'mm'], diametroSuperior: ['Diámetro superior', 'mm'],
+  largoBarra: ['Barra comercial', 'm'],
   bv: ['Ancho de viga bv', 'm'], hv: ['Altura de viga hv', 'm'],
   recubrimientoViga: ['Recubrimiento de viga', 'mm'], diametroViga: ['Barras de viga', 'mm'],
   estribo: ['Diámetro del estribo', 'mm'], disipacion: ['Disipación NSR-10', ''],
@@ -75,6 +79,7 @@ function materialesCorrida({ tipo, muro }) {
 
 // Los valores vinculados siguen al dato de referencia hasta que se editan.
 function completar(d, tipo) {
+  if (tipo === 'losaCimentacion') return require('../calc/losaCimentacion').completarLosa(d);
   if (tipo === 'corrida') {
     const datos = { ...valoresCorrida, Df: d.h, fcColumna: d.fc ?? valoresCorrida.fc, ...d };
     const visibles = materialesCorrida(datos);
@@ -88,6 +93,7 @@ function completar(d, tipo) {
 }
 
 function calcular(tipo, datos) {
+  if (tipo === 'losaCimentacion') return require('./datosLosa').calcularEntradaLosa(datos);
   if (tipo === 'costos') return require('./configCostos').calcular(datos);
   const d = completar(datos, tipo);
   if (tipo === 'combinada') {

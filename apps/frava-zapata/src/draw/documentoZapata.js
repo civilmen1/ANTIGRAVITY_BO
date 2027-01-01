@@ -19,7 +19,10 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     return [nombre, v, unidad, origen];
   });
   const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + (d.diametro ?? 16), 'mm'];
-  const resumen = tipo === 'medianera' ? [
+  const resumen = tipo === 'losaCimentacion' ? [
+    ['A × B', num(r.A) + ' × ' + num(r.B), 'm'], ['Altura', num(d.h), 'm'],
+    ['Presión máxima', num(r.qmax), 'kPa'], ['Asiento máximo', num(r.asientoMax), 'mm'],
+  ] : tipo === 'medianera' ? [
     ['Exterior B × L', num(d.B1) + ' × ' + num(d.L1), 'm'],
     ['Interior B × L', num(d.B2) + ' × ' + num(d.L2), 'm'],
     ['Viga b × h', num(d.bv) + ' × ' + num(d.hv), 'm'],
@@ -32,7 +35,7 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
       barras('Franja 1', r.transversal1), barras('Franja 2', r.transversal2)]
       : [barras('Barras X', r.flexionX), barras('Barras Y', r.flexionY)]),
   ];
-  if (tipo !== 'pilote' && tipo !== 'corrida') {
+  if (tipo !== 'losaCimentacion' && tipo !== 'pilote' && tipo !== 'corrida') {
     metodo.push(
       'NSR-10 C.11.1.2 y C.12.1.2, pp. 177 y 229. Se limita la raíz de f′c a 8.3 en cortante, punzonamiento y desarrollo.',
       'C.10.14.1 y C.15.8.1.1, pp. 174 y 303. Rige la menor resistencia al aplastamiento. El aumento en el apoyo se limita por el tronco 1V a 2H y los bordes de la base (A2, p. 26).',

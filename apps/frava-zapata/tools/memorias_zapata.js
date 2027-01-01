@@ -15,7 +15,13 @@ const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
 const memorias = { corrida: require('../src/draw/memoriaCorrida').memoriaCorridaHtml, medianera: require('../src/draw/memoriaMedianera').memoriaMedianeraHtml, costos: memoriaCostosHtml, pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
   combinada: memoriaCombinadaHtml, cabezal: memoriaCabezalHtml };
 
+const { baseLosa } = require('../src/ui/datosLosa');
+const { sensibilidadBalasto } = require('../src/calc/losaCimentacion');
+memorias.losaCimentacion = require('../src/draw/memoriaLosa').memoriaLosaHtml;
 const casos = {
+  'losa-base': baseLosa,
+  'losa-cuatro': { ...baseLosa, sx: [4.5], sy: [4], vx: .7, vy: .7, PD: [[250,300],[250,300]], PL: [[80,120],[80,120]] },
+  'losa-no-cumple': { ...baseLosa, qadm: 60 },
   'costos-fhwa': fhwa,
   'costos-disenos': {
     periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',
@@ -60,13 +66,14 @@ if (require.main === module) {
   const carpeta = join(__dirname, 'salida', 'memorias_zapata');
   mkdirSync(carpeta, { recursive: true });
   for (const [id, datos] of Object.entries(casos)) {
-    const tipo = id === 'zapata-dimensionada' ? 'dimensionar' : id.split('-')[0];
+    const tipo = id.startsWith('losa-') ? 'losaCimentacion' : id === 'zapata-dimensionada' ? 'dimensionar' : id.split('-')[0];
     const { ok, errores, entrada, resultado } = tipo === 'pilote' ? { entrada: datos, ...calcularPilote(datos) } : calcular(tipo === 'zapata' ? 'verificar' : tipo, datos);
     if (!ok) throw new Error(id + ' · ' + errores.join(' '));
     if (tipo === 'costos') writeFileSync(join(carpeta, id + '.csv'), csvCostos(entrada, resultado));
     if (tipo === 'pilote') writeFileSync(join(carpeta, id + '-estratos.csv'), estratosCsv(entrada.estratos));
-    writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado));
-    writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado }, null, 2) + '\n');
+    const sensibilidad = tipo === 'losaCimentacion' ? sensibilidadBalasto(entrada, resultado) : undefined;
+    writeFileSync(join(carpeta, id + '.html'), memorias[tipo](entrada, resultado, undefined, sensibilidad));
+    writeFileSync(join(carpeta, id + '.json'), JSON.stringify({ tipo, entrada, resultado, sensibilidad }, null, 2) + '\n');
   }
 }
 

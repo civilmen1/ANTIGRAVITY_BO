@@ -4,7 +4,7 @@ const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion'
 const opciones = {
   valoresNumericos,
   origenes: { verificar: 'Zapata aislada', dimensionar: 'Zapata dimensionada',
-    corrida: 'Zapata corrida bajo muro', combinada: 'Zapata combinada', medianera: 'Zapata medianera con viga de enlace', cabezal: 'Cabezal de pilotes' },
+    corrida: 'Zapata corrida bajo muro', combinada: 'Zapata combinada', medianera: 'Zapata medianera con viga de enlace', cabezal: 'Cabezal de pilotes', losaCimentacion: 'Losa de cimentación' },
   procedencia: origen => origen === 'corrida'
     ? 'Cargas por metro de muro y cantidades para el tramo completo.'
     : 'Se conserva el veredicto global del diseño.',
@@ -25,12 +25,16 @@ const opciones = {
 };
 
 const normal = configurarPorCantidad(opciones);
+const losa = configurarPorCantidad({ ...opciones,
+  campos: { carga: ['Carga total', 'kN'], qadm: ['Presión admisible', 'kPa'], A: ['Largo', 'm'], B: ['Ancho', 'm'] },
+});
 const corrida = configurarPorCantidad({ ...opciones,
   campos: { PD: ['Carga muerta', 'kN/m'], PL: ['Carga viva', 'kN/m'], M: ['Momento', 'kN·m/m'], L: ['Tramo', 'm'] },
 });
 
 function configuracion(d) {
   const transferidas = Array.isArray(d?.alternativas) ? d.alternativas.filter(a => a?.origen) : [];
+  if (transferidas.some(a => a.origen === 'losaCimentacion')) return losa;
   return transferidas.some(a => a.origen === 'corrida') ? corrida : normal;
 }
 
