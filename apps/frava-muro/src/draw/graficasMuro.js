@@ -1,6 +1,6 @@
 const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { accionesPantalla } = require('../calc/armado');
-const { prepararVoladizo } = require('../calc/voladizo');
+const { prepararVoladizo, empujeEfectivo } = require('../calc/voladizo');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
 const { esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
@@ -13,7 +13,7 @@ const { mapasMuro } = require('./mapasMuro');
 const { vistaMuro, fraccionContacto } = require('./planosMuro');
 
 const figura = (titulo, svg, nota) => `<figure style="display:inline-block;width:100%;break-inside:avoid"><h3>${esc(titulo)}</h3>${svg}<figcaption style="break-after:auto">${esc(nota)}</figcaption></figure>`;
-const estilos = [['#112F45', 'none'], ['#A8571B', '7 4'], ['#42667B', '2 3']];
+const estilos = [['#112F45', 'none'], ['#A8571B', '7 4'], ['#42667B', '2 3'], ['#077CA8', '8 2 2 2']];
 const texto = (x, y, t, ancla = 'middle') =>
   `<text x="${x}" y="${y}" text-anchor="${ancla}" font-size="12" fill="#132938">${esc(t)}</text>`;
 const linea = (puntos, color, trazo = 'none', ancho = 1) =>
@@ -72,23 +72,25 @@ function muros(d, r) {
   const { v } = cargasMuro([], d, r, 'Acciones');
   const { He, B, Eg, Eq } = v;
   const series = [
-    { nombre: 'Suelo', datos: muestras(He, z => Eg * ((He - z) / He) ** 2) },
+    { nombre: r.agua ? 'Suelo efectivo' : 'Suelo', datos: r.agua ?
+      muestras(He, z => empujeEfectivo(d, r.Ka, He, z).Eg) : muestras(He, z => Eg * ((He - z) / He) ** 2) },
     { nombre: 'Sobrecarga', datos: muestras(He, z => Eq * (He - z) / He) },
   ];
   if (r.sismo) series.push({ nombre: 'Incremento sísmico', datos: muestras(He, z =>
     incrementoSismico(d, r.Hv ? d.i ?? 0 : d.delta ?? d.phi, r.beta ?? 90, r.Ka, He - z).dEae) });
+  if (r.agua) series.push({ nombre: 'Agua', datos: muestras(He, z => empujeEfectivo(d, r.Ka, He, z).Ew) });
   let html = grafica('Empuje acumulado sobre cada nivel',
     'Suelo y sobrecarga de proyecto constantes. En el talón se lee la resultante de cada componente. El incremento sísmico se aplica en el punto definido en el cálculo.',
     'Altura sobre el talón (m)', 'Empuje (kN/m)', series, null, 2);
   const factores = [], limites = [], nombres = [];
-  for (const [e, s] of [[r.estatico, ''], [r.sismo, 'Sismo']]) {
+  for (const [e, s] of [[r.estatico, ''], [r.drenado, ''], [r.sismo, 'Sismo']]) {
     if (!e) continue;
     const L = B * fraccionContacto(e.e, B);
     const datos = [[0, e.sigmaMax], [L, e.sigmaMin]];
     if (L < B) datos.push([B, 0]);
     if (e.e < 0) for (const p of datos) p[0] = B - p[0];
     const adm = d['qadm' + s] ?? d.qadm;
-    html += grafica('Presión de contacto · ' + (s || 'Estática'),
+    html += grafica('Presión de contacto · ' + (e === r.drenado ? 'Drenado' : s || 'Estática'),
       'Base y cargas fijas. La presión mínima es ' + e.sigmaMin.toFixed(1) + ' kPa. Compare el máximo con la admisible.',
       'Distancia desde la puntera (m)', 'Presión (kPa)', [
         { nombre: 'Contacto', datos }, { nombre: 'qadm', datos: [[0, adm], [B, adm]] },
@@ -96,7 +98,8 @@ function muros(d, r) {
     for (const [nombre, valor, minimo] of [['Vuelco', e.FSv, 'fsVuelco'], ['Desliz.', e.FSd, 'fsDeslizamiento']]) {
       factores.push([nombres.length, valor]);
       limites.push([nombres.length, d[minimo + s]]);
-      nombres.push(nombre + (s ? ' sis.' : ' est.'));
+      const etiqueta = r.agua ? (nombre === 'Vuelco' ? 'Vuel.' : 'Desl.') : nombre;
+      nombres.push(etiqueta + (e === r.drenado ? ' dren.' : s ? ' sis.' : ' est.'));
     }
   }
   return html + grafica('Seguridad exterior', 'Geometría y acciones de proyecto fijas. Cada barra oscura debe alcanzar la clara.',
@@ -134,6 +137,8 @@ function graficasMuro(tipo, caso) {
   const esquema = vistas.map(id => figura({ planta: 'Planta', perfil: 'Perfil', '3d': 'Vista 3D' }[id],
     vistaMuro(tipo, caso, id).replace('<svg ', '<svg width="455" height="320" '),
     talud ? 'Superficie de falla circular en el talud de proyecto.' : 'Tramo representativo del muro. Cotas en metros.')).join('');
+  const presiones = r.agua ? figura('Presiones estáticas', vistaMuro(tipo, caso, 'presiones').replace('<svg ', '<svg width="455" '),
+    'Presiones en kPa. La subpresión crece desde la puntera hasta el talón.') : '';
   const mapas = mapasMuro(tipo, caso).map(m => figura(m.titulo,
     mapaIsovalores(m).replace('<svg ', '<svg width="470" '), m.nota)).join('');
   let curvas;
@@ -144,7 +149,7 @@ function graficasMuro(tipo, caso) {
         nombre: j ? 'Resistente' : 'Motora', datos: dovelas.map((f, i) => [i, f[k]]),
       })), dovelas.map(f => String(f.numero)));
   } else curvas = tipo === 'armado' ? pantalla(d, r) : muros(d, r);
-  return `<section><h3>Esquema de diseño</h3>${esquema}<h3>Gráficas de diseño</h3>${mapas}${curvas}</section>`;
+  return `<section><h3>Esquema de diseño</h3>${esquema}${presiones}<h3>Gráficas de diseño</h3>${mapas}${curvas}</section>`;
 }
 
 // Zapata y otras apps importan estado desde documentoMuro sin cargar los motores

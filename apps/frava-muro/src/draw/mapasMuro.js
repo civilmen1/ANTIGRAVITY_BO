@@ -9,11 +9,12 @@ const { perfilTalud } = require('./planoTalud');
 const motores = { voladizo: calcularVoladizo, gravedad: calcularGravedad, gavion: calcularGavion,
   armado: calcularArmado, talud: calcularCirculo, circulo: calcularCirculo };
 const eje = (nombre, unidad = 'm', decimales = 2) => ({ nombre, unidad, decimales });
-const ejes = { B: eje('Base B'), H: eje('Altura H'), phi: eje('Fricción φ', '°'), mu: eje('Fricción μ', '–'),
+const ejes = { nivelAgua: eje('Nivel de agua'), B: eje('Base B'), H: eje('Altura H'), phi: eje('Fricción φ', '°'), mu: eje('Fricción μ', '–'),
   alfa: eje('Inclinación α', '°'), q: eje('Sobrecarga q', 'kPa', 1), c: eje('Cohesión c', 'kPa', 1),
   espesorBase: eje('Espesor al pie'), espesorZapata: eje('Espesor de zapata') };
 
-function idsMapas(tipo) {
+function idsMapas(tipo, r) {
+  if (tipo === 'voladizo' && r?.agua) return ['uso', 'deslizamiento', 'agua'];
   if (tipo === 'armado') return ['acero', 'cortante'];
   if (tipo === 'talud') return ['centros', 'resistencia'];
   if (tipo === 'circulo') return ['resistencia'];
@@ -29,6 +30,7 @@ function intervalo(a, dato, b, n = 6) {
 
 function rango(k, d) {
   const x = d[k];
+  if (k === 'nivelAgua') return intervalo(0, x, d.H);
   if (k === 'alfa') return intervalo(0, x, 10);
   if (k === 'phi') {
     // Con δ fija, Coulomb no admite φ < δ. No excluir el diseño próximo a 50°.
@@ -46,7 +48,7 @@ function uso(r, d) {
   const B = d.B ?? d.hiladas[0].ancho;
   const control = (e, s) => Math.max(d['fsVuelco' + s] / e.FSv, d['fsDeslizamiento' + s] / e.FSd,
     Math.abs(e.e) / B / d['excentricidad' + s], e.sigmaMax / d['qadm' + s]);
-  return Math.max(control(r.estatico, ''), r.sismo ? control(r.sismo, 'Sismo') : 0);
+  return Math.max(control(r.estatico, ''), r.drenado ? control(r.drenado, '') : 0, r.sismo ? control(r.sismo, 'Sismo') : 0);
 }
 
 function centros(d, r) {
@@ -88,6 +90,8 @@ function mapasMuro(tipo, caso, id) {
   const especificaciones = {
     uso: [tipo === 'gavion' ? ['alfa', 'q'] : ['B', 'H'], 'Estabilidad exterior', 'Uso', uso, 1,
       (tipo === 'gavion' ? 'Hiladas y suelo fijos.' : 'Suelo y cargas fijos.') + ' Sobre 1.00 falla al menos un control exterior.'],
+    agua: [['B', 'nivelAgua'], 'Deslizamiento con agua', 'FS', s => s.estatico.FSd, d.fsDeslizamiento,
+      'Altura y suelo fijos. El FS debe alcanzar el mínimo. Se omiten los puntos sin equilibrio válido.'],
     deslizamiento: [['phi', 'mu'], 'Deslizamiento estático', 'FS', s => s.estatico.FSd, d.fsDeslizamiento,
       'Geometría, cargas y pesos fijos. El FS debe alcanzar la línea del mínimo.'],
     acero: [['espesorBase', 'H'], 'Acero vertical de pantalla', 'As', s => s.pantalla.As, null,
@@ -98,7 +102,7 @@ function mapasMuro(tipo, caso, id) {
     resistencia: [['c', 'phi'], 'Resistencia del suelo · Bishop', 'FS', s => s.FS, d.fsMinimo,
       'Círculo, cargas y presión de poros fijos. El FS debe alcanzar el mínimo señalado.'],
   };
-  return idsMapas(tipo).filter(k => !id || id === k).map(k => {
+  return idsMapas(tipo, r).filter(k => !id || id === k).map(k => {
     if (k === 'centros') return centros(d, r);
     const [[x, y], titulo, magnitud, medir, limite, nota] = especificaciones[k];
     const xs = rango(x, d), ys = rango(y, d);

@@ -20,8 +20,9 @@ function resolverCaso(datos, calcular, tipo) {
       if (!resultado.cumple) avisos.push('El factor de seguridad de Bishop no alcanza el mínimo.');
     }
     if (tipo === 'muro') {
+      if (resultado.dentellon) notas[1] = 'El pasivo requiere mucho más desplazamiento que el activo (NHI-06-089 p. 10-10). Nunca debe retirarse el suelo de delante.';
       const B = datos.hiladas?.[0]?.ancho ?? datos.B;
-      for (const [nombre, caso] of [['Estático', resultado.estatico], ['Sismo', resultado.sismo]]) {
+      for (const [nombre, caso] of [['Estático', resultado.estatico], ['Drenado', resultado.drenado], ['Sismo', resultado.sismo]]) {
         if (!caso) continue;
         if (!caso.cumpleVuelco) avisos.push(nombre + ' · No cumple el factor de seguridad al vuelco.');
         if (!caso.cumpleDeslizamiento) avisos.push(nombre + ' · No cumple el factor de seguridad al deslizamiento.');
@@ -107,7 +108,7 @@ function incrementoSismico(datos, delta, beta, Ka, H) {
 
 // MAN-4 p6–7, MI-CIC p3. Criterios de proyecto COR-024 p10 y A13-7 p18.
 function estabilidad(datos, resultado, B, gavion = false) {
-  for (const estado of ['estatico', 'sismo']) {
+  for (const estado of ['estatico', 'drenado', 'sismo']) {
     const bloque = resultado[estado];
     if (!bloque) continue;
     const sismo = estado === 'sismo';
@@ -126,7 +127,7 @@ function estabilidad(datos, resultado, B, gavion = false) {
     Object.assign(bloque, { sigmaMax, sigmaMin, cumpleVuelco, cumpleDeslizamiento, cumpleExcentricidad, cumplePresion,
       cumple: cumpleVuelco && cumpleDeslizamiento && cumpleExcentricidad && cumplePresion });
   }
-  resultado.cumple = resultado.estatico.cumple && (resultado.sismo?.cumple ?? true);
+  resultado.cumple = resultado.estatico.cumple && (resultado.drenado?.cumple ?? true) && (resultado.sismo?.cumple ?? true);
   return resultado;
 }
 

@@ -28,7 +28,16 @@ inicial.armado = {
   diametroPantalla: 16, diametroZapata: 16, diametroHorizontal: 12, diametroTemperatura: 12,
 };
 
+const camposVoladizo = {
+  nivelAgua: ['Nivel sobre el fondo de la zapata', 'm'], gammaSat: ['Peso unitario saturado', 'kN/m³'],
+  dentellonProfundidad: ['Profundidad del dentellón', 'm'], dentellonAncho: ['Ancho del dentellón', 'm'],
+  dentellonX: ['Cara delantera desde la puntera', 'm'], coberturaFrente: ['Cobertura permanente sobre el fondo de la zapata', 'm'],
+  phiFundacion: ['Fricción de fundación', '°'], gammaFundacion: ['Peso unitario de fundación', 'kN/m³'],
+  fraccionPasivo: ['Fracción del pasivo'], fraccionPasivoSismo: ['Fracción del pasivo con sismo'],
+  activoDentellon: ['Sumar empuje activo tras el dentellón'],
+};
 const campos = {
+  ...camposVoladizo,
   fc: ['Resistencia del hormigón f′c', 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
   recubrimientoPantalla: ['Recubrimiento de pantalla', 'mm'], recubrimientoZapata: ['Recubrimiento de zapata', 'mm'],
   diametroPantalla: ['Ø vertical de pantalla', 'mm'], diametroZapata: ['Ø de puntera y talón', 'mm'],
@@ -53,7 +62,7 @@ const campos = {
   dovelas: ['Número de dovelas'], profundidadMax: ['Profundidad máxima bajo el pie', 'm'], fsMinimo: ['FS mínimo de Bishop'],
 };
 
-const sismicos = ['kv', 'puntoSismo', 'qadmSismo', 'inerciaRelleno', ...Object.keys(criterios).filter(k => k.endsWith('Sismo'))];
+const sismicos = ['fraccionPasivoSismo', 'kv', 'puntoSismo', 'qadmSismo', 'inerciaRelleno', ...Object.keys(criterios).filter(k => k.endsWith('Sismo'))];
 function conSismo(d) {
   return valoresNumericos(d, ['kh']).kh > 0;
 }
@@ -62,6 +71,17 @@ function conSismo(d) {
 function completar(tipo, d) {
   if (tipo === 'talud') return { profundidadMax: d.H, fsMinimo: conSismo(d) ? 1.1 : 1.5, ...d };
   const datos = { ...(tipo === 'gavion' && { delta: d.phi }), ...(tipo !== 'armado' && { qadmSismo: d.qadm }), ...d };
+  if (tipo === 'voladizo') {
+    const base = { nivelAgua: 0, dentellonProfundidad: 0, dentellonAncho: 0 };
+    const n = valoresNumericos({ ...base, ...d }, Object.keys(base));
+    const dependientes = { dentellonX: d.puntera, coberturaFrente: 0, phiFundacion: d.phi,
+      gammaFundacion: d.gamma, fraccionPasivo: 1, fraccionPasivoSismo: .67, activoDentellon: true };
+    Object.assign(datos, base, dependientes, { gammaSat: d.gamma }, d);
+    if (!(n.nivelAgua > 0)) delete datos.gammaSat;
+    if (!(n.dentellonProfundidad > 0 && n.dentellonAncho > 0)) {
+      for (const k of Object.keys(dependientes)) delete datos[k];
+    }
+  }
   if (!conSismo(d)) for (const k of sismicos) delete datos[k];
   return datos;
 }
@@ -69,8 +89,20 @@ function completar(tipo, d) {
 // Otras apps importan datos desde documentoMuro. Solo los consumidores de armado cargan su motor.
 function calcular(tipo, d, motor = motores[tipo]) {
   if (tipo === 'costos') return require('./configCostos').calcular(d);
-  const { hiladas, inerciaRelleno, ...numeros } = completar(tipo, d);
+  const { hiladas, inerciaRelleno, activoDentellon, ...numeros } = completar(tipo, d);
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
+  if (tipo === 'voladizo') {
+    // Number acepta «0,» como cero aunque aún falten los decimales.
+    for (const k of Object.keys(camposVoladizo)) {
+      if (/[.,]$/.test(String(numeros[k]).trim())) entrada[k] = NaN;
+    }
+    if (entrada.nivelAgua === 0) delete entrada.nivelAgua;
+    if (entrada.dentellonProfundidad === 0 && entrada.dentellonAncho === 0) {
+      delete entrada.dentellonProfundidad;
+      delete entrada.dentellonAncho;
+    }
+    if (activoDentellon !== undefined) entrada.activoDentellon = activoDentellon;
+  }
   if (inerciaRelleno != null) entrada.inerciaRelleno = inerciaRelleno;
   if (hiladas) entrada.hiladas = hiladas.map(h => valoresNumericos(h, ['ancho', 'alto', 'desfase']));
   // Un campo borrado no debe reactivar silenciosamente el valor por defecto del motor.
