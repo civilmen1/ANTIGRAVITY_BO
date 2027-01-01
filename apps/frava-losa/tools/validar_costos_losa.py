@@ -47,6 +47,8 @@ CASOS = [  # (caso, tipo, datos, ancho, extensión, cumple, hay acero)
     ('vigueta corta', 'vigueta', I('vigueta', serie='VT10', ln=5.5), 5, 1, False, True),
     ('sin vigas', 'sinVigas', I('sinVigas'), 5, 1, True, True), ('sin vigas interior', 'sinVigas', I('sinVigas', vano1='interior'), 5, 1, True, True),
     ('sin vigas de esquina', 'sinVigas', I('sinVigas', vano2='extremo'), 5, 1, True, True),
+    ('sin vigas con ábaco', 'sinVigas', I('sinVigas', abaco='si'), 5, 1, True, True), ('sin vigas con ábaco interior', 'sinVigas', I('sinVigas', abaco='si', vano1='interior', hAbaco=110), 5, 1, True, True),
+    ('sin vigas con ábaco de esquina', 'sinVigas', I('sinVigas', abaco='si', vano2='extremo', lAbaco1=2.6), 5, 1, True, True),
 ]
 
 
@@ -104,12 +106,17 @@ def esperado(tipo, m, ancho, ext):
         kg = acero_sin_vigas(d, r, barras)
     else:
         kg = sum(b['cantidad'] * b['longitud'] for b in barras) * area(d['diametro']) * KG / (d['la'] * d['lb'] if tipo == 'panel' else ancho * d['ln'])
-    return [(d['h'] / 1000, 'm³'), (kg, 'kg'), (1, 'm²')]
+    h, enc = d['h'] / 1000, 1
+    if tipo == 'sinVigas' and d.get('hAbaco'):  # un panel lleva medio ábaco por apoyo; en el borde llega a ras de la losa
+        ras = [e['c'] / 2000 if e['extremo'] else 0 for e in r['direcciones']]
+        lado, panel, ha = [d['lAbaco1'] + ras[0], d['lAbaco2'] + ras[1]], (d['l1'] + ras[0]) * (d['l2'] + ras[1]), d['hAbaco'] / 1000
+        h, enc = h + ha * lado[0] * lado[1] / panel, 1 + 2 * ha * (lado[0] + lado[1]) / panel
+    return [(h, 'm³'), (kg, 'kg'), (enc, 'm²')]
 
 
 def nombre(tipo, d):
     return {'panel': 'Panel sobre vigas · h {h:g}', 'unaDireccion': 'Maciza en una dirección · h {h:g}', 'nervada': 'Nervada · h {h:g} · s {s:g}',
-            'vigueta': 'Vigueta pretensada · h {h:g} · paso {paso:g}', 'sinVigas': 'Losa sin vigas · h {h:g}'}[tipo].format(**d)
+            'vigueta': 'Vigueta pretensada · h {h:g} · paso {paso:g}', 'sinVigas': 'Losa sin vigas' + (' con ábaco' if d.get('hAbaco') else '') + ' · h {h:g}'}[tipo].format(**d)
 
 
 def transferencia():
