@@ -217,7 +217,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 206 | Muro: armado con agua, acero del dentellón y fisuración de la zapata | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 207 | Zapata: medianera con viga de enlace | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 208 | Zapata: corrida bajo muro | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
-| 209 | Zapata: losa de cimentación | codex | apps/frava-zapata | En curso |
+| 209 | Zapata: losa de cimentación | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
 

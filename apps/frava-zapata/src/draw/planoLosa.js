@@ -82,6 +82,13 @@ function planoLosa(caso, { rect, colocarPasadores, vista, opciones }) {
         acero,
         i < 2 ? undefined : [3, 1]
       );
+      // Rótulo entre el primer eje y el límite de su faja, del lado con más espacio libre.
+      const propio = horizontal ? 'X' : 'Y',
+        otro = horizontal ? 'Y' : 'X';
+      const u = ((ejes[propio][0] + r.fajas[otro][1].a) / 2) * k - (horizontal ? a : b);
+      const lineas = [...ejes.X, ...r.fajas.Y.slice(1).map((f) => f.a)].map((x) => x * k - a);
+      const libre = (x) => Math.min(...lineas.map((w) => Math.abs(w - x)));
+      v.texto(...(horizontal ? [u, t + 0.8] : [libre(t + 3) >= libre(t - 3) ? t + 3 : t - 3, u]), 'P' + (i + 1));
     }
     v.texto(0, 53, 'Inferior continua · Superior discontinua · Fajas punteadas');
     return v;
