@@ -97,3 +97,12 @@ test('Las planillas identifican la base por metro y excluyen un diseño barato c
   assert.match(libro.filas[1][2], /por metro de canal/);
   assert.equal(importarCostos(libro.filas, entrada.periodo, alternativas)[1].inversion, 0);
 });
+
+test('La leyenda distingue las alternativas aunque sus nombres empiecen igual', () => {
+  const { nombresLeyenda } = require('../src/costos/graficasCostos');
+  const leyenda = nombres => nombresLeyenda(nombres.map(nombre => ({ nombre })));
+  assert.deepEqual(leyenda(['Hormigón · ACI 318-08 · TMN 19 mm', 'Hormigón · ACI 318-08 · TMN 37.5 mm']), ['TMN 19 mm', 'TMN 37.5 mm']);
+  assert.deepEqual(leyenda(['Muro de gravedad en H-21', 'Muro de gravedad en H-25']), ['1 · Muro de gravedad', '2 · Muro de gravedad']);
+  assert.deepEqual(leyenda(['A · B', 'A']), ['A · B', 'A']);
+  assert.deepEqual(leyenda(['Única · mezcla']), ['Única · mezcla']);
+});

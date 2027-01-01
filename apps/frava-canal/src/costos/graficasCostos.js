@@ -2,9 +2,17 @@ const { esc } = require('../draw/controlDocumento');
 const { escenario } = require('./motor');
 const { serieSvg } = require('./serieSvg');
 
+// La leyenda admite 20 caracteres: se omite el comienzo común de los nombres.
+function nombresLeyenda(alts) {
+  const partes = alts.map(a => a.nombre.split(' · '));
+  while (alts.length > 1 && partes.every(p => p.length > 1 && p[0] === partes[0][0])) partes.forEach(p => p.shift());
+  const nombres = partes.map(p => p.join(' · ').slice(0, 20));
+  return new Set(nombres).size === nombres.length ? nombres : nombres.map((x, i) => (i + 1) + ' · ' + x.slice(0, 16));
+}
+
 function graficasCostos(d, r, solo) {
   const figuras = [], n = d.periodo, alts = r.alternativas;
-  const series = alts.map((a, i) => [i, esc(a.nombre.slice(0, 20))]);
+  const series = nombresLeyenda(alts).map((nombre, i) => [i, esc(nombre)]);
   const unidad = ' (' + esc(d.precios.moneda) + ')';
   const fila = (etiqueta, valores, i) => ({ ...valores, x: i, etiqueta });
   if (!solo || solo === 'flujo') {
@@ -45,4 +53,4 @@ function vistasCostos(caso) {
   return [['flujo', 'Flujo'], ['componentes', 'Componentes'], ['tasa', 'Tasa'], ['total', 'Con usuario']]
     .map(([id, etiqueta]) => ({ id, etiqueta, generar: () => graficasCostos(caso.entrada, caso.resultado, id)[0] }));
 }
-module.exports = { graficasCostos, vistasCostos };
+module.exports = { graficasCostos, vistasCostos, nombresLeyenda };

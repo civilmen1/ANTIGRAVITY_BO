@@ -1,3 +1,5 @@
+import { alternativaHormigon } from './datosCostos';
+import LlevarCostos from './LlevarCostos';
 import { num as numeroVisible } from '../../../frava-canal/src/draw/numero';
 import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
 import { vistasMezclas } from '../draw/vistasMezclas';
@@ -96,7 +98,7 @@ function Tabla({ casos }) {
   </>;
 }
 
-export default function Mezclas({ obra, form, set, children, ...props }) {
+export default function Mezclas({ obra, form, set, cabecera, comparar, ...props }) {
   const { s } = useTema(estilos);
   const [abierto, plegar] = useState(false);
   const [verDurabilidad, mostrarDurabilidad] = useState(false);
@@ -110,7 +112,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
   }
   return <PanelDiseno acento={props.acento} valido={ok} vistas={ok ? vistasMezclas(obra.id, casos) : []}
     datos={<>
-    {children}
+    {cabecera}
     <Titulo n="01">Datos de entrada</Titulo>
     <Text style={s.texto}>El diseño y la tabla comparten materiales. Sustituya el ejemplo por los datos de laboratorio.</Text>
     {grupos.map(grupo)}
@@ -136,6 +138,7 @@ export default function Mezclas({ obra, form, set, children, ...props }) {
       <Titulo>Observaciones</Titulo>
       {casos[0].notas.map(t => <Text style={s.ayuda} key={t}>{t}</Text>)}
     </>}
+    {!multiple && <LlevarCostos comparar={comparar} alternativa={alternativaHormigon(casos[0].entrada, casos[0].resultado)} />}
     <BotonesMemoria {...props} accion={'memoria-' + obra.id} titulo={obra.titulo} deshabilitado={!ok}
       generar={meta => documentoMezclas(casos, meta)} />
     <Boton texto="Descargar planilla (CSV)" acento={props.acento} deshabilitado={!ok || props.ocupado}
