@@ -100,9 +100,14 @@ def transferencia():
             continue
         if r.get('cumple') is not m['cumple']:
             falla(f'{cid}: cumple = {r.get("cumple")}, se esperaba {m["cumple"]}')
-        if not str(r.get('origen')).startswith('canal-') or r['origen'] in origenes:
-            falla(f'{cid}: origen {r.get("origen")}, igual al de {origenes.get(r.get("origen"))}')
-        origenes[r['origen']] = cid
+        # El caudal y la pendiente no son decisiones: el mismo canal conserva su origen. Cualquier otra diferencia lo cambia.
+        decision = {k: v for k, v in d.items() if k not in ('Q', 'S', 'unidadPendiente', 'longitud')}
+        otro, previo = origenes.setdefault(str(r.get('origen')), (cid, decision))
+        if not str(r.get('origen')).startswith('canal-') or previo != decision:
+            falla(f'{cid}: origen {r.get("origen")}, igual al de {otro}')
+        for o, (c, p) in origenes.items():
+            if p == decision and o != str(r.get('origen')):
+                falla(f'{cid}: el mismo canal que {c} tiene otro origen: {o}, {r.get("origen")}')
         esperado = [x for x in (rev, exc) if x]
         ps = r.get('partidas') or []
         if [p.get('unidad') for p in ps] != [u for _, u in esperado]:
