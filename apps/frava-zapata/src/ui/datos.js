@@ -1,3 +1,4 @@
+const { traccionUnion } = require('../calc/union');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularZapata } = require('../calc/zapata');
 const { dimensionarZapata } = require('../calc/dimensionar');
@@ -30,6 +31,8 @@ const inicial = {
 };
 
 const campos = {
+  recubrimientoColumna: ['Recubrimiento de la columna', 'mm'],
+  estriboColumna: ['Diámetro del estribo de la columna', 'mm'],
   vx: ['Voladizo X', 'm'], vy: ['Voladizo Y', 'm'], malla: ['Paso máximo de malla', 'm'],
   k: ['Balasto k para el ancho real de la losa', 'kN/m³'], sobrecarga: ['Sobrecarga uniforme', 'kPa'],
   recubrimientoSuperior: ['Recubrimiento superior', 'mm'], diametroSuperior: ['Diámetro superior', 'mm'],
@@ -88,8 +91,12 @@ function completar(d, tipo) {
   }
   if (tipo === 'medianera') return { ...predeterminados, fcColumna: d.fc ?? predeterminados.fc, Df: d.hv, ...d };
   if (tipo === 'combinada') return { fcColumna: d.fc, Df: d.h, franja1: '', franja2: '', ...d };
-  if (tipo === 'cabezal') return { fcColumna: d.fc, fcPilote: d.fc, ...d };
-  return { fcColumna: d.fc, ...d };
+  const datos = { fcColumna: d.fc, ...(tipo === 'cabezal' ? { fcPilote: d.fc } : {}), ...d };
+  const cargas = valoresNumericos(d, ['PD', 'PL', 'MxD', 'MxL', 'MyD', 'MyL', 'cx', 'cy']);
+  if (traccionUnion(cargas).traccion) return { recubrimientoColumna: 40, estriboColumna: 10, ...datos };
+  delete datos.recubrimientoColumna;
+  delete datos.estriboColumna;
+  return datos;
 }
 
 function calcular(tipo, datos) {

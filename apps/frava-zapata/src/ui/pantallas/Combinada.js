@@ -9,7 +9,7 @@ import { acerosZapataCsv, tieneArmado } from '../../draw/acerosZapata';
 import { planoZapataHtml, planoZapataDxf } from '../../draw/planosZapata';
 import { BotonesMemoria, BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
-import { VerificacionesZapata } from './CalculoZapata';
+import { ResultadoUnion, VerificacionesZapata } from './CalculoZapata';
 import { estado } from '../../draw/documentoZapata';
 import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombinada';
 import { calcular, inicial, campos, completar } from '../datos';
@@ -51,6 +51,7 @@ export function Cimentacion({ tipo, base = inicial[tipo], etiquetas = campos, fo
     {!losa && tipo !== 'corrida' && <>
       <Titulo>Materiales y armado</Titulo>
       {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
+      {texto.recubrimientoColumna != null && inputs('recubrimientoColumna', 'estriboColumna')}
     </>}
   </>}>
     <Titulo n="02">Resultados</Titulo>
@@ -65,6 +66,7 @@ export function Cimentacion({ tipo, base = inicial[tipo], etiquetas = campos, fo
         <Titulo>{nombre}</Titulo>
         <Resultados valores={valores} />
       </React.Fragment>) : <Resultados valores={planta ? informe.filas.slice(2) : informe.filas} />}
+      <ResultadoUnion r={r} />
       <Titulo>Verificaciones</Titulo>
       {informe.criterio && <Texto>{informe.criterio}</Texto>}
       <VerificacionesZapata controles={informe.verificaciones} />

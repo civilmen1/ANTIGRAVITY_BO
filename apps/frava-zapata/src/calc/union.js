@@ -75,22 +75,16 @@ function traccionUnion({ PD, PL = 0, MxD = 0, MxL = 0, MyD = 0, MyL = 0, cx, cy 
   return { casos, maximo, traccion: maximo > (1 + 1e-9) / 6 };
 }
 
-function unionCentrada(r, datos) {
-  const { B, L, cx, cy } = datos;
-  r.aplastamiento = aplastamiento(r.Pu, datos);
-  r.pasadores = pasadores(datos, r.aplastamiento.AsPasadores);
-  r.nucleo = traccionUnion(datos);
-  r.traccionUnion = r.nucleo.traccion;
-  for (const [eje, vuelo] of [['X', (B - cx) / 2], ['Y', (L - cy) / 2]]) {
-    const f = r['flexion' + eje];
-    r['anclaje' + eje] = anclaje(datos, f, vuelo, false, r.pilotes && f.Mu === 0);
-  }
-}
-
-const avisoTraccion = 'Hay tracción en la unión (C.15.8.1.3). Use las barras de la columna desarrolladas y empalmadas a tracción. La app no calcula ese refuerzo.';
+const avisoTraccion = 'Hay tracción en la unión (C.15.8.1.3). Se requiere empalme clase B.';
+const notaColumna = 'La columna debe llevar al menos las barras de la unión. Diseñe la columna en FRAVA Columna.';
 
 function pruebasUnion(r) {
   const pruebas = [];
+  if (r.conMomentos) pruebas.push([r.punzonamientoMomento.cumple,
+    'Falla el punzonamiento con momento (C.11.11.7.2). Aumente la altura h.']);
+  const u = r.unionMomento;
+  if (u) pruebas.push([!!u.barras, 'Ningún arreglo cumple a tracción. Aumente la sección de la columna o el diámetro del pasador.'],
+    [u.disponibleGancho >= u.ldh, 'No cabe el gancho de la unión. Aumente h o reduzca el diámetro del pasador.']);
   for (const n of r.pasadores1 ? [1, 2] : ['']) {
     const col = n ? ' de columna ' + n : '';
     pruebas.push([r['aplastamiento' + n].cumple, 'Falla el aplastamiento' + col + ' (C.15.8.1.1). Aumente la sección de la columna.'],
@@ -106,4 +100,4 @@ function anclajes(r) {
     ['Anclaje ' + k.slice(7).replace(/(\d)/, ' $1'), r[k]]);
 }
 
-module.exports = { momentoSimple, longitudGancho, validarDiametroPasador, aplastamiento, pasadores, anclaje, traccionUnion, unionCentrada, pruebasUnion, avisoTraccion, anclajes, doblez };
+module.exports = { momentoSimple, longitudGancho, validarDiametroPasador, aplastamiento, pasadores, anclaje, traccionUnion, pruebasUnion, avisoTraccion, notaColumna, anclajes, doblez };

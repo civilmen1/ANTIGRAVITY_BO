@@ -40,13 +40,15 @@ function perfilGancho(db) {
 function arranques(p, eje) {
   const { diametro: db, barras: cantidad, disponible, traslapo, longitud } = p;
   const perfil = [[0, traslapo], ...perfilGancho(db).map(([u, v]) => [v, -disponible - u])];
-  return { eje, db, cantidad, longitud: longitud / 1000, perfil, traslapo };
+  return { eje, db, cantidad, longitud: longitud / 1000, perfil, traslapo, nx: p.nx, ny: p.ny, d0: p.d0 };
 }
 
 function armadoMedianera(d, r) {
   const { cantidadEstribos } = require('../../../frava-viga/src/draw/acerosViga');
   const { viga: v, zapata1: z } = r;
-  const { recubrimiento: rec, diametro: db, recubrimientoViga: rv, estribo, diametroViga } = d;
+  // Usar las entradas resueltas evita cargar el motor de Zapata desde el despiece compartido con Muro.
+  const { recubrimiento: rec, diametro: db } = r.entradaInterior;
+  const { recubrimiento: rv, estribo, diametro: diametroViga } = v.superior.entrada;
   const luz = d.a1 + d.s + d.c2x / 2, cc = rv + estribo;
   const interior = armadoZapata({ entrada: r.entradaInterior, resultado: r.interior });
   const barras = ['superior', 'inferior'].map(k =>
@@ -80,7 +82,7 @@ function armadoZapata({ entrada: d, resultado: r }) {
     const p = arranques(r.pasadores, 'Pasadores');
     return { barras, pasadores: [{ ...p, cantidad: p.cantidad * r.columnas.length }] };
   }
-  if (r.viga) return armadoMedianera({ ...require('../calc/medianera').predeterminados, ...d }, r);
+  if (r.viga) return armadoMedianera(d, r);
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const rec = d.recubrimiento ?? 75, db = d.diametro ?? 16;
   if (r.brazo != null) {
@@ -95,7 +97,8 @@ function armadoZapata({ entrada: d, resultado: r }) {
     familia('Longitudinal superior', r.longitudinalSuperior, L, rec, db, r.anclajeSuperior1, r.anclajeSuperior2),
     ...[1, 2].map(n => familia('Transversal columna ' + n, r['transversal' + n], B, rec, db, r['anclajeTransversal' + n])),
   ] : [familia('X', r.flexionX, B, rec, db, r.anclajeX), familia('Y', r.flexionY, L, rec, db, r.anclajeY)];
-  const pasadores = r.pasadores ? [arranques(r.pasadores, 'Pasadores')] :
+  const union = r.unionMomento?.barras ? r.unionMomento : r.pasadores;
+  const pasadores = r.pasadores ? [arranques(union, 'Pasadores')] :
     [1, 2].map(n => arranques(r['pasadores' + n], 'Pasadores C' + n));
   return { B, L, h, rec, db, barras, pasadores, Df: Math.max(d.Df ?? h, h), cx: d.cx, cy: d.cy };
 }

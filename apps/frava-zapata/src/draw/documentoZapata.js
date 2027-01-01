@@ -45,6 +45,16 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     if (r.pasadores1) metodo.push('C.22.5.1 y C.9.3.5, pp. 424 y 139. Con h ≥ 0.20 m se compara la envolvente de cada cara longitudinal con la resistencia del hormigón simple.');
     if (r.pilotes) metodo.push('C.22.7.3, p. 427. Solo se omite el anclaje donde el momento es nulo.');
   }
+  if (r.conMomentos) {
+    metodo.push('C.11.11.7.2 y C.13.5.3.2. Se suman las tensiones en la esquina más solicitada del perímetro interior. ' +
+      (r.pilotes ? 'Cada fuerza exterior es la reacción por la fracción de C.15.5.4.' :
+        'Se descuenta la reacción interior solo en contacto total. Con despegue se conservan V y M íntegros.'));
+  }
+  if (r.unionMomento) {
+    metodo.push('C.15.8.1.3, C.7.6.3–4 y C.10.9.1. Con tracción se busca el menor número de barras entre 0.005 y 0.04 del área bruta, con dos diámetros por empalme. Para igual número se minimiza el aprovechamiento biaxial por suma lineal, criterio de proyecto.',
+      'C.10.2 y C.9.3.2. Se busca c por bisección hasta φPn = Pu en cada dirección. Las distancias se miden desde la cara comprimida y los momentos respecto del centro. No se descuenta el hormigón desplazado. β1 vale 0.85 hasta 28 MPa y baja 0.05 por cada 7 MPa adicionales hasta 0.65.',
+      'C.12.17.2 y C.12.15.1. Todas las barras se empalman en clase B. El gancho de la unión se desarrolla sin reducción por acero sobrante. C.12.5 permite k = 0.7 con 65 mm laterales y 50 mm en la pata.');
+  }
   const html = documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles: verificaciones, resumen,
     css: 'figure{break-inside:avoid-page}figure figcaption{break-after:auto}figure svg{vertical-align:middle}',

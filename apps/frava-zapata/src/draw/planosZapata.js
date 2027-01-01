@@ -1,3 +1,4 @@
+const { circulo } = require('../../../frava-agua/src/draw/vista3dAgua');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -23,15 +24,16 @@ function posiciones({ cantidad, separacion }, escala) {
 // Las cuatro esquinas se conservan incluso con un número impar de pasadores.
 // Cada pata sale hacia el exterior de la columna si hay sitio, o hacia el centro de la base.
 function colocarPasadores({ pasadores = [], h, rec }, { columnas, ancho, fondo }) {
-  return pasadores.flatMap(({ perfil, cantidad, db }, i) => {
+  return pasadores.flatMap(({ perfil, cantidad, db, d0, nx, ny }, i) => {
     const { x, cx, cy } = columnas[i];
-    const retiro = (rec + db / 2) / 1000;
-    const a = Math.max(cx / 2 - retiro, cx / 4), b = Math.max(cy / 2 - retiro, cy / 4);
+    const retiro = (d0 ?? (rec + db / 2)) / 1000;
+    const a = cx / 2 - (nx ? retiro : Math.min(retiro, cx / 4));
+    const b = cy / 2 - (ny ? retiro : Math.min(retiro, cy / 4));
     const esquinas = [[-a, -b], [a, -b], [a, b], [-a, b]];
     const puntos = [];
     for (const [j, [u, v]] of esquinas.entries()) {
       const [finX, finY] = esquinas[(j + 1) % 4];
-      const n = Math.floor(cantidad / 4) + Number([0, 2, 1, 3][j] < cantidad % 4);
+      const n = nx ? (j % 2 ? ny : nx) - 1 : Math.floor(cantidad / 4) + Number([0, 2, 1, 3][j] < cantidad % 4);
       for (let t = 0; t < n; t++) puntos.push([x + u + (finX - u) * t / n, v + (finY - v) * t / n]);
     }
     return puntos.map(([X, Y]) => {
@@ -70,8 +72,9 @@ function plantaZapata({ barras, db, pasadores = [] }, obra) {
   }
   for (const col of columnas) v.linea(rect(col.cx * k, -col.cy * k, col.cy * k, col.x * 2 * k), CONC);
   for (const puntos of obra.patas) v.linea(puntos.slice(1).map(([u, w]) => [u * 2 * k, w * 2 * k]), ACERO);
-  pasadores.forEach(({ cantidad, db }, i) => {
+  pasadores.forEach(({ cantidad, db, nx, ny, traslapo }, i) => {
     const pos = -y - (obra.franjas ? 48 : 30) - i * 6;
+    if (nx) v.texto(0, pos - 6, `${nx} por cara X · ${ny} por cara Y · Traslapo ${traslapo.toFixed(1)} mm`);
     v.texto(-20, pos, 'P' + (barras.length + i + 1));
     v.texto(5, pos, 'Pasadores' + (obra.franjas ? ' C' + (i + 1) : '') + ' · ' + cantidad + ' Ø' + db);
   });
@@ -145,9 +148,11 @@ function corteZapata({ h, Df, rec, db, barras, pasadores }, obra) {
 }
 
 // Vista local en el plano de doblado. El corte A-A solo muestra la proyección de la pata.
-function detalleUnion({ barras, pasadores }) {
+function detalleUnion({ barras, pasadores, cx, cy }, obra, u) {
   const pasador = pasadores[0], conGancho = barras.find(b => b.ganchos.some(Boolean));
-  const escala = elegirEscala(Math.max(pasador.db, conGancho?.db ?? 0) * 17 / 20);
+  const seccion = !conGancho && u?.barras;
+  const escala = elegirEscala(Math.max(Math.max(pasador.db, conGancho?.db ?? 0) * 17 / 20,
+    seccion ? Math.max(cx, cy) * 1000 / 20 : 0));
   const v = grupo([45, -77], escala / 1000, 'DOBLECES DE 90°', 48);
   v.ancho = 74;
   v.texto(0, 14, 'Escala 1:' + escala + ' · Cotas en mm');
@@ -159,7 +164,27 @@ function detalleUnion({ barras, pasadores }) {
   };
   const { radio } = doblez(pasador.db);
   const pie = pasador.perfil.at(-1)[1];
-  detalle(conGancho ? -27 : -9, 'Pasador', pasador.db, [[0, radio + 7 * pasador.db],
+  if (u?.barras) {
+    if (seccion) {
+      v.texto(17, 9, u.barras + ' Ø' + u.diametro + ' · Gancho 90°');
+      v.texto(17, 4, 'Traslapo ' + u.traslapo.toFixed(1));
+    } else v.texto(0, 9, `${u.barras} Ø${u.diametro} · X: ${u.nx} · Y: ${u.ny} · Traslapo ${u.traslapo.toFixed(1)}`);
+  }
+  if (seccion) {
+    const k = 1000 / escala, a = cx * k / 2, b = cy * k / 2, centro = -15;
+    const retiro = (u.recubrimiento + u.estribo / 2) / escala;
+    v.linea(rect(a, -b, b, centro), CONC);
+    const estribo = rect(a - retiro, -b + retiro, b - retiro, centro);
+    v.linea([...estribo, estribo[0]], ACERO);
+    for (const [[x, y]] of obra.patas) {
+      const barra = circulo(u.diametro / (2 * escala), (dx, dy) => [centro + x * k + dx, y * k + dy]);
+      v.linea([...barra, barra[0]], ACERO, undefined, rojo);
+    }
+    dimension(v, [centro - a, -b - 3], [centro + a, -b - 3], String(+(cx * 1000).toFixed(2)), false, -4);
+    dimension(v, [-b, centro - a - 3], [b, centro - a - 3], String(+(cy * 1000).toFixed(2)), true, -3);
+    v.texto(centro, -21, 'Estribo Ø' + u.estribo);
+  }
+  detalle(conGancho ? -27 : seccion ? 9 : -9, 'Pasador', pasador.db, [[0, radio + 7 * pasador.db],
     ...pasador.perfil.slice(1).map(([u, z]) => [u, z - pie])]);
   if (conGancho) {
     const { db } = conGancho;
@@ -244,7 +269,8 @@ function gruposZapata(caso, vista, opciones) {
     });
     if (ganchos.length) obra.notas.push('Ganchos de 90° · ' + ganchos.join(', ') + '. Extensión 12db (C.7.1.2).');
     if (!r.cumple) obra.notas.push('No cumple. Revise las verificaciones antes de construir.');
-    if (r.traccionUnion) obra.notas.push('Unión en tracción. El calculista debe diseñar el empalme y el desarrollo a tracción (C.15.8.1.3).');
+    const u = r.unionMomento;
+    if (u && !u.barras) obra.notas.push('Solo se muestran mínimos de compresión. Aumente la columna o el diámetro del pasador para resistir la tracción.');
   }
   const vistas = {
     planta: () => plantaZapata(armado, obra),
@@ -253,7 +279,7 @@ function gruposZapata(caso, vista, opciones) {
   };
   if (vista) return vistas[vista]();
   const grupos = Object.values(vistas).map(generar => generar());
-  grupos.push(detalleUnion(armado));
+  grupos.push(detalleUnion(armado, obra, r.unionMomento));
   if (obra.planta) grupos[0].texto(0, 72, 'Veredicto global · ' + estado(r.cumple), 2.7);
   return { ...obra, csv: require('./acerosZapata').acerosZapataCsv(caso), grupos, subtitulo: 'Planta y corte de armado',
     filas: [

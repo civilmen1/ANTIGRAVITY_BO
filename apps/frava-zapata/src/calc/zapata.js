@@ -1,4 +1,5 @@
-const { unionCentrada, pruebasUnion, avisoTraccion } = require('./union');
+const { unionCentrada } = require('./unionMomento');
+const { pruebasUnion, avisoTraccion, notaColumna } = require('./union');
 const { desarrolloBase } = require('../../../frava-viga/src/calc/detalle');
 // ACI 318-08, según el texto de NSR-10 Título C. Criterios de aplicación en zapata.md §11.
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
@@ -32,13 +33,14 @@ function punzonamientoAislada(qu, B, L, cx, cy, d, fc) {
 }
 
 function cumpleTanteo(r) {
-  return r.pasadores.cumple && r.cumpleAltura && r.cortanteX.cumple && r.cortanteY.cumple && r.punzonamiento.cumple
+  return r.punzonamientoMomento.cumple && (!r.unionMomento || r.unionMomento.disponibleGancho >= r.unionMomento.ldh)
+    && r.pasadores.cumple && r.cumpleAltura && r.cortanteX.cumple && r.cortanteY.cumple && r.punzonamiento.cumple
     && r.flexionX.cumple && r.flexionY.cumple;
 }
 
 function verificar({ B, L, h, cx, cy, PD, PL = 0, MxD = 0, MxL = 0, MyD = 0, MyL = 0,
   qadm, Df = h, fc = 21, fy = 420, fcColumna = fc, recubrimiento: rec = 75, diametro: db = 16,
-  diametroPasador, gammaSuelo = 18, gammaHormigon = 24 }) {
+  diametroPasador, recubrimientoColumna, estriboColumna, gammaSuelo = 18, gammaHormigon = 24 }, seleccion) {
   exigir([B, L, h, cx, cy, PD, qadm, fc, fy, fcColumna, rec, db, gammaSuelo, gammaHormigon].every(positivo),
     'Las dimensiones, la carga muerta, la presión admisible y los datos de materiales deben ser positivos.');
   exigir(Number.isFinite(PL) && PL >= 0, 'La carga viva debe ser no negativa.');
@@ -55,10 +57,16 @@ function verificar({ B, L, h, cx, cy, PD, PL = 0, MxD = 0, MxL = 0, MyD = 0, MyL
   const Ptotal = PD + PL + Wzapata + Wsuelo;
   const servicio = presion(Ptotal, MxD + MxL, MyD + MyL, B, L);
   // NSR-10 C.9-1 y C.9-2. El mayor axial puede corresponder a otra combinación.
+  const demandas = [], b1 = cx + d / 1000, b2 = cy + d / 1000;
   let Pu = 0, qu = 0, combinacion;
   for (const [nombre, fd, fl] of COMBINACIONES) {
     const P = fd * PD + fl * PL;
-    const { qmax } = presion(P, fd * MxD + fl * MxL, fd * MyD + fl * MyL, B, L);
+    const Mx = fd * MxD + fl * MxL, My = fd * MyD + fl * MyL;
+    const { qmax, contactoTotal } = presion(P, Mx, My, B, L);
+    const fraccion = contactoTotal ? b1 * b2 / (B * L) : 0;
+    demandas.push(b1 >= B || b2 >= L ? { Vu: 0, Mx: 0, My: 0, fuera: true } :
+      { Vu: P * (1 - fraccion), Mx: Mx * (1 - fraccion * (b1 / B) ** 2),
+        My: My * (1 - fraccion * (b2 / L) ** 2), fraccion });
     Pu = Math.max(Pu, P);
     if (qmax > qu) {
       qu = qmax;
@@ -80,8 +88,9 @@ function verificar({ B, L, h, cx, cy, PD, PL = 0, MxD = 0, MxL = 0, MyD = 0, MyL
     flexionY: flexion(qu * B * ay ** 2 / 2, B, dy, h, fc, fy, rec, db),
     gammaS: 2 / (Math.max(B, L) / Math.min(B, L) + 1), // C.15.4.4 (15-1)
     cumpleAltura: dy >= 150 }; // C.15.7
-  unionCentrada(r, { B, L, h, cx, cy, fc, fcColumna, fy, rec, db, base, diametroPasador, PD, PL, MxD, MxL, MyD, MyL });
-  r.cumple = r.cumplePresion && r.contactoTotal && cumpleTanteo(r) && pruebasUnion(r).every(([ok]) => ok);
+  unionCentrada(r, { B, L, h, cx, cy, fc, fcColumna, fy, rec, db, base, diametroPasador,
+    recubrimientoColumna, estriboColumna, PD, PL, MxD, MxL, MyD, MyL }, demandas, seleccion);
+  r.cumple = r.cumpleUnion && r.cumplePresion && r.contactoTotal && cumpleTanteo(r) && pruebasUnion(r).every(([ok]) => ok);
   return r;
 }
 
@@ -95,7 +104,7 @@ function resolverZapata(datos, calcular) {
     'La presión de diseño máxima se aplica uniforme en toda la zapata; queda del lado seguro.');
   if (r) {
     for (const [ok, aviso] of pruebasUnion(r)) if (!ok) avisos.push(aviso);
-    if (r.traccionUnion) avisos.push(avisoTraccion);
+    if (r.traccionUnion) { avisos.push(avisoTraccion); notas.push(notaColumna); }
     if (!r.cumplePresion) avisos.push('La presión máxima supera la admisible del suelo.');
     if (!r.contactoTotal) avisos.push('Se pierde el contacto total en servicio. La presión es triangular.');
     for (const eje of ['X', 'Y']) {
@@ -109,8 +118,8 @@ function resolverZapata(datos, calcular) {
   return salida;
 }
 
-function calcularZapata(datos) {
-  return resolverZapata(datos, verificar);
+function calcularZapata(datos, seleccion) {
+  return resolverZapata(datos, d => verificar(d, seleccion));
 }
 
 module.exports = { calcularZapata, cumpleTanteo, resolverZapata };
