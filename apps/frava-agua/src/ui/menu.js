@@ -60,6 +60,12 @@ const OBRAS = [{
   descripcion: 'Capacidad de cuneta (Izzard), tipo y espaciamiento de sumideros',
   grupo: 'Drenaje pluvial',
   entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
+  id: 'costos',
+  titulo: 'Comparación económica',
+  descripcion: 'Compara el costo del ciclo de vida de la obra completa en valor presente.',
+  grupo: 'Costos',
+  entregables: ['Memoria', 'CSV', 'Excel'],
 }];
 
 module.exports = { OBRAS, ...crearMenu(OBRAS) };

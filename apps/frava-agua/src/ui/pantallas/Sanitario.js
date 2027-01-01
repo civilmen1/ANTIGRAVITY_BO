@@ -1,3 +1,4 @@
+import LlevarCostos from '../LlevarCostos';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, DATOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
@@ -143,6 +144,7 @@ export default function Sanitario(props) {
       <Mensajes mensajes={r.avisos} />
       {!!camposDiametro.length && <BotonOptimizar acento={acento} d={entrada} calcular={calcular}
         resultadoActual={r} setD={actualizar} variables={variablesSanitario(red.tramos)} etiquetas={etiquetas} />}
+      <LlevarCostos tipo="sanitario" datos={{ ...red, Dmin: d.Dmin }} r={r} comparar={props.comparar} />
       <BotonesMemoria {...props} accion="memoria-sanitario" titulo={TITULO}
         deshabilitado={!r.ok} generar={(meta) => memoriaSanitarioHtml(r, metaSanitaria(meta), datosMemoria())} />
       {hojas.length > 1 && <>

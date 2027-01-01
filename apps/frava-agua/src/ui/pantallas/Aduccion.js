@@ -1,3 +1,4 @@
+import LlevarCostos from '../LlevarCostos';
 import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS, publicable } from '../ejemplos';
@@ -157,6 +158,7 @@ export default function Aduccion(props) {
           presionTrabajo: ['Presión de trabajo', 'm.c.a.', OPCIONES_PRESION], Dmm: ['Primer diámetro', 'mm', DIAMETROS],
           D2mm: ['Segundo diámetro', 'mm', DIAMETROS],
         }} />
+      <LlevarCostos tipo="aduccion" datos={r.entrada} r={r} comparar={props.comparar} />
       <BotonesMemoria {...props} accion="memoria-aduccion" titulo={TITULO_MEMORIA}
         deshabilitado={!r.ok} generar={(meta) => memoriaAduccionHtml({
           ...r, tabla, notas: [...r.notas, ...perfil.rotulos.map(({ progresiva: distancia, texto }) =>

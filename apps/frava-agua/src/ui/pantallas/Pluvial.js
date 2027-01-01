@@ -1,3 +1,4 @@
+import LlevarCostos from '../LlevarCostos';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
@@ -187,6 +188,7 @@ export default function Pluvial(props) {
       </React.Fragment>)}
       {!!red.tramos.length && <BotonOptimizar acento={acento} d={datosDiseno} setD={aplicarOptimizacion} calcular={calcular}
         resultadoActual={r} variables={variablesPluvial(red.tramos, entrada.superficie, DIAMETROS)} etiquetas={etiquetas} />}
+      <LlevarCostos tipo="pluvial" datos={entrada} r={r} comparar={props.comparar} />
       <BotonesMemoria {...props} accion="memoria-pluvial" titulo={TITULO_PLUVIAL} deshabilitado={!r.ok}
         generar={(meta) => memoriaConTirante(r, meta, datosMemoria())} />
       {r.ok && <>
