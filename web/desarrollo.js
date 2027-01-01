@@ -2,7 +2,7 @@
 // Vuelve a calcular cada sustitución tal como la lee el usuario y la compara con el resultado impreso.
 //   node desarrollo.js     prueba el evaluador
 const MINIMOS = { 'zapata-verificar-0': 45, 'zapata-dimensionar-0': 45, 'viga-flexion-0': 9, 'viga-cortante-0': 7,
-  'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-medianera-0': 45, 'zapata-corrida-0': 20, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25,
+  'viga-flexionT-0': 10, 'viga-flecha-0': 12, 'viga-flechaT-0': 14, 'zapata-combinada-0': 30, 'zapata-medianera-0': 45, 'zapata-corrida-0': 20, 'zapata-losaCimentacion-0': 25, 'zapata-pilote-0': 6, 'zapata-cabezal-0': 25,
   'muro-gravedad-0': 12, 'muro-gavion-0': 18, 'muro-voladizo-0': 24, 'muro-armado-0': 25, 'muro-talud-0': 5,
   'losa-unaDireccion-0': 14, 'losa-nervada-0': 20, 'losa-panel-0': 24, 'losa-directo-0': 8, 'losa-vigueta-0': 8, 'losa-sinVigas-0': 60,
   'columna-diagrama-0': 25, 'columna-verificar-0': 25, 'columna-esbeltez-0': 9, 'columna-transversal-0': 1, 'columna-acero-armada-0': 25, 'columna-madera-0': 8,
