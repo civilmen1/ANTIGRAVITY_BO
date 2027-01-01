@@ -1,3 +1,10 @@
+import Costos, { useCostos } from './src/costos/Costos';
+import { vistasCostos } from './src/costos/graficasCostos';
+import * as costos from './src/ui/datosCostos';
+import { memoriaCostosHtml } from './src/draw/memoriaCostos';
+import { leerBytes } from '../frava-agua/src/data/archivos';
+import { escribirXlsx, leerXlsx } from '../frava-agua/src/calc/xlsx';
+import { filasTexto } from '../frava-agua/src/calc/tablaPuntos';
 import { num as numeroVisible } from './src/draw/numero';
 import { vistasCanal, vistasMapas } from './src/draw/disenoCanal';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -23,7 +30,7 @@ import { normalizarEstado, nuevaRevision } from './src/ui/revisiones';
 import { abrirDocumento, compartirDxf } from './src/ui/documento';
 import Inicio, { Barra, ElegirDepto, FUENTES } from './src/ui/Inicio';
 import { SECCION_TRAPECIAL } from './src/ui/iconos';
-import { OBRAS, estadoInicial, abrir, volver, recientes } from './src/ui/menu';
+import { MENU, estadoInicial, abrir, volver, recientes } from './src/ui/menu';
 import { PanelDiseno } from './src/ui/panelEsquema';
 import Resalto, { Mensajes, Resultados } from './src/ui/pantallas/Resalto';
 import Remanso from './src/ui/pantallas/Remanso';
@@ -61,7 +68,14 @@ const DOCUMENTOS = [
   { accion: 'dxf', nombre: 'Sección para CAD', descarga: 'Descargar DXF' },
 ];
 
-const PANTALLAS = { resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon, alcantarilla: Alcantarilla, tomaCanal: TomaCanal, infiltracion: Infiltracion };
+function PanelCostos({ caso, ...props }) {
+  return <PanelDiseno {...props} valido={caso.ok} vistas={vistasCostos(caso)} />;
+}
+
+const configCostos = { ...costos, Panel: PanelCostos, memoriaCostosHtml,
+  archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
+
+const PANTALLAS = { costos: Costos, resalto: Resalto, remanso: Remanso, caudales: Caudales, tomas: Tomas, rapidas: Rapidas, transiciones: Transiciones, desarenador: Desarenador, puenteCanal: PuenteCanal, sifon: Sifon, alcantarilla: Alcantarilla, tomaCanal: TomaCanal, infiltracion: Infiltracion };
 
 const f = (x, d = 2) => (Number.isFinite(x) ? numeroVisible(x, d) : '—');
 
@@ -104,7 +118,7 @@ function Pantalla() {
       setPerfil(datosPerfil);
       setEstadoRevision(normalizarEstado(revisionGuardada, fechaDocumento()));
       const idsValidos = Array.isArray(menuGuardado)
-        ? menuGuardado.filter((id) => OBRAS.some((obra) => obra.id === id))
+        ? menuGuardado.filter((id) => MENU.some((obra) => obra.id === id))
         : [];
       setUltimas([...new Set(idsValidos)].slice(0, 3));
       setListo(true);
@@ -132,6 +146,7 @@ function Pantalla() {
     setHerramienta(destino);
   };
 
+  const comparacion = useCostos(configCostos)(abrirObra);
   const campos = camposVisibles(d);
   const sugerencia = sugerenciaB(d);
   const esTierra = campos.includes('suelo');
@@ -208,7 +223,7 @@ function Pantalla() {
     }, vistaPrevia);
   };
 
-  const obraActual = OBRAS.find(({ id }) => id === herramienta);
+  const obraActual = MENU.find(({ id }) => id === herramienta);
   const metaActual = meta(perfil);
 
   const cabecera = (
@@ -337,6 +352,10 @@ function Pantalla() {
         r.errores.map((e) => <Text key={e} style={s.aviso}>{e}</Text>)
       )}
 
+      <Boton texto="Llevar a la comparación económica" deshabilitado={!r.ok} onPress={() => {
+        const alternativa = costos.alternativaCanal(entrada, r);
+        comparacion.comparar(alternativa.origen, alternativa);
+      }} />
       <BotonOptimizar acento={C.agua} d={d} setD={setD} calcular={calcularCanalUI}
         resultadoActual={observacionesCanal(r)} variables={VARIABLES_DISENO.canal(d)}
         etiquetas={{ b: ['Ancho de fondo b'], z: ['Talud z'], D: ['Diámetro D'], p: ['Parámetro p'],
@@ -373,7 +392,7 @@ function Pantalla() {
       {obraActual ? (
         <Barra titulo={obraActual.titulo} onInicio={() => setHerramienta(volver(herramienta))} />
       ) : (
-        <Inicio version={APP_VERSION} proyecto={metaActual.proyecto} depto={depto} acento={C.agua}
+        <Inicio obras={MENU} version={APP_VERSION} proyecto={metaActual.proyecto} depto={depto} acento={C.agua}
           ultimas={ultimas} onAbrir={abrirObra} onCambiarDepto={() => setDepto(null)} />
       )}
       {visitadas.map((id) => {
@@ -381,7 +400,7 @@ function Pantalla() {
         return (
           <View key={id} style={id === herramienta ? s.raiz : s.oculta}>
             {VistaHerramienta ? (
-              <VistaHerramienta cabecera={cabecera} acento={C.agua} meta={metaActual} ocupado={ocupado}
+              <VistaHerramienta {...(id === 'costos' ? comparacion : {})} cabecera={cabecera} acento={C.agua} meta={metaActual} ocupado={ocupado}
                 pedirDescarga={(abrirArchivo, accion) => pedirDocumento({ accion, abrir: abrirArchivo })}
                 verMemoria={(abrirArchivo) => pedirDocumento({ abrir: abrirArchivo }, true)} />
             ) : contenidoCanal}

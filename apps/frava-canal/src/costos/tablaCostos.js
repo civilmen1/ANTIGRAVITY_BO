@@ -11,9 +11,9 @@ function csvFilas(filas) {
 const columnas = ['Alternativa', 'Año', 'Concepto', 'Costo', 'Usuario', 'Vida_años'];
 const dinero = n => numeroVisible(n);
 
-function filasCostos(alternativas) {
+function filasCostos(alternativas, baseCostos) {
   return [columnas, ...alternativas.flatMap(a => [
-    [a.nombre, 0, 'Inversión', a.inversion ?? '', a.usuarioInicial ?? '', ''],
+    [a.nombre, 0, baseCostos && a.origen ? 'Inversión ' + baseCostos : 'Inversión', a.inversion ?? '', a.usuarioInicial ?? '', ''],
     [a.nombre, 'anual', 'Mantenimiento', a.mantenimiento ?? '', '', ''],
     ...(a.intervenciones ?? []).map(x => [a.nombre, x.anio, x.concepto, x.costo, x.usuario ?? '', x.vida ?? '']),
   ])];
@@ -68,8 +68,9 @@ function tablaSensibilidad(r) {
   return [['Tasa (%)', ...r.alternativas.map(a => a.nombre), 'Elegida'],
     ...r.sensibilidad.map(x => [numeroVisible(x.tasa), ...x.VP.map(dinero), r.alternativas[x.elegida]?.nombre ?? 'Ninguna'])];
 }
-function csvCostos(d, r) {
+function csvCostos(d, r, baseCostos) {
   return csvFilas([['Moneda', d.precios.moneda, d.precios.fecha, d.precios.fuente], ['Tasa (%)', d.tasa, d.fuenteTasa],
+    ...(baseCostos && d.alternativas.some(a => a.origen) ? [['Base de comparación', baseCostos]] : []),
     ...tablaAlternativas(r), ...r.alternativas.flatMap(a => [[], [a.nombre], ...tablaFlujo(a, d.periodo)]), [], ...tablaSensibilidad(r)]);
 }
 function decisionCostos(d, r) {
