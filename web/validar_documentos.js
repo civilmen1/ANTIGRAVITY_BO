@@ -21,8 +21,8 @@ const APPS = pedidas.length ? pedidas : TODAS;
 const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos', 'muro-costos', 'zapata-costos', 'columna-costos', 'viga-costos', 'losa-costos', 'canal-costos', 'agua-costos', 'vial-costos', 'mezclas-costos'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
-const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
-const CON_PLANILLA = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado)/;
+const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|medianera|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
+const CON_PLANILLA = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|medianera|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado)/;
 // Herramientas que abrían vacías hasta la tarea 154: sus documentos tienen que abrirse y se revisan aunque no haya referencia.
 const NUEVOS = ['captacion-0', 'captacion-1', 'poblacion-0', 'aduccion-0', 'aduccion-1', 'tanque-0', 'tanque-1', 'rompePresion-0', 'rompePresion-1', 'red-0', 'red-1',
   'sanitario-0', 'sanitario-1', 'sanitario-2', 'pluvial-0', 'pluvial-1'].map((x) => `agua-${x}`).concat('muro-talud-0', 'muro-talud-1', 'zapata-dimensionar-0', 'zapata-dimensionar-1', 'losa-plano-0',
@@ -51,6 +51,8 @@ if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-agua/src/ui/menu
 if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-vial/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('vial-costos-0');
 // Obra de la tarea 204.
 if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-mezclas/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('mezclas-costos-0');
+// Obra de la tarea 207.
+if (require('../apps/frava-zapata/src/ui/menu.js').OBRAS.some((o) => o.id === 'medianera')) NUEVOS.push('zapata-medianera-0', 'zapata-medianera-1');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const { leerTextos, revisarDecimales, ocultos, redondeado } = require('./decimales.js');
 const fallas = new Set();
