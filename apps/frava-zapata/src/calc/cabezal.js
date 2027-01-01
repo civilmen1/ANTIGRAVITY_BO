@@ -1,4 +1,5 @@
-const { unionCentrada, pruebasUnion, avisoTraccion } = require('./union');
+const { unionCentrada } = require('./unionMomento');
+const { pruebasUnion, avisoTraccion, notaColumna } = require('./union');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
 const { exigir, resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 const { COMBINACIONES, materiales, cantos, cortante, punzonamiento, flexion, comprobar, documentar } = require('./armado');
@@ -56,6 +57,7 @@ function verificarCabezal(datos) {
     { eje: 'X', coord: 'x', cara: cx / 2, ancho: L, de: dX, Vu: 0, Mu: 0 },
     { eje: 'Y', coord: 'y', cara: cy / 2, ancho: B, de: dY, Vu: 0, Mu: 0 },
   ];
+  const demandas = [];
   let Vp = 0;
   for (const [nombre, fd, fl] of COMBINACIONES) {
     const P = fd * PD + fl * PL;
@@ -78,8 +80,11 @@ function verificarCabezal(datos) {
         e.Mu = Math.max(e.Mu, M);
       }
     }
-    const V = puntos.reduce((suma, { x, y }, i) =>
-      suma + Ru[i] * fraccion(Math.max(Math.abs(x) - b1 / 2, Math.abs(y) - b2 / 2), dp), 0);
+    const fuera = puntos.map(({ x, y }, i) => Ru[i] *
+      fraccion(Math.max(Math.abs(x) - b1 / 2, Math.abs(y) - b2 / 2), dp));
+    const V = fuera.reduce((s, f) => s + f, 0);
+    const momento = eje => fuera.reduce((s, f, i) => s + f * puntos[i][eje], 0);
+    demandas.push({ Vu: V, Mx: momento('x'), My: momento('y'), fueraPilotes: fuera, puntos });
     Vp = Math.max(Vp, V);
   }
   for (const { eje, ancho, de, Vu, Mu } of ejes) {
@@ -104,7 +109,7 @@ function verificarCabezal(datos) {
   const Ag = Math.PI * (dp * 1000) ** 2 / 4;
   const limiteServicio = limiteServicioPilote(fcPilote, Ag), limiteMayorado = 0.35 * fcPilote * Ag / 1000;
   r.pilote = { limiteServicio, limiteMayorado, cumple: Rmax <= limiteServicio && r.RuMax <= limiteMayorado };
-  unionCentrada(r, { ...datos, B, L, fc, fy, rec, db, base });
+  unionCentrada(r, { ...datos, B, L, fc, fy, rec, db, base }, demandas);
   const resultado = comprobar(r, [
     ...pruebasUnion(r),
     [r.cumpleCapacidad, 'La reacción máxima supera la capacidad admisible del pilote.'],
@@ -118,6 +123,7 @@ function verificarCabezal(datos) {
     [r.pilote.cumple, 'Se supera el esfuerzo axial límite del pilote (C.15.11.3).'],
     [r.cumpleAltura, 'No se alcanza la altura mínima de 300 mm sobre el refuerzo.'],
   ]);
+  resultado.cumple = resultado.cumple && r.cumpleUnion;
   if (r.traccionUnion) resultado.avisos.push(avisoTraccion);
   if (perimetrosSolapados) resultado.avisos.push('Perímetros solapados: el calculista revisa el perímetro conjunto, CR15.5.');
   for (const { eje, Vu } of ejes) {
@@ -127,7 +133,9 @@ function verificarCabezal(datos) {
 }
 
 function calcularCabezal(datos) {
-  return documentar(resolverCaso(datos, verificarCabezal), [
+  const salida = resolverCaso(datos, verificarCabezal);
+  return documentar(salida, [
+    ...(salida.resultado?.traccionUnion ? [notaColumna] : []),
     'La capacidad admisible del pilote es un dato del estudio geotécnico; puede obtenerse en Capacidad del pilote.',
     'Cabezal rígido con pilotes articulados en su cabeza y reacción concentrada en el eje (C.15.2.3).',
     'Método seccional (C.11.11 y C.15.5.4). Si ningún pilote dista de la columna más de dos veces la altura sobre el pilote, C.15.5.3 permite también el modelo puntal-tensor del Apéndice C-A, que aquí no se usa.',

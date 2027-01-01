@@ -22,7 +22,7 @@ function plantaCabezal(d, { B, L }) {
     </g></svg>`;
 }
 
-function resumenCabezal(d, r) {
+function resumenCabezal(d, r, memoria = false) {
   const cortes = [['Cortante en X', r.cortanteX], ['Cortante en Y', r.cortanteY],
     ['Punzonamiento de la columna', r.punzonamientoColumna], ['Punzonamiento del pilote', r.punzonamientoPilote]];
   const flexiones = [['Flexión en X', r.flexionX], ['Flexión en Y', r.flexionY]];
@@ -37,7 +37,7 @@ function resumenCabezal(d, r) {
     ['Esfuerzo del pilote: límite de servicio', num(r.pilote.limiteServicio, 1), 'kN'],
     ['Esfuerzo del pilote: límite mayorado', num(r.pilote.limiteMayorado, 1), 'kN'],
   ];
-  filas.push(...filasUnion(r));
+  filas.push(...filasUnion(r, memoria));
   const verificaciones = [
     ...controlesUnion(r),
     control('Capacidad admisible · C.15.2.2', r.Rmax, d.Radm, 'kN', r.cumpleCapacidad, false, 1, 'Rmax ≤ ' + num(d.Radm, 1) + ' kN'),
@@ -60,7 +60,7 @@ function memoriaCabezalHtml(d, r, meta) {
     'C.15.7, p. 302. Se descuentan empotramiento y recubrimiento al verificar la altura sobre el refuerzo. NSR-10 C.15.11.3, pp. 306–309, C.15-2 y C.15-3. Ag = π·dp²/4. Límites axiales de servicio y diseño de 0.25 y 0.35 veces f′c del pilote por Ag.',
     ...metodoArmado,
   ];
-  const { filas, verificaciones } = resumenCabezal(d, r);
+  const { filas, verificaciones } = resumenCabezal(d, r, true);
   const croquis = '<figure style="break-inside:avoid">' + plantaCabezal(d, r) +
     '<figcaption>Planta · B horizontal y L vertical. Los círculos indican pilotes y el rectángulo central, la columna.</figcaption></figure>';
   return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'cabezal', croquis, null, desarrolloCabezal(d, r));

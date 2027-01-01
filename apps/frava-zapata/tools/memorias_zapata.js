@@ -19,6 +19,9 @@ const { baseLosa } = require('../src/ui/datosLosa');
 const { sensibilidadBalasto } = require('../src/calc/losaCimentacion');
 memorias.losaCimentacion = require('../src/draw/memoriaLosa').memoriaLosaHtml;
 const casos = {
+  'zapata-union': { ...inicial.verificar, B: 3, L: 3, h: .6, PD: 400, PL: 150, MxD: 50, MxL: 20, MyD: 40, MyL: 20 },
+  'zapata-union-no-cumple': { ...inicial.verificar, B: 3, L: 2.6, h: .6, cx: .25, cy: .25, PD: 250, PL: 100, MxD: 90, MxL: 40 },
+  'cabezal-union': { ...inicial.cabezal, PD: 700, PL: 350, MxD: 150, MxL: 100, diametroPasador: 25 },
   'losa-base': baseLosa,
   'losa-cuatro': { ...baseLosa, sx: [4.5], sy: [4], vx: .7, vy: .7, PD: [[250,300],[250,300]], PL: [[80,120],[80,120]] },
   'losa-no-cumple': { ...baseLosa, qadm: 60 },

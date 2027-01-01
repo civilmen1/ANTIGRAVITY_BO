@@ -1,4 +1,5 @@
 import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
+import { filasTraccion } from '../../draw/memoriaUnion';
 import PanelZapata from '../PanelZapata';
 import React, { useMemo, useState } from 'react';
 import { Text } from 'react-native';
@@ -15,6 +16,14 @@ import { cuadroZapata, estado } from '../../draw/documentoZapata';
 import { filasZapata, verificacionesZapata, memoriaZapataHtml } from '../../draw/memoriaZapata';
 import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
+
+export function ResultadoUnion({ r }) {
+  if (!r.unionMomento) return null;
+  return <>
+    <Titulo>Unión con la columna</Titulo>
+    <Resultados valores={filasTraccion(r.unionMomento)} />
+  </>;
+}
 
 export function VerificacionesZapata({ controles, aislada = false }) {
   const filas = aislada ? cuadroControles(controles) : cuadroZapata(controles);
@@ -60,6 +69,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
     {inputs('PD', 'PL', 'MxD', 'MxL', 'MyD', 'MyL')}
     <Titulo>Materiales y armado</Titulo>
     {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
+    {texto.recubrimientoColumna != null && inputs('recubrimientoColumna', 'estriboColumna')}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs('qadm', 'Df', 'gammaSuelo')}
     {tanteo && <Boton texto="Calcular" principal onPress={() => guardar(calcular(tipo, datos))} />}
@@ -71,6 +81,7 @@ export default function CalculoZapata({ tipo, geometria, ...props }) {
       {salida.ok && <>
         <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
         <Resultados valores={filasZapata(r)} />
+        <ResultadoUnion r={r} />
         <Titulo>Verificaciones</Titulo>
         <VerificacionesZapata aislada controles={verificacionesZapata(salida.entrada, r)} />
       </>}

@@ -1,4 +1,5 @@
-const { validarDiametroPasador } = require('./union');
+const { seleccionarUnion } = require('./unionMomento');
+const { validarDiametroPasador, traccionUnion } = require('./union');
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { exigir } = require('../../../frava-muro/src/calc/empujes');
 const { espesorAdoptado: redondearArriba } = require('../../../frava-pavimento/src/calc/aashto93');
@@ -13,13 +14,15 @@ function tantear(datos) {
   exigir(Number.isFinite(Df), 'La profundidad debe ser un número finito.');
   validarDiametroPasador(datos.diametroPasador);
   exigir(positivo(datos.fcColumna ?? datos.fc ?? 21), 'La resistencia de la columna debe ser positiva.');
+  const nucleo = traccionUnion(datos);
+  const seleccion = nucleo.traccion ? seleccionarUnion(datos, nucleo.casos) : null;
   const inicio = redondearArriba((cx + 0.10) / 0.05, 1, 12);
   for (let h = hMin; h <= 2; h = Math.round((h + 0.05 + 1e-9) * 100) / 100) {
     let planta;
     for (let paso = inicio; paso <= 200; paso++) {
       const B = paso / 20, L = redondearArriba(relacion * B / 0.05, 1) / 20;
       if (cy >= L) continue;
-      const { resultado } = calcularZapata({ ...datos, B, L, h, Df: Math.max(Df, h) });
+      const { resultado } = calcularZapata({ ...datos, B, L, h, Df: Math.max(Df, h) }, seleccion);
       if (resultado?.cumplePresion && resultado.contactoTotal) {
         planta = { ...resultado, B, L, h };
         break;
