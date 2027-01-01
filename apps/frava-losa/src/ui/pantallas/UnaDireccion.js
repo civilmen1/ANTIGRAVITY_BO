@@ -2,6 +2,7 @@ import React from 'react';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { memoriaUnaDireccionHtml, resumenUnaDireccion } from '../../draw/memoriaUnaDireccion';
 import { campos, opciones } from '../datos';
+import { BotonCostos } from '../PanelLosa';
 import CalculoLosa from './CalculoLosa';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
@@ -37,6 +38,8 @@ export function PlanoTramo({ tipo, calculo, ancho, setAncho, extensionSuperior, 
       nombreDxf={() => nombreDxf(tipo, 'LO-01', new Date())} />
     <Boton texto={'Planilla de ' + planilla + ' (CSV)'} acento={props.acento} deshabilitado={props.ocupado || !modelo}
       onPress={() => props.pedirDescarga(descargar, planilla + '-' + tipo)} />
+    <BotonCostos tipo={tipo} caso={calculo} ancho={metros.ancho} extension={metros.extensionSuperior}
+      modelo={modelo} comparar={props.comparar} />
     <Texto>{sinVigas ? 'Un panel con sus dos apoyos por dirección. No duplique las barras compartidas con el panel vecino. Longitudes sin ganchos, empalmes ni anclajes.' : vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
       : 'La planilla incluye el anclaje indicado en voladizo. No incluye empalmes ni ganchos.'}</Texto>
   </>;

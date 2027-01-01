@@ -9,9 +9,11 @@ const OBRAS = [
   ['vigueta', 'Losa aligerada con vigueta pretensada', 'Series SOBOPRET, cortante, macizado y materiales', ['Memoria', 'Plano', 'DXF', 'Materiales']],
   ['plano', 'Plano del panel', 'Lámina de armado y planilla de aceros del panel sobre vigas o muros',
     ['Plano', 'DXF', 'Aceros']],
+  ['costos', 'Comparación económica', 'Costo del ciclo de vida por m² de losa y sensibilidad a la tasa real', ['Memoria', 'CSV']],
 ].map(([id, titulo, descripcion, entregables = ['Memoria']]) => ({ id, titulo, descripcion, grupo: 'Losas', entregables }));
 
 const TRAZOS = {
+  costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   sinVigas: 'M2 5 H22 V9 H2 Z M5 9 V20 H8 V9 M16 9 V20 H19 V9 M3 3 L5 9 M10 3 L8 9 M14 3 L16 9 M21 3 L19 9',
   unaDireccion: 'M2 6 H22 V10 H2 Z M4 10 V19 H7 V10 M17 10 V19 H20 V10 M9 15 H15 M13 13 L15 15 L13 17',
   nervada: 'M2 6 H22 V10 H20 V18 H17 V10 H14 V18 H10 V10 H7 V18 H4 V10 H2 Z',

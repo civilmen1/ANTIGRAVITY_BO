@@ -57,6 +57,7 @@ const opciones = {
 opciones.vano1 = opciones.vano2 = opciones.vano;
 
 function calcular(tipo, datos) {
+  if (tipo === 'costos') return require('./configCostos').calcular(datos);
   const claves = Object.keys(datos).filter(k => !opciones[k]);
   const entrada = { ...datos, ...valoresNumericos(datos, claves) };
   // Un campo borrado debe dar error aunque tenga un valor por defecto en el motor.

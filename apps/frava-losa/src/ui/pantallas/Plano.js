@@ -1,5 +1,5 @@
 import { papelDibujo } from '../../../../frava-canal/src/ui/tema';
-import PanelLosa from '../PanelLosa';
+import PanelLosa, { BotonCostos } from '../PanelLosa';
 import React, { useState } from 'react';
 import { SvgXml } from 'react-native-svg';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
@@ -60,6 +60,7 @@ export default function Plano(props) {
       nombreDxf={() => nombreDxf('Losa', 'LO-01', new Date())} />
     <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado || !modelo}
       onPress={() => props.pedirDescarga(descargar, 'aceros-losa')} />
+    <BotonCostos tipo="panel" caso={r} extension={metros} modelo={modelo} comparar={props.comparar} />
     <Texto>La planilla excluye anclajes, empalmes y ganchos. Los agrega el calculista.</Texto>
   </PanelLosa>;
 }
