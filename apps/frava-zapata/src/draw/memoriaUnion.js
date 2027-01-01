@@ -81,15 +81,25 @@ function pasosUnion(filas, d, r, { alturaParrilla, diametroApoyo } = {}) {
     q('Área mínima', minimo, 'Amin = 0.005·A1', a.AsPasadores, 'mm²');
     q('Número de pasadores', minimo, 'N = máx(4; ⌈Amin/(π·dp²/4)⌉)', p.barras, '',
       red => Math.max(4, Math.ceil(red(a.AsPasadores) / (Math.PI * red(dp) ** 2 / 4))));
-    q('Área provista', minimo, 'Ap = N·π·dp²/4', p.As, 'mm²');
-    q('Desarrollo sin reducción', compresion, 'ldc = máx(200; 0.24·fy·dp/R; 0.043·fy·dp)', p.ldc, 'mm');
-    q('Doblez exterior', giro, 'D = ' + exterior / dp + '·dp', exterior, 'mm');
-    q('Radio al eje', giro, 'radio = D − dp/2', radio, 'mm');
-    q('Tramo recto disponible', 'C.12.1.1, p. 229', 'disp = h·1000 − emp − rec − 2·db − D', p.disponible, 'mm');
-    q('Traslapo a compresión', 'C.12.16.1, p. 255', 'tras = máx(300; ' +
-      (fy > 420 ? '(0.13·fy − 24)' : '0.071·fy') + '·dp' + (fcc < 21 ? '·4/3' : '') + ')', p.traslapo, 'mm');
-    q('Longitud por pasador', giro, 'Lp = disp + tras + π·radio/2 + 12·dp', p.longitud, 'mm');
+    pasosDesarrolloPasador(q, p, fy, fcc, exterior, radio);
   }
+  pasosAnclajes(filas, r, mat, d, alturaParrilla);
+}
+
+function pasosDesarrolloPasador(q, p, fy, fcc, exterior, radio) {
+  const dp = p.diametro;
+  q('Área provista', minimo, 'Ap = N·π·dp²/4', p.As, 'mm²');
+  q('Desarrollo sin reducción', compresion, 'ldc = máx(200; 0.24·fy·dp/R; 0.043·fy·dp)', p.ldc, 'mm');
+  q('Doblez exterior', giro, 'D = ' + exterior / dp + '·dp', exterior, 'mm');
+  q('Radio al eje', giro, 'radio = D − dp/2', radio, 'mm');
+  q('Tramo recto disponible', 'C.12.1.1, p. 229', 'disp = h·1000 − emp − rec − 2·db − D', p.disponible, 'mm');
+  q('Traslapo a compresión', 'C.12.16.1, p. 255', 'tras = máx(300; ' +
+    (fy > 420 ? '(0.13·fy − 24)' : '0.071·fy') + '·dp' + (fcc < 21 ? '·4/3' : '') + ')', p.traslapo, 'mm');
+  q('Longitud por pasador', giro, 'Lp = disp + tras + π·radio/2 + 12·dp', p.longitud, 'mm');
+}
+
+function pasosAnclajes(filas, r, mat, d, alturaParrilla) {
+  const { h, db } = mat;
   for (const [nombre, a] of anclajes(r)) {
     const q = grupoPasos(filas, nombre, { ...mat, h: alturaParrilla ?? h, ...a, v: a.vuelo, M1: a.momentos?.[0], M2: a.momentos?.[1], di: r.dL });
     if (a.momentos) q('Envolvente en la cara', 'C.15.6.2, p. 302', 'Mu = máx(0; M1; M2)', a.Mu, 'kN·m');
@@ -99,7 +109,7 @@ function pasosUnion(filas, d, r, { alturaParrilla, diametroApoyo } = {}) {
       grupoPasos(filas, nombre, { centro, cx: d['c' + n + 'x'] })('Distancia al borde', 'C.15.6.2, p. 302',
         a.superior ? 'v = centro + cx/2' : 'v = centro − cx/2', a.vuelo, 'm');
     }
-    q('Disponible desde la cara', 'C.15.6.3, p. 302', 'La = v·1000 − rec', a.disponible, 'mm');
+    q(r.brazo != null ? 'Disponible desde la sección crítica' : 'Disponible desde la cara', 'C.15.6.3, p. 302', 'La = v·1000 − rec', a.disponible, 'mm');
     if (a.ld == null || a.tipo === 'sin acero') continue;
     if (a.momentos) q('Acero requerido en la cara', 'C.15.4, p. 300',
       'AsReq = 2·Mu·10^6/(0.9·fy·(di + √(di² − 4·Mu·10^6/(0.9·1.7·fc·B·1000))))', a.AsReq, 'mm²');
@@ -112,4 +122,4 @@ function pasosUnion(filas, d, r, { alturaParrilla, diametroApoyo } = {}) {
   }
 }
 
-module.exports = { filasUnion, controlesUnion, pasosUnion };
+module.exports = { pasosAnclajes, pasosDesarrolloPasador, filasUnion, controlesUnion, pasosUnion };

@@ -27,11 +27,12 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
   ] : tipo === 'pilote' ? [['Carga por pilote', num(r.cargaPorPilote, 1), 'kN'],
     ['Qadm por pilote', num(r.QadmPorPilote, 1), 'kN']] : [
     ['B × L', num(r.B ?? d.B) + ' × ' + num(r.L ?? d.L), 'm'], ['Altura h', num(r.h ?? d.h), 'm'],
-    ...(tipo === 'combinada' ? [barras('Inferior', r.longitudinalInferior), barras('Superior', r.longitudinalSuperior),
+    ...(tipo === 'corrida' ? [['Presión máxima', num(r.qmax), 'kPa'], ['Momento por metro', num(r.momento), 'kN·m/m']]
+      : tipo === 'combinada' ? [barras('Inferior', r.longitudinalInferior), barras('Superior', r.longitudinalSuperior),
       barras('Franja 1', r.transversal1), barras('Franja 2', r.transversal2)]
       : [barras('Barras X', r.flexionX), barras('Barras Y', r.flexionY)]),
   ];
-  if (tipo !== 'pilote') {
+  if (tipo !== 'pilote' && tipo !== 'corrida') {
     metodo.push(
       'NSR-10 C.11.1.2 y C.12.1.2, pp. 177 y 229. Se limita la raíz de f′c a 8.3 en cortante, punzonamiento y desarrollo.',
       'C.10.14.1 y C.15.8.1.1, pp. 174 y 303. Rige la menor resistencia al aplastamiento. El aumento en el apoyo se limita por el tronco 1V a 2H y los bordes de la base (A2, p. 26).',

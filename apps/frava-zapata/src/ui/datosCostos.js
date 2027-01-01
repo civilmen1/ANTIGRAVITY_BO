@@ -1,5 +1,5 @@
 const { numero } = require('../../../frava-agua/src/calc/tablaPuntos');
-const { conTransferencia } = require('../../../frava-canal/src/costos/datosCostos');
+const { conTransferencia, esEjemplo } = require('../../../frava-canal/src/costos/datosCostos');
 const { num } = require('../../../frava-canal/src/draw/numero');
 const { tieneArmado, despieceZapata } = require('../draw/acerosZapata');
 const { calcular } = require('./datos');
@@ -9,10 +9,11 @@ function transferir(origen, d, r) {
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const cabezal = origen === 'cabezal';
   const medianera = origen === 'medianera';
-  const condiciones = medianera || origen === 'combinada'
+  const condiciones = origen === 'corrida' ? { PD: d.PD, PL: d.PL, M: d.MD + d.ML, L }
+    : medianera || origen === 'combinada'
     ? { columnas: 2, PD: d.PD1 + d.PD2, PL: d.PL1 + d.PL2 }
     : { columnas: 1, PD: d.PD, PL: d.PL, Mx: d.MxD + d.MxL, My: d.MyD + d.MyL };
-  const acero = tieneArmado(r) ? despieceZapata({ entrada: d, resultado: r }).total : null;
+  const acero = r.sinAcero ? 0 : tieneArmado(r) ? despieceZapata({ entrada: d, resultado: r }).total : null;
   let hormigon, encofrado, excavacion;
   if (medianera) {
     const { B1, L1, h1, B2, L2, h2, bv, hv, c2x, Df } = d;
@@ -27,7 +28,7 @@ function transferir(origen, d, r) {
   }
   const partidas = [
     { clave: 'hormigon', concepto: 'Hormigón f′c = ' + num(d.fc, 'dato') + ' MPa', cantidad: hormigon, unidad: 'm³' },
-    { clave: 'acero', concepto: 'Acero de refuerzo fy = ' + num(d.fy, 'dato') + ' MPa', cantidad: acero, unidad: 'kg' },
+    { clave: 'acero', concepto: r.sinAcero ? 'Sin acero' : 'Acero de refuerzo fy = ' + num(d.fy, 'dato') + ' MPa', cantidad: acero, unidad: 'kg' },
     { clave: 'encofrado', concepto: 'Encofrado', cantidad: encofrado, unidad: 'm²' },
     { clave: 'excavacion', concepto: 'Excavación', cantidad: excavacion, unidad: 'm³' },
   ];
@@ -45,4 +46,24 @@ function disenoZapata({ origen, datos }) {
     aceroPlanilla: alternativa.partidas[1].cantidad } };
 }
 
-module.exports = { ...conTransferencia(config, transferir, numero), disenoZapata };
+const costos = conTransferencia(config, transferir, numero);
+
+// Conservar las dos soluciones del mismo origen para comparar armada y simple.
+function llevarDiseno(datos, origen, entrada, r) {
+  if (origen !== 'corrida') return costos.llevarDiseno(datos, origen, entrada, r);
+  if (esEjemplo(datos)) datos = costos.vacio;
+  const simple = Number(entrada.tipo === 'simple');
+  const nombre = 'Zapata corrida ' + entrada.tipo;
+  const alternativas = datos.alternativas.map(a => a.origen === origen && a.simple !== simple
+    ? { ...a, origen: null } : a);
+  const nuevo = costos.llevarDiseno({ ...datos, alternativas }, origen, entrada, r);
+  if (!nuevo) return null;
+  nuevo.alternativas = nuevo.alternativas.map((a, i) => {
+    if (a.origen === origen) return { ...a, simple, nombre: datos.alternativas[i]?.simple != null ? a.nombre : nombre,
+      aceroPlanilla: a.partidas[1].cantidad, partidas: a.partidas.filter(p => p.clave !== 'acero' || !r.sinAcero) };
+    return datos.alternativas[i]?.origen === origen ? datos.alternativas[i] : a;
+  });
+  return nuevo;
+}
+
+module.exports = { ...costos, llevarDiseno, disenoZapata };

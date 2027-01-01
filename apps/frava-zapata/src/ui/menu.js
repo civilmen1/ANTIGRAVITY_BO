@@ -5,6 +5,7 @@ const OBRAS = [
   ['dimensionar', 'Dimensionar una zapata', 'La menor zapata que cumple, por tanteo de 5 en 5 cm'],
   ['combinada', 'Zapata combinada', 'Dos columnas sobre una zapata rectangular: presiones, cortante, punzonamiento y armado'],
   ['medianera', 'Zapata medianera con viga de enlace', 'Reparto de cargas entre la zapata del lindero y la interior, viga y uniones'],
+  ['corrida', 'Zapata corrida bajo muro', 'Zapata armada o simple para muros de hormigón o albañilería'],
   ['pilote', 'Capacidad del pilote', 'Fuste, punta, grupo y fricción negativa desde los estratos del suelo'],
   ['cabezal', 'Cabezal de pilotes', 'Reacciones de 2 a 9 pilotes en retícula, cortante, punzonamiento y armado del cabezal'],
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: ['pilote', 'cabezal'].includes(id) ? 'Pilotes' : 'Cimentaciones',
@@ -15,6 +16,7 @@ OBRAS.push({ id: 'costos', titulo: 'Comparación económica', grupo: 'Cimentacio
 
 const TRAZOS = {
   costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
+  corrida: 'M2 15 H22 V21 H2 Z M9 15 V3 H15 V15 M5 18 H19',
   medianera: 'M2 2 V22 M2 15 H9 V21 H2 M15 15 H22 V21 H15 Z M9 17 H15 M3 15 V4 H7 V15 M17 15 V4 H21 V15',
   pilote: 'M2 5 H22 M9 2 H15 V20 L12 23 L9 20 Z M2 11 H9 M15 11 H22 M2 17 H9 M15 17 H22',
   combinada: 'M2 15 H22 V21 H2 Z M3 15 V3 H8 V15 M16 15 V3 H21 V15',

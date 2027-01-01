@@ -9,7 +9,10 @@ const { calcularMedianera, predeterminados } = require('../calc/medianera');
 const baseMedianera = { ...predeterminados, B1: 1.6, L1: 3, h1: .5, a1: .2, c1x: .4, c1y: .4,
   B2: 2.6, L2: 2.6, h2: .6, c2x: .5, c2y: .5, s: 5, bv: .5, hv: .9, PD1: 500, PL1: 250,
   PD2: 800, PL2: 450, qadm: 230, Df: 1.5, fc: 25 };
-const motores = { medianera: calcularMedianera, verificar: calcularZapata, dimensionar: dimensionarZapata, combinada: calcularCombinada, cabezal: calcularCabezal };
+const { calcularCorrida, valoresCorrida } = require('../calc/corrida');
+const baseCorrida = { ...valoresCorrida, B: 1.2, h: .45, t: .2, L: 15, PD: 120, PL: 40,
+  MD: 2, ML: 1, qadm: 180, Df: 1.2, diametro: 12, diametroPasador: 12 };
+const motores = { corrida: calcularCorrida, medianera: calcularMedianera, verificar: calcularZapata, dimensionar: dimensionarZapata, combinada: calcularCombinada, cabezal: calcularCabezal };
 const comunes = {
   cx: 0.4, cy: 0.4, PD: 350, PL: 200, MxD: 0, MxL: 0, MyD: 0, MyL: 0,
   fc: 25, fy: 420, gammaHormigon: 24, recubrimiento: 75, diametro: 16, diametroPasador: 16,
@@ -60,8 +63,24 @@ for (const i of [1, 2]) {
   campos['franja' + i] = ['Ancho de franja ' + i + ' · hipótesis editable', 'm'];
 }
 
+const camposCorrida = { ...campos, t: ['Espesor del muro t', 'm'], muro: ['Material del muro'], tipo: ['Tipo de zapata'],
+  PD: ['Carga muerta PD', 'kN/m'], PL: ['Carga viva PL', 'kN/m'], MD: ['Momento muerto MD', 'kN·m/m'],
+  ML: ['Momento vivo ML', 'kN·m/m'], fcColumna: ['Resistencia del muro f′c', 'MPa'], largoBarra: ['Barra comercial', 'm'] };
+
+function materialesCorrida({ tipo, muro }) {
+  const armada = tipo === 'armada', pasadores = muro === 'hormigon';
+  return ['fc', 'gammaHormigon', ...(pasadores ? ['fcColumna', 'diametroPasador'] : []),
+    ...(armada || pasadores ? ['fy', 'recubrimiento'] : []), ...(armada ? ['diametro', 'largoBarra'] : [])];
+}
+
 // Los valores vinculados siguen al dato de referencia hasta que se editan.
 function completar(d, tipo) {
+  if (tipo === 'corrida') {
+    const datos = { ...valoresCorrida, Df: d.h, fcColumna: d.fc ?? valoresCorrida.fc, ...d };
+    const visibles = materialesCorrida(datos);
+    for (const k of materialesCorrida(baseCorrida)) if (!visibles.includes(k)) delete datos[k];
+    return datos;
+  }
   if (tipo === 'medianera') return { ...predeterminados, fcColumna: d.fc ?? predeterminados.fc, Df: d.hv, ...d };
   if (tipo === 'combinada') return { fcColumna: d.fc, Df: d.h, franja1: '', franja2: '', ...d };
   if (tipo === 'cabezal') return { fcColumna: d.fc, fcPilote: d.fc, ...d };
@@ -81,8 +100,9 @@ function calcular(tipo, datos) {
   const entrada = valoresNumericos(d, Object.keys(d));
   for (const k of Object.keys(entrada)) if (entrada[k] == null) entrada[k] = NaN;
   if (tipo === 'medianera') entrada.disipacion = d.disipacion;
+  if (tipo === 'corrida') Object.assign(entrada, { muro: d.muro, tipo: d.tipo });
   const motor = motores[tipo];
   return { entrada, ...motor(entrada) };
 }
 
-module.exports = { baseMedianera, campos, inicial, completar, calcular };
+module.exports = { baseCorrida, materialesCorrida, camposCorrida, baseMedianera, campos, inicial, completar, calcular };
