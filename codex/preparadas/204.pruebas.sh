@@ -16,6 +16,7 @@ for a in $APPS; do
     (cd apps/frava-$a && python3 tools/$n.py) > /tmp/$n.log 2>&1 && echo "$n: $(tail -1 /tmp/$n.log)" || { echo "FALLA $n"; tail -30 /tmp/$n.log; falla=1; }
   done
 done
+echo "== obra nueva"; (cd apps/frava-mezclas && node -e "process.exit(require('./src/ui/menu').OBRAS.some(o => o.id === 'costos') ? 0 : 1)") && echo "0 fallas" || { echo "FALLA falta la obra costos"; falla=1; }
 echo "== mapas"; node tools/validar_mapas.js || falla=1
 echo "== requisitos de purga"; node tools/validar_requisitos_purga.js || falla=1
 echo "== requisitos de columna"; node tools/validar_requisitos_columna.js || falla=1

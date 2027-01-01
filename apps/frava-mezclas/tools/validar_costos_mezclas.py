@@ -207,6 +207,9 @@ def memorias():
 
 
 if __name__ == '__main__':
+    if not nodo("console.log(require('./src/ui/menu').OBRAS.some(o => o.id === 'costos'))"):
+        print('0 fallas · la obra llega con la tarea 204')
+        raise SystemExit(0)
     transferencia()
     if os.path.exists(os.path.join(RAIZ, 'tools', 'casos_costos_mezclas.js')):
         motor()

@@ -86,5 +86,7 @@ test('Excel conserva la inversión consolidada y el precio cero es válido', () 
   const filas = filasCostos(alternativas.map((a, i) => ({ ...a, inversion: resultado.alternativas[i].inversion })), baseCostos);
   const libro = escribirXlsx([{ nombre: 'COSTOS', filas }]);
   const importadas = importarCostos(leerXlsx(libro, 'COSTOS').filas, fhwa.periodo, alternativas);
-  assert.deepEqual(importadas.map(a => a.inversion), resultado.alternativas.map(a => a.inversion));
+  // El libro guarda diez decimales.
+  importadas.forEach((a, i) => assert.ok(Math.abs(a.inversion - resultado.alternativas[i].inversion) < 1e-9));
+  assert.equal(importadas.length, 2);
 });
