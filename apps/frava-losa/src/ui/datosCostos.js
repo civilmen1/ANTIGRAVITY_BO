@@ -60,13 +60,21 @@ function alternativaLosa(tipo, caso, ancho, extension, modelo) {
   const { h, hf, bw, s, paso, aligeramiento, fc, fy = 420, cargaMuerta, cargaViva } = d;
   const nervada = tipo === 'nervada', vigueta = tipo === 'vigueta';
   const medidas = nervada ? [h, bw, s, aligeramiento] : vigueta ? [paso, h] : [h];
+  if (r.abaco) medidas.push('abaco', d.hAbaco, d.lAbaco1, d.lAbaco2);
   const origen = [tipo, ...medidas, fc].join('-');
-  const nombre = nombres[tipo] + ' · h ' + Number(num(h)) +
+  const nombre = nombres[tipo] + (r.abaco ? ' con ábaco' : '') + ' · h ' + Number(num(h)) +
     (nervada ? ' · s ' + Number(num(s)) : vigueta ? ' · paso ' + Number(num(paso)) : '');
   const luz = tipo === 'sinVigas' ? Math.min(...r.direcciones.map(e => e.ln)) : tipo === 'panel' ? d.la : d.ln;
   const partidas = [];
   const agregar = (clave, concepto, cantidad, unidad) => partidas.push({ clave, concepto, cantidad, unidad });
-  let volumen = h / 1000;
+  let volumen = h / 1000, encofrado = 1;
+  if (r.abaco) {
+    const [x, y] = r.direcciones.map(e => e.extremo ? e.c / 2000 : 0);
+    const a = d.lAbaco1 + x, b = d.lAbaco2 + y;
+    const alturaPorArea = d.hAbaco / 1000 / ((d.l1 + x) * (d.l2 + y));
+    volumen += alturaPorArea * a * b;
+    encofrado += 2 * alturaPorArea * (a + b);
+  }
   if (vigueta) {
     const { cantidades, largoVigueta, macizado, altoComplemento, anchoComplemento } = r;
     agregar('vigueta', 'Vigueta pretensada ' + (r.serie ?? 'sin serie'), cantidades.viguetas * largoVigueta / d.ln, 'm');
@@ -76,7 +84,7 @@ function alternativaLosa(tipo, caso, ancho, extension, modelo) {
   agregar('hormigon', 'Hormigón f′c = ' + num(fc, 'dato') + ' MPa', volumen, 'm³');
   agregar('refuerzo', 'Acero de refuerzo fy = ' + num(vigueta ? 420 : fy, 'dato') + ' MPa',
     aceroLosa(tipo, caso, ancho, extension, modelo), 'kg');
-  if (!vigueta) agregar('encofrado', 'Encofrado', 1, 'm²');
+  if (!vigueta) agregar('encofrado', 'Encofrado', encofrado, 'm²');
   if (nervada) {
     const hueco = 1 - bw / s;
     if (aligeramiento === 'permanente') agregar('aligeramiento', 'Aligeramiento permanente', hueco * (h - hf) / 1000, 'm³');

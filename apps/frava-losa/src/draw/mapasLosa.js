@@ -41,7 +41,7 @@ function mapasLosa(tipo, caso, solo) {
       punto: { x: d[x], y: d[y], texto: 'Diseño' } };
     if (id === 'punzonamiento') return { ...mapa, titulo: 'Punzonamiento · uso máximo', magnitud: 'vu/φvc',
       unidad: '–', limite: { valor: 1, texto: 'Límite' },
-      nota: 'Con c2, luces, materiales y cargas externas fijos, varíe h y c1. Por encima de 1.00 se supera φvc. Revise aparte el límite de esquina. En blanco, geometría inválida.' };
+      nota: (r.abaco ? 'Máximo entre la columna y el borde del ábaco. ' : '') + 'Con c2, luces, materiales y cargas externas fijos, varíe h y c1. Por encima de 1.00 se supera φvc. Revise aparte el límite de esquina. En blanco, geometría inválida.' };
     if (id === 'acero') return { ...mapa, titulo: 'Acero requerido máximo', magnitud: 'As',
       unidad: r.nervio ? 'mm²/nervio' : 'mm²/m',
       nota: 'Con espesor, materiales, apoyos y carga muerta adicional fijos, lea el mayor As requerido entre las secciones calculables.' };

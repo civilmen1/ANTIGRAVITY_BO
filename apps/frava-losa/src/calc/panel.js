@@ -11,11 +11,11 @@ const { refuerzoTemperatura, aceroRectangular } = require('./tramo');
 function armadoPanel({ h, fc, fy, diametro }, b = 1000, sMin = 10) {
   const AsMin = refuerzoTemperatura(h, fy).As * (b / 1000);
   const sMax = Math.min(2 * h, 450);
-  function armarFranja(M, d) {
+  function armarFranja(M, d, comprimido = b, incremento = 0) {
     if (M === null) return null;
-    const seccion = { b, d, fc, fy };
+    const seccion = { b: comprimido, d, fc, fy };
     const AsReq = aceroRectangular(M, seccion);
-    const As = AsReq === null ? null : Math.max(AsMin, AsReq);
+    const As = AsReq === null ? null : Math.max(AsMin + incremento, AsReq);
     const base = { M, d, AsReq, As };
     const sCalculo = As ? b * areaBarra(diametro) / As : 0;
     const s = Math.floor(Math.min(sCalculo, sMax) / 10 + 1e-9) * 10;

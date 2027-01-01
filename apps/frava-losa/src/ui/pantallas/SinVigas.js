@@ -18,6 +18,9 @@ export default function SinVigas(props) {
       </React.Fragment>)}
       <Titulo>Sección y materiales</Titulo>
       {inputs('h', 'fc', 'fy', 'recubrimiento', 'diametro')}
+      <Titulo>Ábaco</Titulo>
+      <Opciones opciones={Object.entries(opciones.abaco)} valor={d.abaco} onChange={set('abaco')} acento={props.acento} />
+      {d.abaco === 'si' && inputs('hAbaco', 'lAbaco1', 'lAbaco2')}
       <Titulo>Cargas y factores</Titulo>
       {inputs('pesoHormigon', 'cargaMuerta', 'cargaViva', 'factorMuerta', 'factorViva')}
     </>}
