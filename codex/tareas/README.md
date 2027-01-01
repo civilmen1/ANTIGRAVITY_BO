@@ -211,6 +211,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 200 | Losa: comparación económica por costo de ciclo de vida | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 201 | Canal: comparación económica por costo de ciclo de vida | codex | apps/frava-canal | ACEPTADA · integrada (1 ronda) |
 | 202 | Agua: comparación económica por costo de ciclo de vida | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
+| 203 | Vial: comparación económica por costo de ciclo de vida | codex | apps/frava-vial | En curso |
 
 ## Ciclo automático
 
