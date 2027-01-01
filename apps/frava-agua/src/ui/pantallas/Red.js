@@ -1,3 +1,4 @@
+import LlevarCostos from '../LlevarCostos';
 import { vistasAgua } from '../../draw/vistasAgua';
 import { VACIOS } from '../ejemplos';
 import { useEjemplo } from '../useEjemplo';
@@ -40,11 +41,13 @@ export default function Red(props) {
   const base = useMemo(() => Object.fromEntries(automatico.tramos.map((t, i) =>
     [`diametro${i}`, String(t.D * 1000)])), [automatico]);
   const ajustes = manual?.entrada === d && manual?.poblacion === poblacion ? manual.diametros : base;
-  const recalcular = (diametros) => calcularRed({
+  const entradaManual = (diametros) => ({
     ...entrada, automatico: false,
     diametrosPorTramo: Object.fromEntries(automatico.tramos.map((t, i) => [t.id, Number(diametros[`diametro${i}`]) / 1000])),
   });
-  const r = ajustes === base ? automatico : recalcular(ajustes);
+  const recalcular = diametros => calcularRed(entradaManual(diametros));
+  const datosRed = ajustes === base ? entrada : entradaManual(ajustes);
+  const r = ajustes === base ? automatico : calcularRed(datosRed);
   const datosMemoria = () => entradaMemoria('red', d.filas, { ...d, ...ajustes }, {
     Pf: [...ETIQUETAS.Pf, r.Pf, r.citas.diametro],
     Qdis: [ETIQUETAS.Qdis[0], ETIQUETAS.Qdis[1], r.Qdis, r.citas.demanda],
@@ -84,6 +87,7 @@ export default function Red(props) {
         setD={(actualizar) => setManual({ entrada: d, poblacion, diametros: actualizar(ajustes) })}
         variables={variablesRed(r.tramos)} etiquetas={Object.fromEntries(r.tramos.map((t, i) =>
           [`diametro${i}`, [`Ø ${t.id} (mm)`]]))} />}
+      <LlevarCostos tipo="red" datos={datosRed} r={r} comparar={props.comparar} />
       <BotonesMemoria {...props} accion="memoria-red" titulo={`Memoria · ${TITULO}`}
         deshabilitado={!r.nudos.length} generar={(meta) => memoriaRedHtml(r, meta, datosMemoria())} />
       <BotonesPlano {...props} accion="red" titulo={TITULO} deshabilitado={!r.nudos.length}
