@@ -215,7 +215,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 204 | Mezclas: comparación económica por costo de ciclo de vida | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
 | 205 | Muro: empuje de agua y dentellón en el muro en voladizo | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 206 | Muro: armado con agua, acero del dentellón y fisuración de la zapata | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
-| 207 | Zapata: medianera con viga de enlace | codex | apps/frava-zapata | En curso |
+| 207 | Zapata: medianera con viga de enlace | codex | apps/frava-zapata | EN CURSO |
 
 ## Ciclo automático
 
