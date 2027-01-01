@@ -37,6 +37,13 @@ Tarea 191. Páginas del PDF de la NSR-10:
   C.11.6 (pp. 205–207): cortante por fricción en la junta, φ = 0.75 y μ = 0.6 (sin rugosidad
     intencional), sólo con el acero de la cara del relleno.
   C.12.15 (pp. 252–253): traslapo clase B, 1.3·ld ≥ 300 mm.
+Tarea 206. Agua, dentellón y fisuración de la zapata (codex/fuentes/muro-agua-dentellon.md):
+  - Con agua se agregan tres combinaciones estáticas. El empuje efectivo, el del agua y la subpresión llevan 1.6 (H de
+    C.9.2.1 incluye el agua en el suelo). La subpresión también empuja hacia arriba la puntera y el talón.
+  - El dentellón es un voladizo bajo la zapata. Se arma en U, igual en las dos caras, para el mayor entre el pasivo sin
+    reducir y el activo, drenados y con 1.6. Mínimo y separación como en la zapata (C.10.5.4).
+  - fisuracionZapata aplica C.10.6.4 a la puntera, el talón y el dentellón. C.10.6 habla de vigas y losas en una
+    dirección, no de zapatas: por eso es opcional.
 Uso: python3 tools/validar_muro_v2.py [--solo-referencia]   → termina con «N fallas».
 """
 import json
@@ -49,6 +56,7 @@ import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import validar_agua_muro as agua  # noqa: E402
 import validar_muro as v1  # noqa: E402
 
 exige, Invalido, falla, fallas, rad = v1.exige, v1.Invalido, v1.falla, v1.fallas, v1.rad
@@ -109,7 +117,7 @@ def corte(Vu, d, fc):
 
 
 def armado(d):
-    v1.voladizo(d)                                                          # valida geometría y suelo
+    agua.voladizo(d)                                                        # valida geometría, suelo, agua y dentellón
     H, B, p, tc, tb, hz = d['H'], d['B'], d['puntera'], d['espesorCorona'], d['espesorBase'], d['espesorZapata']
     gs, phi, i, q, gc = d['gamma'], d['phi'], d.get('i', 0), d.get('q', 0), d.get('gammaHormigon', 24)
     fc, fy = d.get('fc', 21), d.get('fy', 420)
@@ -143,6 +151,39 @@ def armado(d):
     Eg, Eq, dE, dEp = 0.5 * gs * Ka * Hv ** 2, Ka * q * Hv, incremento(Hv), incremento(hp)
 
     # ---- demandas de cada combinación
+    hw, gsat = d.get('nivelAgua', 0), d.get('gammaSat', gs)
+    gb, GW = gsat - agua.GW, agua.GW
+
+    def capas_agua(alto, b):
+        """Empuje efectivo y del agua sobre una altura `alto` con b metros sumergidos: (fuerza, momento) de cada uno."""
+        a = alto - b
+        F = Ka * (gs * a * a / 2 + gs * a * b + gb * b * b / 2)
+        M = Ka * (gs * a * a / 2 * (b + a / 3) + gs * a * b * b / 2 + gb * b ** 3 / 6)
+        return F, M, GW * b * b / 2, GW * b ** 3 / 6
+
+    def con_agua(nombre, fD, wq):
+        F, M, W_, Mw_ = capas_agua(hp, max(0.0, hw - hz))
+        Mpan = 1.6 * (ci * (M + Ka * q * hp ** 2 / 2) + Mw_)
+        Vpan = 1.6 * (ci * (F + Ka * q * hp) + W_)
+        F, M, W_, Mw_ = capas_agua(Hv, hw)
+        Ev, U = 1.6 * (F + Eq) * si, 1.6 * GW * hw * B / 2
+        rel = suelo + [((gsat - gs) * t * max(0.0, hw - hz), B - t / 2, 0)]
+        ps_ = pesos + rel[-1:]
+        N = fD * sum(w for w, _, _ in ps_) + Ev + wq * t - U
+        exige(N > 0, 'flota')
+        Mr = fD * sum(w * x for w, x, _ in ps_) + Ev * B + wq * t * (B - t / 2)
+        Mv = 1.6 * (ci * (M + Eq * Hv / 2) + Mw_) + U * 2 * B / 3
+        e = B / 2 - (Mr - Mv) / N
+        qf, co = presion(N, e, B)
+        qt = lambda x: qf(x) + 1.6 * GW * hw * x / B                         # noqa: E731  contacto más subpresión
+        pz, xc = fD * gc * hz, max(0.0, p - dz / 1000)
+        down = (pz + wq) * t + fD * sum(w for w, _, _ in rel) + Ev
+        Mdown = (pz + wq) * t ** 2 / 2 + fD * sum(w * (x - xf) for w, x, _ in rel) + Ev * t
+        return {'nombre': nombre, 'Nu': N, 'eu': e, 'quPuntera': qf(0), 'quTalon': qf(B), 'Mpantalla': Mpan, 'Vpantalla': Vpan,
+                'Mpuntera': integra(qt, co, 0, p, lambda x: p - x) - pz * p ** 2 / 2,
+                'Vpuntera': integra(qt, co, 0, xc, lambda x: 1.0) - pz * xc,
+                'Mtalon': Mdown - integra(qt, co, xf, B, lambda x: x - xf), 'Vtalon': down - integra(qt, co, xf, B, lambda x: 1.0)}
+
     def combinacion(nombre, fD, fL, fE, wq):
         Mpan = ci * (1.6 * gs * Ka * hp ** 3 / 6 + fL * Ka * q * hp ** 2 / 2 + fE * dEp * ps * hp) \
             + fE * kh * sum(w * y for w, _, y in fuste)
@@ -172,6 +213,11 @@ def armado(d):
         if con_q:
             cs.append(combinacion('1.2D + 1.6H + 1.0L + 1.0E, q en el talón', 1.2, 1.0, 1, q))
         cs.append(combinacion('0.9D + 1.6H + 1.0L + 1.0E', 0.9, 1.0, 1, 0))
+    if hw > 0:
+        cs.append(con_agua('1.2D + 1.6(H + L) · con agua', 1.2, 0))
+        if con_q:
+            cs.append(con_agua('1.2D + 1.6(H + L), q en el talón · con agua', 1.2, 1.6 * q))
+        cs.append(con_agua('0.9D + 1.6(H + L) · con agua', 0.9, 0))
     maximo = lambda k: max(c[k] for c in cs)                                 # noqa: E731
 
     # ---- pantalla
@@ -226,7 +272,9 @@ def armado(d):
 
     # ---- zapata
     Azmin = cuantia_minima(fy) * 1000 * hz * 1000
-    smz = min(3 * hz * 1000, 450)
+    sfz = min(380 * 280 / fs - 2.5 * rz, 300 * 280 / fs) if d.get('fisuracionZapata', False) else math.inf
+    exige(sfz >= 10, 'el recubrimiento de la zapata no admite el control de fisuración')
+    smz = min(3 * hz * 1000, 450, sfz)
     simple = 0.60 * 0.42 * raiz * 1000 * (hz * 1000 - 50) ** 2 / 6 / 1e6 if hz >= 0.2 else 0.0
 
     def elemento(Mu, Vu):
@@ -270,7 +318,39 @@ def armado(d):
     res = {'Ka': Ka, 'talon': t, 'combinaciones': cs, 'pantalla': pant, 'frente': frente, 'horizontal': hor, 'junta': junta,
            'momentoSimple': simple, 'mayorado': {k: cs[0][k] for k in ('Nu', 'eu', 'quPuntera', 'quTalon')},
            'puntera': punt, 'talonZapata': talon, 'temperatura': temp}
-    res['cumple'] = all((pant['cumple'], punt['cumple'], talon['cumple'], hor['cumpleSeparacion'], temp['cumpleSeparacion'],
+    if math.isfinite(sfz):
+        res['sFisuracionZapata'] = sfz
+    D, w = d.get('dentellonProfundidad', 0), d.get('dentellonAncho', 0)
+    if D > 0:
+        phif, gf, hc, db = d.get('phiFundacion', phi), d.get('gammaFundacion', gs), d.get('coberturaFrente', 0), d.get('diametroDentellon', 12)
+        exige(db > 0 and w * 1000 - rz - db / 2 > 0, 'el recubrimiento no cabe en el dentellón')
+        kp, ka, sv = math.tan(rad(45 + phif / 2)) ** 2, math.tan(rad(45 - phif / 2)) ** 2, q + gs * Hv
+        dd = w * 1000 - rz - db / 2
+        Mk = 1.6 * max(kp * gf * (hc * D ** 2 / 2 + D ** 3 / 3), ka * (sv * D ** 2 / 2 + gf * D ** 3 / 3))
+        Vk = 1.6 * max(kp * gf * (hc * D + D ** 2 / 2), ka * (sv * D + gf * D ** 2 / 2))
+        A, okd = flexion(Mk, dd, fc, fy)
+        k = dict(corte(Vk, dd, fc), Mu=Mk, d=dd, AsRequerido=A, AsMinimo=cuantia_minima(fy) * 1e6 * w, cumpleFlexion=okd)
+        if A is None:
+            k.update(As=None, separacion=None, AsProvisto=None, cumpleSeparacion=False)
+        else:
+            k['As'] = max(A, k['AsMinimo'])
+            k.update(reparto(k['As'], db, min(3 * w * 1000, 450, sfz)))
+        sub, baj = hz * 1000 - rz - dbz - dbt, D * 1000 - rz
+        if k['AsProvisto'] and A is not None:
+            ld = max(300, desarrollo(db))
+            lh = max(150, 8 * db, 0.24 * fy / raiz * db * (0.7 if rz >= 65 else 1.0) * min(1, A / k['AsProvisto']))
+            arriba = 'recta' if sub >= ld else 'gancho' if sub >= lh else None
+            cabe = w * 1000 - 2 * rz >= 2 * ext(db)
+            k['anclaje'] = {'arriba': arriba, 'disponibleArriba': sub, 'disponibleAbajo': baj, 'ld': ld, 'ldh': lh,
+                            'cumple': arriba is not None and baj >= lh and cabe}
+            k['longitud'] = 2 * (baj + sub) + w * 1000 - 2 * rz + (24 * db if arriba == 'gancho' else 0)
+        else:
+            k['anclaje'] = {'cumple': False}
+        Al = cuantia_minima(fy) * 1e6 * w * D
+        k['longitudinal'] = {'As': Al, 'barras': max(4, 2 * math.ceil(Al / (math.pi * dbt ** 2 / 4) / 2 - 1e-9), 2 * (math.ceil((D * 1000 - rz) / 450 - 1e-9) + 1))}
+        k['cumple'] = k['cumpleCortante'] and k['cumpleFlexion'] and k['cumpleSeparacion'] and k['anclaje']['cumple']
+        res['dentellon'] = k
+    res['cumple'] = all((res.get('dentellon', {'cumple': True})['cumple'], pant['cumple'], punt['cumple'], talon['cumple'], hor['cumpleSeparacion'], temp['cumpleSeparacion'],
                          frente is None or frente['cumpleSeparacion'], junta['cumple']))
     return res
 
@@ -340,6 +420,37 @@ def casos():
     return cs
 
 
+def casos_agua():
+    """Casos de la tarea 206; sólo cuentan cuando el motor ya los conoce."""
+    base = {**casos()[0]['datos'], 'gammaSat': 20}
+    A, K = {'nivelAgua': 2.0}, {'dentellonProfundidad': 0.6, 'dentellonAncho': 0.4}
+    lista = [('agua', A), ('agua-zapata', {'nivelAgua': 0.4}), ('agua-sin-q', {**A, 'q': 0}), ('agua-sismo', {**A, 'kh': 0.1, 'qadmSismo': 400}),
+             ('agua-inclinado', {**A, 'i': 12, 'B': 4.4}), ('agua-alta', {'nivelAgua': 4.5, 'B': 5.5, 'gammaSat': 21}), ('agua-sin-puntera', {**A, 'puntera': 0}),
+             ('fisura', {'fisuracionZapata': True}), ('fisura-rec', {'fisuracionZapata': True, 'recubrimientoZapata': 150, 'espesorZapata': 0.6}),
+             ('dent', K), ('dent-cubierto', {**K, 'coberturaFrente': 1.5, 'phiFundacion': 36, 'gammaFundacion': 20}),
+             ('dent-hondo', {'dentellonProfundidad': 1.4, 'dentellonAncho': 0.3, 'coberturaFrente': 1.5, 'phiFundacion': 38}),
+             ('dent-corto', {'dentellonProfundidad': 0.2, 'dentellonAncho': 0.4}), ('dent-angosto', {'dentellonProfundidad': 0.6, 'dentellonAncho': 0.2}),
+             ('dent-16', {**K, 'diametroDentellon': 16, 'espesorZapata': 0.35}), ('dent-25', {**K, 'diametroDentellon': 25, 'espesorZapata': 0.35}),
+             ('todo', {**A, **K, 'kh': 0.1, 'qadmSismo': 400, 'fisuracionZapata': True, 'coberturaFrente': 0.8}),
+             ('mal-vuelca', {'nivelAgua': 5, 'B': 2.4, 'puntera': 0.3}), ('mal-agua', {'nivelAgua': 6}), ('mal-dent', {'dentellonAncho': 0.4}),
+             ('mal-dent-rec', {'dentellonProfundidad': 0.5, 'dentellonAncho': 0.07}), ('mal-db', {**K, 'diametroDentellon': 0})]
+    rnd = random.Random(206)
+    for k in range(60):
+        H = rnd.choice([3.0, 4.0, 5.0, 6.0])
+        g = rnd.choice([17, 18, 19])
+        d = {'H': H, 'B': round(H * rnd.uniform(0.65, 1), 2), 'puntera': round(H * rnd.uniform(0, 0.2), 2), 'espesorBase': round(H * 0.1, 2),
+             'espesorZapata': round(max(0.4, H * 0.1), 2), 'gamma': g, 'gammaSat': g + rnd.choice([0, 1, 2]), 'phi': rnd.choice([28, 30, 34]),
+             'i': rnd.choice([0, 0, 10]), 'q': rnd.choice([0, 10]), 'fc': rnd.choice([21, 28]), 'kh': rnd.choice([0, 0, 0.1]), 'qadmSismo': 800,
+             'fisuracionZapata': rnd.random() < 0.3}
+        if k % 3:
+            d['nivelAgua'] = round(H * rnd.uniform(0.1, 0.7), 2)
+        if k % 4:
+            d.update(dentellonProfundidad=round(rnd.uniform(0.3, 1.2), 2), dentellonAncho=round(rnd.uniform(0.3, 0.6), 2),
+                     coberturaFrente=rnd.choice([0, 1]), phiFundacion=rnd.choice([30, 36]), gammaFundacion=19, diametroDentellon=rnd.choice([10, 12, 16]))
+        lista.append(('azar-%02d' % k, d))
+    return [{'id': 'aa-' + n, 'tipo': 'armado', 'datos': {**base, **x}} for n, x in lista]
+
+
 def autoprueba():
     ok = True
 
@@ -377,6 +488,22 @@ def autoprueba():
     fuste = 1.2 * 24 * (0.25 * 4.5 * -0.125 + 0.1 * 4.5 * (0.8 + 0.4 / 3 - 1.25))
     izquierda = integra(qf, co, 0, 1.25, lambda x: 1.25 - x) - 1.2 * 24 * 0.5 * 1.25 ** 2 / 2
     igual('equilibrio', izquierda + fuste + k0['Mtalon'], 1.6 * (6 * 125 / 6 + 10 / 3 * 25 / 2))
+    # tarea 206
+    z = armado(dict(c, nivelAgua=2, gammaSat=20))
+    a = [x for x in z['combinaciones'] if x['nombre'] == '1.2D + 1.6(H + L) · con agua'][0]
+    igual('V pantalla con agua', a['Vpantalla'], 1.6 * ((18 * 4.5 + 18 * 3 * 1.5 + 10.19 * 1.125 + 45) / 3 + 9.81 * 1.125))
+    igual('M pantalla con agua', a['Mpantalla'], 1.6 * ((18 * 4.5 * 2.5 + 18 * 3 * 1.5 * .75 + 10.19 * 1.125 * .5 + 10 * 10.125) / 3 + 9.81 * 1.125 * .5))
+    igual('Nu con agua', a['Nu'], m['Nu'] + 1.2 * 2 * 2.55 * 1.5 - 1.6 * 9.81 * 3.8)
+    # equilibrio de la zapata con agua: contacto más subpresión contra el fuste y el empuje
+    izq = a['Mpuntera'] + 0
+    qf, co = presion(a['Nu'], a['eu'], 3.8)
+    qt = lambda x: qf(x) + 1.6 * 9.81 * 2 * x / 3.8                          # noqa: E731
+    izq = integra(qt, co, 0, 1.25, lambda x: 1.25 - x) - 1.2 * 24 * 0.5 * 1.25 ** 2 / 2
+    Mh = 1.6 * ((9 * 9 * 3 + 18 * 3 * 2 * 1 + 10.19 * 2 * 2 / 3 + 50 * 2.5) / 3 + 19.62 * 2 / 3)
+    igual('equilibrio con agua', izq + fuste + a['Mtalon'], Mh)
+    k1 = armado(dict(c, dentellonProfundidad=0.6, dentellonAncho=0.4, coberturaFrente=1))['dentellon']
+    igual('Vu dentellón', k1['Vu'], 1.6 * 3 * 18 * 0.78)
+    igual('Mu dentellón', k1['Mu'], 1.6 * 3 * 18 * (0.18 + 0.072))
     return ok
 
 
@@ -413,11 +540,43 @@ def gobiernan(pid, app):
                 falla('%s: %s.combinacion%s = %s no da %su = %.4g' % (pid, k, letra, el.get('combinacion' + letra), letra, u))
 
 
+def memorias():
+    """Las dos memorias nuevas: el resultado se recalcula y las demandas del dentellón están impresas."""
+    raiz = os.path.dirname(AQUI)
+    p = subprocess.run(['node', os.path.join(AQUI, 'memorias_muro.js')], capture_output=True, text=True, cwd=raiz)
+    for pid, k in (('armado-agua', 'nivelAgua'), ('armado-dentellon', 'dentellonProfundidad')):
+        ruta = os.path.join(raiz, 'tools', 'salida', 'memorias_muro', pid)
+        if p.returncode or not os.path.exists(ruta + '.json'):
+            falla('falta la memoria ' + pid)
+            continue
+        with open(ruta + '.json', encoding='utf-8') as f:
+            c = json.load(f)
+        with open(ruta + '.html', encoding='utf-8') as f:
+            doc = f.read()
+        if not c['entrada'].get(k, 0) > 0:
+            falla('%s: el caso no usa %s' % (pid, k))
+        ref = armado(c['entrada'])
+        comparar(pid, c['resultado'], ref)
+        if 'Quedan fuera el dentellón' in doc:
+            falla(pid + ': la nota de alcance contradice el cálculo')
+        for v in [ref['dentellon']['Mu'], ref['dentellon']['Vu']] if 'dentellon' in ref else []:
+            if '%g' % round(v, 2) not in doc:
+                falla('%s: no aparece %.2f del dentellón' % (pid, v))
+        if 'nivelAgua' in c['entrada'] and c['entrada']['nivelAgua'] and '· con agua' not in doc:
+            falla(pid + ': faltan las combinaciones con agua')
+
+
 def main():
     if not autoprueba():
         print('%d fallas' % len(fallas))
         return 1
     cs = casos()
+    with open(os.path.join(os.path.dirname(AQUI), 'src', 'calc', 'armado.js'), encoding='utf-8') as f:
+        listo = 'diametroDentellon' in f.read()
+    if listo or '--solo-referencia' in sys.argv:
+        cs += casos_agua()
+    else:
+        print('el agua y el dentellón del armado llegan con la tarea 206')
     refs = {c['id']: referencia(c) for c in cs}
     validos = [c for c in cs if refs[c['id']] is not None]
     print('%d casos (%d válidos, %d inválidos)' % (len(cs), len(validos), len(cs) - len(validos)))
@@ -447,6 +606,8 @@ def main():
         else:
             comparar(caso['id'], r.get('resultado') or {}, ref)
             gobiernan(caso['id'], r.get('resultado') or {})
+    if listo:
+        memorias()
     print('%d fallas' % len(fallas))
     return 1 if fallas else 0
 
