@@ -22,7 +22,12 @@ const casosVoladizo = {
   'voladizo-dentellon': { ...inicial.voladizo, ...dentellon },
   'voladizo-agua-dentellon': { ...inicial.voladizo, ...agua, ...dentellon, kh: 0, coberturaFrente: 1 },
 };
+const casosArmado = {
+  'armado-agua': { ...inicial.armado, ...agua },
+  'armado-dentellon': { ...inicial.armado, ...dentellon, coberturaFrente: 1, fisuracionZapata: true },
+};
 const casos = {
+  ...casosArmado,
   ...casosVoladizo,
   'costos-fhwa': fhwa,
   'costos-disenos': {
@@ -63,4 +68,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { casosVoladizo, casos, memorias, calcular };
+module.exports = { casosArmado, casosVoladizo, casos, memorias, calcular };

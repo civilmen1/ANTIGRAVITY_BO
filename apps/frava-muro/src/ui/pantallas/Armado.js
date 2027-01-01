@@ -1,3 +1,4 @@
+import AguaDentellon from '../AguaDentellon';
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { planillaMuro, acerosMuroCsv } from '../../draw/acerosMuro';
@@ -14,7 +15,7 @@ import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { armaduras } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento, filasDetalle } from '../../draw/memoriaArmado';
 import { calcularArmado } from '../../calc/armado';
-import { calcular, inicial, campos, geometria, suelo, conSismo } from '../datos';
+import { calcular, inicial, campos, geometria, suelo, completar, conSismo } from '../datos';
 import { OBRAS } from '../menu';
 
 const ejemplo = Object.fromEntries(Object.entries(inicial.armado).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v)]));
@@ -40,6 +41,7 @@ export default function Armado(props) {
     {inputs(geometria)}
     <Titulo>Suelo · del estudio geotécnico</Titulo>
     {inputs(suelo)}
+    <AguaDentellon datos={completar('armado', d)} set={set} acento={props.acento} />
     <Titulo>Acción horizontal</Titulo>
     <Texto>Use kh = 0 para evaluar solo el caso estático.</Texto>
     {inputs(['kh'])}
@@ -52,12 +54,20 @@ export default function Armado(props) {
     <Titulo>Hormigón y acero</Titulo>
     {inputs(['fc', 'fy', 'recubrimientoPantalla', 'recubrimientoZapata',
       'diametroPantalla', 'diametroHorizontal', 'diametroZapata', 'diametroTemperatura'])}
+    <Titulo>Controlar la fisuración de la zapata</Titulo>
+    <Texto>Control voluntario, recomendable con agua. C.10.6 se refiere a vigas y losas en una dirección.</Texto>
+    <Opciones opciones={[[false, 'No'], [true, 'Sí']]} valor={d.fisuracionZapata ?? false}
+      onChange={set('fisuracionZapata')} acento={props.acento} />
   </>}>
     <Titulo n="02">Resultados por metro de muro</Titulo>
     <Mensajes mensajes={salida.errores} error />
     {salida.ok && <>
       <Text style={{ fontFamily: F.textoB, color: r.cumple ? C.ok : C.mal }}>Veredicto global · {estado(r.cumple)}</Text>
       {armaduras(entrada, r).map(({ nombre, e, rotulo }) => {
+        if (e === r.dentellon?.longitudinal) return <React.Fragment key={nombre}>
+          <Titulo>{nombre}</Titulo><Texto>{rotulo} · Longitud de cada barra por metro de muro · 1 m</Texto>
+          <Resultados valores={[[ 'Acero mínimo', num(e.As), 'mm²'], ['Acero provisto', num(e.AsProvisto), 'mm²']]} />
+        </React.Fragment>;
         const cumple = e.cumple ?? e.cumpleSeparacion;
         return <React.Fragment key={nombre}>
           <Titulo>{nombre}{e.cara && ' · cara ' + e.cara}</Titulo>

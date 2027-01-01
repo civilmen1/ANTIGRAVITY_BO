@@ -38,6 +38,7 @@ const camposVoladizo = {
 };
 const campos = {
   ...camposVoladizo,
+  diametroDentellon: ['Ø de la U del dentellón', 'mm'], fisuracionZapata: ['Controlar la fisuración de la zapata'],
   fc: ['Resistencia del hormigón f′c', 'MPa'], fy: ['Fluencia del acero fy', 'MPa'],
   recubrimientoPantalla: ['Recubrimiento de pantalla', 'mm'], recubrimientoZapata: ['Recubrimiento de zapata', 'mm'],
   diametroPantalla: ['Ø vertical de pantalla', 'mm'], diametroZapata: ['Ø de puntera y talón', 'mm'],
@@ -71,11 +72,12 @@ function conSismo(d) {
 function completar(tipo, d) {
   if (tipo === 'talud') return { profundidadMax: d.H, fsMinimo: conSismo(d) ? 1.1 : 1.5, ...d };
   const datos = { ...(tipo === 'gavion' && { delta: d.phi }), ...(tipo !== 'armado' && { qadmSismo: d.qadm }), ...d };
-  if (tipo === 'voladizo') {
+  if (tipo === 'voladizo' || tipo === 'armado') {
     const base = { nivelAgua: 0, dentellonProfundidad: 0, dentellonAncho: 0 };
     const n = valoresNumericos({ ...base, ...d }, Object.keys(base));
     const dependientes = { dentellonX: d.puntera, coberturaFrente: 0, phiFundacion: d.phi,
       gammaFundacion: d.gamma, fraccionPasivo: 1, fraccionPasivoSismo: .67, activoDentellon: true };
+    if (tipo === 'armado') dependientes.diametroDentellon = 12;
     Object.assign(datos, base, dependientes, { gammaSat: d.gamma }, d);
     if (!(n.nivelAgua > 0)) delete datos.gammaSat;
     if (!(n.dentellonProfundidad > 0 && n.dentellonAncho > 0)) {
@@ -89,11 +91,11 @@ function completar(tipo, d) {
 // Otras apps importan datos desde documentoMuro. Solo los consumidores de armado cargan su motor.
 function calcular(tipo, d, motor = motores[tipo]) {
   if (tipo === 'costos') return require('./configCostos').calcular(d);
-  const { hiladas, inerciaRelleno, activoDentellon, ...numeros } = completar(tipo, d);
+  const { hiladas, inerciaRelleno, activoDentellon, fisuracionZapata, ...numeros } = completar(tipo, d);
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
-  if (tipo === 'voladizo') {
+  if (tipo === 'voladizo' || tipo === 'armado') {
     // Number acepta «0,» como cero aunque aún falten los decimales.
-    for (const k of Object.keys(camposVoladizo)) {
+    for (const k of [...Object.keys(camposVoladizo), 'diametroDentellon']) {
       if (/[.,]$/.test(String(numeros[k]).trim())) entrada[k] = NaN;
     }
     if (entrada.nivelAgua === 0) delete entrada.nivelAgua;
@@ -103,6 +105,7 @@ function calcular(tipo, d, motor = motores[tipo]) {
     }
     if (activoDentellon !== undefined) entrada.activoDentellon = activoDentellon;
   }
+  if (tipo === 'armado' && fisuracionZapata) entrada.fisuracionZapata = true;
   if (inerciaRelleno != null) entrada.inerciaRelleno = inerciaRelleno;
   if (hiladas) entrada.hiladas = hiladas.map(h => valoresNumericos(h, ['ancho', 'alto', 'desfase']));
   // Un campo borrado no debe reactivar silenciosamente el valor por defecto del motor.

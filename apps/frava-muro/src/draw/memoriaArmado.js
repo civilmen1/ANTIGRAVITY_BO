@@ -39,6 +39,13 @@ function filasDetalle(r) {
     ['Pantalla: traslapo clase B', num(a.traslapo, 0), 'mm'],
     ['Junta: cortante Vu', num(junta.Vu, 1), 'kN/m'],
     ['Junta: resistencia φVn', num(junta.phiVn, 1), 'kN/m'],
+    ...(r.sFisuracionZapata ? [['Zapata: separación máxima por fisuración', num(r.sFisuracionZapata), 'mm']] : []),
+    ...(r.dentellon ? [
+      ['Dentellón: anclaje superior', r.dentellon.anclaje.arriba ?? 'No cabe'],
+      ['Dentellón: desarrollo recto', num(r.dentellon.anclaje.ld), 'mm'],
+      ['Dentellón: desarrollo con gancho', num(r.dentellon.anclaje.ldh), 'mm'],
+      ['Dentellón: longitud de la U', num(r.dentellon.longitud), 'mm'],
+    ] : []),
     ['Zapata: momento de hormigón simple', num(r.momentoSimple, 2), 'kN·m/m'],
   ];
 }
@@ -70,6 +77,18 @@ function controlesDetalle(r) {
       }
     }
   }
+  if (r.dentellon) {
+    const b = r.dentellon.anclaje;
+    detalle('Dentellón · anclaje superior', b.disponibleArriba, b.arriba === 'recta' ? b.ld : b.ldh, 'mm', !!b.arriba, true);
+    detalle('Dentellón · anclaje inferior', b.disponibleAbajo, b.ldh, 'mm', b.ldh != null && b.disponibleAbajo >= b.ldh, true);
+    detalle('Dentellón · ancho para doblar la U', b.ancho, b.minimoDoblez, 'mm', b.cabe, true);
+  }
+  if (r.sFisuracionZapata) {
+    for (const [nombre, e] of [['Puntera', r.puntera], ['Talón', r.talonZapata], ['Dentellón', r.dentellon]]) {
+      if (e) detalle(nombre + ' · fisuración voluntaria', e.separacion, r.sFisuracionZapata, 'mm',
+        !!e.separacion && e.separacion <= r.sFisuracionZapata);
+    }
+  }
   return filas;
 }
 
@@ -82,6 +101,11 @@ function memoriaArmadoHtml(d, r, meta) {
   const dimensionamiento = [];
   for (const barra of barras) {
     const { nombre, e, db, rotulo } = barra;
+    if (e === r.dentellon?.longitudinal) {
+      filas.push([nombre, rotulo, 'mm'], ['Acero longitudinal mínimo', num(e.As), 'mm²'],
+        ['Acero longitudinal provisto', num(e.AsProvisto), 'mm²']);
+      continue;
+    }
     if (e === r.frente) {
       filas.push(['Cara frontal: acero', num(e.As, 0), 'mm²/m'], ['Cara frontal: separación', num(e.separacion, 0), 'mm']);
     } else if (e === r.horizontal) {
@@ -133,7 +157,10 @@ function memoriaArmadoHtml(d, r, meta) {
       ['Combinación', 'Nu (kN/m)', 'eu (m)', 'Puntera (kPa)', 'Talón (kPa)']);
   const comparacion = dimensionamiento.length ? '<h3>Dimensionamiento por metro</h3>' +
     tablaVial(dimensionamiento, ['Elemento', 'As req. (mm²/m)', 'As prov. (mm²/m)', 'As req./prov.', 'εt con As req.']) : '';
-  return documentoConGraficas('armado', d, r, meta, metodo, filas, controles, `<figure>${croquisArmado(d, r)}</figure>${combinaciones}${comparacion}`, resumen, desarrolloArmadoMuro(d, r, barras));
+  const criterios = [...metodo];
+  if (r.hidraulica) criterios.push('C.9.2.1 incluye el agua del suelo en H. Se mayoran por 1.6 el empuje efectivo, el agua y la subpresión. El peso saturado sobre el talón entra en D. Hipótesis de cálculo: subpresión triangular en toda la base, sumada al contacto efectivo para calcular los vuelos. El sismo se combina solo en estado drenado.');
+  if (r.dentellon) criterios.push('Dentellón en voladizo. Se compara el pasivo completo con el activo drenado y se arma igual en ambas caras. Las fracciones de proyecto solo reducen la resistencia al deslizamiento. Los longitudinales se miden por metro de muro.');
+  return documentoConGraficas('armado', d, r, meta, criterios, filas, controles, `<figure>${croquisArmado(d, r)}</figure>${combinaciones}${comparacion}`, resumen, desarrolloArmadoMuro(d, r, barras));
 }
 
 module.exports = { memoriaArmadoHtml, filasElemento, filasDetalle };

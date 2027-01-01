@@ -44,10 +44,9 @@ function prepararVoladizo(d, { verificarEstabilidad = true } = {}) {
   const pesos = muro.concat(suelo);
   const Mw = pesos.reduce((s, [w, x]) => s + w * x, 0);
 
-  // Armado solicita solo las cargas drenadas de la pantalla y la zapata.
   const { nivelAgua: hw = 0, gammaSat = gamma, dentellonProfundidad: D = 0, dentellonAncho: w = 0,
     dentellonX: x = p, coberturaFrente: hc = 0, phiFundacion: f = phi, gammaFundacion: gf = gamma,
-    fraccionPasivo = 1, fraccionPasivoSismo = .67, activoDentellon = true } = verificarEstabilidad ? d : {};
+    fraccionPasivo = 1, fraccionPasivoSismo = .67, activoDentellon = true } = d;
   exigir(enRango(hw, 0, H), 'El nivel de agua debe estar entre 0 y H.');
   if (hw) exigir(Number.isFinite(gammaSat) && gammaSat >= gamma && gammaSat > GW,
     'El peso saturado debe ser al menos γ y superar 9.81 kN/m³.');
@@ -75,7 +74,7 @@ function prepararVoladizo(d, { verificarEstabilidad = true } = {}) {
     const E = agua ? r.Ea : Ea + incremento;
     const { Ew = 0, U = 0 } = agua ? r.agua : {};
     const N = Wmuro + (agua ? r.Wrelleno : Wrelleno) + E * si - U;
-    exigir(N > 0, 'La normal debe ser positiva. Revisa la subpresión y los pesos.');
+    exigir(N > 0 || !verificarEstabilidad, 'La normal debe ser positiva. Revisa la subpresión y los pesos.');
     const g = agua ? gf - GW : gf;
     const sv = q + (agua ? capas.tension : gamma * Hv);
     const fraccion = masas.length ? fraccionPasivoSismo : fraccionPasivo;
@@ -98,7 +97,7 @@ function prepararVoladizo(d, { verificarEstabilidad = true } = {}) {
     r.sismo = equilibrio(r.dEae, inerciaRelleno ? pesos : muro);
   }
   const resultado = verificarEstabilidad ? estabilidad(d, r, B) : r;
-  return { resultado, h, ci, si, Eg, Eq, Mw, suelo, muro, gc };
+  return { resultado, h, ci, si, Eg, Eq, Mw, suelo, muro, gc, extra, Wrelleno };
 }
 
 function calcularVoladizo(datos) {

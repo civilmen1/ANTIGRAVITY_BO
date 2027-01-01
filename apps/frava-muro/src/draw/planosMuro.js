@@ -33,7 +33,7 @@ function geometriaMuro(tipo, d) {
   const borde = [x, H];
   const puntos = tipo === 'gravedad' ? [[0, 0], [B, 0], borde, [frente, H]]
     : [[0, 0], [B, 0], [B, z], [x, z], borde, [x - tc, H], [p, z], [0, z]];
-  if (tipo === 'voladizo' && d.dentellonProfundidad) {
+  if ((tipo === 'voladizo' || tipo === 'armado') && d.dentellonProfundidad) {
     const { dentellonX: a = p, dentellonAncho: w, dentellonProfundidad: D } = d;
     puntos.splice(1, 0, [a, 0], [a, -D], [a + w, -D], [a + w, 0]);
   }
@@ -60,7 +60,7 @@ function achurar(v, borde, sentido) {
   }
 }
 
-function sueloMuro(v, p, d, piezas, terreno, trasdos) {
+function sueloMuro(v, p, d, terreno, trasdos, mostrarFundacion) {
   const [a, b] = terreno.map(p);
   const pie = trasdos[0];
   const base = p(pie);
@@ -75,7 +75,7 @@ function sueloMuro(v, p, d, piezas, terreno, trasdos) {
     const u = a[0] + (b[0] - a[0]) * i / 6, z = a[1] + (b[1] - a[1]) * i / 6;
     v.linea([[u, z + 6], [u, z], [u - .8, z + 2], [u, z], [u + .8, z + 2]], FINO);
   }
-  v.texto(fin[0] - 6, base[1] - 11, 'Fundación');
+  if (mostrarFundacion) v.texto(fin[0] - 6, base[1] - 11, 'Fundación');
 }
 
 function fraccionContacto(e, B) {
@@ -165,15 +165,15 @@ function perfilMuro(tipo, d, r, previa = false) {
   const datos = armado ? datosArmado(d, r) : datosEstabilidad(d, r, gavion, voladizo);
   return {
     H, piezas, terreno, trasdos, dentellon: r.dentellon && d, compacta: r.dentellon && !previa,
-    agua: r.agua && d.nivelAgua, limites: [...piezas.flat(), ...terreno],
+    agua: (r.agua || r.hidraulica) && d.nivelAgua, limites: [...piezas.flat(), ...terreno],
     ...datos,
     dibujar(v, p) {
-      sueloMuro(v, p, d, piezas, terreno, trasdos);
+      sueloMuro(v, p, d, terreno, trasdos, !armado || !r.dentellon);
       for (const pieza of piezas) {
         v.linea(pieza.map(p), 'C-CANL-HTCH', undefined, '#DDE3E7');
         v.linea(pieza.map(p), gavion ? 'C-WALL-GABN' : 'S-CONC');
       }
-      if (r.agua) {
+      if (r.agua || r.hidraulica) {
         const [finX, nivel] = p([fin, d.nivelAgua]);
         const inicio = p([d.nivelAgua <= d.espesorZapata ? B : borde[0], d.nivelAgua])[0];
         v.linea([[inicio, nivel], [finX + 5, nivel]], 'C-CANL-AGUA');
@@ -224,7 +224,7 @@ function perfilMuro(tipo, d, r, previa = false) {
         horizontal(x, b, fondo, -16, fijo(B));
       } else horizontal(x, b, y, voladizo ? -18 : -8, fijo(B));
       const corona = voladizo ? d.espesorCorona : d.corona;
-      horizontal(p([borde[0] - corona, H])[0], p(borde)[0], h, r.agua || r.dentellon ? 3 : 7, fijo(corona));
+      horizontal(p([borde[0] - corona, H])[0], p(borde)[0], h, r.agua || r.hidraulica || r.dentellon ? 3 : 7, fijo(corona));
       if (!voladizo) return;
       const [u, z] = p([d.puntera, d.espesorZapata]), w = p(borde)[0];
       dimension(v, [y, b + 7], [z, b + 7], fijo(d.espesorZapata), true, previa ? 10 : 4);
@@ -348,12 +348,12 @@ function isometrica({ piezas, H, traza, terreno, trasdos, agua, dentellon }, ace
 function seccion(perfil) {
   const xs = perfil.limites.map(p => p[0]), ys = perfil.limites.map(p => p[1]);
   const ancho = Math.max(...xs) - Math.min(...xs), alto = Math.max(...ys) - Math.min(...ys);
-  const escala = elegirEscala(1000 * Math.max(ancho / (perfil.agua ? 104 : 116), alto / (perfil.compacta ? 60 : 106)));
+  const escala = elegirEscala(1000 * Math.max(ancho / (perfil.agua ? 104 : 116), alto / (perfil.compacta ? (perfil.armado ? 56 : 60) : 106)));
   const v = grupo([-55, 0], escala / 1000, 'SECCIÓN', 178);
   v.ancho = 148;
   v.texto(0, perfil.arco ? -78 : 77, 'Escala 1:' + escala);
   const cx = Math.min(...xs) + ancho / 2, cy = Math.min(...ys) + alto / 2;
-  const p = ([x, y]) => [(x - cx) / v.factor - (perfil.armado ? 2 : 0), (y - cy) / v.factor + (perfil.compacta ? 31 : 0)];
+  const p = ([x, y]) => [(x - cx) / v.factor - (perfil.armado ? 2 : 0), (y - cy) / v.factor + (perfil.compacta ? (perfil.armado ? 19 : 31) : 0)];
   v.origen = p([0, 0]);
   perfil.dibujar(v, p);
   if (perfil.arco) {
@@ -443,7 +443,8 @@ function vistaMuro(tipo, caso, vista, opciones = {}) {
   if (vista === 'planta') return svgGrupo(perfil.armado ? plantaArmada(d, corte.acero) : plantaMuro(perfil), figura);
   // Las llamadas extensas del plano se abrevian en el panel de teléfono.
   for (const t of corte.rotulos) {
-    if (/^(Pantalla|Horizontal|Talón|Temperatura)/.test(t.valor)) t.p[0] += 13;
+    if (/^(Pantalla|Horizontal|Talón|Temperatura)/.test(t.valor) || (r.dentellon && /^Cara frontal/.test(t.valor))) t.p[0] += 13;
+    if (r.dentellon && /^Puntera/.test(t.valor)) t.p[0] -= 10;
     t.valor = t.valor.replace(/^N.T. · Relleno.*/, 'Relleno').replace('Altura sin girar', 'H')
       .replace(/ · (cara|dos capas|una capa).*/, '').replace('Pantalla ', 'Vert. ').replace('Horizontal ', 'H. ').replace('Temperatura ', 'Temp. ');
   }
@@ -471,7 +472,7 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
   const perfil = (talud ? perfilTalud : perfilMuro)(tipo, entrada, resultado);
   const corte = seccion(perfil);
   const grupos = [corte, isometrica(perfil, corte.acero)];
-  if (perfil.dentellon) grupos.push(plantaMuro(perfil, true));
+  if (perfil.dentellon && !perfil.armado) grupos.push(plantaMuro(perfil, true));
   if (talud) grupos.push(perfil.detalle());
   if (tipo === 'gavion') grupos.push(hiladas(entrada));
   if (tipo === 'voladizo' || tipo === 'gravedad') grupos.push(diagramas(entrada, resultado));
@@ -499,9 +500,9 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
     textos.push({ p: [292, 43], valor: 'PLANILLA DE ACEROS POR METRO', h: 3.5, alineacion: 0 });
     const cab = ['Posición', 'Ø mm', 's mm', 'Barras/m', 'L (m)', 'kg/m'];
     [cab, ...perfil.planilla].forEach((fila, i) => {
-      const y = 48 + i * 5;
+      const y = 48 + i * (perfil.dentellon ? 4.5 : 5);
       fila.forEach((valor, j) => {
-        if (valor !== '') textos.push({ p: [[292, 333, 347, 368, 386, 404][j], y],
+        if (valor !== '') textos.push({ p: [(perfil.dentellon ? [292, 337, 350, 369, 386, 404] : [292, 333, 347, 368, 386, 404])[j], y],
           valor: String(valor), h: 2.5, alineacion: j ? 2 : 0 });
       });
       lineas.push([[290, y + 2], [406, y + 2]]);
