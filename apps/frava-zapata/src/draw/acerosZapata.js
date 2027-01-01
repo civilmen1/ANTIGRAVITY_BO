@@ -49,7 +49,8 @@ function armadoMedianera(d, r) {
   const barras = ['superior', 'inferior'].map(k =>
     familia('Viga ' + k, v[k], luz, cc, diametroViga, { tipo: 'gancho' }));
   const cantidad = cantidadEstribos(luz, v.cortante.s);
-  const ancho = d.bv - 2 * rv / 1000, alto = d.hv - 2 * rv / 1000;
+  // El estribo apoya sobre las barras transversales de la zapata exterior.
+  const ancho = d.bv - 2 * rv / 1000, alto = d.hv - (rv + rec + db) / 1000;
   barras.push({ eje: 'Estribos', db: estribo, cantidad, longitud: 2 * (ancho + alto), separacion: v.cortante.s },
     familia('Zapata 1 · transversal', z.flexion, d.L1, rec, db, z.anclaje),
     familia('Zapata 1 · longitudinal', z.secundario, d.B1, rec, db, {}),

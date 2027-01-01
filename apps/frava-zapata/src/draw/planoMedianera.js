@@ -21,7 +21,7 @@ function planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opcio
   // Un único despiece espacial en metros alimenta las proyecciones y el corte.
   const barras = [], seccion = [];
   const retiro = (rv + estribo / 2) / 1000;
-  const cerco = rect(bv / 2 - retiro, retiro, hv - retiro);
+  const cerco = rect(bv / 2 - retiro, (d.recubrimiento + d.diametro + estribo / 2) / 1000, hv - retiro);
   cerco.push(cerco[0]);
   if (armado) {
     const { barras: familias, db, rec, pasadores } = armado;
