@@ -21,6 +21,8 @@ import validar_zapata as vz  # noqa: E402
 CASOS = {   # id → (tipo, condición sobre la entrada y la referencia)
     'zapata-centrada': ('zapata', lambda e, r: not any(e.get(k) for k in ('MxD', 'MxL', 'MyD', 'MyL')) and r['cumple']),
     'zapata-momento': ('zapata', lambda e, r: e.get('MxD', 0) > 0 and r['contactoTotal']),
+    'zapata-union': ('zapata', lambda e, r: r['cumple'] and r['unionMomento'] and e.get('MyD', 0) > 0),
+    'zapata-union-no-cumple': ('zapata', lambda e, r: r['unionMomento'] and not r['unionMomento']['barras']),
     'zapata-despegue': ('zapata', lambda e, r: not r['contactoTotal'] and not r['cumple']),
     'zapata-dimensionada': ('dimensionar', lambda e, r: r['cumple']),
 }
@@ -47,6 +49,24 @@ FILAS = [  # (etiqueta exacta, función sobre la referencia, decimales)
     ('Aplastamiento: φPnb', lambda r: min(r['aplastamiento']['phiPnbColumna'], r['aplastamiento']['phiPnbZapata']), 0),
     ('Longitud de desarrollo', lambda r: r['desarrollo']['ld'], 0),
 ]
+UNION = [   # tarea 210, con tracción en la unión
+    ('Barras de la unión', 'barras', 0), ('Aprovechamiento de la unión', 'uso', 2), ('Traslapo a tracción', 'traslapo', 0),
+    ('Gancho en la zapata: ldh', 'ldh', 0),
+]
+
+
+def filas_momento(cid, filas, ref, entrada):
+    """Filas de la tarea 210. Sin momentos no se repite el punzonamiento."""
+    if any(entrada.get(k) for k in ('MxD', 'MxL', 'MyD', 'MyL')):
+        revisar_valor(cid, filas, 'Punzonamiento con momento: vu', ref['punzonamientoMomento']['vu'], 2)
+        revisar_valor(cid, filas, 'Punzonamiento con momento: φvc', ref['punzonamientoMomento']['phivc'], 2)
+    u = ref['unionMomento']
+    for etiqueta, k, dec in UNION if u else ():
+        revisar_valor(cid, filas, etiqueta, u.get(k), dec)
+    if u and not all(c in filas['doc'] for c in ('C.15.8.1.3', 'C.12.17.2', 'C.11.11.7.2', 'C.10.2', 'C.7.6.3')):
+        falla(f'{cid}: faltan citas de la unión con momento')
+
+
 DIMENSIONES = [('Ancho B', 'B', 2), ('Largo L', 'L', 2), ('Altura h', 'h', 2)]
 CITAS = ('ACI 318-08', 'NSR-10', 'C.11', 'C.15')
 FRASES = ('estudio geotécnico', 'criterio de proyecto')
@@ -120,6 +140,7 @@ def main():
         filas = filas_tabla(doc)
         for etiqueta, campo, dec in FILAS:
             revisar_valor(cid, filas, etiqueta, campo(ref), dec)
+        filas_momento(cid, dict(filas, doc=doc), ref, entrada)
         if tipo == 'dimensionar':
             for etiqueta, k, dec in DIMENSIONES:
                 revisar_valor(cid, filas, etiqueta, ref[k], dec)

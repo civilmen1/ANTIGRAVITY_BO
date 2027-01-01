@@ -31,7 +31,7 @@ import validar_zapata_v2 as v2  # noqa: E402
 lam = p1.lam
 TOL = 0.001
 IDS = [('combinada-base', 'comb-base'), ('combinada-interior', 'comb-interior'), ('combinada-fy280', 'comb-fy280'),
-       ('cabezal-2', 'cab-2'), ('cabezal-4', 'cab-4'), ('cabezal-6', 'cab-6'), ('cabezal-9', 'cab-9')]
+       ('cabezal-2', 'cab-2'), ('cabezal-4', 'cab-4'), ('cabezal-6', 'cab-6'), ('cabezal-9', 'cab-9'), ('cabezal-union', 'cab-union-25')]
 TRANSVERSALES = (('transversal1', 'Transversal columna 1'), ('transversal2', 'Transversal columna 2'))
 LONGITUDINALES = (('longitudinalInferior', 'Longitudinal inferior'), ('longitudinalSuperior', 'Longitudinal superior'))
 
@@ -47,7 +47,7 @@ def planilla(caso):
     rec, db = d.get('recubrimiento', 75), d.get('diametro', 16)
     if caso['tipo'] == 'cabezal':
         return [(eje, db, ref['flexion' + eje]['barras'], p1.largo_barra(luz, rec, db, *[ref['anclaje' + eje]['tipo']] * 2))
-                for eje, luz in (('X', ref['B']), ('Y', ref['L']))] + [p1.fila_pasadores('Pasadores', ref['pasadores'])]
+                for eje, luz in (('X', ref['B']), ('Y', ref['L']))] + [p1.fila_pasadores('Pasadores', p1.vz.barras_union(ref))]
     filas = [(pos, db, ref[k]['barras'], p1.largo_barra(d['L'], rec, db, *(ref['anclaje' + k[12:] + n]['tipo'] for n in '12')))
              for k, pos in LONGITUDINALES]
     filas += [(pos, db, ref[k]['barras'], p1.largo_barra(d['B'], rec, db, *[ref['anclajeTransversal' + k[-1]]['tipo']] * 2))
@@ -130,6 +130,7 @@ def revisar_cabezal(caso, doc, nombre):
             lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion']:.0f} mm»")
     pedidos = [f'{B:.2f}', f'{L:.2f}', f'{h:.2f}', f'{nx * ny} pilotes Ø{dp:.2f} m',
                f"Empotramiento del pilote {d.get('empotramiento', 100):.0f} mm", f"Reacción máxima {ref['Rmax']:.0f} kN"]
+    p1.rotulo_union(ref, tx, nombre)
     comunes(doc, nombre, tx, pedidos, ref)
 
 

@@ -137,6 +137,116 @@ def traccion_union(d, cx, cy):
 COMBOS = (('1.4D', 1.4, 0.0), ('1.2D + 1.6L', 1.2, 1.6))
 
 
+# ---------------------------------------------------------------- unión con momento (tarea 210)
+def flexion_columna(P, b, h, n_extrema, capas, d0, dp, fc, fy):
+    """φMn (kN·m) de una sección rectangular (mm) con el axial P (kN). Compatibilidad de deformaciones, C.10.2 y C.9.3.2.
+    `n_extrema` barras en cada capa extrema y dos en las demás. None si P no cabe en el diagrama."""
+    Ab = area(dp)
+    ys = [d0 + k * (h - 2 * d0) / (capas - 1) for k in range(capas)]
+    As = [Ab * (n_extrema if k in (0, capas - 1) else 2) for k in range(capas)]
+    b1 = 0.85 if fc <= 28 else max(0.65, 0.85 - 0.05 * (fc - 28) / 7)
+    ety = fy / 200000
+    if P > 0.75 * 0.65 * (0.85 * fc * (b * h - sum(As)) + fy * sum(As)) / 1000:                    # C.10.3.6
+        return None
+
+    def punto(c):
+        a = min(b1 * c, h)
+        fs = [max(-fy, min(fy, 600 * (c - y) / c)) for y in ys]
+        N = 0.85 * fc * a * b + sum(f * A for f, A in zip(fs, As))
+        M = 0.85 * fc * a * b * (h - a) / 2 + sum(f * A * (h / 2 - y) for f, A, y in zip(fs, As, ys))
+        et = 0.003 * (ys[-1] - c) / c
+        fi = 0.65 if et <= ety else 0.9 if et >= 0.005 else 0.65 + 0.25 * (et - ety) / (0.005 - ety)
+        return fi * N / 1000, fi * M / 1e6
+    lo, hi = 1e-4 * h, 20.0 * h
+    for _ in range(200):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if punto(m)[0] < P else (lo, m)
+    return punto(hi)[1]
+
+
+def union_momento(d, base, db, B, L):
+    """Barras que cruzan la junta cuando hay tracción: C.15.8.1.3, C.12.17.2, C.12.15.1, C.12.5 y C.7.6.3."""
+    fc, fy = d.get('fc', 21), d.get('fy', 420)
+    fcc, dp = d.get('fcColumna', fc), d.get('diametroPasador', 16)
+    rc, es = d.get('recubrimientoColumna', 40), d.get('estriboColumna', 10)
+    exige(17 <= fcc <= 70 and rc > 0 and es > 0, 'datos de la columna')
+    cx, cy = 1000 * d['cx'], 1000 * d['cy']
+    d0, Ab, Ag = rc + es + dp / 2, area(dp), cx * cy
+    exige(min(cx, cy) > 2 * d0, 'las barras no caben en la columna')
+    libre = max(40, 1.5 * dp)
+    demandas = [(nom, fd * d['PD'] + fl * d.get('PL', 0), abs(fd * d.get('MxD', 0) + fl * d.get('MxL', 0)),
+                 abs(fd * d.get('MyD', 0) + fl * d.get('MyL', 0))) for nom, fd, fl in COMBOS]
+
+    def caben(lado):                                           # con el traslapo al lado: paso ≥ 2db + separación libre
+        return int(math.floor((lado - 2 * d0) / (2 * dp + libre) + 1e-9)) + 1
+    mx, my = caben(cx), caben(cy)
+    elegida = None
+    for n in range(4, 2 * mx + 2 * my - 3, 2):
+        if n * Ab < 0.005 * Ag - 1e-6 or n * Ab > 0.04 * Ag + 1e-6:
+            continue
+        for nx in range(2, n // 2 + 1):                       # nx barras en cada cara paralela a x
+            ny = n // 2 + 2 - nx
+            if nx > mx or not 2 <= ny <= my:
+                continue
+            uso, peor = 0.0, None
+            for nom, P, Mx, My in demandas:
+                fx = flexion_columna(P, cy, cx, ny, nx, d0, dp, fcc, fy)
+                fy_ = flexion_columna(P, cx, cy, nx, ny, d0, dp, fcc, fy)
+                u = math.inf if fx is None or fy_ is None else Mx / fx + My / fy_
+                if u > uso:
+                    uso, peor = u, dict(combinacion=nom, Pu=P, Mux=Mx, Muy=My, phiMnx=fx, phiMny=fy_)
+            if peor and uso <= 1 and (elegida is None or uso < elegida['uso'] - 1e-6):
+                elegida = dict(peor, barras=n, nx=nx, ny=ny, As=n * Ab, uso=uso)
+        if elegida:
+            break
+    k = 0.7 if min(B * 1000 - cx, L * 1000 - cy) / 2 + rc + es >= 65 and d.get('recubrimiento', 75) >= 50 else 1.0
+    r = dict(diametro=dp, ldh=max(150.0, 8 * dp, 0.24 * fy / raiz(fc) * dp * k), disponibleGancho=base - 2 * db,
+             ldc=max(200.0, 0.24 * fy / raiz(fc) * dp, 0.043 * fy * dp), disponible=base - 2 * db - (4 if dp <= 25 else 5) * dp,
+             traslapo=max(300.0, 1.3 * fy * dp / ((2.1 if dp <= 20 else 1.7) * raiz(fcc)),
+                          (0.071 * fy if fy <= 420 else 0.13 * fy - 24) * dp * (4 / 3 if fcc < 21 else 1)))
+    r.update(elegida or dict(barras=None))
+    r['cumple'] = bool(elegida) and r['disponibleGancho'] >= r['ldh'] and r['disponible'] >= r['ldc']
+    return r
+
+
+def barras_union(ref):
+    """Barras que se colocan en la junta: las de la unión a tracción o los pasadores mínimos."""
+    u = ref.get('unionMomento')
+    return u if u and u['barras'] else ref['pasadores']
+
+
+def punzonamiento_momento(demandas, cx, cy, dm, fc):
+    """C.11.11.7.2 con columna interior. `demandas`: (V, Mx, My) en el perímetro a d/2. Tensiones en MPa."""
+    t, b = dm / 1000, (cx + dm / 1000, cy + dm / 1000)
+    bo = 2 * (b[0] + b[1])
+    vu = peor = None
+    for V, *M in demandas:
+        v = V / bo / t
+        for i in (0, 1):
+            a, o = b[i], b[1 - i]
+            J = t * a ** 3 / 6 + a * t ** 3 / 6 + t * o * a ** 2 / 2                                  # CR11.11.7.2
+            v += (1 - 1 / (1 + 2 / 3 * math.sqrt(a / o))) * abs(M[i]) * (a / 2) / J
+        if vu is None or v / 1000 > vu:
+            vu, peor = v / 1000, (V, *M)
+    vc = 0.75 * vc_punzonamiento(fc, bo * 1000, dm, max(cx, cy) / min(cx, cy)) * 1000 / (bo * 1000 * dm)
+    return dict(Vu=peor[0], Mx=abs(peor[1]), My=abs(peor[2]), vu=vu, phivc=vc, cumple=vu <= vc)
+
+
+def demandas_suelo(d, b1, b2):
+    """Cortante y momento que pasan por el perímetro: lo de la columna menos lo que toma el suelo encerrado."""
+    B, L, r = d['B'], d['L'], []
+    for _, fd, fl in COMBOS:
+        P = fd * d['PD'] + fl * d.get('PL', 0)
+        Mx, My = fd * d.get('MxD', 0) + fl * d.get('MxL', 0), fd * d.get('MyD', 0) + fl * d.get('MyL', 0)
+        if b1 >= B or b2 >= L:
+            r.append((0.0, 0.0, 0.0))
+        elif presion(P, Mx, My, B, L)[2]:
+            r.append((P * (1 - b1 * b2 / B / L), Mx * (1 - b1 ** 3 * b2 / B ** 3 / L), My * (1 - b2 ** 3 * b1 / L ** 3 / B)))
+        else:
+            r.append((P, Mx, My))                              # con despegue no se descuenta el suelo
+    return r
+
+
 def zapata(d):
     B, L, h = d['B'], d['L'], d['h']
     cx, cy = d['cx'], d['cy']
@@ -200,6 +310,8 @@ def zapata(d):
     r['aplastamiento'] = aplastamiento(Pu, cx, cy, h, fc, fcc, B / cx, L / cy)
     r['pasadores'] = pasadores(d, 0.005 * cx * cy * 1e6, h * 1000 - rec, db, fc, fcc, fy)
     r['traccionUnion'] = traccion_union(d, cx, cy)
+    r['unionMomento'] = union_momento(d, h * 1000 - rec, db, B, L) if r['traccionUnion'] else None
+    r['punzonamientoMomento'] = punzonamiento_momento(demandas_suelo(d, b1, b2), cx, cy, dm, fc)
     for eje, a in (('X', ax), ('Y', ay)):
         f = r['flexion' + eje]
         r['anclaje' + eje] = anclaje(f['AsReq'], f['barras'], a * 1000 - rec, db, h, rec, fc, fy)
@@ -207,7 +319,8 @@ def zapata(d):
     r['desarrollo'] = {'ld': ld, 'disponibleX': ax * 1000 - rec, 'disponibleY': ay * 1000 - rec,
                        'cumple': min(ax, ay) * 1000 - rec >= ld}
     r['cumpleAltura'] = dy >= 150
-    r['cumple'] = all((r['cumplePresion'], total, r['cortanteX']['cumple'], r['cortanteY']['cumple'],
+    r['cumpleUnion'] = r['punzonamientoMomento']['cumple'] and (r['unionMomento'] is None or r['unionMomento']['cumple'])
+    r['cumple'] = all((r['cumpleUnion'], r['cumplePresion'], total, r['cortanteX']['cumple'], r['cortanteY']['cumple'],
                        r['punzonamiento']['cumple'], r['flexionX']['cumple'], r['flexionY']['cumple'],
                        r['aplastamiento']['cumple'], r['pasadores']['cumple'], r['anclajeX']['cumple'],
                        r['anclajeY']['cumple'], r['cumpleAltura']))
@@ -243,8 +356,10 @@ def dimensionar(d):
             B = r2(B + 0.05)
         exige(hallado is not None, 'no hay zapata de hasta 10 m que cumpla la presión admisible')
         r = hallado[2]                                 # el aplastamiento no depende de h: no entra en el tanteo
+        u = r['unionMomento']                          # de la unión, solo el gancho depende de h
+        alto = u is None or (u['disponibleGancho'] >= u['ldh'] and u['disponible'] >= u['ldc'])
         if all((r['cortanteX']['cumple'], r['cortanteY']['cumple'], r['punzonamiento']['cumple'],
-                r['flexionX']['cumple'], r['flexionY']['cumple'], r['cumpleAltura'], r['pasadores']['cumple'])):
+                r['flexionX']['cumple'], r['flexionY']['cumple'], r['cumpleAltura'], r['pasadores']['cumple'], r['punzonamientoMomento']['cumple'], alto)):
             return dict(hallado[2], B=hallado[0], L=hallado[1], h=h)
         h = r2(h + 0.05)
     raise Invalido('no hay altura de hasta 2 m que cumpla')
@@ -306,6 +421,17 @@ def casos():
         ('zap-columna-traccion', dict(B=2.6, L=2.2, MxD=50, MxL=20)),
         ('zap-columna-grande', dict(B=4, L=4, h=0.3, cx=1.6, cy=1.6, PD=900, PL=300)),
         ('zap-columna-debil', dict(fc=28, fcColumna=17, diametroPasador=12)))]
+    # tarea 210: unión con tracción y punzonamiento con momento
+    m = dict(base, B=3.0, L=2.6, h=0.60, PD=250, PL=100, MxD=90, MxL=40)
+    cs += [{'id': 'union-' + i, 'tipo': 'zapata', 'datos': dict(m, **k)} for i, k in (
+        ('base', {}), ('barra20', dict(diametroPasador=20)), ('barra25', dict(diametroPasador=25, h=0.70, cx=0.5, cy=0.5)),
+        ('y', dict(MxD=0, MxL=0, MyD=80, MyL=40, L=3.0)), ('dos', dict(MxD=50, MxL=20, MyD=40, MyL=20, L=3.0, PD=400, PL=150)),
+        ('rectangular', dict(cx=0.30, cy=0.60)), ('gancho-corto', dict(h=0.30, diametroPasador=20)),
+        ('no-cabe', dict(cx=0.25, cy=0.25)), ('columna-debil', dict(fcColumna=17)), ('fy500', dict(fy=500)),
+        ('recubre', dict(recubrimientoColumna=50, estriboColumna=12)), ('columna-35', dict(fcColumna=35)),
+        ('mal-recubre', dict(recubrimientoColumna=200)), ('negativo', dict(MxD=-90, MxL=-40)),
+        ('baja', dict(B=1.9, L=1.9, h=0.40, PD=420, PL=150, MxD=60, MxL=25, qadm=300)))]
+    cs.append({'id': 'dim-union', 'tipo': 'dimensionar', 'datos': dict(dim, MxD=90, MxL=40, PD=250, PL=100)})
     cs.append({'id': 'dim-pasador-12', 'tipo': 'dimensionar', 'datos': dict(dim, diametroPasador=12)})
     return cs
 
@@ -341,6 +467,15 @@ def autoprueba():
     As = acero_flexion(100, 1000, 400, 25, 420)
     a = As * 420 / (0.85 * 25 * 1000)
     igual('flexión: Mn de vuelta', 0.9 * As * 420 * (400 - a / 2) / 1e6, 100, 1e-9)
+    # unión a flexión sin axial, a mano: 0.85·25·400·0.85·c = As·420 + As·600·(58 − c)/c, con las dos capas traccionadas
+    As, k = 2 * area(16), 0.85 * 25 * 400 * 0.85
+    c = (-(As * 180) + math.sqrt((As * 180) ** 2 + 4 * k * As * 600 * 58)) / (2 * k)
+    Mn = k * c * (600 - 0.85 * c) / 2 + As * 420 * 242 - As * 600 * (58 - c) / c * 242
+    igual('φMn sin axial', flexion_columna(1e-9, 400, 600, 2, 2, 58, 16, 25, 420), 0.9 * Mn / 1e6, 1e-6)
+    q = punzonamiento_momento([(1000, 0, 0)], 0.4, 0.4, 400, 25)
+    igual('punzonamiento sin momento', q['vu'], 1000e3 / (3200 * 400))
+    q = punzonamiento_momento([(0, 100, 0)], 0.4, 0.4, 400, 25)        # γv = 0.4; J = .4·.8³/6 + .8·.4³/6 + .4·.8·.8²/2
+    igual('punzonamiento, solo momento', q['vu'], 0.4 * 100 * 0.4 / (0.0341333 + 0.0085333 + 0.1024) / 1000)
     return ok
 
 
@@ -354,6 +489,37 @@ NUM = ['Wzapata', 'Wsuelo', 'Ptotal', 'ex', 'ey', 'qmax', 'qmin', 'Pu', 'qu', 'd
 
 def casi(a, b):
     return abs(a - b) <= 0.005 * max(abs(b), 1e-9)
+
+
+def cerca_limite(ref):
+    """Alguna comprobación de la unión queda pegada a su límite: ahí no se comparan los veredictos."""
+    u, q = ref['unionMomento'], ref['punzonamientoMomento']
+    return casi(q['vu'], q['phivc']) or bool(u) and (casi(u['disponibleGancho'], u['ldh']) or casi(u['disponible'], u['ldc'])
+                                                     or bool(u['barras']) and u['uso'] > 0.995)
+
+
+def comparar_union(pid, app, ref):
+    """Bloques de la tarea 210, comunes a la zapata aislada y al cabezal."""
+    junto = cerca_limite(ref)
+    for s in ('punzonamientoMomento', 'unionMomento'):
+        a, r = app.get(s), ref[s]
+        if r is None:
+            if a is not None:
+                falla('%s: %s debe ser null sin tracción' % (pid, s))
+            continue
+        if not isinstance(a, dict):
+            falla('%s: falta el bloque «%s»' % (pid, s))
+            continue
+        for k, v in r.items():
+            if isinstance(v, bool) or isinstance(v, str):
+                if not junto and a.get(k) != v:
+                    falla('%s.%s: %s = %s, esperado %s' % (pid, s, k, a.get(k), v))
+            elif v is None:
+                if not junto and a.get(k) is not None:
+                    falla('%s.%s: %s debe ser null' % (pid, s, k))
+            elif not (junto and s == 'unionMomento') and not cerca(a.get(k), v):
+                falla('%s.%s: %s = %s, esperado %.5g' % (pid, s, k, a.get(k), v))
+    return junto
 
 
 def comparar(caso, app, ref):
@@ -397,8 +563,8 @@ def comparar(caso, app, ref):
                 falla('%s.%s: barras = %s, esperado %d' % (pid, s, sub.get('barras'), ref[s]['barras']))
     if app.get('combinacion') != ref['combinacion']:
         falla('%s: combinación «%s», esperada «%s»' % (pid, app.get('combinacion'), ref['combinacion']))
-    limite = limite or casi(ref['qmax'], d['qadm'])
-    for k in ('contactoTotal', 'cumplePresion', 'cumpleAltura', 'traccionUnion', 'cumple'):
+    limite = comparar_union(pid, app, ref) or limite or casi(ref['qmax'], d['qadm'])
+    for k in ('contactoTotal', 'cumplePresion', 'cumpleAltura', 'traccionUnion', 'cumpleUnion', 'cumple'):
         if not limite and app.get(k) != ref[k]:
             falla('%s: %s = %s, esperado %s' % (pid, k, app.get(k), ref[k]))
 

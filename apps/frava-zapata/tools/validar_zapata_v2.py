@@ -237,7 +237,7 @@ def cabezal(d):
     b1, b2 = cx + dd, cy + dd
     cort = dict(X=0.0, Y=0.0)
     flex = dict(X=0.0, Y=0.0)
-    Vpz, Rumax, Pu, combo = 0.0, 0.0, 0.0, ''
+    Vpz, Rumax, Pu, combo, demandas = 0.0, 0.0, 0.0, '', []
     for nom, fd, fl in COMBOS:
         P = fd * PD + fl * PL
         Ru = reacciones(P, fd * MxD + fl * MxL, fd * MyD + fl * MyL)
@@ -249,6 +249,8 @@ def cabezal(d):
                 sec = c / 2 + de / 1000
                 cort[eje] = max(cort[eje], sum(R * fraccion(sg * p[k] - sec, dp) for R, p in zip(Ru, pil)))
                 flex[eje] = max(flex[eje], sum(R * (sg * p[k] - c / 2) for R, p in zip(Ru, pil) if sg * p[k] > c / 2))
+        fuera = [R * fraccion(max(abs(x) - b1 / 2, abs(y) - b2 / 2), dp) for R, (x, y) in zip(Ru, pil)]
+        demandas.append((sum(fuera), sum(F * x for F, (x, _) in zip(fuera, pil)), sum(F * y for F, (_, y) in zip(fuera, pil))))
         Vpz = max(Vpz, sum(R * fraccion(max(abs(x) - b1 / 2, abs(y) - b2 / 2), dp) for R, (x, y) in zip(Ru, pil)))
     r.update(combinacion=combo, Pu=Pu, RuMax=Rumax)
     for eje, ancho, de in (('X', L, dX), ('Y', B, dY)):
@@ -284,13 +286,17 @@ def cabezal(d):
     r['aplastamiento'] = v1.aplastamiento(Pu, cx, cy, h, fc, fcc, B / cx, L / cy)
     r['pasadores'] = v1.pasadores(d, 0.005 * cx * cy * 1e6, base, db, fc, fcc, fy)
     r['traccionUnion'] = v1.traccion_union(d, cx, cy)
+    # tarea 210: barras de la columna a tracción y momento que pasa por punzonamiento (pilotes fuera del perímetro)
+    r['unionMomento'] = v1.union_momento(d, base, db, B, L) if r['traccionUnion'] else None
+    r['punzonamientoMomento'] = v1.punzonamiento_momento(demandas, cx, cy, dm, fc)
+    r['cumpleUnion'] = r['punzonamientoMomento']['cumple'] and (r['unionMomento'] is None or r['unionMomento']['cumple'])
     for eje, lado, c in (('X', B, cx), ('Y', L, cy)):
         f = r['flexion' + eje]
         a = v1.anclaje(f['AsReq'], f['barras'], (lado - c) * 500 - rec, db, h, rec, fc, fy)
         if f['Mu'] == 0:
             a.update(tipo='sin acero', cumple=True)
         r['anclaje' + eje] = a
-    r['cumple'] = all((r['aplastamiento']['cumple'], r['pasadores']['cumple'], r['anclajeX']['cumple'], r['anclajeY']['cumple'],
+    r['cumple'] = all((r['cumpleUnion'], r['aplastamiento']['cumple'], r['pasadores']['cumple'], r['anclajeX']['cumple'], r['anclajeY']['cumple'],
                        r['cumpleCapacidad'], r['sinTraccion'], r['cortanteX']['cumple'], r['cortanteY']['cumple'],
                        r['punzonamientoColumna']['cumple'], r['punzonamientoPilote']['cumple'],
                        r['flexionX']['cumple'], r['flexionY']['cumple'], r['pilote']['cumple'], r['cumpleAltura']))
@@ -367,6 +373,8 @@ def casos():
     add('cab-pasador', 'cabezal', CAB, h=0.60, diametroPasador=25)
     add('cab-columna-debil', 'cabezal', CAB, fcColumna=17)
     add('cab-columna-traccion', 'cabezal', CAB, MxD=150, MxL=100)
+    add('cab-union-dos', 'cabezal', CAB, MxD=120, MxL=80, MyD=80, MyL=40, PD=700, PL=350)
+    add('cab-union-25', 'cabezal', CAB, MxD=150, MxL=100, PD=700, PL=350, diametroPasador=25)
     rnd = random.Random(115)
     for i in range(30):
         s = rnd.choice([3.0, 4.0, 5.0, 6.0])
@@ -401,7 +409,7 @@ def al_limite(ref):
     for v in ref.values():
         if isinstance(v, dict) and 'Vu' in v and 'phiVc' in v and casi(v['Vu'], v['phiVc']):
             return True
-        if isinstance(v, dict) and v.get('ldh') and (casi(v['disponible'], v['ldh']) or casi(v['disponible'], v['ld'])):
+        if isinstance(v, dict) and v.get('ldh') and (casi(v['disponible'], v['ldh']) or casi(v['disponible'], v.get('ld', 0))):
             return True
     return False
 
@@ -492,7 +500,11 @@ def main():
         elif not r.get('ok'):
             falla('%s: la app lo rechaza: %s' % (caso['id'], r.get('errores')))
         else:
-            cmp_dict(caso['id'], r.get('resultado') or {}, ref, al_limite(ref), caso['datos'].get('diametro', 16))
+            junto = al_limite(ref)
+            if 'unionMomento' in ref:
+                junto = v1.comparar_union(caso['id'], r.get('resultado') or {}, ref) or junto
+                ref = {k: v for k, v in ref.items() if k not in ('unionMomento', 'punzonamientoMomento')}
+            cmp_dict(caso['id'], r.get('resultado') or {}, ref, junto, caso['datos'].get('diametro', 16))
     print('%d fallas' % len(fallas))
     return 1 if fallas else 0
 

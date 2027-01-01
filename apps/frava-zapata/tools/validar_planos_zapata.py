@@ -36,7 +36,9 @@ def casos():
     por_id = {c['id']: c for c in vz.casos()}
     return [{**por_id['zap-base'], 'id': 'zapata-centrada', 'proyecto': 'Edificio de prueba'},
             {**por_id['zap-rectangular'], 'id': 'zapata-rectangular', 'proyecto': 'Edificio de prueba'},
-            {**por_id['dim-base'], 'id': 'zapata-dimensionada', 'proyecto': 'Edificio de prueba'}]
+            {**por_id['dim-base'], 'id': 'zapata-dimensionada', 'proyecto': 'Edificio de prueba'},
+            {**por_id['union-base'], 'id': 'zapata-union', 'proyecto': 'Edificio de prueba'},
+            {**por_id['union-dos'], 'id': 'zapata-union-dos', 'proyecto': 'Edificio de prueba'}]
 
 
 def geometria(caso):
@@ -69,11 +71,22 @@ def fila_pasadores(pos, p):
     return (pos, dp, p['barras'], (p['disponible'] + p['traslapo'] + doblez(dp)[1] + 12 * dp) / 1000)
 
 
+def rotulo_union(ref, tx, nombre):
+    """Con tracción en la unión la lámina dice cuántas barras hay en cada cara (tarea 210)."""
+    u = ref.get('unionMomento')
+    if u and u['barras']:
+        for t in (f"{u['barras']} Ø{u['diametro']}", f"{u['nx']} por cara X", f"{u['ny']} por cara Y"):
+            if not any(t in x for x in tx):
+                lam.falla(f'{nombre}: falta el rótulo «{t}» de la unión')
+        if any('calculista' in x and 'tracción' in x for x in tx):
+            lam.falla(f'{nombre}: la nota todavía manda calcular la unión aparte')
+
+
 def planilla(caso):
     """[(posición, diámetro mm, cantidad, longitud m)] con ganchos y pasadores (tarea 190)."""
     ref, B, L, h, cx, cy, rec, db = geometria(caso)
     return [(eje, db, ref['flexion' + eje]['barras'], largo_barra(luz, rec, db, *[ref['anclaje' + eje]['tipo']] * 2))
-            for eje, luz in (('X', B), ('Y', L))] + [fila_pasadores('Pasadores', ref['pasadores'])]
+            for eje, luz in (('X', B), ('Y', L))] + [fila_pasadores('Pasadores', vz.barras_union(ref))]
 
 
 def tiene_caja(cajas, ancho, alto):
@@ -109,6 +122,7 @@ def revisar_dxf(caso, ruta):
                 hallado = True
         if not hallado:
             lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion']:.0f} mm»")
+    rotulo_union(ref, tx, nombre)
     print(f'{nombre}: revisada')
 
 

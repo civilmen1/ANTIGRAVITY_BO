@@ -25,6 +25,7 @@ CASOS = {   # id → (tipo, condición sobre la entrada y la referencia)
     'combinada-delgada': ('combinada', lambda e, r: not r['cortante']['cumple'] and not r['cumple']),
     'cabezal-4': ('cabezal', lambda e, r: r['pilotes'] == 4 and r['cumple']),
     'cabezal-6-momento': ('cabezal', lambda e, r: r['pilotes'] == 6 and e.get('MxD', 0) > 0 and r['Rmax'] > r['Rmin']),
+    'cabezal-union': ('cabezal', lambda e, r: r['cumple'] and r['unionMomento']),
     'cabezal-2': ('cabezal', lambda e, r: r['pilotes'] == 2),
     'cabezal-capacidad': ('cabezal', lambda e, r: not r['cumpleCapacidad'] and not r['cumple']),
 }
@@ -98,6 +99,8 @@ def main():
         filas = m1.filas_tabla(doc)
         for etiqueta, campo, dec in FILAS[tipo]:
             m1.revisar_valor(cid, filas, etiqueta, campo(ref), dec)
+        if tipo == 'cabezal':
+            m1.filas_momento(cid, dict(filas, doc=doc), ref, entrada)
         titulos = [m1.texto(t) for t in re.findall(r'<h2[^>]*>(.*?)</h2>', doc, re.S)]
         if not titulos or 'Datos de entrada' not in titulos[0]:
             falla(f'{cid}: la primera sección debe ser «Datos de entrada»')
