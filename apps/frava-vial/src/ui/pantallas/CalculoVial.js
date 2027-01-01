@@ -2,6 +2,7 @@ import { PanelDiseno } from '../../../../frava-canal/src/ui/panelEsquema';
 import { mapaIsovalores } from '../../../../frava-canal/src/draw/isovalores';
 import { idsMapas, mapasVial } from '../../draw/mapasVial';
 import React from 'react';
+import { alternativaVial } from '../datosCostos';
 import { Text } from 'react-native';
 import { DatosNumericos, Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { Boton, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -36,24 +37,9 @@ export function useCalculosCajon(tipo, calculo) {
 
 const coordenadas = { este: ['Este', 'm'], norte: ['Norte', 'm'], azimut: ['Azimut desde el norte, horario', '°'] };
 
-function Planos({ tipo, calculo, otro, ...props }) {
+function Planos({ modelo, ...props }) {
   const d = React.useSyncExternalStore(suscribir, () => calculos.georef);
-  const cuneta = tipo === 'cuneta';
-  const hid = tipo === 'cajon' ? calculo : otro;
-  const est = tipo === 'estructura' ? calculo : otro;
-  if (!cuneta && !otro?.ok) {
-    return <>
-      <Titulo n="04">Plano</Titulo>
-      <Mensajes mensajes={[tipo === 'estructura' ? 'Falta cargar una hidráulica válida del cajón.'
-        : 'Abre Estructura y completa sus datos para generar los planos del cajón.']} />
-    </>;
-  }
-  let modelo;
-  try {
-    modelo = cuneta ? { tipo, datos: calculo.entrada, agua: calculo.resultado } : modeloCajon(hid, est);
-  } catch (error) {
-    return <Mensajes mensajes={[error.message]} />;
-  }
+  const cuneta = modelo.tipo === 'cuneta';
   const geo = valoresNumericos(d, Object.keys(coordenadas));
   const valido = Object.values(geo).every(Number.isFinite);
   const xml = meta => {
@@ -94,6 +80,16 @@ const etiquetas = { '3d': '3D', planta: 'Planta', perfil: 'Perfil', carga: 'Carg
 export default function CalculoVial({ children, calculo, filas, memoria, tipo, otro, ...props }) {
   const { C } = useTema();
   const { ok, entrada, resultado, errores, avisos, notas } = calculo;
+  let modelo, aviso;
+  const faltaOtro = tipo !== 'cuneta' && !otro?.ok;
+  if (ok && !faltaOtro) {
+    try {
+      modelo = tipo === 'cuneta' ? { tipo, datos: entrada, agua: resultado }
+        : tipo === 'estructura' ? modeloCajon(otro, calculo) : modeloCajon(calculo, otro);
+    } catch (error) {
+      aviso = error.message;
+    }
+  }
   const vistas = React.useMemo(() => [
     ...['3d', 'planta', 'perfil'].map(id => ({
       id, etiqueta: etiquetas[id], generar: camara => vistaVial(tipo, calculo, id, camara, otro),
@@ -128,7 +124,20 @@ export default function CalculoVial({ children, calculo, filas, memoria, tipo, o
         <Resultados valores={filas} />
       </>}
       <BotonesMemoria {...props} deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta, otro)} />
-      {ok && <Planos {...props} tipo={tipo} calculo={calculo} otro={otro} />}
+      {tipo === 'estructura' && faltaOtro &&
+        <Mensajes mensajes={['Abre Alcantarilla cajón y completa sus datos para comparar costos.']} />}
+      {tipo !== 'cajon' && <Boton texto="Llevar a la comparación económica" acento={props.acento}
+        deshabilitado={!modelo} onPress={() => {
+          const alternativa = alternativaVial(modelo);
+          props.comparar(alternativa.origen, alternativa);
+        }} />}
+      {ok && faltaOtro && <>
+        <Titulo n="04">Plano</Titulo>
+        <Mensajes mensajes={[tipo === 'estructura' ? 'Falta cargar una hidráulica válida del cajón.'
+          : 'Abre Estructura y completa sus datos para generar los planos del cajón.']} />
+      </>}
+      {aviso && <Mensajes mensajes={[aviso]} />}
+      {modelo && <Planos {...props} modelo={modelo} />}
     </PanelDiseno>
   );
 }

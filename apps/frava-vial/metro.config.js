@@ -7,6 +7,9 @@ const canal = path.resolve(raiz, '../frava-canal/src');
 const config = getDefaultConfig(raiz);
 
 config.watchFolders = [canal, path.resolve(raiz, '../frava-agua/src')];
+const fflate = path.resolve(raiz, '../frava-agua/node_modules/fflate');
+config.watchFolders.push(fflate);
+config.resolver.extraNodeModules = { fflate };
 config.resolver.nodeModulesPaths = [path.resolve(raiz, 'node_modules')];
 
 const esPaquete = (nombre) => !nombre.startsWith('.') && !path.isAbsolute(nombre);
