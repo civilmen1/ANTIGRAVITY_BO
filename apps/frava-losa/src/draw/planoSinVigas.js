@@ -200,7 +200,7 @@ function cortes({ d, r }, { rectangulo, barra }) {
               const u = der + 4;
               for (const h of [fondo, bajo]) v.linea([[der, h], [u, h]], cota);
               dimension(v, [bajo, u], [fondo, u], '', true);
-              v.texto(u, bajo - 3, d.hAbaco + ' mm');
+              v.texto(u + 6, (fondo + bajo) / 2, d.hAbaco + ' mm');
             }
           }
           v.linea([[x - c, bajo], [x - c, bajo - 4], [x + c, bajo - 4], [x + c, bajo]], hormigon);
@@ -245,7 +245,7 @@ function detalle({ d, r, critico, barras }, { rectangulo, barra }) {
   };
   seccion(x, y, r.dPunzonamiento);
   if (r.abaco) seccion(d.lAbaco1 * k / 2, d.lAbaco2 * k / 2, r.dPunzonamiento - d.hAbaco);
-  dimension(v, [-x - 30, -29], [x - 30, -29], d.c1 + ' mm', false, -3);
+  dimension(v, [-x - 30, -29], [x - 30, -29], d.c1 + ' mm', false, r.abaco ? -4.5 : -3);
   dimension(v, [-y - 5, -55], [y - 5, -55], d.c2 + ' mm', true, -4);
   for (const f of barras) {
     if (f.superior && f.s) continue;
