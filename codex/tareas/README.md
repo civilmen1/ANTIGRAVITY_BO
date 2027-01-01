@@ -212,6 +212,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 201 | Canal: comparación económica por costo de ciclo de vida | codex | apps/frava-canal | ACEPTADA · integrada (1 ronda) |
 | 202 | Agua: comparación económica por costo de ciclo de vida | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 203 | Vial: comparación económica por costo de ciclo de vida | codex | apps/frava-vial | ACEPTADA · integrada (1 ronda) |
+| 204 | Mezclas: comparación económica por costo de ciclo de vida | codex | apps/frava-mezclas | En curso |
 
 ## Ciclo automático
 
