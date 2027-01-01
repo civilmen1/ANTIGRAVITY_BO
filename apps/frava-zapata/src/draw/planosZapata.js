@@ -168,10 +168,10 @@ function detalleUnion({ barras, pasadores }) {
   return v;
 }
 
-function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, patas, caras: pilotes = [], franjas, empotramiento = 0 }, opciones) {
-  const v = grupo([62, 17], .01, 'VISTA ISOMÉTRICA', 136);
-  v.ancho = 116;
-  v.texto(0, 56, 'Sin escala');
+function isometricaZapata({ h, rec, db, barras }, { ancho: B, fondo: L, columnas, arranque, patas, caras: pilotes = [], franjas, empotramiento = 0, marco }, opciones) {
+  const v = marco ?? grupo([62, 17], .01, 'VISTA ISOMÉTRICA', 136);
+  if (!marco) v.ancho = 116;
+  v.texto(0, v.alto / 2 - 12, 'Sin escala');
   const caras = [
     ...extruir(rect(L / 2, 0, h), -B / 2, B / 2, { relleno: gris }),
     // La profundidad media de una losa larga puede ocultar la columna del fondo.
@@ -216,6 +216,7 @@ function figuraZapata(v, P) {
 
 function gruposZapata(caso, vista, opciones) {
   const { entrada: d, resultado: r } = caso;
+  if (r.brazo != null) return require('./planoCorrida').planoCorrida(caso, { rect, posiciones, isometricaZapata, vista, opciones });
   if (r.viga) return require('./planoMedianera').planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opciones });
   if (r.curva) return planoPilote(d, r, { rect, proyectar, vista, opciones });
   const armado = vista && !tieneArmado(r)

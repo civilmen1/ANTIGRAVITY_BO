@@ -15,7 +15,7 @@ import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombin
 import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
 
-export function Cimentacion({ tipo, base = inicial[tipo], formulario, resumen, memoria, planta, ...props }) {
+export function Cimentacion({ tipo, base = inicial[tipo], etiquetas = campos, formulario, resumen, memoria, planta, ...props }) {
   const { C } = useTema();
   const [datos, cambiar] = useState(base);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Cimentacion({ tipo, base = inicial[tipo], formulario, resumen, m
   }, [props.traspaso]);
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const texto = Object.fromEntries(Object.entries(completar(datos, tipo)).map(([k, v]) => [k, String(v)]));
-  const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
+  const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={etiquetas} d={texto} set={set} />;
   const salida = calcular(tipo, datos);
   const { ok, entrada, resultado: r, errores, avisos, notas } = salida;
   const titulo = OBRAS.find(o => o.id === tipo).titulo;
@@ -39,8 +39,10 @@ export function Cimentacion({ tipo, base = inicial[tipo], formulario, resumen, m
     <Titulo n="01">Datos de entrada</Titulo>
     <Texto>Sustituya los valores del ejemplo por los datos del proyecto.</Texto>
     {formulario(inputs, datos, set)}
-    <Titulo>Materiales y armado</Titulo>
-    {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
+    {tipo !== 'corrida' && <>
+      <Titulo>Materiales y armado</Titulo>
+      {inputs('fc', 'fcColumna', 'fy', 'gammaHormigon', 'recubrimiento', 'diametro', 'diametroPasador')}
+    </>}
   </>}>
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={errores} error />
@@ -63,12 +65,12 @@ export function Cimentacion({ tipo, base = inicial[tipo], formulario, resumen, m
     {salida?.ok && <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, salida.entrada, r)} />}
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={titulo}
       deshabilitado={!ok} generar={meta => memoria(entrada, r, meta)} />
-    {ok && tieneArmado(r) && <>
+    {ok && (tieneArmado(r) || r.sinAcero) && <>
       <BotonesPlano {...props} accion={tipo} titulo={titulo}
         generarHtml={meta => planoZapataHtml(salida, meta)} generarDxf={meta => planoZapataDxf(salida, meta)}
         nombreDxf={() => nombreDxf('Zapata', tipo, new Date())} />
-      <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
-        onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />
+      {!r.sinAcero && <Boton texto="Planilla de aceros (CSV)" acento={props.acento} deshabilitado={props.ocupado}
+        onPress={() => props.pedirDescarga(compartirAceros, 'aceros-' + tipo)} />}
       {tipo === 'combinada' && <Texto>La planilla excluye el acero transversal fuera de las franjas.</Texto>}
     </>}
   </PanelZapata>;

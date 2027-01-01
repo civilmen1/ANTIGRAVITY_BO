@@ -181,6 +181,35 @@ function mapaMedianera(d, r, id) {
   });
 }
 
+function mapaCorrida(d, r, id) {
+  const { calcularCorrida } = require('../calc/corrida');
+  const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
+  const presion = id === 'presion', As = r.anclaje?.colocado;
+  // Incluir cantos menores para que se vea la transición de uso en la parrilla de diseño.
+  const minimo = r.secundario ? ((d.recubrimiento ?? 75) + 1.5 * (d.diametro ?? 16)) / 1000 : .05;
+  const alturas = presion || !r.secundario ? rango(d.h) : [...serie(minimo + .12 * (d.h - minimo), d.h, 12),
+    ...serie(d.h, 1.3 * d.h, 6).slice(1)];
+  return campo(rango(d.B), alturas, (B, h) => {
+    const { resultado: s } = calcularCorrida({ ...d, B, h });
+    if (!s) return null;
+    if (presion) return s.qmax;
+    let resistencia = s.flexion.phiMn;
+    if (s.secundario) {
+      if (!As) return null;
+      const { Mn } = momentoNominal({ fc: d.fc ?? 21, fy: d.fy ?? 420, b: d.L * 1000, d: s.d }, As);
+      resistencia = .9 * Mn;
+    }
+    return resistencia > 0 ? Math.max(corte(s.cortante), s.flexion.Mu / resistencia) : null;
+  }, {
+    id, titulo: presion ? 'Presión máxima de servicio' : 'Uso de la sección',
+    magnitud: presion ? 'qmáx' : 'Uso', unidad: presion ? 'kPa' : '–', decimales: 2,
+    ejeX: eje('B'), ejeY: eje('h'), punto: diseno(d.B, d.h),
+    limite: presion ? { valor: d.qadm, texto: 'qadm' } : { valor: 1, texto: 'Límite' },
+    nota: presion ? 'Cargas por metro y profundidad fijas. Compare con qadm del estudio geotécnico.' :
+      'Mayor de Mu/φMn y Vu/φVc.' + (r.secundario ? As ? ' Se conserva la parrilla de diseño.' : ' Aumente h para obtener un armado viable.' : ''),
+  });
+}
+
 const generadores = {
   presion,
   bulbo: influencia,
@@ -193,6 +222,7 @@ function idsMapas(tipo) {
     verificar: ['presion', 'bulbo', 'uso'],
     dimensionar: ['presion', 'bulbo', 'uso'],
     combinada: ['presion', 'uso'],
+    corrida: ['presion', 'uso'],
     medianera: ['presion', 'uso'],
     cabezal: ['reacciones', 'uso'],
     pilote: ['capacidad']
@@ -203,6 +233,7 @@ function idsMapas(tipo) {
 function mapasZapata(tipo, caso, id) {
   if (!caso?.ok || !caso.entrada || !caso.resultado) return [];
   const { entrada: d, resultado: r } = caso;
+  if (tipo === 'corrida') return idsMapas(tipo).filter(k => !id || k === id).map(k => mapaCorrida(d, r, k));
   if (tipo === 'medianera') return idsMapas(tipo).filter(k => !id || k === id).map(k => mapaMedianera(d,r,k));
   const datos = {...d, B: r.B ?? d.B, L: r.L ?? d.L, h: r.h ?? d.h };
   return idsMapas(tipo).filter(k => !id || id === k).map(k => generadores[k](datos, r));

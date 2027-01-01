@@ -8,6 +8,7 @@ const { materialesPiloteCsv } = require('../src/draw/planoPilote');
 
 const motores = new Map([
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['corrida', require('../src/calc/corrida').calcularCorrida],
   ['medianera', require('../src/calc/medianera').calcularMedianera],
   ['combinada', require('../src/calc/combinada').calcularCombinada],
   ['cabezal', require('../src/calc/cabezal').calcularCabezal],
@@ -31,7 +32,7 @@ try {
       continue;
     }
     writeFileSync(join(carpeta, id + '-zapata.dxf'), planoZapataDxf(caso, { proyecto }));
-    writeFileSync(join(carpeta, id + '-aceros.csv'), acerosZapataCsv(caso));
+    if (!caso.resultado.sinAcero) writeFileSync(join(carpeta, id + '-aceros.csv'), acerosZapataCsv(caso));
   }
 } catch (error) {
   console.error('No se pudieron generar los entregables.', error.message);

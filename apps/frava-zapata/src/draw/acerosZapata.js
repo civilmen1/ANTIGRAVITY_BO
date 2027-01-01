@@ -2,6 +2,7 @@ const { doblez } = require('../calc/union');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 
 function tieneArmado(r) {
+  if (r?.brazo != null) return r.secundario ? !!r.flexion.barras : !!r.pasadores;
   if (r?.viga) return Boolean(r.viga.superior.barras && r.viga.inferior.barras &&
     r.zapata1.flexion.barras && tieneArmado(r.interior));
   return r?.longitudinalInferior
@@ -60,10 +61,17 @@ function armadoMedianera(d, r) {
 }
 
 function armadoZapata({ entrada: d, resultado: r }) {
-  if (!tieneArmado(r)) throw new Error('La sección no cumple a flexión.');
+  if (!r.sinAcero && !tieneArmado(r)) throw new Error('La sección no cumple a flexión.');
   if (r.viga) return armadoMedianera({ ...require('../calc/medianera').predeterminados, ...d }, r);
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const rec = d.recubrimiento ?? 75, db = d.diametro ?? 16;
+  if (r.brazo != null) {
+    const barras = r.secundario ? [
+      familia('Transversal', r.flexion, B, rec, db, r.anclaje),
+      { ...familia('Longitudinal', r.secundario, L, rec, db, {}), longitud: r.empalme.largo },
+    ] : [];
+    return { B, L, h, rec, db, barras, pasadores: r.pasadores ? [arranques(r.pasadores, 'Pasadores')] : [] };
+  }
   const barras = r.longitudinalInferior ? [
     familia('Longitudinal inferior', r.longitudinalInferior, L, rec, db, r.anclajeInferior1, r.anclajeInferior2),
     familia('Longitudinal superior', r.longitudinalSuperior, L, rec, db, r.anclajeSuperior1, r.anclajeSuperior2),

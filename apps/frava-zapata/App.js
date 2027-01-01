@@ -12,6 +12,7 @@ import { APP_ID, APP_VERSION } from './src/config';
 import { OBRAS, TRAZOS } from './src/ui/menu';
 import Verificar from './src/ui/pantallas/Verificar';
 import Dimensionar from './src/ui/pantallas/Dimensionar';
+import Corrida from './src/ui/pantallas/Corrida';
 import Medianera from './src/ui/pantallas/Medianera';
 import Combinada from './src/ui/pantallas/Combinada';
 import Cabezal from './src/ui/pantallas/Cabezal';
@@ -22,7 +23,7 @@ configurarLeads({ app: APP_ID, version: APP_VERSION });
 const configCostos = { ...config, memoriaCostosHtml, Panel: PanelZapata,
   archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto,
     numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
-const PANTALLAS = { costos: Costos, pilote: Pilote, verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, medianera: Medianera, cabezal: Cabezal };
+const PANTALLAS = { costos: Costos, pilote: Pilote, verificar: Verificar, dimensionar: Dimensionar, combinada: Combinada, medianera: Medianera, corrida: Corrida, cabezal: Cabezal };
 
 export default function App() {
   const conectarCostos = useCostos(configCostos);
@@ -33,6 +34,6 @@ export default function App() {
     usarCabezal: valores => { setTraspaso(valores); abrirObra('cabezal'); },
   });
   return <Armazon nombre="Zapata" prefijo="zapata-" version={APP_VERSION}
-    descripcion="Zapatas aisladas, combinadas, medianeras y cabezales de pilotes." proyecto="Cimentaciones"
+    descripcion="Zapatas aisladas, combinadas, medianeras, corridas y cabezales de pilotes." proyecto="Cimentaciones"
     obras={OBRAS} trazos={TRAZOS} pantallas={PANTALLAS} conectar={conectar} />;
 }
