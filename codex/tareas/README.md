@@ -213,7 +213,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 202 | Agua: comparación económica por costo de ciclo de vida | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
 | 203 | Vial: comparación económica por costo de ciclo de vida | codex | apps/frava-vial | ACEPTADA · integrada (1 ronda) |
 | 204 | Mezclas: comparación económica por costo de ciclo de vida | codex | apps/frava-mezclas | ACEPTADA · integrada (1 ronda) |
-| 205 | Muro: empuje de agua y dentellón en el muro en voladizo | codex | apps/frava-muro | En curso |
+| 205 | Muro: empuje de agua y dentellón en el muro en voladizo | codex | apps/frava-muro | EN CURSO |
 
 ## Ciclo automático
 
