@@ -127,11 +127,11 @@ export default function Costos({ costos: d, guardarCostos, configCostos, ...prop
     </View>)}
     {d.alternativas.length < 6 && <Boton texto="Agregar alternativa"
       onPress={() => { abrir(d.alternativas.length); cambiar([...d.alternativas, { nombre: '' }]); }} />}
-    <Planilla {...props} archivos={archivos} hoja="COSTOS" titulo="Planilla de costos" ejemplo={vacio.alternativas} filasDatos={filasCostos}
+    <Planilla {...props} archivos={archivos} hoja="COSTOS" titulo="Planilla de costos" ejemplo={vacio.alternativas} filasDatos={filas => filasCostos(filas, configCostos.baseCostos)}
       ayuda="Año 0 para inversión y anual para mantenimiento. Excel guarda la inversión consolidada. Al importar, verifica el nivel de servicio."
       leer={filas => importarCostos(filas, entrada.periodo, d.alternativas)}
       importar={filas => { cambiar(filas); abrir(null); }} exportar={exportar ?? []}
-      csv={() => csvCostos(entrada, r)} archivoCsv="costos.csv" habilitado={ok} />
+      csv={() => csvCostos(entrada, r, configCostos.baseCostos)} archivoCsv="costos.csv" habilitado={ok} />
   </>}>
     <Titulo n="02">Comparación económica</Titulo>
     {ok && <>

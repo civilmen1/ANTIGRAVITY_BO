@@ -100,4 +100,11 @@ function crearMenu(obras) {
   return { estadoInicial, abrir, volver, recientes };
 }
 
-module.exports = { OBRAS, crearMenu, ...crearMenu(OBRAS) };
+// OBRAS reúne los diseños hidráulicos con variables de optimización.
+const MENU = OBRAS.flatMap(obra => obra.id === 'infiltracion' ? [obra, {
+  id: 'costos', titulo: 'Comparación económica', grupo: 'Conducción',
+  descripcion: 'Compara el costo del ciclo de vida por metro de canal y la sensibilidad a la tasa real.',
+  entregables: ['Memoria', 'CSV', 'Excel'],
+}] : [obra]);
+
+module.exports = { OBRAS, MENU, crearMenu, ...crearMenu(MENU) };
