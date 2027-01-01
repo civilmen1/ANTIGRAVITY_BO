@@ -18,7 +18,7 @@ const TODAS = ['agua', 'canal', 'vial', 'pavimento', 'muro', 'zapata', 'columna'
 const pedidas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const APPS = pedidas.length ? pedidas : TODAS;
 // Comparan muchas soluciones en una sola tabla: no llevan la tabla de cuatro columnas ni un veredicto único.
-const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos', 'muro-costos', 'zapata-costos', 'columna-costos', 'viga-costos', 'losa-costos', 'canal-costos', 'agua-costos'];
+const COMPARATIVAS = ['viga-alternativas', 'mezclas-catalogo', 'pavimento-costos', 'muro-costos', 'zapata-costos', 'columna-costos', 'viga-costos', 'losa-costos', 'canal-costos', 'agua-costos', 'vial-costos', 'mezclas-costos'];
 // Apps cuyas láminas ya siguen la composición de la tarea 148. Las demás se agregan en su tarea.
 const LAMINAS = { viga: 1, zapata: 1, columna: 1, losa: 1, muro: 1, vial: 1, pavimento: 1, agua: 1, canal: 1 };
 const CON_ACERO = /^(viga-(plano|sismica-1)|zapata-(verificar|combinada|cabezal)|columna-(diagrama|verificar)|losa-(unaDireccion|nervada|sinVigas-1)|muro-armado|vial-estructura-1)/;
@@ -47,6 +47,10 @@ if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-losa/src/ui/menu
 if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-canal/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('canal-costos-0');
 // Obra de la tarea 202.
 if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-agua/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('agua-costos-0');
+// Obra de la tarea 203.
+if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-vial/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('vial-costos-0');
+// Obra de la tarea 204.
+if ((({ MENU, OBRAS }) => MENU ?? OBRAS)(require('../apps/frava-mezclas/src/ui/menu.js')).some((o) => o.id === 'costos')) NUEVOS.push('mezclas-costos-0');
 // La referencia guarda algún dato sin redondear («128.52517…»): vale el mismo número con menos decimales.
 const { leerTextos, revisarDecimales, ocultos, redondeado } = require('./decimales.js');
 const fallas = new Set();
