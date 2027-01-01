@@ -1,3 +1,5 @@
+import { alternativaAsfalto } from './datosCostos';
+import LlevarCostos from './LlevarCostos';
 import React, { useState } from 'react';
 import { ScrollView, View, TextInput, Pressable } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -167,7 +169,7 @@ export function Tabla({ filas, cambiar, huso, pedirDescarga, leer = leerFilas, p
   );
 }
 
-export default function Asfalto({ form, set, obra, children, ...props }) {
+export default function Asfalto({ form, set, obra, cabecera, comparar, ...props }) {
   const { C } = useTema(),
     [opciones, mostrar] = useState(false);
   const f = form.asfalto ?? ejemploAsfalto,
@@ -209,7 +211,7 @@ export default function Asfalto({ form, set, obra, children, ...props }) {
       vistas={vistasMezclas(obra.id, [{ entrada: d, ...calculo }])}
       datos={
         <>
-          {children}
+          {cabecera}
           <Titulo n="01">Datos de entrada</Titulo>
           <Texto>Ejemplo UN-06 · MDC-19. Reemplace los datos por los ensayos de su laboratorio.</Texto>
           <Titulo>Criterio y tránsito</Titulo>
@@ -366,6 +368,7 @@ export default function Asfalto({ form, set, obra, children, ...props }) {
           ))}
         </>
       )}
+      <LlevarCostos comparar={comparar} alternativa={alternativaAsfalto(d, r)} />
       <BotonesMemoria
         {...props}
         accion="memoria-asfalto"

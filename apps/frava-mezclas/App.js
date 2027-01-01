@@ -1,3 +1,11 @@
+import Costos, { useCostos } from '../frava-canal/src/costos/Costos';
+import { vistasCostos } from '../frava-canal/src/costos/graficasCostos';
+import { PanelDiseno } from '../frava-canal/src/ui/panelEsquema';
+import { leerBytes } from '../frava-agua/src/data/archivos';
+import { escribirXlsx, leerXlsx } from '../frava-agua/src/calc/xlsx';
+import { filasTexto } from '../frava-agua/src/calc/tablaPuntos';
+import * as costos from './src/ui/datosCostos';
+import { memoriaCostosHtml } from './src/draw/memoriaCostos';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +28,16 @@ configurarLeads({ app: APP_ID, version: APP_VERSION });
 const fecha = () => new Date().toLocaleDateString('es-BO');
 const archivo = clave => 'mezclas-' + clave + '.json';
 
+function PanelCostos({ caso, ...props }) {
+  return <PanelDiseno {...props} valido={caso.ok} vistas={vistasCostos(caso)} />;
+}
+
+const configCostos = { ...costos, Panel: PanelCostos, memoriaCostosHtml,
+  archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
+const pantallas = { asfalto: Asfalto, costos: Costos, diseno: Mezclas, catalogo: Mezclas };
+
 function ProyectoMezclas() {
+  const conectarCostos = useCostos(configCostos);
   const { C, s } = useTema(estilos);
   const [sesion, actualizar] = useState(null);
   const [tipo, navegar] = useState(estadoInicial);
@@ -56,15 +73,17 @@ function ProyectoMezclas() {
   if (!depto) return <ElegirDepto nombre="Mezclas" onElegir={dep => guardarDato('depto', dep)}
     descripcion="Compara la dosificación de hormigón según ACI 211.1 y la norma boliviana." />;
 
+  function abrirObra(id) {
+    guardarDato('menu', recientes(menu, id));
+    navegar(abrir(tipo, id));
+  }
   const obra = OBRAS.find(o => o.id === tipo);
   if (!obra) return <Inicio obras={OBRAS} marca="Mezclas" trazos={TRAZOS} version={APP_VERSION}
     proyecto={perfil?.proyecto || 'Mezclas'} depto={depto} acento={acento} ultimas={menu}
-    onCambiarDepto={() => guardarDato('depto', null)} onAbrir={id => {
-      guardarDato('menu', recientes(menu, id));
-      navegar(abrir(tipo, id));
-    }} />;
+    onCambiarDepto={() => guardarDato('depto', null)} onAbrir={abrirObra} />;
 
-  const Pantalla = tipo === 'asfalto' ? Asfalto : Mezclas;
+  const Pantalla = pantallas[tipo];
+  const comparacion = conectarCostos(abrirObra);
   const meta = p => ({ proyecto: p?.proyecto || 'Mezclas', usuario: p?.nombre || '',
     ubicacion: [p?.municipio, depto].filter(Boolean).join(', '), fecha: fecha(), version: APP_VERSION, ...revision });
   async function generar({ abrirArchivo, accion }, persona, previa = false) {
@@ -81,19 +100,21 @@ function ProyectoMezclas() {
       ocupar(false);
     }
   }
-  return <>
-    <Barra titulo={obra.titulo} onInicio={() => navegar(volver(tipo))} />
-    <Pantalla obra={obra} form={form} set={k => v => editar(prev => ({ ...prev, [k]: v }))}
-      acento={acento} meta={meta(perfil)} ocupado={ocupado}
-      pedirDescarga={(abrirArchivo, accion) => perfil ? generar({ abrirArchivo, accion }, perfil) : pedir({ abrirArchivo, accion })}
-      verMemoria={abrirArchivo => generar({ abrirArchivo }, perfil, true)}>
+  const cabecera = <>
       <Text style={s.marca}>Proyecto · {meta(perfil).proyecto}</Text>
       <Revision estado={revision} acento={acento} onNuevaRevision={motivo => {
         const siguiente = nuevaRevision(revision, motivo, fecha());
         if (siguiente.error) return siguiente.error;
         guardarDato('revision', siguiente);
       }} />
-    </Pantalla>
+  </>;
+  return <>
+    <Barra titulo={obra.titulo} onInicio={() => navegar(volver(tipo))} />
+    <Pantalla cabecera={cabecera} {...(tipo === 'costos' ? comparacion : { comparar: comparacion.comparar })}
+      obra={obra} form={form} set={k => v => editar(prev => ({ ...prev, [k]: v }))}
+      acento={acento} meta={meta(perfil)} ocupado={ocupado}
+      pedirDescarga={(abrirArchivo, accion) => perfil ? generar({ abrirArchivo, accion }, perfil) : pedir({ abrirArchivo, accion })}
+      verMemoria={abrirArchivo => generar({ abrirArchivo }, perfil, true)} />
     <Registro visible={!!pedido} depto={depto} acento={acento} onCerrar={() => pedir(null)} onListo={p => {
       if (!pedido || bloqueo.current) return;
       guardarDato('perfil', p);
