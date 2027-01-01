@@ -40,10 +40,14 @@ function datosEntrada(tipo, entrada) {
 function filasMuro(r) {
   const filas = [['Coeficiente de empuje activo Ka', num(r.Ka)], ['Empuje activo Ea', num(r.Ea, 2), 'kN/m']];
   if (r.gammaGavion != null) filas.push(['Peso unitario del gavión', num(r.gammaGavion, 2), 'kN/m³']);
-  for (const caso of [r.estatico, r.sismo]) {
+  if (r.agua) filas.push(['Empuje del agua', num(r.agua.Ew), 'kN/m'], ['Subpresión', num(r.agua.U), 'kN/m']);
+  if (r.dentellon) filas.push(['Coeficiente de empuje pasivo Kp', num(r.dentellon.Kp)]);
+  for (const caso of [r.estatico, r.drenado, r.sismo]) {
     if (!caso) continue;
-    const sufijo = caso === r.sismo ? ' con sismo' : '';
-    if (sufijo) filas.push(['Coeficiente de empuje sísmico KAE', num(r.KAE)], ['Incremento sísmico del empuje', num(r.dEae, 2), 'kN/m']);
+    const sufijo = caso === r.sismo ? ' con sismo' : caso === r.drenado ? ' con relleno drenado' : '';
+    if (r.dentellon) filas.push(['Empuje pasivo en el dentellón' + sufijo, num(caso.Pp), 'kN/m'],
+      ['Empuje activo tras el dentellón' + sufijo, num(caso.Pad), 'kN/m']);
+    if (caso === r.sismo) filas.push(['Coeficiente de empuje sísmico KAE', num(r.KAE)], ['Incremento sísmico del empuje', num(r.dEae, 2), 'kN/m']);
     filas.push(['Factor de seguridad al vuelco' + sufijo, num(caso.FSv, 2)],
       ['Factor de seguridad al deslizamiento' + sufijo, num(caso.FSd, 2)],
       ['Excentricidad' + (sufijo || ' e'), num(caso.e), 'm'],
@@ -57,9 +61,9 @@ function verificaciones(d, r) {
   if (!r.estatico) return [control('Bishop · proyecto', r.FS, d.fsMinimo, '', r.cumple, true)];
   const filas = [];
   const B = d.B ?? d.hiladas[0].ancho;
-  for (const [caso, sufijo] of [[r.estatico, ''], [r.sismo, 'Sismo']]) {
+  for (const [caso, sufijo] of [[r.estatico, ''], [r.drenado, ''], [r.sismo, 'Sismo']]) {
     if (!caso) continue;
-    const nombre = sufijo ? 'Sismo · ' : 'Estático · ';
+    const nombre = caso === r.drenado ? 'Drenado · ' : sufijo ? 'Sismo · ' : 'Estático · ';
     filas.push(control(nombre + 'Vuelco', caso.FSv, d['fsVuelco' + sufijo], '', caso.cumpleVuelco, true, 2, '≥ ' + d['fsVuelco' + sufijo]),
       control(nombre + 'Deslizamiento', caso.FSd, d['fsDeslizamiento' + sufijo], '', caso.cumpleDeslizamiento, true, 2, '≥ ' + d['fsDeslizamiento' + sufijo]),
       control(nombre + '|e|/B', Math.abs(caso.e) / B, d['excentricidad' + sufijo], '', caso.cumpleExcentricidad, false, 5),
@@ -78,7 +82,8 @@ function documentoMuro(tipo, d, r, datos, metodo, filas = filasMuro(r), controle
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ecuaciones = [...metodo];
   if (r.estatico) ecuaciones.push(
-    'Por metro de muro. No se modela empuje hidrostático. Las sustituciones trigonométricas usan radianes. Se verifica la estabilidad exterior, sin diseño de armadura. El estudio geotécnico aporta qadm. Se omiten el empuje pasivo y el peso del suelo sobre la puntera.',
+    'Por metro de muro. ' + (r.agua ? 'Se incluye el empuje hidrostático.' : 'Relleno drenado, sin empuje de agua.') + ' Las sustituciones trigonométricas usan radianes. Se verifica la estabilidad exterior, sin diseño de armadura. El estudio geotécnico aporta qadm. ' +
+      (r.dentellon ? 'Se omite el peso del suelo sobre la puntera.' : 'Se omiten el empuje pasivo y el peso del suelo sobre la puntera.'),
     'MAN-4 p. 6–7 y MI-CIC p. 3. FSv = Mr/Mv, e = B/2 − (Mr − Mv)/N. Si |e| ≤ B/6, σmax,min = (N/B)(1 ± 6|e|/B). Fuera del tercio central, σmax = 2N/[3(B/2 − |e|)] y σmin = 0.',
     r.sismo && 'Mononobe-Okabe (MI-DER p. 7–8). θ = atan(kh/(1−kv)), b = 90°−β, D = cos(δ+b+θ), Ψ = [1+√(sen(φ+δ) sen(φ−θ−i)/(D cos(i−b)))]². KAE = cos²(φ−θ−b)/(Ψ cos θ cos²b D).',
     r.sismo && 'COR-024 p. 8 y EST-017 p. 13. ΔE = max(0, γH²[(1−kv)KAE−Ka]/2) + max(0, (KAE−Ka)qH). Actúa a puntoSismo·H sobre el talón, con la inclinación estática. Se suma kh·W en el centro de gravedad. kv solo interviene en Mononobe-Okabe.');

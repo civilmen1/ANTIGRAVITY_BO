@@ -15,7 +15,15 @@ const { fhwa, origenes, disenoMuro } = require('../src/ui/datosCostos');
 const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
 const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
 const memorias = { costos: memoriaCostosHtml, armado: memoriaArmadoHtml, voladizo: memoriaVoladizoHtml, gravedad: memoriaGravedadHtml, gavion: memoriaGavionHtml, talud: memoriaTaludHtml };
+const agua = { nivelAgua: 2, gammaSat: 20 };
+const dentellon = { dentellonProfundidad: .6, dentellonAncho: .4 };
+const casosVoladizo = {
+  'voladizo-agua': { ...inicial.voladizo, ...agua },
+  'voladizo-dentellon': { ...inicial.voladizo, ...dentellon },
+  'voladizo-agua-dentellon': { ...inicial.voladizo, ...agua, ...dentellon, kh: 0, coberturaFrente: 1 },
+};
 const casos = {
+  ...casosVoladizo,
   'costos-fhwa': fhwa,
   'costos-disenos': {
     periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',
@@ -55,4 +63,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { casos, memorias, calcular };
+module.exports = { casosVoladizo, casos, memorias, calcular };

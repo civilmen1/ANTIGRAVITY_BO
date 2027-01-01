@@ -1,3 +1,4 @@
+const { empujeEfectivo, GW } = require('../calc/voladizo');
 const { equilibrioBloque } = require('../calc/gravedad');
 const { desarrollo, grupoPasos } = require('./desarrolloArmado');
 const { RAD } = require('../calc/empujes');
@@ -41,7 +42,7 @@ function cargasMuro(filas, d, r, grupo) {
   const { He, Ka } = v;
   v.Eg = paso('Tierra', fuente, 'Eg = γ·Ka·He²/2', gamma * Ka * He ** 2 / 2, fuerza);
   v.Eq = paso('Sobrecarga', fuente, 'Eq = Ka·q·He', Ka * q * He, fuerza);
-  v.Ea = paso('Empuje activo', fuente, 'Ea = Eg + Eq', r.Ea ?? v.Eg + v.Eq, fuerza);
+  v.Ea = paso('Empuje activo', fuente, 'Ea = Eg + Eq', r.agua ? v.Eg + v.Eq : r.Ea ?? v.Eg + v.Eq, fuerza);
   v.zg = paso('Brazo de tierra', fuente, 'zg = He/3', He / 3, 'm');
   v.zq = paso('Brazo de sobrecarga', fuente, 'zq = He/2', He / 2, 'm');
   v.ang = vol ? v.i : Math.PI / 2 + δ - β;
@@ -116,37 +117,77 @@ function presiones(paso, v, max, min, nombres = ['σmax', 'σmin']) {
   }
 }
 
-function pasosEquilibrio(paso, v, caso, { sis, vol, junta }) {
+const hipotesis = 'Hipótesis de cálculo', efectivo = 'NHI-06-089 p. 10-14';
+function pasosAgua(paso, v, d, r) {
+  const { a, E1, E2, E3, P } = empujeEfectivo(d, r.Ka, r.Hv);
+  const { nivelAgua: hw, gammaSat: gs = d.gamma } = d;
+  Object.assign(v, { hw, gs, gw: GW, a, E1, E2, E3, ...r.agua });
+  paso('Altura seca', 'Geometría', 'a = He − hw', a, 'm');
+  paso('Tierra sobre el agua', efectivo, 'E1 = Ka·γ·a²/2', E1, fuerza);
+  paso('Presión uniforme bajo el nivel', efectivo, 'E2 = Ka·γ·a·hw', E2, fuerza);
+  paso('Suelo sumergido', efectivo, 'E3 = Ka·(gs − gw)·hw²/2', E3, fuerza);
+  v.Ea = paso('Empuje efectivo total', efectivo, 'Ea = E1 + E2 + E3 + Eq', r.Ea, fuerza);
+  v.P = paso('Primer momento efectivo', efectivo, 'P = E1·(hw + a/3) + E2·hw/2 + E3·hw/3 + Eq·zq', P + v.Eq * v.zq, momento);
+  paso('Empuje del agua', 'NHI-06-089 p. 10-40', 'Ew = gw·hw²/2', v.Ew, fuerza);
+  paso('Subpresión', hipotesis, 'U = gw·hw·B/2', v.U, fuerza);
+  v.Ws = paso('Peso adicional', hipotesis, 'Ws = (gs − γ)·t·máx(0; hw − z)', (gs - v.γ) * v.t * Math.max(0, hw - v.z), fuerza);
+  paso('Peso del relleno', hipotesis, 'Wr = γ·t·(h + subida/2) + Ws', r.Wrelleno, fuerza);
+  v.Wt = paso('Peso con saturación', hipotesis, 'Wt = W + Ws', v.W + v.Ws, fuerza);
+  v.Mt = paso('Momento con saturación', hipotesis, 'Mt = Mw + Ws·(B − t/2)', v.Mw + v.Ws * (v.B - v.t / 2), momento);
+}
+
+function pasosDentellon(paso, v, d, r, sis, agua) {
+  const { phiFundacion = d.phi, gammaFundacion: gf = d.gamma, coberturaFrente: hc = 0,
+    dentellonProfundidad: D, fraccionPasivo = 1, fraccionPasivoSismo = .67 } = d;
+  Object.assign(v, { gf, hc, D, f: phiFundacion * RAD, Kp: r.dentellon.Kp, Kf: r.dentellon.Ka,
+    fr: sis ? fraccionPasivoSismo : fraccionPasivo });
+  paso('Rankine pasivo', 'NHI-06-089 p. 10-12', 'Kp = tan(π/4 + f/2)²', v.Kp);
+  paso('Rankine activo de fundación', mo, 'Kf = tan(π/4 − f/2)²', v.Kf);
+  v.g = agua ? paso('Peso efectivo de fundación', efectivo, 'g = gf − gw', gf - GW, 'kN/m³') : gf;
+  v.sv = paso('Tensión vertical efectiva', efectivo, agua ? 'sv = q + γ·a + (gs − gw)·hw' : 'sv = q + γ·He',
+    v.q + (agua ? v.γ * v.a + (v.gs - GW) * v.hw : v.γ * v.He), 'kPa');
+  paso('Pasivo movilizado', sis ? hipotesis : 'NHI-06-089 p. 10-43', 'Pp = fr·Kp·g·(hc·D + D²/2)', v.Pp, fuerza);
+  paso('Activo en el dentellón', hipotesis, 'Pad = Kf·(sv·D + g·D²/2)', v.Pad, fuerza);
+}
+
+function pasosEquilibrio(paso, v, caso, { sis, vol, junta, agua, activo }) {
   const { Ea, Eg, Eq, zg, zq, ang, W } = v;
   const E = Ea + (sis ? v.E : 0);
   const empuje = sis ? '(Ea + E)' : 'Ea';
-  v.V = paso('Suma vertical', fuente, `V = W + ${empuje}·sin(ang)`, W + E * Math.sin(ang), fuerza);
-  v.Hh = paso('Suma horizontal', fuente, `Hh = ${empuje}·cos(ang)${sis ? ' + Fi' : ''}`, E * Math.cos(ang) + (sis ? v.Fi : 0), fuerza);
+  const sumar = activo && caso.Pad != null;
+  v.V = paso('Suma vertical', agua ? hipotesis : fuente, agua ? 'V = Wt + Ea·sin(ang) − U' : `V = W + ${empuje}·sin(ang)`,
+    (agua ? v.Wt : W) + E * Math.sin(ang) - (agua ? v.U : 0), fuerza);
+  v.Hh = paso('Suma horizontal', caso.Pad != null && !sumar ? hipotesis : sumar ? 'NHI-11-032 p. 11-29' : agua ? efectivo : fuente,
+    `Hh = ${empuje}·cos(ang)${sis ? ' + Fi' : ''}${agua ? ' + Ew' : ''}${sumar ? ' + Pad' : ''}`,
+    E * Math.cos(ang) + (sis ? v.Fi : 0) + (agua ? v.Ew : 0) + (sumar ? caso.Pad : 0), fuerza);
   paso(junta ? 'Normal a la junta' : 'Normal a la base', fuente, 'N = V·cos(α) + Hh·sin(α)', caso.N, fuerza);
   if (junta) paso('Tangencial', fuente, 'T = Hh·cos(α) − V·sin(α)', caso.T, fuerza);
   const cargas = sis ? 'Eg·zg + Eq·zq + E·zs' : 'Eg·zg + Eq·zq';
-  v.P = paso('Primer momento del empuje', fuente, 'P = ' + cargas, Eg * zg + Eq * zq + (sis ? v.E * v.zs : 0), momento);
-  paso('Momento estabilizante', fuente, vol ? `Mr = Mw + ${empuje}·sin(ang)·B` :
+  if (!agua) v.P = paso('Primer momento del empuje', fuente, 'P = ' + cargas, Eg * zg + Eq * zq + (sis ? v.E * v.zs : 0), momento);
+  paso('Momento estabilizante', agua ? hipotesis : fuente, agua ? 'Mr = Mt + Ea·sin(ang)·B' : vol ? `Mr = Mw + ${empuje}·sin(ang)·B` :
     `Mr = Mw + sin(ang)·(${empuje}·B·cos(α) − P/tan(β))`, caso.Mr, momento);
-  paso('Momento de vuelco', fuente, (vol ? 'Mv = cos(ang)·P' :
+  paso('Momento de vuelco', agua ? hipotesis : fuente, agua ? 'Mv = cos(ang)·P + Ew·hw/3 + U·2·B/3' : (vol ? 'Mv = cos(ang)·P' :
     `Mv = cos(ang)·(P − ${empuje}·B·sin(α))`) + (sis ? ' + Mi' : ''), caso.Mv, momento);
-  paso('Excentricidad', fuente, 'e = B/2 − (Mr − Mv)/N', caso.e, 'm');
+  paso('Excentricidad', caso.Pp != null ? 'NHI-06-089 p. 10-39' : fuente, 'e = B/2 − (Mr − Mv)/N', caso.e, 'm');
 }
 
 function desarrolloMuro(d, r) {
   const filas = [];
-  const { v, pesos } = cargasMuro(filas, d, r, 'Estático');
-  const { B } = v;
+  const { v: base, pesos } = cargasMuro(filas, d, r, r.agua ? 'Drenado' : 'Estático');
+  const { B } = base;
   const vol = r.talon != null;
-  for (const caso of [r.estatico, r.sismo]) {
+  for (const caso of [r.drenado, r.estatico, r.sismo]) {
     if (!caso) continue;
     const sis = caso === r.sismo;
-    const paso = grupoPasos(filas, sis ? 'Sismo' : 'Estático', v);
+    const v = { ...base }, agua = r.agua && caso === r.estatico;
+    const paso = grupoPasos(filas, sis ? 'Sismo' : caso === r.drenado ? 'Drenado' : 'Estático', v);
+    if (agua) pasosAgua(paso, v, d, r);
     if (sis) sismo(paso, v, r, d, pesos);
     Object.assign(v, caso, { mu: d.mu });
-    pasosEquilibrio(paso, v, caso, { sis, vol });
+    if (r.dentellon) pasosDentellon(paso, v, d, r, sis, agua);
+    pasosEquilibrio(paso, v, caso, { sis, vol, agua, activo: d.activoDentellon !== false });
     paso('Vuelco', fuente, 'FSv = Mr/Mv', caso.FSv);
-    paso('Deslizamiento', fuente, vol ? 'FSd = mu·N/Hh' : 'FSd = (mu·N + V·sin(α))/(Hh·cos(α))', caso.FSd);
+    paso('Deslizamiento', r.dentellon ? 'NHI-06-089 p. 10-43' : fuente, r.dentellon ? 'FSd = (mu·N + Pp)/Hh' : vol ? 'FSd = mu·N/Hh' : 'FSd = (mu·N + V·sin(α))/(Hh·cos(α))', caso.FSd);
     paso('Excentricidad relativa', 'Proyecto', 'er = |e|/B', Math.abs(caso.e) / B);
     presiones(paso, v, caso.sigmaMax, caso.sigmaMin);
   }

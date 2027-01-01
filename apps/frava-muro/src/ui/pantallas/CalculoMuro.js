@@ -61,6 +61,22 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
       <Boton texto="Calcular" principal onPress={() => guardar(calcular(tipo, d))} />
     </> : <>
       {inputs('i', 'q', 'mu', 'qadm')}
+      {tipo === 'voladizo' && <>
+        <Titulo>Agua en el relleno</Titulo>
+        <Texto>Deja 0 si el relleno está drenado</Texto>
+        {inputs('nivelAgua')}
+        {'gammaSat' in datos && inputs('gammaSat')}
+        <Titulo>Dentellón</Titulo>
+        <Texto>Deja 0 si no lleva</Texto>
+        {inputs('dentellonProfundidad', 'dentellonAncho')}
+        {'dentellonX' in datos && <>
+          {inputs('dentellonX', 'coberturaFrente', 'phiFundacion', 'gammaFundacion', 'fraccionPasivo')}
+          {sismo && inputs('fraccionPasivoSismo')}
+          <Texto>Empuje activo tras el dentellón</Texto>
+          <Opciones opciones={[[true, 'Sumar'], [false, 'No sumar']]} valor={datos.activoDentellon}
+            onChange={set('activoDentellon')} acento={props.acento} />
+        </>}
+      </>}
       <Titulo>Acción horizontal</Titulo>
       <Texto>Use kh = 0 para evaluar solo el caso estático.</Texto>
       {inputs('kh')}
@@ -85,7 +101,7 @@ export default function CalculoMuro({ tipo, memoria, children, ...props }) {
     {salida && <>
       <Mensajes mensajes={salida.errores} error />
       {salida.ok && <Resumen {...salida} />}
-      {tipo === 'voladizo' && <Texto>El costo del muro armado se compara desde Armado, donde se conoce el acero.</Texto>}
+      {tipo === 'voladizo' && <Texto>El costo del muro armado se compara desde Armado, donde se conoce el acero.{('gammaSat' in datos || 'dentellonX' in datos) && ' Armado todavía no los incluye.'}</Texto>}
       {salida.ok && ['gravedad', 'gavion'].includes(tipo) &&
         <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, salida.entrada, salida.resultado)} />}
       <Mensajes mensajes={salida.avisos} />
