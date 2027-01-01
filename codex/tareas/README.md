@@ -219,6 +219,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 208 | Zapata: corrida bajo muro | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 209 | Zapata: losa de cimentación | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 210 | Zapata: unión a tracción y punzonamiento con momento | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
+| 211 | Losa: ábaco y descolgado en la losa sin vigas | codex | apps/frava-losa | En curso |
 
 ## Ciclo automático
 
