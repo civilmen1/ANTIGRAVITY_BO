@@ -7,6 +7,10 @@ const { documentoZapata, comprobarArmado, minimo, filasCorte } = require('./docu
 const cortantes = [['Cortante en X', 'cortanteX'], ['Cortante en Y', 'cortanteY'], ['Punzonamiento', 'punzonamiento']];
 
 function filasZapata(r) {
+  return [...filasBaseZapata(r), ...filasApoyoZapata(r)];
+}
+
+function filasBaseZapata(r) {
   const filas = [];
   if (r.B != null) filas.push(['Ancho B', num(r.B, 2), 'm'], ['Largo L', num(r.L, 2), 'm'], ['Altura h', num(r.h, 2), 'm']);
   filas.push(['Carga total de servicio', num(r.Ptotal, 1), 'kN'],
@@ -21,11 +25,15 @@ function filasZapata(r) {
       ['Acero en ' + eje, num(f.As, 0), 'mm²'], ['Barras en ' + eje, num(f.barras, 0)],
       ['Separación en ' + eje, num(f.separacion, 0), 'mm']);
   }
-  filas.push(['Axial de diseño Pu', num(r.Pu, 1), 'kN'],
+  return filas;
+}
+
+function filasApoyoZapata(r) {
+  const filas = [['Axial de diseño Pu', num(r.Pu, 1), 'kN'],
     ['Aplastamiento: φPnb', num(r.aplastamiento.resistencia, 0), 'kN'],
     ['Acero mínimo de pasadores', num(r.aplastamiento.AsPasadores, 0), 'mm²'],
     ['Canto útil dy', num(r.dy, 1), 'mm'], ['Longitud de desarrollo', num(r.desarrollo.ld, 0), 'mm'],
-    ['Disponible en X', num(r.desarrollo.disponibleX, 0), 'mm'], ['Disponible en Y', num(r.desarrollo.disponibleY, 0), 'mm']);
+    ['Disponible en X', num(r.desarrollo.disponibleX, 0), 'mm'], ['Disponible en Y', num(r.desarrollo.disponibleY, 0), 'mm']];
   return filas.concat(filasUnion(r));
 }
 
@@ -54,6 +62,11 @@ function memoriaZapataHtml(d, r, meta) {
     'NSR-10 C.15.7, p. 302 y C.15.6, tabla C.12.2.2, pp. 230–236. dy ≥ 150 mm. Caso favorable, ψ = 1. K = 2.1 para db ≤ 20 mm y 1.7 para diámetros mayores. Si no cabe la barra recta se verifica el gancho de 90°.',
   ];
   if (r.B != null) metodo.push('Tanteo en pasos de 5 cm desde hMin hasta 2 m. Para cada altura se toma el menor B hasta 10 m con presión y contacto admisibles, redondeando L hacia arriba y usando Df efectiva = max(Df, h). Se aumenta h por cortante, punzonamiento, flexión, altura mínima o desarrollo de pasadores. El aplastamiento y el anclaje se verifican aparte.');
+  return documentoZapata(d, r, meta, metodo, filasZapata(r), verificacionesZapata(d, r),
+    undefined, '', null, desarrollo(pasosZapata(d, r), d));
+}
+
+function pasosZapata(d, r) {
   const { B = d.B, L = d.L, h = d.h, Ptotal, ex, ey, qu, dx, dy, d: canto } = r;
   const { cx, cy, PD, PL = 0, MxD = 0, MyD = 0, MxL = 0, MyL = 0,
     gammaHormigon = 24, gammaSuelo = 18, Df = h } = d;
@@ -136,8 +149,7 @@ function memoriaZapataHtml(d, r, meta) {
   }
 
   pasosUnion(filas, d, r);
-  return documentoZapata(d, r, meta, metodo, filasZapata(r), verificacionesZapata(d, r),
-    undefined, '', null, desarrollo(filas, d));
+  return filas;
 }
 
-module.exports = { memoriaZapataHtml, filasZapata, verificacionesZapata };
+module.exports = { filasBaseZapata, filasApoyoZapata, pasosZapata, memoriaZapataHtml, filasZapata, verificacionesZapata };

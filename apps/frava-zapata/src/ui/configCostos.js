@@ -4,7 +4,7 @@ const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion'
 module.exports = configurarPorCantidad({
   valoresNumericos,
   origenes: { verificar: 'Zapata aislada', dimensionar: 'Zapata dimensionada',
-    combinada: 'Zapata combinada', cabezal: 'Cabezal de pilotes' },
+    combinada: 'Zapata combinada', medianera: 'Zapata medianera con viga de enlace', cabezal: 'Cabezal de pilotes' },
   procedencia: () => 'Se conserva el veredicto global del diseño.',
   campos: { columnas: ['Columnas'], PD: ['Carga muerta', 'kN'], PL: ['Carga viva', 'kN'],
     Mx: ['Momento Mx', 'kN·m'], My: ['Momento My', 'kN·m'] },

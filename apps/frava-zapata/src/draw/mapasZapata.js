@@ -150,6 +150,37 @@ function reacciones(d, r) {
   });
 }
 
+// Se mantiene el armado elegido para que el cruce por 1 represente su límite resistente.
+function mapaMedianera(d, r, id) {
+  const { calcularMedianera } = require('../calc/medianera');
+  const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
+  const { resistenciaCortante } = require('../../../frava-viga/src/calc/cortante');
+  const presion = id === 'presion', y = presion ? 'L1' : 'hv';
+  return campo(rango(d.B1), rango(d[y]), (B1, valor) => {
+    const { resultado: t } = calcularMedianera({ ...d, B1, [y]: valor });
+    if (!t) return null;
+    if (presion) return t.q1;
+    const c = t.viga.cortante;
+    const { phiVn } = resistenciaCortante(c, 420, r.viga.cortante.s, c.VsMax);
+    const usos = [c.Vu / phiVn];
+    for (const lado of ['superior', 'inferior']) {
+      const f = t.viga[lado], As = r.viga[lado].AsProvisto;
+      if (!As) return null;
+      const { phiMn } = momentoNominal({ ...f.entrada, d: f.d }, As);
+      if (phiMn <= 0) return null;
+      usos.push(f.Mu / phiMn);
+    }
+    return Math.max(...usos);
+  }, {
+    id, titulo: presion ? 'Presión exterior de servicio' : 'Uso de la viga de enlace',
+    magnitud: presion ? 'q1' : 'Uso', unidad: presion ? 'kPa' : '–', decimales: 2,
+    ejeX: eje('B1'), ejeY: eje(y), punto: diseno(d.B1, d[y]),
+    limite: presion ? { valor: d.qadm, texto: 'qadm' } : { valor: 1, texto: 'Límite' },
+    nota: presion ? 'Cargas y ejes fijos. Compare la presión bruta con qadm del estudio geotécnico.' :
+      'Máximo de Mu/φMn en ambas caras y Vu/φVn con el armado de diseño fijo. Revise el detalle por separado.',
+  });
+}
+
 const generadores = {
   presion,
   bulbo: influencia,
@@ -162,6 +193,7 @@ function idsMapas(tipo) {
     verificar: ['presion', 'bulbo', 'uso'],
     dimensionar: ['presion', 'bulbo', 'uso'],
     combinada: ['presion', 'uso'],
+    medianera: ['presion', 'uso'],
     cabezal: ['reacciones', 'uso'],
     pilote: ['capacidad']
   }[tipo] ??
@@ -171,6 +203,7 @@ function idsMapas(tipo) {
 function mapasZapata(tipo, caso, id) {
   if (!caso?.ok || !caso.entrada || !caso.resultado) return [];
   const { entrada: d, resultado: r } = caso;
+  if (tipo === 'medianera') return idsMapas(tipo).filter(k => !id || k === id).map(k => mapaMedianera(d,r,k));
   const datos = {...d, B: r.B ?? d.B, L: r.L ?? d.L, h: r.h ?? d.h };
   return idsMapas(tipo).filter(k => !id || id === k).map(k => generadores[k](datos, r));
 }

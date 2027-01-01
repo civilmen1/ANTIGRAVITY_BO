@@ -216,6 +216,7 @@ function figuraZapata(v, P) {
 
 function gruposZapata(caso, vista, opciones) {
   const { entrada: d, resultado: r } = caso;
+  if (r.viga) return require('./planoMedianera').planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opciones });
   if (r.curva) return planoPilote(d, r, { rect, proyectar, vista, opciones });
   const armado = vista && !tieneArmado(r)
     ? { ...d, B: r.B ?? d.B, L: r.L ?? d.L, h: r.h ?? d.h, Df: Math.max(d.Df ?? 0, r.h ?? d.h), barras: [] }

@@ -50,7 +50,7 @@ function memoriaCombinadaHtml(d, r, meta) {
   return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'combinada', '', null, pasos, diagramas);
 }
 
-module.exports = { resumenCombinada, memoriaCombinadaHtml };
+module.exports = { diagramasLongitudinales, resumenCombinada, memoriaCombinadaHtml };
 
 function desarrolloCombinada(datos, r) {
   const { L, B, h, a1, s, c1x, c1y, c2x, c2y, PD1, PL1 = 0, PD2, PL2 = 0,
@@ -174,8 +174,6 @@ function desarrolloCombinada(datos, r) {
 
 // Conservar ambos lados de cada salto de V y las abscisas exactas usadas en el desarrollo.
 function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
-  const { AGUA, OBRA, TINTA, LINEA } = require('../../../frava-canal/src/draw/vista3d');
-  const colores = [AGUA, OBRA];
   const curvas = cargas.map(({ w, k, P1, P2, puntos }) => {
     const xs = [...new Set([...puntos, ...cortes, x1, x2, ...Array.from({ length: 81 }, (_, i) => L * i / 80)])].sort(
         (a, b) => a - b);
@@ -186,6 +184,12 @@ function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
       return salto ? [{ x, V: V + salto, M }, { x, V, M }] : [{ x, V, M }];
     });
   });
+  return diagramasLongitudinales(curvas, cargas, L, cortes, r);
+}
+
+function diagramasLongitudinales(curvas, cargas, L, cortes, r, enlace = false) {
+  const { AGUA, OBRA, TINTA, LINEA } = require('../../../frava-canal/src/draw/vista3d');
+  const colores = [AGUA, OBRA];
   const texto = (x, y, t, color = TINTA, ancla = 'middle') =>
       `<text x="${x}" y="${y}" font-size="10" fill="${color}" text-anchor="${ancla}">${t}</text>`;
   const X = x => 52 + 285 * x / L;
@@ -195,7 +199,8 @@ function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
         const valores = curvas.flat().map(p => p[id]);
         const min = Math.min(...valores), max = Math.max(...valores);
         const Y = v => 145 - 118 * (v - min) / (max - min);
-        const rotulo = esV ? 'Vu máx. a dL de las caras · ' + r.cortante.Vu.toFixed(1) :
+        const rotulo = enlace ? (esV ? 'Vu de diseño ' + num(r.cortante.Vu) :
+          'Mu superior ' + num(r.superior.Mu) + ' · inferior ' + num(r.inferior.Mu)) : esV ? 'Vu máx. a dL de las caras · ' + r.cortante.Vu.toFixed(1) :
                              'Mu máx. inferior ' + r.longitudinalInferior.Mu.toFixed(1) + ' · superior ' +
                 r.longitudinalSuperior.Mu.toFixed(1);
         const svg = [texto(12, 13, id + ' (' + unidad + ')', TINTA, 'start'), texto(337, 13, 'x (m)', TINTA, 'end')];
@@ -214,7 +219,7 @@ function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
           const secciones = esV ? cortes : cargas[i].puntos;
           for (const p of curva) {
             if (!secciones.includes(p.x)) continue;
-            const demanda = esV ? r.cortante.Vu : p.M > 0 ? r.longitudinalInferior.Mu : r.longitudinalSuperior.Mu;
+            const demanda = esV ? r.cortante.Vu : enlace ? r.superior.Mu : p.M > 0 ? r.longitudinalInferior.Mu : r.longitudinalSuperior.Mu;
             if (demanda > 0 && Math.abs(Math.abs(p[id]) - demanda) < demanda * 1e-8) {
               svg.push(`<circle cx="${X(p.x)}" cy="${Y(p[id])}" r="3.2" fill="${colores[i]}" stroke="white"/>`);
             }
@@ -224,6 +229,7 @@ function diagramasCombinada(cargas, L, x1, x2, cortes, r) {
       <svg xmlns="http://www.w3.org/2000/svg" width="500" viewBox="0 0 360 205">${svg.join('')}${
             texto(180, 196, rotulo + ' ' + unidad)}</svg>
       <figcaption>Geometría fija. Abscisa desde el borde izquierdo. Los puntos indican las secciones que rigen el diseño. ${
+            enlace ? 'Estática desde el lindero con tracción superior positiva. El peso del tramo libre se verifica aparte.' :
             esV ? 'Los saltos corresponden a las cargas de las columnas.' :
                   'El diseño considera las caras y el punto de cortante nulo entre ejes.'}</figcaption></figure>`;
       })

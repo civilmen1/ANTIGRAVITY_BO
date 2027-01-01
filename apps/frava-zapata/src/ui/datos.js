@@ -5,7 +5,11 @@ const { dimensionarZapata } = require('../calc/dimensionar');
 const { calcularCombinada } = require('../calc/combinada');
 const { calcularCabezal } = require('../calc/cabezal');
 
-const motores = { verificar: calcularZapata, dimensionar: dimensionarZapata, combinada: calcularCombinada, cabezal: calcularCabezal };
+const { calcularMedianera, predeterminados } = require('../calc/medianera');
+const baseMedianera = { ...predeterminados, B1: 1.6, L1: 3, h1: .5, a1: .2, c1x: .4, c1y: .4,
+  B2: 2.6, L2: 2.6, h2: .6, c2x: .5, c2y: .5, s: 5, bv: .5, hv: .9, PD1: 500, PL1: 250,
+  PD2: 800, PL2: 450, qadm: 230, Df: 1.5, fc: 25 };
+const motores = { medianera: calcularMedianera, verificar: calcularZapata, dimensionar: dimensionarZapata, combinada: calcularCombinada, cabezal: calcularCabezal };
 const comunes = {
   cx: 0.4, cy: 0.4, PD: 350, PL: 200, MxD: 0, MxL: 0, MyD: 0, MyL: 0,
   fc: 25, fy: 420, gammaHormigon: 24, recubrimiento: 75, diametro: 16, diametroPasador: 16,
@@ -23,6 +27,9 @@ const inicial = {
 };
 
 const campos = {
+  bv: ['Ancho de viga bv', 'm'], hv: ['Altura de viga hv', 'm'],
+  recubrimientoViga: ['Recubrimiento de viga', 'mm'], diametroViga: ['Barras de viga', 'mm'],
+  estribo: ['Diámetro del estribo', 'mm'], disipacion: ['Disipación NSR-10', ''],
   diametroPasador: ['Diámetro del pasador', 'mm'],
   a1: ['Del borde izquierdo al eje 1', 'm'], s: ['Distancia entre ejes', 'm'],
   nx: ['Pilotes en X'], ny: ['Pilotes en Y'], sx: ['Separación en X', 'm'], sy: ['Separación en Y', 'm'],
@@ -43,6 +50,9 @@ const campos = {
 };
 
 for (const i of [1, 2]) {
+  campos['B' + i] = ['Ancho perpendicular al lindero B' + i, 'm'];
+  campos['L' + i] = ['Largo paralelo al lindero L' + i, 'm'];
+  campos['h' + i] = ['Altura h' + i, 'm'];
   campos['c' + i + 'x'] = ['Lado en X de columna ' + i, 'm'];
   campos['c' + i + 'y'] = ['Lado en Y de columna ' + i, 'm'];
   campos['PD' + i] = ['Carga muerta PD' + i, 'kN'];
@@ -52,6 +62,7 @@ for (const i of [1, 2]) {
 
 // Los valores vinculados siguen al dato de referencia hasta que se editan.
 function completar(d, tipo) {
+  if (tipo === 'medianera') return { ...predeterminados, fcColumna: d.fc ?? predeterminados.fc, Df: d.hv, ...d };
   if (tipo === 'combinada') return { fcColumna: d.fc, Df: d.h, franja1: '', franja2: '', ...d };
   if (tipo === 'cabezal') return { fcColumna: d.fc, fcPilote: d.fc, ...d };
   return { fcColumna: d.fc, ...d };
@@ -69,8 +80,9 @@ function calcular(tipo, datos) {
   }
   const entrada = valoresNumericos(d, Object.keys(d));
   for (const k of Object.keys(entrada)) if (entrada[k] == null) entrada[k] = NaN;
+  if (tipo === 'medianera') entrada.disipacion = d.disipacion;
   const motor = motores[tipo];
   return { entrada, ...motor(entrada) };
 }
 
-module.exports = { campos, inicial, completar, calcular };
+module.exports = { baseMedianera, campos, inicial, completar, calcular };

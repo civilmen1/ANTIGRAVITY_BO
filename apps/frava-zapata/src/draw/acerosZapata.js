@@ -2,6 +2,8 @@ const { doblez } = require('../calc/union');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 
 function tieneArmado(r) {
+  if (r?.viga) return Boolean(r.viga.superior.barras && r.viga.inferior.barras &&
+    r.zapata1.flexion.barras && tieneArmado(r.interior));
   return r?.longitudinalInferior
     ? [r.longitudinalInferior, r.longitudinalSuperior, r.transversal1, r.transversal2].every(f => f.cumple)
     : Boolean(r?.flexionX?.cumple && r.flexionY.cumple);
@@ -38,8 +40,27 @@ function arranques(p, eje) {
   return { eje, db, cantidad, longitud: longitud / 1000, perfil, traslapo };
 }
 
+function armadoMedianera(d, r) {
+  const { cantidadEstribos } = require('../../../frava-viga/src/draw/acerosViga');
+  const { viga: v, zapata1: z } = r;
+  const { recubrimiento: rec, diametro: db, recubrimientoViga: rv, estribo, diametroViga } = d;
+  const luz = d.a1 + d.s + d.c2x / 2, cc = rv + estribo;
+  const interior = armadoZapata({ entrada: r.entradaInterior, resultado: r.interior });
+  const barras = ['superior', 'inferior'].map(k =>
+    familia('Viga ' + k, v[k], luz, cc, diametroViga, { tipo: 'gancho' }));
+  const cantidad = cantidadEstribos(luz, v.cortante.s);
+  const ancho = d.bv - 2 * rv / 1000, alto = d.hv - 2 * rv / 1000;
+  barras.push({ eje: 'Estribos', db: estribo, cantidad, longitud: 2 * (ancho + alto), separacion: v.cortante.s },
+    familia('Zapata 1 · transversal', z.flexion, d.L1, rec, db, z.anclaje),
+    familia('Zapata 1 · longitudinal', z.secundario, d.B1, rec, db, {}),
+    ...interior.barras.map(b => ({ ...b, eje: 'Zapata 2 · ' + b.eje })));
+  return { barras, luz, rec, db, pasadores: [arranques(z.pasadores, 'Pasadores C1'),
+    arranques(r.interior.pasadores, 'Pasadores C2')] };
+}
+
 function armadoZapata({ entrada: d, resultado: r }) {
   if (!tieneArmado(r)) throw new Error('La sección no cumple a flexión.');
+  if (r.viga) return armadoMedianera({ ...require('../calc/medianera').predeterminados, ...d }, r);
   const B = r.B ?? d.B, L = r.L ?? d.L, h = r.h ?? d.h;
   const rec = d.recubrimiento ?? 75, db = d.diametro ?? 16;
   const barras = r.longitudinalInferior ? [

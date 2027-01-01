@@ -10,6 +10,7 @@ const calculos = new Map([
   ['costos', calcularCostos], ['costos-diseno', disenoZapata],
   ['pilote', calcularPilote],
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['medianera', require('../src/calc/medianera').calcularMedianera],
   ['combinada', calcularCombinada], ['cabezal', calcularCabezal],
 ]);
 function ejecutarCaso(caso) {

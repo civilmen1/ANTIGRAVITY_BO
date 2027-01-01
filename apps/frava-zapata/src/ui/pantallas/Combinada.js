@@ -15,9 +15,9 @@ import { resumenCombinada, memoriaCombinadaHtml } from '../../draw/memoriaCombin
 import { calcular, inicial, campos, completar } from '../datos';
 import { OBRAS } from '../menu';
 
-export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...props }) {
+export function Cimentacion({ tipo, base = inicial[tipo], formulario, resumen, memoria, planta, ...props }) {
   const { C } = useTema();
-  const [datos, cambiar] = useState(inicial[tipo]);
+  const [datos, cambiar] = useState(base);
   useEffect(() => {
     if (props.traspaso) cambiar(prev => ({ ...prev, ...props.traspaso }));
   }, [props.traspaso]);
@@ -50,7 +50,10 @@ export function Cimentacion({ tipo, formulario, resumen, memoria, planta, ...pro
         <Resultados valores={informe.filas.slice(0, 2)} />
         {planta(entrada, r)}
       </>}
-      <Resultados valores={planta ? informe.filas.slice(2) : informe.filas} />
+      {informe.grupos ? informe.grupos.map(([nombre, valores]) => <React.Fragment key={nombre}>
+        <Titulo>{nombre}</Titulo>
+        <Resultados valores={valores} />
+      </React.Fragment>) : <Resultados valores={planta ? informe.filas.slice(2) : informe.filas} />}
       <Titulo>Verificaciones</Titulo>
       {informe.criterio && <Texto>{informe.criterio}</Texto>}
       <VerificacionesZapata controles={informe.verificaciones} />
