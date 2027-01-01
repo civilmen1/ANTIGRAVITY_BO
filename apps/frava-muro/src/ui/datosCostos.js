@@ -18,14 +18,15 @@ function transferir(origen, d, r) {
   if (origen === 'armado') {
     const { espesorZapata: z, espesorBase: tb, espesorCorona: tc } = d;
     const h = H - z;
+    if (d.nivelAgua) condiciones.nivelAgua = d.nivelAgua;
     const estabilidad = calcularVoladizo({ ...d, ...criterios, qadmSismo: qadm });
     cumple = cumple && estabilidad.ok && estabilidad.resultado.cumple;
     // Zapata, rectángulo y triángulo de la pantalla, como en el cálculo de estabilidad.
-    const volumen = B * z + tc * h + (tb - tc) * h / 2;
+    const volumen = B * z + tc * h + (tb - tc) * h / 2 + (r.dentellon ? d.dentellonAncho * d.dentellonProfundidad : 0);
     partidas = [
       partida('hormigon', 'Hormigón f′c = ' + num(d.fc, 'dato') + ' MPa', volumen, 'm³'),
       partida('acero', 'Acero de refuerzo fy = ' + num(d.fy, 'dato') + ' MPa', despieceMuro(d, r)?.total ?? null, 'kg'),
-      partida('encofrado', 'Encofrado', h + Math.hypot(h, tb - tc) + 2 * z, 'm²'),
+      partida('encofrado', r.dentellon ? 'Encofrado · dentellón vaciado contra el suelo, sin encofrado adicional' : 'Encofrado', h + Math.hypot(h, tb - tc) + 2 * z, 'm²'),
     ];
   } else if (origen === 'gravedad') {
     partidas = [

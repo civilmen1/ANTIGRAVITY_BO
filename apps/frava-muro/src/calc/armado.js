@@ -5,13 +5,12 @@ const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { desarrolloBase } = require('../../../frava-viga/src/calc/detalle');
 const { momentoSimple, anclaje, doblez, longitudGancho } = require('../../../frava-zapata/src/calc/union');
 const { exigir, resolverCaso, incrementoSismico, estabilidad } = require('./empujes');
-const { prepararVoladizo } = require('./voladizo');
+const { prepararVoladizo, empujeEfectivo, GW } = require('./voladizo');
 
 const notas = [
   'Envolvente de cargas según C.9.2.1, con acción sísmica cuando kh es positivo.',
   'Zapata rígida con presión lineal: la norma no fija el procedimiento de análisis del muro; el calculista confirma la hipótesis.',
   'No se cuenta el suelo sobre la puntera ni el empuje pasivo.',
-  'Quedan fuera el dentellón, el empuje de agua y la fisuración de la zapata.',
 ];
 
 // Área por metro y por capa. Separación entre ejes en mm y distancia libre de C.7.6.1.
@@ -84,39 +83,67 @@ function accionesPantalla(datos, cargas, y = 0) {
     const Vpantalla = ci * Ka * (1.6 * gamma * h ** 2 / 2 + fl * q * h) + (sis ? ci * Ep + Fi : 0);
     return { fl, Mpantalla, Vpantalla };
   }
-  return { Ep, Fi, Mi, casos: kh ? [esfuerzos(false), esfuerzos(true)] : [esfuerzos(false)] };
+  const casos = [esfuerzos(false)];
+  if (kh) casos.push(esfuerzos(true));
+  if (datos.nivelAgua) {
+    const pie = datos.espesorZapata + y;
+    const b = Math.max(0, datos.nivelAgua - pie);
+    const { P, Eg, Ew } = empujeEfectivo(datos, Ka, datos.H, pie);
+    casos.push({ fl: 1.6, Mpantalla: 1.6 * (ci * (P + Ka * q * h ** 2 / 2) + Ew * b / 3),
+      Vpantalla: 1.6 * (ci * (Eg + Ka * q * h) + Ew) });
+  }
+  return { Ep, Fi, Mi, casos };
 }
 
 function demandas(datos, cargas, dz) {
   const { B, puntera: p, espesorBase, espesorZapata: z, q = 0, kh = 0 } = datos;
   const { resultado, ci, si, Eg, Eq, Mw, suelo, gc } = cargas;
-  const { talon: t, Hv, Wmuro, Wrelleno, sismo, estatico, dEae = 0 } = resultado;
+  const { talon: t, Hv, Wmuro, agua, sismo, estatico, drenado = estatico, dEae = 0 } = resultado;
   const cara = p + espesorBase, xc = Math.max(0, p - dz / 1000);
   const Ms = suelo.reduce((s, [w, x]) => s + w * (x - cara), 0);
   const { Ep, Fi, Mi, casos } = accionesPantalla(datos, cargas);
   const combinaciones = [];
-  function caso(fd, sis, conQ = false) {
-    const { fl, Mpantalla, Vpantalla } = casos[Number(sis)];
+  function caso(fd, sis, conQ = false, mojado = false) {
+    const { fl, Mpantalla, Vpantalla } = mojado ? casos.at(-1) : casos[Number(sis)];
     const wq = conQ ? fl * q : 0;
-    const nombre = fd + 'D + ' + (sis ? '1.6H + 1.0L + 1.0E' : '1.6(H + L)') + (conQ ? ', q en el talón' : '');
-    const Ev = (1.6 * Eg + fl * Eq + (sis ? dEae : 0)) * si;
+    const nombre = fd + 'D + ' + (sis ? '1.6H + 1.0L + 1.0E' : '1.6(H + L)') + (conQ ? ', q en el talón' : '') + (mojado ? ' · con agua' : '');
+    const Ev = mojado ? 1.6 * resultado.Ea * si : (1.6 * Eg + fl * Eq + (sis ? dEae : 0)) * si;
     // La diferencia de vuelco incluye la inercia de las masas seleccionadas en estabilidad.
-    const Mv = ci * Hv * (1.6 * Eg / 3 + fl * Eq / 2) + (sis ? sismo.Mv - estatico.Mv : 0);
+    const Mv = mojado ? 1.6 * estatico.Mv : ci * Hv * (1.6 * Eg / 3 + fl * Eq / 2) + (sis ? sismo.Mv - drenado.Mv : 0);
     const pz = fd * gc * z;
-    const Nu = fd * (Wmuro + Wrelleno) + Ev + wq * t;
-    const Mr = fd * Mw + Ev * B + wq * t * (B - t / 2);
-    const { mayorado, reaccion } = contacto(Nu, B / 2 - (Mr - Mv) / Nu, B, nombre);
+    const extra = mojado ? cargas.extra : 0;
+    const Wrelleno = cargas.Wrelleno + extra;
+    const Nu = fd * (Wmuro + Wrelleno) + Ev + wq * t - (mojado ? 1.6 * agua.U : 0);
+    exigir(Nu > 0, 'La normal mayorada no es positiva en ' + nombre + '.');
+    const Mr = fd * (Mw + extra * (B - t / 2)) + Ev * B + wq * t * (B - t / 2);
+    const { mayorado, reaccion: sueloEfectivo } = contacto(Nu, B / 2 - (Mr - Mv) / Nu, B, nombre);
+    function reaccion(a, b, cara) {
+      const r = sueloEfectivo(a, b, cara);
+      if (mojado) {
+        // La subpresión actúa incluso donde se pierde el contacto.
+        const pendiente = 1.6 * GW * datos.nivelAgua / B;
+        const F = pendiente * (b ** 2 - a ** 2) / 2;
+        r.fuerza += F;
+        r.momento += pendiente * (b ** 3 - a ** 3) / 3 - cara * F;
+      }
+      return r;
+    }
     const apoyo = reaccion(cara, B, cara);
-    combinaciones.push({ nombre, fd, fl, sis, wq, Ev, Mv, Mr, ...mayorado, Mpantalla, Vpantalla,
+    combinaciones.push({ nombre, ...(mojado && { conAgua: true }), fd, fl, sis, wq, Ev, Mv, Mr, ...mayorado, Mpantalla, Vpantalla,
       Mpuntera: -reaccion(0, p, p).momento - pz * p ** 2 / 2,
       Vpuntera: reaccion(0, xc, p).fuerza - pz * xc,
-      Mtalon: (pz + wq) * t ** 2 / 2 + Ev * t - apoyo.momento + fd * Ms,
+      Mtalon: (pz + wq) * t ** 2 / 2 + Ev * t - apoyo.momento + fd * (Ms + extra * t / 2),
       Vtalon: (pz + wq) * t + fd * Wrelleno + Ev - apoyo.fuerza });
   }
   for (const sis of kh > 0 ? [false, true] : [false]) {
     caso(1.2, sis);
     if (q > 0 && t > 0) caso(1.2, sis, true);
     caso(0.9, sis);
+  }
+  if (agua) {
+    caso(1.2, false, false, true);
+    if (q > 0 && t > 0) caso(1.2, false, true, true);
+    caso(0.9, false, false, true);
   }
   const { Nu, eu, quPuntera, quTalon } = combinaciones[0];
   return { combinaciones, mayorado: { Nu, eu, quPuntera, quTalon }, KAE: resultado.KAE, dEae, Ep, Fi, Mi };
@@ -129,6 +156,36 @@ function envolvente(combinaciones, parte, seccion) {
   const e = dimensionar({ ...seccion, Mu: valor(m['M' + parte]), Vu: valor(v['V' + parte]) });
   if (parte === 'talon') e.cara = m.Mtalon >= 0 ? 'superior' : 'inferior';
   return { ...e, combinacionM: m.nombre, combinacionV: v.nombre };
+}
+
+function armarDentellon(datos, resultado, zapata, disponibleArriba, dt) {
+  const { dentellonProfundidad: D, dentellonAncho: w, diametroDentellon: db = 12,
+    gammaFundacion: gf = datos.gamma, coberturaFrente: hc = 0, q = 0 } = datos;
+  const { fc, fy, rec, sFisuracion } = zapata;
+  const { Kp, Ka } = resultado.dentellon;
+  const sv = q + datos.gamma * resultado.Hv;
+  const d = w * 1000 - rec - db / 2;
+  exigir(positivo(db) && d > 0, 'Revise el diámetro y el recubrimiento del dentellón. Debe quedar altura útil positiva.');
+  const Mp = Kp * gf * (hc * D ** 2 / 2 + D ** 3 / 3), Ma = Ka * (sv * D ** 2 / 2 + gf * D ** 3 / 3);
+  const Vp = Kp * gf * (hc * D + D ** 2 / 2), Va = Ka * (sv * D + gf * D ** 2 / 2);
+  const e = dimensionar({ fc, fy, rec, db, d, espesor: w, sFisuracion,
+    Mu: 1.6 * Math.max(Mp, Ma), Vu: 1.6 * Math.max(Vp, Va) });
+  const disponibleAbajo = D * 1000 - rec, ancho = w * 1000 - 2 * rec;
+  const { K, ld } = desarrolloBase({ fc, fy, diametro: db });
+  const k = rec >= 65 ? .7 : 1;
+  const ldh = e.AsProvisto ? longitudGancho(fy, db, raizFc(fc), k, e.AsRequerido, e.AsProvisto) : null;
+  const arriba = !ldh ? null : disponibleArriba >= ld ? 'recta' : disponibleArriba >= ldh ? 'gancho' : null;
+  const minimoDoblez = 2 * doblez(db).exterior;
+  const cabe = ancho >= minimoDoblez;
+  e.anclaje = { disponibleArriba, disponibleAbajo, ld, ldh, k, K, arriba, cabe, ancho, minimoDoblez,
+    cumple: !!arriba && disponibleAbajo >= ldh && cabe };
+  e.cumple &&= e.anclaje.cumple;
+  e.longitud = 2 * (disponibleAbajo + disponibleArriba) + ancho + (arriba === 'gancho' ? 24 * db : 0);
+  const As = aceroMinimo(w, D, fy);
+  const barras = 2 * Math.max(2, Math.ceil(As / (2 * areaBarra(dt)) - 1e-9), 1 + Math.ceil(disponibleAbajo / 450 - 1e-9));
+  e.longitudinal = { As, barras, AsProvisto: barras * areaBarra(dt) };
+  return { ...e, Kp, Ka, sv, Mp, Ma, Vp, Va, combinacionM: Mp >= Ma ? 'Pasivo drenado' : 'Activo drenado',
+    combinacionV: Vp >= Va ? 'Pasivo drenado' : 'Activo drenado' };
 }
 
 function verificarArmado(datos) {
@@ -149,7 +206,10 @@ function verificarArmado(datos) {
   const capas = tb > 0.25 + 1e-12 ? 2 : 1;
   const minimoVertical = db => (db <= 16 && fy >= 420 ? 0.0012 : 0.0015) * tb * 1e6 / capas;
   const AsJunta = minimoVertical(dbp), fs = 2 * fy / 3;
-  const sFisuracion = Math.min(380 * 280 / fs - 2.5 * rp, 300 * 280 / fs);
+  const limiteFisuracion = rec => Math.min(380 * 280 / fs - 2.5 * rec, 300 * 280 / fs);
+  const sFisuracion = limiteFisuracion(rp);
+  const sfz = datos.fisuracionZapata ? limiteFisuracion(rz) : Infinity;
+  exigir(sfz >= 10, 'Reduzca el recubrimiento de zapata para controlar la fisuración (C.10.6.4).');
   exigir(sFisuracion >= 10, 'Reduzca el recubrimiento de pantalla para controlar la fisuración (C.10.6.4).');
   const pantalla = envolvente(combinaciones, 'pantalla', { fc, fy, d: dp, espesor: tb, rec: rp, db: dbp, AsJunta, sFisuracion });
   Object.assign(pantalla, { AsJunta, sFisuracion });
@@ -177,7 +237,7 @@ function verificarArmado(datos) {
   const Ash = cuantia * 1e6 * (tc + tb) / 2;
   const horizontal = { cuantia, capas, As: Ash, ...reparto(Ash / capas, dbh, 3000 * tc) };
 
-  const zapata = { fc, fy, d: dz, espesor: z, h: z, rec: rz, db: dbz };
+  const zapata = { fc, fy, d: dz, espesor: z, h: z, rec: rz, db: dbz, sFisuracion: sfz };
   const puntera = envolvente(combinaciones, 'puntera', zapata);
   const talonZapata = envolvente(combinaciones, 'talon', zapata);
   const simple = momentoSimple(z, fc);
@@ -185,6 +245,13 @@ function verificarArmado(datos) {
   const temperatura = { As: At, capas: ct, ...reparto(At / ct, dbt, 5000 * z) };
 
   const pruebas = [];
+  const dentellon = cargas.resultado.dentellon && armarDentellon(datos, cargas.resultado, zapata, disponible, dbt);
+  if (dentellon) {
+    const a = dentellon.anclaje;
+    pruebas.push([!!a.arriba, 'Dentellón · Aumente el espesor de zapata o reduzca el diámetro para anclar la U arriba.'],
+      [a.ldh != null && a.disponibleAbajo >= a.ldh, 'Dentellón · Aumente la profundidad para desarrollar el gancho inferior.'],
+      [a.cabe, 'Dentellón · La U no cabe. Aumente el ancho o reduzca el diámetro.']);
+  }
   for (const [nombre, e, vuelo] of [['Puntera', puntera, p], ['Talón', talonZapata, talon]]) {
     const acero = { AsReq: e.AsRequerido, barras: e.separacion ? 1000 / e.separacion : null };
     for (const [clave, lado, luz] of [['anclaje', 'exterior', vuelo], ['anclajeInterior', 'interior', B - vuelo]]) {
@@ -194,7 +261,7 @@ function verificarArmado(datos) {
     }
   }
   for (const [nombre, e] of [['Pantalla', pantalla], ['Puntera', puntera], ['Talón', talonZapata],
-    ['Cara frontal', frente], ['Refuerzo horizontal de la pantalla', horizontal], ['Temperatura de la zapata', temperatura]]) {
+    ['Dentellón', dentellon], ['Cara frontal', frente], ['Refuerzo horizontal de la pantalla', horizontal], ['Temperatura de la zapata', temperatura]]) {
     if (!e) continue;
     if ('cumpleFlexion' in e) {
       pruebas.push([e.cumpleFlexion, nombre + ' · No cumple flexión (C.10.3). Aumente el espesor.'],
@@ -206,11 +273,19 @@ function verificarArmado(datos) {
     [ldh != null && disponible >= ldh, 'Gancho de pantalla insuficiente (C.12.5). Aumente el espesor de zapata o use una barra más delgada.'],
     [junta.cumple, 'Cortante por fricción insuficiente (C.11.6 y C.15.8.1.4). Aumente el acero vertical y revise el espesor de pantalla.']);
   return comprobar({ Ka, talon, ...cargasU, pantalla, frente, junta, horizontal, momentoSimple: simple,
-    puntera, talonZapata, temperatura }, pruebas);
+    puntera, talonZapata, temperatura, ...(dentellon && { dentellon }),
+    ...(datos.fisuracionZapata && { sFisuracionZapata: sfz }),
+    ...(datos.nivelAgua && { hidraulica: cargas.resultado }) }, pruebas);
 }
 
 function calcularArmado(datos) {
-  return documentar(resolverCaso(datos, verificarArmado), notas);
+  const salida = resolverCaso(datos, verificarArmado);
+  const info = [...notas];
+  if (datos?.dentellonProfundidad) info[2] = 'El dentellón se arma en ambas caras para el mayor empuje drenado, sin reducir el pasivo. Se vacía contra el suelo, sin encofrado adicional.';
+  if (datos?.nivelAgua && datos.kh) info.push('El sismo se verifica con el relleno drenado. Si el nivel de agua es permanente, hace falta otro análisis.');
+  if (!datos?.fisuracionZapata) info.push('Queda fuera el control voluntario de fisuración de la zapata.');
+  if (datos?.fisuracionZapata) info.push('Control voluntario de fisuración de la zapata, recomendable con agua. C.10.6 se refiere a vigas y losas en una dirección.');
+  return documentar(salida, info);
 }
 
 module.exports = { calcularArmado, accionesPantalla };

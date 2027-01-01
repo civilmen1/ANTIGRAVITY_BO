@@ -218,4 +218,4 @@ function desarrolloMuro(d, r) {
   return desarrollo(filas, d);
 }
 
-module.exports = { sismo, cargasMuro, presiones, desarrolloMuro };
+module.exports = { pasosAgua, sismo, cargasMuro, presiones, desarrolloMuro };

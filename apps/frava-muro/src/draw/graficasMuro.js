@@ -117,6 +117,7 @@ function pantalla(d, r) {
   return [['Mu', 'φMn', 'Momento', 'kN·m/m'], ['Vu', 'φVc', 'Cortante', 'kN/m']].map(([k, resistencia, titulo, unidad]) => {
     const clave = k[0] + 'pantalla';
     const series = [{ nombre: k, datos: acciones.map(([y, casos]) => [y, Math.max(...casos.map(c => c[clave]))]) }];
+    if (r.hidraulica) series.push({ nombre: k + ' · con agua', datos: acciones.map(([y, casos]) => [y, casos.at(-1)[clave]]) });
     const capacidad = muestras(h, z => {
       const altura = util(z);
       if (altura <= 0) return null;

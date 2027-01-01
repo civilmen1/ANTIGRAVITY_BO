@@ -11,7 +11,7 @@ const procedencia = tipo => ({
 
 module.exports = configurarPorCantidad({
   valoresNumericos, origenes, procedencia,
-  campos: Object.fromEntries(['H', 'gamma', 'phi', 'i', 'q', 'kh', 'qadm'].map(k => [k, campos[k]])),
+  campos: { ...Object.fromEntries(['H', 'gamma', 'phi', 'i', 'q', 'kh', 'qadm'].map(k => [k, campos[k]])), nivelAgua: ['Nivel de agua', 'm'] },
   alcance: 'Las cantidades son por metro de muro y no incluyen excavación, relleno, drenaje ni juntas. Agrégalos como partidas si cambian entre alternativas.',
   recomendacion: 'Compara muros que resuelvan el mismo tramo.',
 });

@@ -13,7 +13,8 @@ const motores = { armado: calcularArmado, voladizo: calcularVoladizo, gravedad: 
 const [, , archivo, carpeta = join(__dirname, 'salida', 'planos_muro')] = process.argv;
 try {
   const casos = archivo ? JSON.parse(readFileSync(archivo, 'utf8')) :
-    Object.entries(require('./memorias_muro').casosVoladizo).map(([id, datos]) => ({ id, tipo: 'voladizo', datos }));
+    Object.entries({ ...require('./memorias_muro').casosVoladizo, ...require('./memorias_muro').casosArmado })
+      .map(([id, datos]) => ({ id, tipo: id.split('-')[0], datos }));
   if (!Array.isArray(casos)) throw new Error('Se esperaba una lista de casos.');
   mkdirSync(carpeta, { recursive: true });
   for (const { id, tipo, datos, proyecto } of casos) {
