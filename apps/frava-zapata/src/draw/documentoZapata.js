@@ -3,14 +3,14 @@ const { esc, num, control, cuadroControles, documentoHtml, metodoHtml } = requir
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 const { expo } = require('../../app.json');
-const { campos, inicial, completar } = require('../ui/datos');
+const { campos, inicial, completar, baseMedianera } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 
 function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
   tipo = r.B == null ? 'verificar' : 'dimensionar', croquis = '', datosEntrada = null, desarrollo = '', curvas = '') {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
-  const ejemplo = datosEntrada ? null : completar(inicial[tipo], tipo);
+  const ejemplo = datosEntrada ? null : completar(tipo === 'medianera' ? baseMedianera : inicial[tipo], tipo);
   const entradas = datosEntrada?.filas ?? Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     let origen = 'Usuario';
@@ -19,7 +19,12 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
     return [nombre, v, unidad, origen];
   });
   const barras = (nombre, f) => [nombre, f.barras == null ? '—' : f.barras + ' Ø' + (d.diametro ?? 16), 'mm'];
-  const resumen = tipo === 'pilote' ? [['Carga por pilote', num(r.cargaPorPilote, 1), 'kN'],
+  const resumen = tipo === 'medianera' ? [
+    ['Exterior B × L', num(d.B1) + ' × ' + num(d.L1), 'm'],
+    ['Interior B × L', num(d.B2) + ' × ' + num(d.L2), 'm'],
+    ['Viga b × h', num(d.bv) + ' × ' + num(d.hv), 'm'],
+    ['Presión exterior', num(r.q1), 'kPa'], ['Presión interior', num(r.interior.qmax), 'kPa'],
+  ] : tipo === 'pilote' ? [['Carga por pilote', num(r.cargaPorPilote, 1), 'kN'],
     ['Qadm por pilote', num(r.QadmPorPilote, 1), 'kN']] : [
     ['B × L', num(r.B ?? d.B) + ' × ' + num(r.L ?? d.L), 'm'], ['Altura h', num(r.h ?? d.h), 'm'],
     ...(tipo === 'combinada' ? [barras('Inferior', r.longitudinalInferior), barras('Superior', r.longitudinalSuperior),

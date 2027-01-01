@@ -50,7 +50,7 @@ function controlesUnion(r) {
   return filas;
 }
 
-function pasosUnion(filas, d, r) {
+function pasosUnion(filas, d, r, { alturaParrilla, diametroApoyo } = {}) {
   const { fc, fy, rec, db } = materiales(d);
   const { B = d.B, L = d.L, h = d.h } = r;
   const fcc = d.fcColumna ?? fc, emp = r.pilotes ? d.empotramiento ?? 100 : 0;
@@ -60,7 +60,7 @@ function pasosUnion(filas, d, r) {
   if (r.pasadores1) {
     paso('Hormigón simple', 'C.22.4.7, C.22.5.1 y C.9.3.5, pp. 423–424 y 139',
       h >= .2 ? 'Ms = 0.60·0.42·R·B·(h − 0.05)²·1000/6' : 'Ms = 0·h', r.momentoSimple, 'kN·m');
-  } else {
+  } else if (r.nucleo) {
     for (const { nombre, P, Mx, My, indice } of r.nucleo.casos) {
       grupoPasos(filas, 'Núcleo de la columna', { P, Mx, My, cx: d.cx, cy: d.cy })(
         nombre + ' · límite 1/6', nucleo, 'i = |Mx|/(P·cx) + |My|/(P·cy)', indice);
@@ -69,7 +69,7 @@ function pasosUnion(filas, d, r) {
   for (const n of columnas(r)) {
     const a = r['aplastamiento' + n], p = r['pasadores' + n], dp = p.diametro;
     const { exterior, radio } = doblez(dp);
-    const q = grupoPasos(filas, 'Unión' + (n ? ' con columna ' + n : ''), { ...mat, cx: d['c' + n + 'x'], cy: d['c' + n + 'y'],
+    const q = grupoPasos(filas, 'Unión' + (n ? ' con columna ' + n : ''), { ...mat, db: diametroApoyo ?? db, cx: d['c' + n + 'x'], cy: d['c' + n + 'y'],
       x: n === 2 ? d.a1 + d.s : d.a1, A1: a.A1, F: a.factor, Amin: a.AsPasadores, dp, N: p.barras,
       Pc: a.phiPnbColumna, Pz: a.phiPnbZapata, D: exterior, radio, disp: p.disponible, tras: p.traslapo });
     q('Área cargada', apoyo, 'A1 = cx·cy·10^6', a.A1, 'mm²');
@@ -91,7 +91,7 @@ function pasosUnion(filas, d, r) {
     q('Longitud por pasador', giro, 'Lp = disp + tras + π·radio/2 + 12·dp', p.longitud, 'mm');
   }
   for (const [nombre, a] of anclajes(r)) {
-    const q = grupoPasos(filas, nombre, { ...mat, ...a, v: a.vuelo, M1: a.momentos?.[0], M2: a.momentos?.[1], di: r.dL });
+    const q = grupoPasos(filas, nombre, { ...mat, h: alturaParrilla ?? h, ...a, v: a.vuelo, M1: a.momentos?.[0], M2: a.momentos?.[1], di: r.dL });
     if (a.momentos) q('Envolvente en la cara', 'C.15.6.2, p. 302', 'Mu = máx(0; M1; M2)', a.Mu, 'kN·m');
     if (a.momentos) {
       const n = a.columna;

@@ -8,6 +8,7 @@ const { materialesPiloteCsv } = require('../src/draw/planoPilote');
 
 const motores = new Map([
   ['zapata', calcularZapata], ['dimensionar', dimensionarZapata],
+  ['medianera', require('../src/calc/medianera').calcularMedianera],
   ['combinada', require('../src/calc/combinada').calcularCombinada],
   ['cabezal', require('../src/calc/cabezal').calcularCabezal],
   ['pilote', require('../src/calc/pilote').calcularPilote],

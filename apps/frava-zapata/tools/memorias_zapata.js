@@ -3,7 +3,7 @@ const { calcularPilote } = require('../src/calc/pilote');
 const { memoriaPiloteHtml } = require('../src/draw/memoriaPilote');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { calcular, inicial } = require('../src/ui/datos');
+const { calcular, inicial, baseMedianera } = require('../src/ui/datos');
 const { memoriaZapataHtml } = require('../src/draw/memoriaZapata');
 
 const { memoriaCombinadaHtml } = require('../src/draw/memoriaCombinada');
@@ -12,7 +12,7 @@ const { memoriaCabezalHtml } = require('../src/draw/memoriaCabezal');
 const { fhwa, disenoZapata } = require('../src/ui/datosCostos');
 const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
 const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
-const memorias = { costos: memoriaCostosHtml, pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
+const memorias = { medianera: require('../src/draw/memoriaMedianera').memoriaMedianeraHtml, costos: memoriaCostosHtml, pilote: memoriaPiloteHtml, zapata: memoriaZapataHtml, dimensionar: memoriaZapataHtml,
   combinada: memoriaCombinadaHtml, cabezal: memoriaCabezalHtml };
 
 const casos = {
@@ -36,6 +36,9 @@ const casos = {
   'pilote-friccion-negativa': { ...BASE, N: 350, L: 14, estratos: [
     { nombre: 'Relleno blando', tipo: 'cohesivo', espesor: 4, gamma: 16, gammaSat: 17, cu: 15, negativa: true }, ...BASE.estratos] },
   'pilote-no-cumple': { ...BASE, N: 2500 },
+  'medianera-base': baseMedianera,
+  'medianera-dmi': { ...baseMedianera, hv: .6, s: 8, disipacion: 'DMI' },
+  'medianera-no-cumple': { ...baseMedianera, qadm: 150 },
   'combinada-lindero': inicial.combinada,
   'combinada-interior': { ...inicial.combinada, L: 7, a1: 1.2 },
   'combinada-delgada': { ...inicial.combinada, h: 0.4 },
