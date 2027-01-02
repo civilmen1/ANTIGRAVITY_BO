@@ -47,7 +47,7 @@ test('La vista imprimible y el DXF identifican las mismas barras y escalas', () 
   for (const texto of [planoLosaHtml(modelo), planoLosaDxf(modelo)]) {
     assert.doesNotMatch(texto, /NaN|undefined|preliminar/i);
     for (const rotulo of ['Indicadas', 'Sin escala', 'FRAVA Losa v', 'NSR-10 C.13.9',
-      ...modelo.barras.map(b => b.posicion + ': Ø10 c/' + b.s + ' mm')]) assert.ok(texto.includes(rotulo), rotulo);
+      ...modelo.barras.map(b => b.posicion + ': Ø10 c/' + b.s / 10 + ' cm')]) assert.ok(texto.includes(rotulo), rotulo);
   }
 });
 

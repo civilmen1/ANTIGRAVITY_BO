@@ -1,5 +1,5 @@
 const { conTransferencia } = require('../../../frava-canal/src/costos/datosCostos');
-const { num } = require('../../../frava-canal/src/draw/numero');
+const { num, enCm } = require('../../../frava-canal/src/draw/numero');
 const { numero } = require('../../../frava-agua/src/calc/tablaPuntos');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { zonas } = require('../calc/sinVigas');
@@ -87,6 +87,7 @@ function alternativaLosa(tipo, caso, ancho, extension, modelo) {
   agregar('hormigon', 'Hormigón f′c = ' + num(fc, 'dato') + ' MPa', volumen, 'm³');
   agregar('refuerzo', 'Acero de refuerzo fy = ' + num(vigueta ? 420 : fy, 'dato') + ' MPa',
     aceroLosa(tipo, caso, ancho, extension, modelo), 'kg');
+  if (reforzada) partidas.at(-1).nota = 'Estribos · filas c/' + enCm(d.sEstribo) + ' cm · ramas c/' + enCm(d.separacionRamas) + ' cm';
   if (!vigueta) agregar('encofrado', 'Encofrado', encofrado, 'm²');
   if (nervada) {
     const hueco = 1 - bw / s;

@@ -34,4 +34,21 @@ function divisiones(min, max, decimales, cantidad = 4) {
   return [min];
 }
 
-module.exports = { num, divisiones };
+const centimetros = formato({ maximumFractionDigits: 2 });
+function enCm(mm) {
+  return mm != null && Number.isFinite(Number(mm)) ? centimetros.format(mm / 10) : '—';
+}
+
+// El formulario conserva el texto mientras se edita. El diseño siempre usa mm.
+function camposEnCm(datos, campos, alGuardar = false) {
+  const salida = { ...datos };
+  for (const [clave, valor] of Object.entries(datos)) {
+    if (campos[clave]?.[1] !== 'cm') continue;
+    const texto = String(valor ?? '').trim().replace(',', '.');
+    if (!texto) salida[clave] = '';
+    else salida[clave] = alGuardar ? Number(texto) * 10 : dato.format(Number(texto) / 10);
+  }
+  return salida;
+}
+
+module.exports = { num, divisiones, enCm, camposEnCm };

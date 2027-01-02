@@ -1,3 +1,5 @@
+import { camposEnCm } from '../../../../frava-canal/src/draw/numero';
+import { avisosCuantia } from '../../draw/cuantiasLosa';
 import PanelLosa from '../PanelLosa';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { errorTramo } from '../../draw/acerosLosa';
@@ -14,7 +16,8 @@ import { OBRAS } from '../menu';
 
 export default function CalculoLosa({ tipo, memoria, resumen, children, Alternativas, PlanoTramo, ...props }) {
   const { C } = useTema();
-  const { d, set, setD, r } = useHerramienta(inicial[tipo], datos => calcular(tipo, datos));
+  const { d, set, setD, r } = useHerramienta(() => camposEnCm(inicial[tipo], campos),
+    datos => calcular(tipo, camposEnCm(datos, campos, true)));
   const [ancho, setAncho] = React.useState(tipo === 'nervada' ? '4.8' : '5');
   const [extensionSuperior, setExtension] = React.useState('1');
   const metros = valoresNumericos({ ancho, extensionSuperior }, ['ancho', 'extensionSuperior']);
@@ -38,7 +41,9 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
       {Alternativas && <Alternativas filas={datos.alternativas} />}
       <Titulo>Verificaciones</Titulo>
       {datos.controles.map(([titulo, limite, ok, calculado]) => {
-        const [nombre, fuente] = titulo.split(' · ');
+        const partes = titulo.split(' · ');
+        const fuente = partes.length > 1 ? partes.pop() : '';
+        const nombre = partes.join(' · ');
         const flexion = limite.startsWith('φMn');
         const relacion = nombre === 'Relación l2/l1';
         const cita = fuente && fuente !== 'ficha' && !(flexion && tipo === 'panel') ? ' (' + fuente + ')' : '';
@@ -57,6 +62,7 @@ export default function CalculoLosa({ tipo, memoria, resumen, children, Alternat
       })}
     </>}
     <Mensajes mensajes={r.avisos} />
+    {r.ok && <Mensajes mensajes={avisosCuantia(datos.controles)} />}
     <Mensajes mensajes={r.notas} />
     <BotonesMemoria {...props} accion={'memoria-' + tipo} titulo={OBRAS.find(o => o.id === tipo).titulo}
       deshabilitado={!r.ok} generar={meta => memoria(r.entrada, r.resultado, { ...meta, medidas })} />

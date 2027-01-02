@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { cuantiaLoseta, filasCuantia } = require('./cuantiasLosa');
 const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { notasNervada } = require('../calc/notas');
 const { controlLosa, documentoLosa, estado, zonas, cargasTramo, controlFlexion, cortanteYEspesor, metodoTramo } = require('./documentoLosa');
@@ -29,11 +31,12 @@ function resumenNervada(d, r, imprimir = false) {
       const apoyo = clave === 'negativoInterior' ? 'interior' : 'exterior';
       filas.push(['Acero superior en el apoyo ' + apoyo, num(f?.As, 0), 'mm²']);
     }
-    if (f) controles.push(controlFlexion(nombre, f, 'kN·m'));
+    if (f) controles.push(controlFlexion(nombre, f, 'kN·m'), ...filasCuantia(nombre, d, r, f));
   }
   cortanteYEspesor(r, filas, controles, d);
   filas.push(['Acero de la loseta', num(r.loseta.As, 0), 'mm²/m'],
-    ['Separación máxima del acero de la loseta', num(r.loseta.sMax, 0), 'mm']);
+    ['Cuantía mínima de la loseta', num(cuantiaLoseta(d, r)), '%'],
+    ['Separación máxima del acero de la loseta', enCm(r.loseta.sMax), 'cm']);
   return { filas, controles };
 }
 

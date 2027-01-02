@@ -1,3 +1,4 @@
+const { minimoNervio, cuantiaLoseta, pasosCuantia } = require('./cuantiasLosa');
 const { capasEsquina } = require('../calc/panel');
 const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
@@ -55,7 +56,7 @@ function geometria(filas, d, r) {
   p('Altura bajo loseta', 'Geometría', 'resalto = h − hf', h - hf, 'mm');
   p('Espacio libre', 'C.8.13', 'libre = s − bw', s - bw, 'mm');
   p('Altura máxima', 'C.8.13.2', 'hm = 5·bw', g.alturaMaxima, 'mm');
-  p('Separación máxima', 'C.8.13', 'sm = mín(2.5·h; 1200)', g.separacionMaxima, 'mm');
+  p('Separación máxima entre nervios', 'C.8.13', 'sm = mín(2.5·h; 1200)', g.separacionMaxima, 'mm');
   p('Loseta mínima', 'C.8.13 · ' + aligeramiento, aligeramiento === 'permanente' ?
     'hfmin = máx(40; libre/20)' : 'hfmin = máx(50; libre/12)', g.losetaMinima, 'mm');
   p('Ancho del ala', 'C.8.12.2', 'bf = mín(s; ln·1000/4; bw + 16·hf)', r.bf, 'mm');
@@ -65,19 +66,30 @@ function geometria(filas, d, r) {
   p('Espesor equivalente', 'Volumen por m²', 'he = hf + bw·(h − hf)/s', hf + bw * (h - hf) / s, 'mm');
 }
 
+// La fórmula compartida usa mm también para el área. Convertir solo el resultado de s.
+function pasosRepartoCm(filas, grupo, datos) {
+  if (datos.s == null) return;
+  const indice = filas.length;
+  pasosReparto(filas, grupo, datos);
+  const [, concepto, cita, formula, cuenta, s, , entero] = filas[indice];
+  filas[indice] = [grupo, concepto, cita, 'sCm = (' + formula.split(' = ')[1] + ')/10',
+    '(' + cuenta + ')/10', s / 10, 'cm', red => entero(red) / 10];
+}
+
 function flexion(filas, grupo, d, r, f, capa) {
   const { fc, fy, diametro: db, h, hf } = d;
   const b = d.bw ?? 1000, bf = f.bf ?? b;
   const seccion = { fc, fy, b, bf, hf, forma: !!f.bf, d: f.d };
   pasosDemanda(filas, grupo, { ...seccion, Mu: f.M, AsReq: f.AsReq }, r.nervio ? 'mm²' : 'mm²/m');
   if (f.AsReq == null) return;
-  const ancho = d.tramo === 'voladizo' ? Math.min(2 * b, r.bf) : b;
-  const datos = { ...seccion, ...f, db, ancho, AsMin: r.AsMin };
+  const datos = { ...seccion, ...f, db, AsMin: r.AsMin };
   const p = grupoPasos(filas, grupo, datos);
   if (r.nervio) {
+    const { ancho, base, AsMin, cita } = minimoNervio(d, r, f);
+    datos.ancho = ancho;
     datos.Amin = p('Mínimo por sección', 'C.10.5.1–2', 'Amin = máx(0.25·√fc; 1.4)·ancho·d/fy',
-      Math.max(0.25 * Math.sqrt(fc), 1.4) * ancho * f.d / fy, 'mm²');
-    datos.AsMin = p('Mínimo aplicable', 'C.10.5.3', 'AsMin = mín(Amin; 4·AsReq/3)', f.AsMin ?? Math.min(datos.Amin, 4 * f.AsReq / 3), 'mm²');
+      base, 'mm²');
+    datos.AsMin = p('Mínimo aplicable', cita, 'AsMin = mín(Amin; 4·AsReq/3)', AsMin, 'mm²');
     if (f.bf) {
       if (!f.barras) return;
       p('Acero de ' + f.barras + ' barras halladas por búsqueda', 'Por nervio', 'Ap = barras·π·db²/4', f.AsProvisto, 'mm²');
@@ -93,19 +105,20 @@ function flexion(filas, grupo, d, r, f, capa) {
       p('Acero del panel', 'CR13.3.6', 'AsPanel = 1000·π·db²/(4·sp)', f.AsPanel, 'mm²/m');
       p('Acero adicional requerido', 'CR13.3.6', 'AsAdicional = máx(0; As − AsPanel)', f.AsAdicional, 'mm²/m');
       if (f.AsProvisto == null) return;
-      pasosReparto(filas, grupo, { As: f.AsAdicional, s: f.s, db, h, k: 2 });
+      pasosRepartoCm(filas, grupo, { As: f.AsAdicional, s: f.s, db, h, k: 2 });
       p(f.s ? 'Acero total' : 'Bastan las barras del panel', 'CR13.3.6',
         f.s ? 'Ap = AsPanel + 1000·π·db²/(4·s)' : 'Ap = AsPanel + 0', f.AsProvisto, 'mm²/m');
-    } else if (r.armado) pasosReparto(filas, grupo, { ...f, db, h, k: 2 });
+    } else if (r.armado) pasosRepartoCm(filas, grupo, { ...f, db, h, k: 2 });
     else if (f.s) {
       datos.sm = r.sMax;
-      p('Separación entre ejes', 'C.10.6.4', 's = 10·⌊mín(1000·π·db²/(4·As); sm)/10⌋', f.s, 'mm',
-        red => 10 * Math.floor(Math.min(1000 * Math.PI * red(db) ** 2 / (4 * red(f.As)), red(r.sMax)) / 10));
+      p('Separación entre ejes', 'C.10.6.4', 'sCm = ⌊mín(1000·π·db²/(4·As); sm)/10⌋', f.s / 10, 'cm',
+        red => Math.floor(Math.min(1000 * Math.PI * red(db) ** 2 / (4 * red(f.As)), red(r.sMax)) / 10));
       p('Acero provisto', 'Por metro', 'Ap = 1000·π·db²/(4·s)', f.AsProvisto, 'mm²/m');
     }
   }
   const Ap = f.AsProvisto ?? (r.nervio ? f.As : null);
   if (!Ap) return;
+  pasosCuantia(filas, grupo, d, r, f);
   const enAla = !!f.bf && Ap * fy <= 0.85 * fc * bf * hf;
   const alas = f.bf && !enAla ? 0.85 * fc * (bf - b) * hf / fy : 0;
   const bloque = momentoNominal({ ...seccion, b: enAla ? bf : b }, Ap - alas);
@@ -179,7 +192,10 @@ function tramo(filas, d, r, zonas) {
     grupoPasos(filas, nombre, datos)(nombre, origen, `M = wu·ln²/${divisores[clave]}`, f.M, r.nervio ? 'kN·m' : 'kN·m/m');
     flexion(filas, nombre, d, r, f);
   }
-  if (r.temperatura) pasosReparto(filas, 'Repartición', { ...r.temperatura, db: d.diametro, h, k: 5 });
+  if (r.temperatura) {
+    pasosRepartoCm(filas, 'Repartición', { ...r.temperatura, db: d.diametro, h, k: 5 });
+    pasosCuantia(filas, 'Repartición', d, r, r.temperatura);
+  }
 }
 
 function desarrolloLosa(tipo, d, r, zonas) {
@@ -208,11 +224,11 @@ function desarrolloLosa(tipo, d, r, zonas) {
     if (!r.nervio) {
       p('Área de una barra', 'Geometría', 'Ab = π·db²/4', areaBarra(d.diametro), 'mm²');
       pasoMinimo(filas, 'Cargas y sección', h, fy, r.AsMin);
-      if (r.armado) p('Separación máxima', 'C.13.3', 'sm = mín(2·h; 450)', r.sMax, 'mm');
+      if (r.armado) p('Separación máxima', 'C.13.3', 'smCm = mín(2·h; 450)/10', r.sMax / 10, 'cm');
       else {
         p('Esfuerzo de servicio', 'C.10.6.4', 'fs = 2·fy/3', r.fs, 'MPa');
-        p('Fisuración', 'C.10.6.4', 'sf = mín(380·280/fs − 2.5·rec; 300·280/fs)', r.sFisura, 'mm');
-        p('Separación máxima', 'C.7.6.5 y C.10.6.4', 'sm = mín(3·h; 450; sFisura)', r.sMax, 'mm');
+        p('Fisuración', 'C.10.6.4', 'sfCm = mín(380·280/fs − 2.5·rec; 300·280/fs)/10', r.sFisura / 10, 'cm');
+        p('Separación máxima', 'C.7.6.5 y C.10.6.4', 'smCm = mín(3·h; 450; sFisura)/10', r.sMax / 10, 'cm');
       }
     }
   }
@@ -221,7 +237,9 @@ function desarrolloLosa(tipo, d, r, zonas) {
   else tramo(filas, d, r, zonas);
   if (r.loseta) {
     pasoMinimo(filas, 'Repartición en loseta', hf ?? 50, fy ?? 420, r.loseta.As);
-    grupoPasos(filas, 'Repartición en loseta', { hf: hf ?? 50 })('Separación máxima', 'C.7.12', 'sm = mín(5·hf; 450)', r.loseta.sMax, 'mm');
+    const loseta = grupoPasos(filas, 'Repartición en loseta', { hf: hf ?? 50, As: r.loseta.As });
+    loseta('Cuantía mínima de la loseta', 'C.7.12.2.1', 'ρmin = 100·As/(1000·hf)', cuantiaLoseta(d, r), '%');
+    loseta('Separación máxima', 'C.7.12', 'smCm = mín(5·hf; 450)/10', r.loseta.sMax / 10, 'cm');
   }
   return desarrollo(filas, d);
 }

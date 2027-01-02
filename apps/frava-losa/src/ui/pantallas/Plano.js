@@ -10,6 +10,7 @@ import { DatosNumericos, Mensajes, Resultados, useHerramienta } from '../../../.
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { inicial, calcular, campos } from '../datos';
 import { esquemaBordes, leyenda, resumenPanel } from '../../draw/memoriaPanel';
+import { avisosCuantia } from '../../draw/cuantiasLosa';
 import { estado } from '../../draw/documentoLosa';
 import { errorPlano, armadoLosa, acerosLosaCsv } from '../../draw/acerosLosa';
 import { planoLosaHtml, planoLosaDxf } from '../../draw/planosLosa';
@@ -21,6 +22,7 @@ export default function Plano(props) {
   const { d, set, r } = useHerramienta(inicial.panel, calcularDatos);
   const [extension, setExtension] = useState('1');
   const metros = valoresNumericos({ extension }, ['extension']).extension;
+  const resumen = r.ok && resumenPanel(r.entrada, r.resultado);
   const error = errorPlano(r, metros);
   const modelo = !error && armadoLosa(r, metros);
   const texto = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)]));
@@ -47,8 +49,9 @@ export default function Plano(props) {
     <Titulo n="02">Resultados</Titulo>
     <Mensajes mensajes={r.errores} error />
     {r.ok && <>
-      <Texto>Verificación global · {estado(r.resultado.cumple)}</Texto>
-      <Resultados valores={resumenPanel(r.entrada, r.resultado).filas} />
+      <Texto>Verificación global · {estado(resumen.controles.every(f => f[2]))}</Texto>
+      <Resultados valores={resumen.filas} />
+      <Mensajes mensajes={avisosCuantia(resumen.controles)} />
     </>}
     <Mensajes mensajes={r.avisos} />
     <Titulo n="03">Barras superiores</Titulo>

@@ -1,3 +1,5 @@
+const { cuantiaLoseta } = require('./cuantiasLosa');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { controlLosa, documentoLosa, cargasTramo } = require('./documentoLosa');
@@ -15,7 +17,8 @@ function resumenVigueta(d, r) {
     ['Resistencia a cortante de la sección maciza φVc', num(r.phiVcMacizo, 1), 'kN'],
     ['Macizado desde cada apoyo', num(r.macizado, 2), 'm'], ['Largo de vigueta', num(r.largoVigueta, 2), 'm'],
     ['Acero de la loseta', num(r.loseta.As, 0), 'mm²/m'],
-    ['Separación máxima del acero de la loseta', num(r.loseta.sMax, 0), 'mm'],
+    ['Cuantía mínima de la loseta', num(cuantiaLoseta(d, r)), '%'],
+    ['Separación máxima del acero de la loseta', enCm(r.loseta.sMax), 'cm'],
     ['Hormigón de carpeta y nervios', num(r.cantidades.hormigon, 3), 'm³/m²'],
   ];
   const controles = [
@@ -40,7 +43,7 @@ function memoriaViguetaHtml(d, r, meta) {
     'En tramo simple, el momento mayorado por metro es Mu = qu·ln²/8. La serie mínima es la primera con momento de ficha ≥ Mu.',
     'Por nervio, wu = qu·paso/1000 y Vu = wu·ln/2. Se estima el cortante sin contar el pretensado (C.11.2.1.1). Con f’c de la carpeta y d = 0.80h, φVc = 0.75·0.17·√f’c·bw·d/1000 en kN.',
     'Si Vu supera φVc del nervio, se retiran complementos desde cada apoyo hasta cubrir (Vu − φVc)/wu en múltiplos de 5 cm. En esa zona se verifica el paso completo.',
-    'Para retracción y temperatura en la carpeta (C.7.12), fy = 420 MPa, As = 0.0018·1000·50 y s ≤ min(5·50, 450) mm.',
+    'Para retracción y temperatura en la carpeta (C.7.12), fy = 420 MPa, As = 0.0018·1000·50 y s ≤ min(5·50/10, 45) cm. La armadura de la vigueta pretensada se rige por la ficha del fabricante.',
   ]);
 }
 

@@ -34,7 +34,7 @@ test('La nervada muestra tres módulos y cuantifica el ancho completo', () => {
   assert.equal(html.match(/<circle /g).length, 6);
   assert.equal(dxf.match(/\nCIRCLE\n/g).length, 6);
   for (const texto of [html, dxf]) {
-    assert.match(texto, /Loseta: As ≥ 90 mm²\/m, s ≤ 250 mm/);
+    assert.match(texto, /Loseta: As ≥ 90 mm²\/m, s ≤ 25 cm/);
     assert.doesNotMatch(texto, /NaN|undefined/);
   }
 });
@@ -58,9 +58,9 @@ test('La sección de tres módulos comparte las barras con la perspectiva sin cu
   assert.equal(complemento.textos.at(-1).valor, acerosLosaCsv(modelo).trim().split(',').at(-1));
 });
 
-test('La salida para PDF y SVG conserva el contenido anterior al cambio de color DXF', () => {
+test('La salida para PDF y SVG conserva el contenido con separaciones en cm', () => {
   const meta = { fecha: '04/12/2026' };
   const html = planoLosaHtml(armadoTramo(maciza({ tramo: 'interior' }), 4.8, 1), meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '6d6fe3578f0cf03313cb7a586ab741c18cde5fa48c52b6cccafab61bef1dc431');
+    '3fd5ba6b80bc67955051dd8dd1e6e54b2582fd4714f6e63fbf0647af500cf68e');
 });
