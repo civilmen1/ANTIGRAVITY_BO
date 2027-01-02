@@ -45,7 +45,7 @@ function transversal(filas, d, r) {
   p('Paso libre', 'C.7.10.4', 'sl = s − dt', r.pasoLibre, 'mm→cm');
 }
 
-function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
+function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles, nominal) {
   const { h, dt, punto, balanceado } = seccion;
   const { β1, fc, Ab, d0, circular, Pu, fy } = v;
   const girada = eje === 'Y';
@@ -53,13 +53,13 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
   const n = circular ? v.barras : girada ? v.barrasX : v.barrasY;
   const m = girada ? v.barrasY : v.barrasX;
   const datos = { ...v, b, h, dt, Mu, n, R: h / 2 };
-  const grupo = Pu ? (circular ? 'Flexión resultante' : 'Flexión · eje ' + eje) : 'Punto balanceado';
+  const grupo = nominal ? 'Columna ' + nominal.tramo + ' · Pu = ' + nominal.Pu + ' kN' : Pu ? (circular ? 'Flexión resultante' : 'Flexión · eje ' + eje) : 'Punto balanceado';
   const p = grupoPasos(filas, grupo, datos);
   const cita = 'C.10.2';
   if (circular) p('Radio de la sección', 'Geometría', 'R = D/2', h / 2, 'mm');
   p('Profundidad extrema', 'Geometría', circular ? 'dt = R − (R − d0)·cos(2·π·⌊n/2⌋/n)' : 'dt = h − d0', dt, 'mm');
-  let pt = balanceado;
-  if (Pu) {
+  let pt = nominal ?? balanceado;
+  if (!nominal && Pu) {
     if (circular) p('Momento compuesto', 'Resultante', 'Mu = √(Mux² + Muy²)', Mu, 'kN·m');
     const e = p('Excentricidad de diseño', 'Solicitación', 'e = |Mu|·1000/Pu', Math.abs(Mu) * 1000 / Pu, 'mm');
     if (e <= 1e-9) return p('Carga centrada · rige el máximo', 'C.10.3.6', 'φPn = α·φc·Po', capacidad, 'kN');
@@ -68,10 +68,10 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
       return e * Pn - 1000 * Mn;
     }, 0, 0.001 * h, 20 * h);
     pt = punto(c);
-  } else p('Eje neutro balanceado', 'C.10.3.2', 'c = 3·dt/(3 + εy)', pt.c, 'mm');
+  } else if (!nominal) p('Eje neutro balanceado', 'C.10.3.2', 'c = 3·dt/(3 + εy)', pt.c, 'mm');
   const { c, et, phi, Pn, Mn } = pt;
   Object.assign(datos, { c, Pn, Mn, εt: 1000 * et, φ: phi, φPn: pt.phiPn });
-  const a = datos.a = p(Pu ? 'Bloque · c por bisección = ' + num(c) + ' mm' : 'Bloque comprimido', cita, 'a = mín(β1·c; h)', Math.min(β1 * c, h), 'mm');
+  const a = datos.a = p(Pu || nominal ? 'Bloque · c por bisección = ' + num(c) + ' mm' : 'Bloque comprimido', cita, 'a = mín(β1·c; h)', Math.min(β1 * c, h), 'mm');
   if (circular) {
     const { area, brazo } = bloqueCircular(h, a);
     datos.θ = p('Semiángulo', cita, 'θ = acos(1 − a/R)', Math.acos(1 - a / datos.R), 'rad');
@@ -109,6 +109,7 @@ function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
   const fin = grupoPasos(filas, grupo + ' · equilibrio', datos);
   fin('Axial nominal', cita, 'Pn = Cc + ' + fuerzas.join(' + '), Pn, 'kN');
   fin('Momento nominal', cita, 'Mn = Cc·z/1000 + ' + momentos.join(' + '), Mn, 'kN·m');
+  if (nominal) return;
   if (Pu) fin('Comprobación de la bisección', cita, 'e = 1000·Mn/Pn', Math.abs(Mu) * 1000 / Pu, 'mm');
   fin('Deformación extrema', cita, 'εt = 1000·0.003·(dt − c)/c', 1000 * et, '‰');
   fin('Reducción de resistencia', 'C.9.3.2', 'φ = mín(0.90; φc + máx(0; εt − εy)·(0.90 − φc)/(5 − εy))', phi);
@@ -169,6 +170,10 @@ function flexocompresion(filas, tablas, d, r, perfiles, controles, separacion) {
   v.d0 = ejeBarra(d.armado);
   v.εy = p('Deformación de fluencia', 'C.8.5.2', 'εy = 1000·fy/200000', v.fy / 200, '‰');
   filas.push(...pasosDetalle(d, r));
+  if (r.cargas) {
+    for (const carga of r.cargas) puntoEje(filas, tablas, v, s, 'X', null, null, perfiles, carga);
+    return;
+  }
   puntoEje(filas, tablas, v, s, 'X', r.Mu ?? d.Mux, r.phiPnx ?? r.phiPn, perfiles);
   if (r.biaxial) {
     puntoEje(filas, tablas, v, crearSeccion(d, true), 'Y', d.Muy, r.phiPny, perfiles);
@@ -188,4 +193,4 @@ function desarrolloColumna(tipo, d, r, perfiles = [], controles = [], separacion
   return desarrollo(filas, d) + tablas.join('');
 }
 
-module.exports = { pasosDetalle, desarrolloColumna };
+module.exports = { flexocompresion, pasosDetalle, desarrolloColumna };

@@ -45,8 +45,9 @@ function nivelesEstribos(H, s, sismo) {
   return { piezas, sc, nivel: i => H / 2 + (i - (piezas - 1) / 2) * sc };
 }
 
-function despiece({ datos, altura, separacionEstribos, resultado }) {
-  const error = errorObra({ altura, separacionEstribos });
+function despiece({ tipo, datos, altura, separacionEstribos, resultado }) {
+  // Un nudo sin paso admisible conserva la sección para explicar el fallo, con cero niveles dibujados.
+  const error = tipo === 'nudo' ? null : errorObra({ altura, separacionEstribos });
   if (error) throw new Error(error);
   const { b, h, D, armado } = datos;
   const { barrasX, barrasY, diametro, recubrimiento = 40, estribo = 10 } = armado;
@@ -59,7 +60,7 @@ function despiece({ datos, altura, separacionEstribos, resultado }) {
     resultado = ver.resultado;
   }
   const sismo = resultado?.sismo;
-  const niveles = espiral ? { piezas: 1 } : nivelesEstribos(altura * 1000, separacionEstribos, sismo);
+  const niveles = tipo === 'nudo' ? { piezas: resultado.nEstribos ?? 0 } : espiral ? { piezas: 1 } : nivelesEstribos(altura * 1000, separacionEstribos, sismo);
   const perimetro = circular ? Math.PI * (D - 2 * recubrimiento - estribo) : 2 * (b + h - 4 * recubrimiento);
   // C.7.10.4.4: 1,5 vueltas de anclaje en cada extremo.
   const longitud = espiral ? (altura * 1000 / separacionEstribos + 3) * Math.hypot(perimetro, separacionEstribos)
@@ -92,7 +93,7 @@ function planillaAceros(caso) {
     return [posicion, db, n, longitud.toFixed(2), peso.toFixed(1)].join(',');
   }
   const filas = [
-    fila('Longitudinal', diametro, cantidad, caso.altura),
+    ...(caso.tipo === 'nudo' ? [] : [fila('Longitudinal', diametro, cantidad, caso.altura)]),
     fila(espiral ? 'Espiral' : 'Estribo', estribo, piezas, longitud),
     ...grapas.map(g => fila('Grapa ' + g.eje, estribo, piezas * g.trazos.length, g.longitud)),
   ];

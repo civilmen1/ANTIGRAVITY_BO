@@ -21,7 +21,8 @@ function datosEntrada(tipo, d, separacion) {
   const filas = Object.entries({ ...resto, ...armado }).map(([k, v]) => {
     const [nombre, unidad] = campos[k === 'separacion' && d.refuerzoTransversal === 'espiral' ? 'paso' : k];
     const original = k === 'refuerzoTransversal' ? inicial[tipo][k] : ejemplo[k];
-    const origen = v === original ? fuentes[k] || 'FRAVA Columna · ejemplo' : 'Usuario';
+    const origen = tipo === 'nudo' ? (v === original ? 'Por defecto · FRAVA Columna, ejemplo' : 'Ingresado')
+      : v === original ? fuentes[k] || 'FRAVA Columna · ejemplo' : 'Usuario';
     const valor = typeof v === 'boolean' ? (v ? 'Sí' : 'No') : v;
     return [nombre, unidad === 'cm' ? enCm(valor) : valor, unidad, origen];
   });
@@ -106,4 +107,4 @@ function documentoColumna(tipo, d, r, datos, metodo, filas, detalle = '', verifi
     <h2>Resultados</h2>${tablaVial(filas)}${detalle}` }).replace(/<h2>\d+\. Observaciones<\/h2>/, titulo => graficasColumna(tipo, caso, perfiles) + titulo);
 }
 
-module.exports = { documentoColumna, metodoSeccion, filasSeccion, estado };
+module.exports = { datosEntrada, documentoColumna, metodoSeccion, filasSeccion, estado };

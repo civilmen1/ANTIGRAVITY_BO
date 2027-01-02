@@ -157,4 +157,4 @@ function calcularSismica(datos) {
     : 'Se adopta C.21.3.3(a), p. 377, conservador frente al menor entre (a) y (b).');
   return salida;
 }
-module.exports = { calcularSismica };
+module.exports = { calcularSismica, resistencia };
