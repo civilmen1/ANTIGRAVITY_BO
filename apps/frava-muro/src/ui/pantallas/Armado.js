@@ -14,6 +14,7 @@ import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { armaduras } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento, filasDetalle } from '../../draw/memoriaArmado';
+import { filasCuantia } from '../../draw/cuantiasMuro';
 import { calcularArmado } from '../../calc/armado';
 import { calcular, inicial, campos, geometria, suelo, completar, conSismo } from '../datos';
 import { OBRAS } from '../menu';
@@ -88,6 +89,9 @@ export default function Armado(props) {
       })}
       <Titulo>Gancho · {estado(r.pantalla.anclaje.cumple)} · Junta · {estado(r.junta.cumple)}</Titulo>
       <Resultados valores={filasDetalle(r)} />
+      <Titulo>Cuantías de acero</Titulo>
+      <Resultados valores={filasCuantia(entrada, r).map(([control, valor, limite, cumple]) =>
+        [control, `${valor} ${limite.replace(' (εt = 0.004)', '')}`, cumple])} />
       <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar('armado', entrada, r)} />
     </>}
     <Mensajes mensajes={salida.avisos} />

@@ -44,7 +44,7 @@ function pasosBase(filas, v, pesos, r, d) {
     const { Eg, P, Ew } = empujeEfectivo(d, r.Ka, d.H, z);
     agua.c = p('Pantalla seca', 'Geometría', 'c = h − b', v.h - b, 'm');
     agua.Fh = p('Tierra en pantalla', 'NHI-06-089 p. 10-14', 'Fh = Ka·(γ·c²/2 + γ·c·b + (gs − gw)·b²/2)', Eg, fuerza);
-    agua.Ph = p('Momento en pantalla', 'NHI-06-089 p. 10-14', 'Ph = Ka·(γ·c²/2·(b + c / 3) + γ·c·b²/2 + (gs − gw)·b³/6)', P, momento);
+    agua.Ph = p('Momento en pantalla', 'NHI-06-089 p. 10-14', 'Ph = Ka·(γ·c²/2·(b + c/3) + γ·c·b²/2 + (gs − gw)·b³/6)', P, momento);
     agua.Fw = p('Agua en pantalla', 'NHI-06-089 p. 10-40', 'Fw = gw·b²/2', Ew, fuerza);
     agua.Ms = p('Relleno saturado sobre talón', carga, 'Msat = Ms + Ws·t/2', v.Ms + agua.Ws * t / 2, momento);
     agua.Wr += agua.Ws;
