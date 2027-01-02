@@ -56,6 +56,7 @@ function detalle(r) {
 
 export default function Flexible(props) {
   const { d, cambiar, calculo } = usePavimento('flexible', props.transito);
+  React.useEffect(() => { props.comunicarFlexible?.(calculo); }, [props.comunicarFlexible, calculo]);
   const tratamiento = d.base.tratamiento ?? 'granular';
   const tratada = tratamiento !== 'granular';
   const carretera = useVia();

@@ -12,7 +12,7 @@ for (const tipo of Object.keys(inicial)) {
     const { entrada, resultado } = caso;
     assert.deepEqual(mapasPavimento(tipo, { ok: false }), []);
     const mapas = mapasPavimento(tipo, caso);
-    assert.equal(mapas.length, tipo === 'losa' ? 2 : 1);
+    assert.equal(mapas.length, ['losa', 'mecanicista'].includes(tipo) ? 2 : 1);
     for (const m of mapas) {
       const i = m.xs.indexOf(m.punto.x), j = m.ys.indexOf(m.punto.y);
       assert.ok(Number.isFinite(m.valores[j][i]));

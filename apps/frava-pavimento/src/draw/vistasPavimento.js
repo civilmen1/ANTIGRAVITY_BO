@@ -72,7 +72,7 @@ function vistaPavimento(tipo, caso, id, camara) {
     return { xml: svg(piso3d(cargas, r.h, camara)), nota: 'Hipótesis independientes · h = ' + r.h.toFixed(2) + ' mm' };
   }
   if (tipo === 'pca' && id === 'perfil') return { xml: seccionPca(d, r) };
-  if (['flexible', 'rigido', 'pca'].includes(tipo)) {
+  if (['flexible', 'mecanicista', 'rigido', 'pca'].includes(tipo)) {
     const via = caso.via ?? Object.fromEntries(Object.entries(viaInicial).map(([k, v]) => [k, Number(v)]));
     if (id !== '3d' && errorVia(via)) return null;
     if (id === 'planta') return { xml: svg(plantaVia(via)) };

@@ -13,6 +13,35 @@ function graficasPavimento(tipo, d, r, factores, solo) {
   const barras = (filas, series, ejeX, ejeY, limite, dec) => serieSvg({
     datos: filas.map((p, i) => ({ ...p, x: i + 1, etiqueta: p.etiqueta ?? String(i + 1) })),
     series, ejeX, ejeY, barras: true, limite, dec });
+  if (tipo === 'mecanicista') {
+    const { carpetaMinima, modelo, respuestasABC } = require('../calc/mecanicista');
+    agregar('dano', 'Daño según el espesor de carpeta', 'Tránsito, carga y módulos fijos. La vertical marca el diseño. Límite 1.00 y escala recortada en 2.00.', () => {
+      const diseno = d.carpeta.h;
+      const datos = (r.minima ?? carpetaMinima(d)).serie.map(p => ({ ...p, x: p.h }));
+      const series = [['carpeta', 'Carpeta'], ['subrasante', 'Huella']];
+      if (r.base) series.push(['base', 'Base tratada']);
+      if (!datos.some(p => p.x === diseno)) {
+        datos.push({ x: diseno, carpeta: r.carpeta.dano, base: r.base?.dano, subrasante: r.subrasante.dano });
+        datos.sort((a, b) => a.x - b.x);
+      }
+      return serieSvg({ datos, series, diseno, marcas: [diseno], limite: 1, techo: 2, ejeX: 'Carpeta (cm)', ejeY: 'Daño (–)' });
+    });
+    const m = modelo(d), H = m.caras.at(-1).z;
+    const muestras = m.caras.flatMap(f => {
+      if (f.cara === 'inferior') return [f];
+      const paso = (m.capas[f.capa].h ?? H / 2) / 5;
+      return Array.from({ length: 5 }, (_, i) => ({ ...f, z: f.z + i * paso }));
+    });
+    let perfil;
+    for (const [k, nombre, unidad] of [['ez', 'εz', 'με'], ['sz', 'σz', 'kPa']]) {
+      const punto = k === 'ez' ? r.subrasante.punto : r.interfaces.at(-1).puntoSz;
+      agregar(k, nombre + ' bajo el punto '+punto, 'Se mantienen las capas y la carga. La vertical marca la entrada a la subrasante.', () => {
+        perfil ??= respuestasABC(m, muestras);
+        const datos = perfil.map(f => ({ x: f.z, [k]: f.puntos.find(p => p.punto === punto)[k] }));
+        return serieSvg({ datos, series: [[k, nombre]], marcas: [H], ejeX: 'Profundidad (m)', ejeY: nombre + ' ('+unidad + ')' });
+      });
+    }
+  }
   if (tipo === 'transito') {
     agregar('flota', 'Aporte de cada vehículo', 'Periodo y distribución fijos. El número sigue el orden del aforo.', () =>
       barras(r.filas.map(p => ({ aporte: p.W18 / 1e6 })), [['aporte', 'W18']], 'Vehículo (n.º)', 'W18 (millones de ejes)', null, 4));

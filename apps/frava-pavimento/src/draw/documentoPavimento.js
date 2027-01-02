@@ -112,7 +112,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
   }
   const pasos = [];
   const datosIngresados = Object.fromEntries(Object.entries(entrada).filter(([k]) => !heredado(meta.origenes, k)));
-  desarrollos[tipo](pasos, entrada, r, opciones.factores, heredado(meta.origenes, 'h'));
+  (opciones.desarrollo ?? desarrollos[tipo])(pasos, entrada, r, opciones.factores, heredado(meta.origenes, 'h'));
   const datosResumen = opciones.resumen ?? seleccionar();
   if (r.estaciones) {
     const flexible = tipo === 'flexible';

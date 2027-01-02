@@ -233,7 +233,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 223 | Viga: torsión combinada con cortante y flexión | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 224 | Columna: nudo viga–columna y columna fuerte–viga débil | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 225 | Agua: estación de bombeo e impulsión | codex | apps/frava-agua | ACEPTADA · integrada (1 ronda) |
-| 226 | Pavimento flexible: verificación mecanicista (fatiga y ahuellamiento) | codex | apps/frava-pavimento | En curso |
+| 226 | Pavimento flexible: verificación mecanicista (fatiga y ahuellamiento) | codex | apps/frava-pavimento | EN CURSO |
 
 ## Ciclo automático
 
