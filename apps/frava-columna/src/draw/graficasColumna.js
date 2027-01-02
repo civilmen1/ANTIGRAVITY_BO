@@ -98,12 +98,12 @@ function graficasNudo(d, r) {
     `<g transform="translate(${x} ${y})"><path d="M0 0h${dir*94}l${-dir*9} -5m${dir*9} 5l${-dir*9} 5" stroke="#076958" stroke-width="3" fill="none"/><text x="${dir*47}" y="-12">${nombre} ${num(valor)}</text></g>`;
   const fuerzas = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 245" font-size="14" text-anchor="middle" fill="#182731">
     <path d="M200 225V194H44V72H200${d.columnaSuperior ? 'V12H340V72' : 'H340'}${d.nVigas === 2 ? 'H496V194H340' : 'V194'}V225Z" fill="#e3eceb" stroke="#536679"/>
-    ${flecha(190,104,-1,'Tneg',r.Tneg)}${flecha(d.nVigas===2?432:190,181,-1,'Tpos',r.Tpos)}
+    ${flecha(190,104,-1,'Tneg',r.Tneg)}${d.nVigas === 2 ? flecha(450,104,-1,'C = Tpos',r.Tpos) : flecha(190,181,-1,'Tpos',r.Tpos)}
     ${flecha(222,51,1,'Vcol',r.Vcol)}${flecha(317,141,-1,'Vj',r.Vj)}</svg>`;
   return figura('Interacción nominal Mn–Pn', grafico, 'Sección y armado fijos. Los puntos rojos corresponden a los extremos de Pu. ' +
     r.cargas.map(p => p.tramo + ' ('+num(p.Mn)+' / '+num(p.Pu)+')').join(' · ')) +
-    figura('Fuerzas del nudo (kN)', fuerzas, 'Con el armado indicado, se resta Vcol. ' +
-      (d.nVigas === 1 ? 'Las tracciones son alternativas. Rige el sentido ' + r.sentido + '.' : 'Actúan ambas vigas.'));
+    figura('Fuerzas del nudo (kN)', fuerzas, 'Vcol se opone a la tracción de la viga. ' +
+      (d.nVigas === 1 ? 'Las tracciones son alternativas. Rige el sentido ' + r.sentido + '.' : 'La viga opuesta empuja arriba con una compresión igual a su tracción inferior Tpos.'));
 }
 
 function graficasColumna(tipo, caso, perfiles) {

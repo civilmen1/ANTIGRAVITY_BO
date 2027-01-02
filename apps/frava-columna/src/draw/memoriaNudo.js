@@ -185,7 +185,7 @@ function memoriaNudoHtml(d, r, meta = {}) {
     'Las cuantías se expresan en %. La columna usa b·h y cada cara de viga usa bv·d sin losa. El paso se redondea hacia abajo en cm.'];
   const caso = { ok: true, entrada: d, resultado: r };
   return documentoHtml({ app: 'Columna', prefijo: 'FC', tipo: 'nudo', titulo: 'Nudo viga–columna', subtitulo: 'Hormigón',
-    meta: { ...meta, version }, entrada: d, controles: controlesNudo(d,r), avisos: r.avisos, notas: r.notas,
+    meta: { ...meta, proyecto: meta.proyecto || 'Columnas', version }, entrada: d, controles: controlesNudo(d,r), avisos: r.avisos, notas: r.notas,
     resumen: [['Columna', d.b+' × '+d.h, 'mm'], ['Viga', d.bv+' × '+d.hv, 'mm'], ['Estribos', r.cumplePaso ? 'Ø'+d.armado.estribo+' c/'+enCm(r.sNudo)+' cm' : 'Sin solución']],
     css: 'svg{display:block;width:100%;max-width:540px;margin:auto}.esquema svg{max-height:110mm}',
     secciones: '<h2>Datos de entrada</h2>'+datosEntrada('nudo', d)+'<h2>Método y ecuaciones</h2>'+metodoHtml(metodo)+
