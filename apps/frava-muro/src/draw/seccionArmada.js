@@ -23,9 +23,9 @@ function datosArmado(d, r) {
       corte.texto(0, -79, norma);
       if (r.dentellon) detalleU(corte, d, r);
     },
-    filas: armaduras({ ...inicial.armado, ...d }, r).map(({ nombre, e, rotulo }) =>
-      [nombre, e.barras || e.separacion > 0 ? rotulo + ' mm' : 'No cabe']),
-    notas: ['Diámetros y separaciones en mm.'],
+    filas: armaduras({ ...inicial.armado, ...d }, r, 1).map(({ nombre, e, rotulo }) =>
+      [nombre, e.barras || e.separacion > 0 ? rotulo : 'No cabe']),
+    notas: ['Diámetros en mm y separaciones en cm.'],
   };
 }
 
@@ -52,7 +52,7 @@ function detalleU(v, d, r) {
 function dibujarArmado(v, p, entrada, r) {
   const d = { ...inicial.armado, ...entrada };
   const { H, B, puntera, espesorBase, espesorZapata: z, recubrimientoZapata: rz } = d;
-  const barras = armaduras(d, r);
+  const barras = armaduras(d, r, 1);
   const [vertical, horizontal, punta, talon, temperatura, frontal] =
     [r.pantalla, r.horizontal, r.puntera, r.talonZapata, r.temperatura, r.frente].map(e => barras.find(b => b.e === e));
   const cara = puntera + espesorBase;
@@ -75,8 +75,8 @@ function dibujarArmado(v, p, entrada, r) {
   }
   const horizontales = horizontal.centros, reparto = temperatura.centros;
   const mt = (rz + temperatura.db / 2) / 1000;
-  function rotular({ e, db }, nombre, destino, x, y, detalle = '', guia) {
-    const texto = e.separacion > 0 ? `${nombre} Ø${db} c/${e.separacion}` : nombre + ': no cabe';
+  function rotular({ e, rotulo }, nombre, destino, x, y, detalle = '', guia) {
+    const texto = e.separacion > 0 ? `${nombre} ${rotulo}` : nombre + ': no cabe';
     const lado = x < p(destino)[0] ? -1 : 1;
     const [u, w] = p(destino);
     const fin = Math.max(u - 14, Math.min(u + 14, x - lado * 16));

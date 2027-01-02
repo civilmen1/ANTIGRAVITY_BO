@@ -1,8 +1,14 @@
 const { desarrolloHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 
 function desarrollo(filas, entrada) {
-  const pasos = filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
-    ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
+  const pasos = filas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) => {
+    if (unidad === 'mm→cm') {
+      const [simbolo, expresion] = formula.split(' = ');
+      return { grupo, concepto, cita, formula: simbolo + 'Cm = (' + expresion + ')/10',
+        sustitucion: '(' + sustitucion + ')/10', valor: valor / 10, unidad: 'cm', entero: entero && (red => entero(red) / 10) };
+    }
+    return { grupo, concepto, cita, formula, sustitucion, valor, unidad, entero };
+  });
   return desarrolloHtml(pasos, entrada);
 }
 
@@ -36,11 +42,11 @@ function pasosReparto(filas, grupo, { As, s, AsProvisto, db, h, k, sFisuracion, 
   const paso = grupoPasos(filas, grupo, { As, s, db, h, sFisuracion });
   const area = As ? '1000·π·db²/(4·As); ' : '';
   paso('Separación entre ejes', k === 5 ? 'C.7.12' : 'Detalle',
-    `s = 10·⌊mín(${area}${k}·h; 450${sFisuracion ? '; sFisuracion' : ''})/10⌋`, s, 'mm',
+    `s = 10·⌊mín(${area}${k}·h; 450${sFisuracion ? '; sFisuracion' : ''})/10⌋`, s, 'mm→cm',
     red => 10 * Math.floor(Math.min(As ? 1000 * Math.PI * red(db) ** 2 / (4 * red(As)) : Infinity, k * red(h), 450, sFisuracion ? red(sFisuracion) : Infinity) / 10));
   if (s > 0) paso('Acero provisto', 'Por metro y capa', 'Ap = 1000·π·db²/(4·s)',
     AsProvisto ?? 1000 * Math.PI * db ** 2 / (4 * s), 'mm²/m');
-  if (libre) paso('Separación libre', 'C.7.6.1', 'sl = s − db', s - db, 'mm');
+  if (libre) paso('Separación libre', 'C.7.6.1', 'sl = s − db', s - db, 'mm→cm');
 }
 
 module.exports = { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto };

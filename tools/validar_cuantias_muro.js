@@ -16,7 +16,7 @@ function control(id, c, nombre, cual, cita, valor, limite) {
   for (const [t, v] of [[calculado, valor], [criterio, limite]]) exige(Math.abs(numero(t) - v) <= (Math.abs(v) < 0.1 ? 0.0006 : 0.0051), `${id}: «${rotulo}» muestra «${t}», se esperaba ${v.toFixed(3)} %`);
 }
 function enCm(id, t, zona) {
-  const malo = t.match(/(?<![A-Za-z])c\/ ?\d+(\.\d+)?( mm\b|(?! ?cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
+  const malo = t.match(/(?<![A-Za-z]|[+−(] ?)c\/ ?\d+(\.\d+)?( mm\b|(?! ?cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
   const m = t.match(/\|[^|]*(separaci[oó]n|fisuración)[^|]*\|(s )?[≤≥]? ?\d[\d. /]*\|?mm(?!²)/i); exige(!m, `${id}: ${zona} trae una separación en mm: ${m && m[0]}`);
 }
 function medir(id, q, d, r) {
@@ -41,7 +41,7 @@ for (const x of casos) { const id = 'armado ' + JSON.stringify(x);
   try { const c = D.calcular('armado', { ...D.inicial.armado, ...x }, calcularArmado); if (!c.ok) { exige(false, `${id}: ${c.errores}`); continue; } vistos++;
     const d = { ...D.completar('armado', { ...D.inicial.armado, ...x }), ...c.entrada }, r = c.resultado, h = memoriaArmadoHtml(c.entrada, r, {}), t = limpio(h), q = tabla(h);
     enCm(id, t, 'la memoria'); for (const f of (h.split('<table class="desarrollo">')[1] || '').split('<tr').slice(1)) { const y = limpio('<' + f); exige(!(/separaci[oó]n/i.test(y.split('|')[1]) && /\|mm\|/.test(y)), `${id}: el desarrollo da una separación en mm: ${y.slice(0, 160)}`); }
-    const n = q.filter((f) => f[0].startsWith('Cuantía ')).length; exige(n === esperadas, `${id}: hay ${n} filas de cuantía y se esperaban ${esperadas}`);
+    esperadas = 0; medir(id, q, d, r); const n = q.filter((f) => f[0].startsWith('Cuantía ')).length; exige(n === esperadas, `${id}: hay ${n} filas de cuantía y se esperaban ${esperadas}`);
     exige(!q.some((f) => /mm²/.test(f[1] + f[2])), `${id}: queda un control de acero en mm²: ${(q.find((f) => /mm²/.test(f[1] + f[2])) || [])[0]}`);
     for (const e of ['Pantalla', 'Puntera', 'Talón']) exige(q.some((f) => f[0].startsWith(e + ' · Flexión')), `${id}: falta «${e} · Flexión» contra Mu`);
     exige(!q.some((f) => f[0].startsWith('Cuantía ') && f[3] !== 'Cumple') || !/Cumple todas/.test(t), id + ': una cuantía no cumple y el resumen dice que sí');

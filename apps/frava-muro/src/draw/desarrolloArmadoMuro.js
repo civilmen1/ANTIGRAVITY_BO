@@ -1,3 +1,5 @@
+const { cuantiasMuro } = require('./cuantiasMuro');
+const { pasosDeSecciones } = require('./cuantiasArmado');
 const { raizFc } = require('../../../frava-zapata/src/calc/armado');
 const { cargasMuro, presiones, sismo, pasosAgua } = require('./desarrolloMuro');
 const { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto } = require('./desarrolloArmado');
@@ -160,7 +162,7 @@ function desarrolloArmadoMuro(d, r, barras) {
   const { fc, fy } = d;
   if (r.dentellon) {
     const e = r.dentellon, a = e.anclaje, l = e.longitudinal;
-    const u = { ...v, ...e, ...a, fy, D: d.dentellonProfundidad, w: d.dentellonAncho, hc: d.coberturaFrente ?? 0,
+    const u = { ...v, ...e, ...a, barras: l.barras, fy, D: d.dentellonProfundidad, w: d.dentellonAncho, hc: d.coberturaFrente ?? 0,
       gf: d.gammaFundacion ?? d.gamma, f: (d.phiFundacion ?? d.phi) * RAD, db: d.diametroDentellon ?? 12,
       rz: d.recubrimientoZapata, dz: d.diametroZapata, dt: d.diametroTemperatura, R: raizFc(fc) };
     const p = grupoPasos(filas, 'Dentellón · acciones drenadas', u);
@@ -184,6 +186,7 @@ function desarrolloArmadoMuro(d, r, barras) {
       (a.arriba === 'gancho' ? ' + 24·db' : ''), e.longitud, 'mm');
     u.Al = q('Acero longitudinal', 'C.7.12.2.1', 'Al = ' + (fy < 420 ? '0.002' : 'máx(0.0014; 0.0018·420/fy)') + '·w·D·10^6', l.As, 'mm²');
     q('Barras longitudinales', 'Dos caras', 'n = 2·máx(2; ⌈2·Al/(π·dt²)⌉; 1 + ⌈disponibleAbajo/450⌉)', l.barras, 'barras');
+    q('Acero longitudinal provisto', 'Dos caras', 'Ap = barras·π·dt²/4', l.AsProvisto, 'mm²');
   }
   for (const { nombre, e, db, resistencia } of barras) {
     if (e === r.dentellon?.longitudinal) continue;
@@ -207,7 +210,7 @@ function desarrolloArmadoMuro(d, r, barras) {
     } else if (e !== r.frente) {
       if (pantalla || r.sFisuracionZapata) {
         datos.fs = p('Esfuerzo de servicio', 'C.10.6.4, p. 157', 'fs = 2·fy/3', 2 * fy / 3, 'MPa');
-        p('Separación por fisuración', 'C.10.6.4, p. 157', 'sf = mín(380·280/fs − 2.5·rec; 300·280/fs)', e.sFisuracion ?? r.sFisuracionZapata, 'mm');
+        p('Separación por fisuración', 'C.10.6.4, p. 157', 'sf = mín(380·280/fs − 2.5·rec; 300·280/fs)', e.sFisuracion ?? r.sFisuracionZapata, 'mm→cm');
       }
       p('Canto útil', 'Geometría', 'd = esp·1000 − rec − db/2', e.d, 'mm');
       pasosCorte(filas, nombre, e, 1, e.d, fc, { unidad: fuerza, limite: true });
@@ -220,6 +223,7 @@ function desarrolloArmadoMuro(d, r, barras) {
     pasosReparto(filas, nombre, { ...e, sFisuracion: e.Vu != null ? e.sFisuracion ?? r.sFisuracionZapata : undefined, As, db, h: h * 1000, k: temperatura ? 5 : 3, s: e.separacion, libre: true });
     if (resistencia) pasosResistencia(filas, nombre, { ...e, ...resistencia }, { b: 1000, fc, fy }, momento);
   }
+  pasosDeSecciones(filas, cuantiasMuro(d, r));
   pasosDetalle(filas, d, r);
   return desarrollo(filas, d);
 }

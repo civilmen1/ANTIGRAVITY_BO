@@ -3,7 +3,7 @@ const { desarrolloTalud } = require('./desarrolloTalud');
 const { num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { expo } = require('../../app.json');
-const { campos, inicial, completar, criterios } = require('../ui/datos');
+const { campos, inicial, completar, criterios } = require('../ui/datosBase');
 const { OBRAS } = require('../ui/menu');
 
 const estado = cumple => cumple ? 'Cumple' : 'No cumple';

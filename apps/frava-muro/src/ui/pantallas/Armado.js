@@ -14,6 +14,7 @@ import { estado } from '../../draw/documentoMuro';
 import { planoMuroHtml, planoMuroDxf } from '../../draw/planosMuro';
 import { armaduras } from '../../draw/croquisArmado';
 import { memoriaArmadoHtml, filasElemento, filasDetalle } from '../../draw/memoriaArmado';
+import { filasCuantia } from '../../draw/cuantiasMuro';
 import { calcularArmado } from '../../calc/armado';
 import { calcular, inicial, campos, geometria, suelo, completar, conSismo } from '../datos';
 import { OBRAS } from '../menu';
@@ -72,7 +73,7 @@ export default function Armado(props) {
         return <React.Fragment key={nombre}>
           <Titulo>{nombre}{e.cara && ' · cara ' + e.cara}</Titulo>
           <Text style={{ fontFamily: F.textoB, color: cumple ? C.ok : C.mal }}>
-            {estado(cumple)} · {rotulo}{rotulo !== '—' && ' mm'}{e.capas && (e.capas === 1 ? ' · 1 capa' : ' · 2 capas')}
+            {estado(cumple)} · {rotulo}{e.capas && (e.capas === 1 ? ' · 1 capa' : ' · 2 capas')}
           </Text>
           {e.combinacionM && <>
             <Texto>Gobierna Mu · {e.combinacionM}</Texto>
@@ -80,6 +81,7 @@ export default function Armado(props) {
           </>}
           {e.anclajeInterior && <Texto>Anclaje exterior · {e.anclaje.tipo ?? 'No cabe'} · Interior · {e.anclajeInterior.tipo ?? 'No cabe'}</Texto>}
           <Resultados valores={e.Vu != null ? filasElemento(e) : [
+            ...(e === r.horizontal ? [['Cuantía mínima', num(100 * e.cuantia), '%']] : []),
             ['Acero total', num(e.As, 0), 'mm²/m'],
             ['Acero provisto por capa', num(e.AsProvisto, 0), 'mm²/m'],
           ]} />
@@ -87,6 +89,9 @@ export default function Armado(props) {
       })}
       <Titulo>Gancho · {estado(r.pantalla.anclaje.cumple)} · Junta · {estado(r.junta.cumple)}</Titulo>
       <Resultados valores={filasDetalle(r)} />
+      <Titulo>Cuantías de acero</Titulo>
+      <Resultados valores={filasCuantia(entrada, r).map(([control, valor, limite, cumple]) =>
+        [control, `${valor} ${limite.replace(' (εt = 0.004)', '')}`, cumple])} />
       <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar('armado', entrada, r)} />
     </>}
     <Mensajes mensajes={salida.avisos} />
