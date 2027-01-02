@@ -99,6 +99,16 @@ jobs:
             git checkout -B "$rama"
           fi
 
+      - name: Instalar Blood
+        # Solo en las tareas de Blood. Versión y suma fijas en tools/instalar_blood.sh.
+        if: steps.tarea.outputs.ruta != ''
+        run: |
+          grep -q '^Lenguaje: *blood' "${{ steps.tarea.outputs.ruta }}" || exit 0
+          sudo apt-get install -y clang-18 lld-18 > /dev/null
+          command -v wasm-ld > /dev/null || sudo ln -s "$(command -v wasm-ld-18)" /usr/local/bin/wasm-ld
+          bash tools/instalar_blood.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
       - name: Ciclo Codex ↔ Claude
         id: ciclo
         if: steps.tarea.outputs.ruta != ''
