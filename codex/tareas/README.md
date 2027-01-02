@@ -223,7 +223,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 212 | Losa: estribos de punzonamiento en la losa sin vigas | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 213 | Losa: refuerzo de las esquinas exteriores del panel | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 215 | Blood: el cálculo del panel de Losa en WebAssembly (piloto) | codex | blood/losa | ACEPTADA · integrada (1 ronda) |
-| 216 | Pavimento flexible: módulo de base y subbase con el modelo k-θ | codex | apps/frava-pavimento | En curso |
+| 216 | Pavimento flexible: módulo de base y subbase con el modelo k-θ | codex | apps/frava-pavimento | EN CURSO |
 
 ## Ciclo automático
 
