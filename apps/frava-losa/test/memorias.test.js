@@ -33,7 +33,8 @@ test('Luz mínima aplicada, aviso y veredicto de la luz ingresada', () => {
 
 test('Sobrecarga extrema identifica cortante, espesor y cada franja sin solución', () => {
   const { entrada, resultado: r } = calcular('panel', { ...inicial.panel, caso: 4, cargaViva: 5000, h: 70 });
-  assert.equal(r.avisos.length, 8);
+  assert.equal(r.avisos.length, 12);
+  assert.equal(r.avisos.filter(t => t.startsWith('Esquina')).length, 4);
   assert.equal(resumenPanel(entrada, r).controles.some(([, , ok]) => ok), false);
   const html = memoriaPanelHtml(entrada, r, { proyecto: '<obra>', revision: 1,
     revisiones: [{ rev: 0, motivo: 'Inicial' }, { rev: 1, motivo: 'Ajuste de carga' }] });

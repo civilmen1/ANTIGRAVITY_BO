@@ -1,17 +1,14 @@
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
-const { esquemaBordes } = require('./memoriaPanel');
-
-// La memoria solo exporta el esquema. Sus cuatro trazos siguen el orden N, E, S, O.
-function bordesContinuos(caso) {
-  const trazos = [...esquemaBordes(caso).matchAll(/<path\b[^>]*stroke-width="(6|1\.5)"/g)];
-  if (trazos.length !== 4) throw new Error('No se reconocen los bordes del esquema de la memoria.');
-  return [...'NESO'].filter((_, i) => trazos[i][1] === '6');
-}
+const { bordes, capasEsquina } = require('../calc/panel');
 
 function errorPlano(calculo, extension) {
   if (!calculo.ok) return calculo.errores.join(' ');
   if (!Number.isFinite(extension) || extension <= 0 || extension > calculo.entrada.la / 2) {
     return 'Indique una extensión superior mayor que cero y no mayor que la mitad de la luz corta.';
+  }
+  const e = calculo.resultado.esquinas;
+  if (e && Object.keys(capasEsquina).some(k => e[k].AsProvisto == null)) {
+    return 'No hay una separación viable para el refuerzo de esquina.';
   }
   if (Object.values(calculo.resultado.armado).some(f => f && !f.s)) {
     return 'No hay una separación viable para todas las barras del panel.';
@@ -25,7 +22,7 @@ function armadoLosa(calculo, extension, parcial = false) {
   if (error && !parcial) throw new Error(error);
   const { entrada: d, resultado: r } = calculo;
   const { la, lb, diametro = 10 } = d;
-  const continuos = bordesContinuos(d.caso);
+  const continuos = [...bordes[d.caso]];
   const barras = [];
   function agregar(posicion, clave, bordes, longitud) {
     if (!bordes.length) return;
@@ -42,7 +39,13 @@ function armadoLosa(calculo, extension, parcial = false) {
     agregar('Superior ' + nombre + ' continua', eje + 'Neg', lados.filter(b => continuos.includes(b)), extension);
     agregar('Superior ' + nombre + ' discontinua', eje + 'NegDiscontinuo', lados.filter(b => !continuos.includes(b)), extension);
   }
-  return { d, r, diametro, extension, continuos, barras };
+  const refuerzo = [], e = r.esquinas;
+  if (e) for (const [clave, posicion] of Object.entries(capasEsquina)) {
+    const { s } = e[clave];
+    if (s) refuerzo.push({ posicion, vertical: clave.endsWith('A'), superior: clave.startsWith('superior'),
+      longitud: e.lado, s, cantidad: e.cuales.length * piezas(e.lado, s) });
+  }
+  return { d, r, diametro, extension, continuos, barras, refuerzo };
 }
 
 function errorDatosTramo(calculo, ancho) {

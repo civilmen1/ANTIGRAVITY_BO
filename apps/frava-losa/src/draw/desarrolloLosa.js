@@ -1,3 +1,4 @@
+const { capasEsquina } = require('../calc/panel');
 const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { desarrollo, grupoPasos, pasosCorte, pasoMinimo, pasosReparto } = require('../../../frava-muro/src/draw/desarrolloArmado');
@@ -64,7 +65,7 @@ function geometria(filas, d, r) {
   p('Espesor equivalente', 'Volumen por m²', 'he = hf + bw·(h − hf)/s', hf + bw * (h - hf) / s, 'mm');
 }
 
-function flexion(filas, grupo, d, r, f) {
+function flexion(filas, grupo, d, r, f, capa) {
   const { fc, fy, diametro: db, h, hf } = d;
   const b = d.bw ?? 1000, bf = f.bf ?? b;
   const seccion = { fc, fy, b, bf, hf, forma: !!f.bf, d: f.d };
@@ -83,7 +84,19 @@ function flexion(filas, grupo, d, r, f) {
     } else p('Acero superior continuo', 'Por nervio', 'As = máx(AsReq; AsMin)', f.As, 'mm²');
   } else {
     p('Acero adoptado', 'Por metro', 'As = máx(AsReq; AsMin)', f.As, 'mm²/m');
-    if (r.armado) pasosReparto(filas, grupo, { ...f, db, h, k: 2 });
+    if (capa?.startsWith('superior')) {
+      p('Acero adicional sin descontar barras de borde', 'C.13.3.6', 'Aad = As − 0', f.As, 'mm²/m');
+    }
+    if ('AsPanel' in f) {
+      if (f.AsPanel == null) return;
+      datos.sp = (capa === 'inferiorA' ? r.armado.aPos : r.armado.bPos).s;
+      p('Acero del panel', 'CR13.3.6', 'AsPanel = 1000·π·db²/(4·sp)', f.AsPanel, 'mm²/m');
+      p('Acero adicional requerido', 'CR13.3.6', 'AsAdicional = máx(0; As − AsPanel)', f.AsAdicional, 'mm²/m');
+      if (f.AsProvisto == null) return;
+      pasosReparto(filas, grupo, { As: f.AsAdicional, s: f.s, db, h, k: 2 });
+      p(f.s ? 'Acero total' : 'Bastan las barras del panel', 'CR13.3.6',
+        f.s ? 'Ap = AsPanel + 1000·π·db²/(4·s)' : 'Ap = AsPanel + 0', f.AsProvisto, 'mm²/m');
+    } else if (r.armado) pasosReparto(filas, grupo, { ...f, db, h, k: 2 });
     else if (f.s) {
       datos.sm = r.sMax;
       p('Separación entre ejes', 'C.10.6.4', 's = 10·⌊mín(1000·π·db²/(4·As); sm)/10⌋', f.s, 'mm',
@@ -125,6 +138,13 @@ function panel(filas, d, r) {
       grupoPasos(filas, nombre, { ...datos, Mpos: r.armado[eje + 'Pos'].M })(nombre, origen, formula, f.M, 'kN·m/m');
       flexion(filas, nombre, d, r, f);
     }
+  }
+  const e = r.esquinas;
+  if (e) {
+    const paso = grupoPasos(filas, 'Esquinas exteriores', { ...r.momentos, lb: d.lb });
+    paso('Momento de esquina', 'C.13.3.6.1', 'M = máx(MaPos; MbPos)', e.M, 'kN·m/m');
+    paso('Lado del refuerzo de esquina', 'C.13.3.6.3', 'lado = lb/5', e.lado, 'm');
+    for (const [k, nombre] of Object.entries(capasEsquina)) flexion(filas, nombre, d, r, e[k], k);
   }
 }
 

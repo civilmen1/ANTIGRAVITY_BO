@@ -16,13 +16,16 @@ function medidasEsquema(tipo, d, medidas) {
   };
 }
 
-function notaVista(tipo, id, d, medidas) {
+function notaVista(tipo, id, d, medidas, esquinas) {
   if (tipo === 'sinVigas') return id === 'planta' ? 'Dirección 1 horizontal. Acero superior discontinuo e inferior continuo.' : '';
   if (id === '3d') return '';
   if (tipo === 'directo') return id === 'perfil' ? 'Los apoyos y el espesor son esquemáticos.' : '';
   if (id === 'perfil' && tipo === 'nervada') return 'Corte longitudinal por el eje del nervio. El acero superior se representa de forma esquemática.';
   if (id !== 'planta') return '';
   const { ancho, extension } = medidasEsquema(tipo, d, medidas);
+  if (esquinas) return 'Refuerzo en ' + esquinas.cuales.join(', ') + ' de lado ' + esquinas.lado.toFixed(2) +
+    ' m. Las barras discontinuas son superiores y las continuas son inferiores. Extensión de borde ' +
+    (medidas ? 'indicada' : 'ilustrativa') + ' de ' + extension.toFixed(2) + ' m.';
   if (tipo === 'panel') return 'Extensión superior ' + (medidas ? 'indicada' : 'ilustrativa') + ' de ' + extension.toFixed(2) + ' m. P1 y P2: acero inferior en la luz corta y en la larga. P3 y P4: acero superior en la corta y en la larga.';
   return 'Ancho representado de ' + ancho.toFixed(2) + ' m.' +
     (tipo === 'vigueta' ? ' Cada trazo discontinuo indica un eje de colocación.' : '');

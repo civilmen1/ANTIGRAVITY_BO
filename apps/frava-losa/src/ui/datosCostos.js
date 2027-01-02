@@ -51,8 +51,8 @@ function aceroLosa(tipo, caso, ancho, extension, modelo) {
     if (!Number.isFinite(volumen)) return null;
     return (volumen / (d.s / 1000 * d.ln) + r.loseta.As) * kgPorMm2Metro;
   }
-  const { barras, diametro } = modelo || (panel ? armadoLosa(caso, extension) : armadoTramo(caso, ancho, extension));
-  const metros = barras.reduce((s, b) => s + b.cantidad * b.longitud, 0);
+  const { barras, diametro, refuerzo = [] } = modelo || (panel ? armadoLosa(caso, extension) : armadoTramo(caso, ancho, extension));
+  const metros = [...barras, ...refuerzo].reduce((s, b) => s + b.cantidad * b.longitud, 0);
   return metros * areaBarra(diametro) * kgPorMm2Metro / (panel ? d.la * d.lb : ancho * d.ln);
 }
 

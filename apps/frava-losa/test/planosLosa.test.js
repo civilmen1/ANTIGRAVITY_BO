@@ -24,8 +24,9 @@ test('Los nueve esquemas asignan cada borde a una sola barra superior', () => {
     }
     const [planta, seccion, iso] = datosPlanoLosa(modelo).grupos;
     const barras = v => v.trazos.filter(t => t.capa === 'S-CONC-RBAR');
-    assert.equal(barras(planta).length, 6);
-    assert.equal(barras(planta).filter(t => t.trazo).length, 4);
+    const esquinas = [0, 4, 0, 0, 1, 0, 2, 2, 0, 0][caso];
+    assert.equal(barras(planta).length, 6 + 2 * esquinas);
+    assert.equal(barras(planta).filter(t => t.trazo).length, 4 + 2 * esquinas);
     assert.equal(barras(seccion).length, 3);
     assert.ok(iso.trazos.length >= 8);
   }
