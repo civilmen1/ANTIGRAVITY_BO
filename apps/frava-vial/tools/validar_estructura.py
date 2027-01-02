@@ -506,7 +506,7 @@ def casos():
 
 def fmt_sep(s_mm):
     cm = s_mm / 10
-    return str(int(cm)) if cm == int(cm) else f'{cm:.1f}'
+    return (str(int(cm)) if cm == int(cm) else f'{cm:.1f}') + ' cm'
 
 
 MEMORIAS = {   # id de memoria -> id del caso (tools/memorias_vial.js debe generar estas dos)

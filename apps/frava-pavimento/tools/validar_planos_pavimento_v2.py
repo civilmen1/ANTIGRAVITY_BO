@@ -40,7 +40,7 @@ import validar_planos_vial as lam  # noqa: E402
 
 CAPAS = {'C-ROAD-PAVE': 70, 'C-ROAD-JOIN': 35, 'C-ROAD-RBAR': 35}
 TOL = 0.001
-ENCABEZADO = ['Elemento', 'Diametro_mm', 'Separacion_m', 'Longitud_m', 'Cantidad_por_km', 'Peso_kg_por_km']
+ENCABEZADO = ['Elemento', 'Diametro_mm', 'Separacion_cm', 'Longitud_m', 'Cantidad_por_km', 'Peso_kg_por_km']
 
 
 def casos():
@@ -139,10 +139,10 @@ def revisar_dxf(caso, ruta):
                       f'{h:.2f} m (rectángulo cerrado en C-ROAD-PAVE y LINE horizontal en C-ROAD-RBAR)')
     tx = lam.textos(doc)
     pedidos = ['PLANTA', 'JUNTA TRANSVERSAL', f'{L:.2f}', f'{W:.2f}', f'h = {h:.2f} m',
-               f"Pasadores lisos Ø{g['dp']:.1f} mm c/{g['sp']:.2f} m, L = {g['lp']:.2f} m",
+               f"Pasadores lisos Ø{g['dp']:.1f} mm c/{g['sp'] * 100:.4g} cm, L = {g['lp']:.2f} m",
                f"Esfuerzo portante {g['rp']['esfuerzo']:.1f} MPa"]
     if n > 1:
-        pedidos += ['JUNTA LONGITUDINAL', f"Barras de amarre corrugadas Ø{g['da']:.1f} mm c/{g['sa']:.2f} m, L = {g['la']:.2f} m",
+        pedidos += ['JUNTA LONGITUDINAL', f"Barras de amarre corrugadas Ø{g['da']:.1f} mm c/{g['sa'] * 100:.4g} cm, L = {g['la']:.2f} m",
                     '0.40 m']
     for rotulo in pedidos:
         if not lam.hay_texto(tx, rotulo):
@@ -168,12 +168,12 @@ def revisar_csv(caso, ruta):
         total += kg
         try:
             v = [float(x) for x in tabla[elem]]
-            ok = (abs(v[0] - db) < 0.06 and abs(v[1] - sep) < 0.006 and abs(v[2] - largo) < 0.006 and v[3] == cant
+            ok = (abs(v[0] - db) < 0.06 and abs(v[1] - sep * 100) < 0.006 and abs(v[2] - largo) < 0.006 and v[3] == cant
                   and abs(v[4] - kg) < 0.6 + 0.002 * kg)
         except (KeyError, ValueError):
             ok = False
         if not ok:
-            lam.falla(f'{nombre}: fila {elem} = {tabla.get(elem)}; se espera Ø{db}, c/{sep:.2f} m, {largo:.2f} m, {cant} por km '
+            lam.falla(f'{nombre}: fila {elem} = {tabla.get(elem)}; se espera Ø{db}, c/{sep * 100:.4g} cm, {largo:.2f} m, {cant} por km '
                       f'y {kg:.0f} kg')
     if g['carriles'] == 1 and 'Barras de amarre' in tabla:
         lam.falla(f'{nombre}: con un solo carril no hay junta longitudinal ni barras de amarre')

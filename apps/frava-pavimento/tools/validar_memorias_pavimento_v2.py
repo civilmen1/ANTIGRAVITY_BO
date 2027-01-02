@@ -83,8 +83,8 @@ FILAS = {
     'amarre': [
         ('Tracción por metro de junta', lambda r: r['traccion'], 2),
         ('Acero requerido', lambda r: r['Ar'], 1),
-        ('Separación calculada', lambda r: r['separacionCalculada'], 2),
-        ('Separación adoptada', lambda r: r['separacion'], 2),
+        ('Separación calculada', lambda r: r['separacionCalculada'], 'cm'),
+        ('Separación adoptada', lambda r: r['separacion'], 'cm'),
         ('Longitud por adherencia', lambda r: r['longitudAdherencia'], 2),
         ('Longitud de la tabla FHWA', lambda r: r['longitudFHWA'], 2),
         ('Longitud adoptada', lambda r: r['longitud'], 2),
@@ -109,6 +109,11 @@ def revisar(cid, filas, etiqueta, esperado, dec):
             falla(f'{cid}: falta la fila «{etiqueta}»')
         elif filas[etiqueta] not in ('—', '-', 'ilimitadas'):
             falla(f'{cid}: «{etiqueta}» = {filas[etiqueta]}, se esperaba «—» o «ilimitadas»')
+        return
+    if dec == 'cm':   # separación de barras: la referencia va en m y el documento en cm, sin ceros de relleno
+        v, quiere = filas.get(etiqueta), f'{esperado * 100:.2f}'.rstrip('0').rstrip('.')
+        if v is None or not re.fullmatch(r'\d+(\.\d{1,2})?', v) or abs(float(v) - esperado * 100) > 0.0051:
+            falla(f'{cid}: «{etiqueta}» = {v}, se esperaba {quiere} (cm)')
         return
     m1.revisar_valor(cid, filas, etiqueta, esperado, dec)
 
