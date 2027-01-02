@@ -67,6 +67,10 @@ function generarMemorias() {
     Q: ['Caudal Q', 'L/s'], Dmm: ['Diámetro interior del primer tramo', 'mm'],
     metodo: ['Método de pérdidas', '', aduccion.entrada.metodo, aduccion.citas.hw],
   }, aduccion, memoriaAduccionHtml);
+  const { casoBombeo } = require('./casos_agua');
+  const { entradaBombeo, memoriaBombeoHtml } = require('../src/draw/memoriaBombeo');
+  salidas.bombeo = { entrada: entradaBombeo(casoBombeo), html: memoriaBombeoHtml(casoBombeo, meta),
+    resumen: { Qb: casoBombeo.Qb, Hb: casoBombeo.Hb } };
   return salidas;
 }
 

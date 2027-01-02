@@ -4,6 +4,7 @@ const { habitantes } = require('./graficosPoblacion');
 const { calcularVertiente, DIAMETROS } = require('../calc/captacion');
 const { DIAMETROS_PVC } = require('../calc/tuberias');
 const { calcularPoblacion } = require('../calc/poblacion');
+const { hidraulica } = require('../calc/bombeo');
 const { calcularAduccion } = require('../calc/aduccion');
 const { calcularTanque, maximoRegulacion } = require('../calc/tanque');
 const { calcularRompePresion } = require('../calc/rompePresion');
@@ -182,6 +183,7 @@ function red(id, r) {
 }
 
 function idsMapas(tipo, r) {
+  if (tipo === 'bombeo') return ['Hb'];
   if (tipo === 'red') return ['presion', 'estatica', 'piezo'];
   if (tipo === 'pluvial') return ['intensidad', 'llenado'];
   if (tipo === 'sanitario') return ['llenado'];
@@ -195,6 +197,14 @@ function mapasAgua(tipo, caso, id) {
   if (!caso?.ok || !caso.entrada || !caso.resultado) return [];
   const r = caso.resultado;
   return idsMapas(tipo, r).filter(k => !id || id === k).map(k => {
+    if (tipo === 'bombeo') {
+      const x = r.entrada.D * 1000;
+      return campo(rango(x), rango(r.Qb), (mm, Q) => hidraulica(r, Q, mm / 1000).Hb, {
+        id: k, titulo: 'Altura de bombeo', magnitud: 'Hb', unidad: 'm', ejeX: diametro, ejeY: eje('Caudal Qb', 'L/s'),
+        punto: { x, y: r.Qb, texto: 'Diseño' }, escala: { x: .001, y: 1, valor: 1 },
+        nota: 'Con cotas, succión, material y accesorios fijos, cada curva une combinaciones de D y Qb de igual altura total.',
+      });
+    }
     if (tipo === 'red') return red(k, r);
     if (tipo === 'sanitario' || tipo === 'pluvial') return colector(k, r);
     return sensibilidad(tipo, k, caso.entrada, r);

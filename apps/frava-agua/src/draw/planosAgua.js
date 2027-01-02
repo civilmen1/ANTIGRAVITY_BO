@@ -6,6 +6,7 @@ const { formatoBO: fmt } = require('./perfilAduccion');
 const { contornoAgua, proyeccionAgua } = require('./vista3dAgua');
 
 const TEXTOS = {
+  bombeo: { titulo: 'Estación de bombeo', codigo: 'EB-01' },
   camarasPurga: { titulo: 'Cámaras de purga', codigo: 'CP-01' },
   tanque: { titulo: 'Tanque de almacenamiento', codigo: 'TA-01' },
   rompePresion: { titulo: 'Cámara rompe-presión', codigo: 'CRP-01' },
@@ -193,6 +194,7 @@ function escalaObra(r) {
 }
 
 function datosPlanoAgua(r, meta = {}) {
+  if (r.obra === 'bombeo' && r.ok) return require('./planosBombeo').planoBombeo(r, meta);
   if (r.obra === 'camarasPurga' && r.ok) return require('./planoPurga').planoPurga(r, meta);
   if (!r.ok) throw new RangeError('Corrige las entradas antes de generar el plano.');
   const { titulo, codigo } = TEXTOS[r.obra];
@@ -242,6 +244,7 @@ function datosPlanoAgua(r, meta = {}) {
 }
 
 function vistaOrtogonalAgua(r, tipo) {
+  if (r.obra === 'bombeo' && r.ok) return svgGrupo(require('./planosBombeo').planoBombeo(r, {}, tipo), render);
   if (r.obra === 'camarasPurga' && r.ok) {
     const v = require('./planoPurga').planoPurga(r, {}, tipo);
     return svgGrupo(v, render);

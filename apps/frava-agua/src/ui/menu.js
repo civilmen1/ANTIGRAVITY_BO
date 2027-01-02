@@ -19,6 +19,12 @@ const OBRAS = [{
   grupo: 'Agua potable',
   entregables: ['Memoria', 'Perfil', 'DXF', '3D'],
 }, {
+  id: 'bombeo',
+  titulo: 'Estación de bombeo',
+  descripcion: 'Succión e impulsión, punto de operación, potencia, ariete y costo de energía (NB 689).',
+  grupo: 'Agua potable',
+  entregables: ['Memoria', 'Plano A3', 'DXF', '3D'],
+}, {
   id: 'tanque',
   titulo: 'Tanque de almacenamiento',
   descripcion: 'Volúmenes de regulación, incendio y reserva, dimensiones y tuberías (NB 689)',

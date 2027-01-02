@@ -24,6 +24,7 @@ function contornoAgua(r) {
 }
 
 function escenaObra(r, opciones, generar) {
+  if (r.obra === 'bombeo') return generar(require('./planosBombeo').modeloBombeo(r), opciones);
   if (r.obra === 'camarasPurga') return generar(require('./modeloPurga').modeloPurga(r), opciones);
   const borde = contornoAgua(r);
   const nivel = (z) => borde.map(([x, y]) => [x, y, z]);
