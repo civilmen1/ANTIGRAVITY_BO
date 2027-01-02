@@ -115,7 +115,7 @@ function memoriaMedianeraHtml(entrada, r, meta) {
     q('Carga lineal', 'C.15.10', 'w = R/B1', t.w, 'kN/m');
     q('Sección crítica', 'C.15.4', 'xm = máx(P/w; a1 + cx1/2)', t.xm, 'm');
     q('Momento superior', 'Estática', 'Ms = P·(xm − a1) − w·xm²/2', t.Ms, 'kN·m');
-    q('Momento inferior', 'Proyecto', 'Mi = máx(w·(a1 − cx1/2)²/2; fd·Wv·(Lc)/8)', t.Mi, 'kN·m');
+    q('Momento inferior', 'Proyecto', 'Mi = máx(w·(a1 − cx1/2)²/2; fd·Wv·Lc/8)', t.Mi, 'kN·m');
     q('Cortante libre', 'Proyecto', 'Vlibre = R − P + fd·Wv/2', t.Vlibre, 'kN');
     for (const p of t.secciones) grupoPasos(pasos, 'Viga · ' + t.nombre, { ...t, x: p.x })(
       'Cortante a d', 'C.11', p.x > d.a1 ? 'V = w·x − P' : 'V = w·x', p.V, 'kN');

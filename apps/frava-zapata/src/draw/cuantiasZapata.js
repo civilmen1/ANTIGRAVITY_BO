@@ -1,5 +1,6 @@
 const { controlesCuantia, aceroMaximo } = require('../../../frava-canal/src/draw/cuantias');
 const { grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
+const { control } = require('../../../frava-canal/src/draw/controlDocumento');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { factorBeta1 } = require('../../../frava-viga/src/calc/flexion');
 
@@ -12,7 +13,7 @@ function cuantiasZapata(datos, r) {
     if (!f.barras && !f.AsProvisto) return;
     const As = f.AsProvisto ?? f.barras * areaBarra(diametro);
     const b = ancho * 1000;
-    lista.push({ nombre, As, AsMin: f.AsMin, areaMin: b * altura * 1000, base: 'b·h',
+    lista.push({ nombre, Mu: d && f.Mu, As, AsMin: f.AsMin, areaMin: b * altura * 1000, base: 'b·h',
       b, h: altura * 1000, cita: 'C.7.12.2.1', seccion: d && { b, d, fc, fy } });
   }
   function columna(nombre, p, cx, cy) {
@@ -75,8 +76,18 @@ function cuantiasZapata(datos, r) {
   return lista;
 }
 
+// C.15.4.2 y C.10.2.7, con el acero colocado y φ = 0.90 como el motor.
+function momentoResistente({ As, seccion: { b, d, fc, fy } }) {
+  return 0.9 * As * fy * (d - As * fy / (1.7 * fc * b)) / 1e6;
+}
+
 function filasCuantia(d, r) {
-  return cuantiasZapata(d, r).flatMap(q => controlesCuantia(q.nombre, q));
+  return cuantiasZapata(d, r).flatMap(q => {
+    const phiMn = q.Mu > 0 ? momentoResistente(q) : null;
+    const resistencia = phiMn == null ? [] : [control('Flexión · ' + q.nombre.replace('flexión ', '') + ' · C.15.4',
+      q.Mu, phiMn, 'kN·m', q.Mu <= phiMn + 1e-6)];
+    return [...resistencia, ...controlesCuantia(q.nombre, q)];
+  });
 }
 
 function avisosCuantia(controles) {
@@ -109,6 +120,10 @@ function pasosCuantia(filas, entrada, r) {
     paso('Cuantía mínima', cita, minimo, 100 * AsMin / areaMin, '%');
     if (!seccion) continue;
     const { fc, b, d } = seccion;
+    if (q.Mu > 0) {
+      valores.phiMn = paso('Momento resistente', 'C.10.2.7', 'phiMn = 0.9·As·fy·(d − As·fy/(1.7·fc·b))/10^6', momentoResistente(q), 'kN·m');
+      paso('Aprovechamiento a flexión', 'C.15.4', 'U = Mu/phiMn', q.Mu / valores.phiMn, '');
+    }
     const norma = 'C.10.3.5';
     valores.beta = factorBeta1(fc);
     valores.am = paso('Bloque para εt = 0.004', norma, 'am = beta·3·d/7', valores.beta * 3 * d / 7, 'mm');

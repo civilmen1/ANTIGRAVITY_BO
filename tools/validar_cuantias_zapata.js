@@ -19,13 +19,16 @@ function control(id, c, nombre, cual, cita, valor, limite) {
   for (const [t, v] of [[calculado, valor], [criterio, limite]]) exige(Math.abs(numero(t) - v) <= (Math.abs(v) < 0.1 ? 0.0006 : 0.0051), `${id}: «${rotulo}» muestra «${t}», se esperaba ${v.toFixed(3)} %`);
 }
 function enCm(id, t, zona) {
-  const malo = t.match(/c\/ ?\d+(\.\d+)?( mm\b|(?! cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
+  const malo = t.match(/(?<![A-Za-z])c\/ ?\d+(\.\d+)?( mm\b|(?! cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
   const m = t.match(/\|[^|]*(separaci[oó]n|fisuración|Estribos cerrados · C|Paso (inferior|superior|mínimo))[^|]*\|(s )?[≤≥]? ?\d[\d. /]*\|?mm(?!²)/i); exige(!m, `${id}: ${zona} trae una separación en mm: ${m && m[0]}`);
 }
 const pares = { // cara de flexión: mínima sobre b·h y máxima sobre b·d
   flexion(id, q, nombre, f, b, d, h, { fc, fy, diametro: db }, minimo = 1) { if (!f.barras && !f.separacion) return; const As = f.barras ? f.barras * ab(db) : 1000 * ab(db) / f.separacion;
-    control(id, q, nombre, 'mínima', 'C.7.12.2.1', 100 * As / (b * h * 1e6), minimo * rhoT(fy)); control(id, q, nombre, 'máxima', 'C.10.3.5', 100 * As / (b * 1000 * d), rhoMax(fc, fy)); },
+    momento(id, q, nombre, f.Mu, As, b * 1000, d, { fc, fy }); control(id, q, nombre, 'mínima', 'C.7.12.2.1', 100 * As / (b * h * 1e6), minimo * rhoT(fy)); control(id, q, nombre, 'máxima', 'C.10.3.5', 100 * As / (b * 1000 * d), rhoMax(fc, fy)); },
 };
+function momento(id, q, nombre, Mu, As, b, d, { fc, fy }) { if (!(Mu > 0)) return; // con acero de diseño nunca debe faltar la comparación con Mu
+  const f = q.filter((x) => x[0].startsWith(`Flexión · ${nombre.replace('flexión ', '')} · C.15.4`)), M = 0.9 * As * fy * (d - As * fy / (1.7 * fc * b)) / 1e6; exige(f.length === 1, `${id}: «Flexión · ${nombre}» aparece ${f.length} veces`); if (f.length !== 1) return;
+  const n = (t) => +(String(t).match(/\d+(\.\d+)?(?= kN·m)/) || [])[0]; exige(Math.abs(n(f[0][1]) - Mu) < 0.0051 && Math.abs(n(f[0][2]) - M) < 0.0051, `${id}: «${f[0][0]}» muestra ${f[0][1]} y ${f[0][2]}, se esperaba ${Mu.toFixed(2)} y ${M.toFixed(2)}`); exige((f[0][3] === "Cumple") === (Mu <= M + 1e-6), `${id}: veredicto de «${f[0][0]}»`); }
 const reparto = (id, q, nombre, f, b, h, { fy, diametro: db }) => control(id, q, nombre, 'mínima', 'C.7.12.2.1', 100 * f.barras * ab(db) / (b * h * 1e6), rhoT(fy));
 function pasadores(id, q, nombre, d, r, cx, cy) { const u = r.unionMomento, p = u || r.pasadores, db = d.diametroPasador ?? 16; if (u && !u.barras) return;
   const v = 100 * p.barras * ab(db) / (cx * cy * 1e6); control(id, q, nombre, 'mínima', 'C.15.8.2.1', v, 0.5); }

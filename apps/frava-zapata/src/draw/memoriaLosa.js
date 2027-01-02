@@ -89,17 +89,11 @@ function desarrolloLosa(d, r) {
   paso('Canto inferior Y', 'C.15.7', 'dy = 1000·h − recubrimiento − 1.5·diametro', r.armado.inferior.Y.central.d, 'mm');
   const fajas = fajasLosa(r);
   const mayor = fajas.reduce((a, b) => (a.Mu >= b.Mu ? a : b));
-  const flex = grupoPasos(pasos, 'Faja crítica · ' + mayor.nombre + ' · ' + mayor.combinacion, {
-    ...mayor,
-    integral: mayor.Mu * (mayor.fin - mayor.inicio),
-  });
-  flex(
-    'Momento medio a ' + num(mayor.seccion) + ' m',
-    'Integración lineal',
-    'Mu = integral/(fin − inicio)',
-    mayor.Mu,
-    'kN·m/m'
-  );
+  for (const f of [mayor, ...fajas.filter(f => f !== mayor)]) {
+    const grupo = (f === mayor ? 'Faja crítica · ' : 'Faja · ') + f.nombre + ' · ' + f.combinacion;
+    const flex = grupoPasos(pasos, grupo, { ...f, integral: f.Mu * (f.fin - f.inicio) });
+    flex('Momento medio a ' + num(f.seccion) + ' m', 'Integración lineal', 'Mu = integral/(fin − inicio)', f.Mu, 'kN·m/m');
+  }
   pasosFlexion(pasos, 'Flexión que rige · ' + mayor.nombre, mayor, 1, mayor.d, d.h / 2, d);
   for (const f of fajas) pasosReparto(pasos, f.nombre, { ...f, s: f.separacion, h: 1000 * d.h, k: 3 });
   for (const [e, c] of Object.entries(r.cortante)) {
