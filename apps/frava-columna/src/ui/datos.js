@@ -73,7 +73,7 @@ function calcular(tipo, datos) {
     .replace('entre ramas supera 350 mm', 'entre ramas supera 35 cm')
     .replace('pasos de 10 mm', 'pasos de 1 cm').replace('separación inferior a 10 mm', 'separación inferior a 1 cm')
     .replace('paso libre resulta inferior a 25 mm', 'paso libre resulta inferior a 2.5 cm')
-    .replaceAll('Ag·f’c/', 'Ag·f’c / ').replace('so = 100 mm', 'so = 10 cm');
+    .replace('so = 100 mm', 'so = 10 cm');
   salida.avisos = salida.avisos.map(mensaje);
   salida.notas = salida.notas.map(mensaje);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });

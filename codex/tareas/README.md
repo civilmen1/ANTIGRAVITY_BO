@@ -228,7 +228,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 218 | Viga: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
 | 219 | Zapata: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 220 | Muro: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
-| 221 | Columna: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-columna | En curso |
+| 221 | Columna: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-columna | EN CURSO |
 
 ## Ciclo automático
 
