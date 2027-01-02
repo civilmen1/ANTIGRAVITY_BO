@@ -125,9 +125,9 @@ def revisar_cabezal(caso, doc, nombre):
     tx = lam.textos(doc)
     for eje in ('X', 'Y'):
         f = ref['flexion' + eje]
-        if not any((m := re.search(rf'en {eje}: (\d+) Ø(\d+) c/(\d+) mm', t)) and int(m.group(1)) == f['barras']
-                   and int(m.group(2)) == db and abs(int(m.group(3)) - f['separacion']) <= 1 for t in tx):
-            lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion']:.0f} mm»")
+        if not any((m := re.search(rf'en {eje}: (\d+) Ø(\d+) c/(\d+(?:\.\d)?) cm', t)) and int(m.group(1)) == f['barras']
+                   and int(m.group(2)) == db and abs(float(m.group(3)) - f['separacion'] / 10) <= 0.06 for t in tx):
+            lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion'] / 10:.1f} cm»")
     pedidos = [f'{B:.2f}', f'{L:.2f}', f'{h:.2f}', f'{nx * ny} pilotes Ø{dp:.2f} m',
                f"Empotramiento del pilote {d.get('empotramiento', 100):.0f} mm", f"Reacción máxima {ref['Rmax']:.0f} kN"]
     p1.rotulo_union(ref, tx, nombre)

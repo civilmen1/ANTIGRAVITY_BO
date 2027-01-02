@@ -284,7 +284,7 @@ def documentos(tmp, refs, cs):
             falla(i + ': el DXF tiene errores de auditoría')
         tx = ' | '.join(e.dxf.text if e.dxftype() == 'TEXT' else e.text for e in doc.modelspace() if e.dxftype() in ('TEXT', 'MTEXT'))
         for t in ('PLANTA', 'CORTE A-A', 'VISTA ISOMÉTRICA', 'LINDERO', 'Cumple' if ref['cumple'] else 'No cumple',
-                  '%.2f' % d['s'], '%.2f' % d['hv'], 'c/%d' % ref['viga']['cortante']['s']):
+                  '%.2f' % d['s'], '%.2f' % d['hv'], 'c/%g cm' % (ref['viga']['cortante']['s'] / 10)):
             if t.lower() not in tx.lower() and t.replace('c/', 'c/ ') not in tx:
                 falla('%s: falta en la lámina «%s»' % (i, t))
     p = node('memorias_zapata.js')

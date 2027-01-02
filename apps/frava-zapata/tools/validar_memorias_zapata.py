@@ -41,11 +41,11 @@ FILAS = [  # (etiqueta exacta, función sobre la referencia, decimales)
     ('Momento de diseño en X', lambda r: r['flexionX']['Mu'], 1),
     ('Acero en X', lambda r: r['flexionX']['As'], 0),
     ('Barras en X', lambda r: r['flexionX']['barras'], 0),
-    ('Separación en X', lambda r: r['flexionX']['separacion'], 0),
+    ('Separación en X', lambda r: r['flexionX']['separacion'], 'cm'),
     ('Momento de diseño en Y', lambda r: r['flexionY']['Mu'], 1),
     ('Acero en Y', lambda r: r['flexionY']['As'], 0),
     ('Barras en Y', lambda r: r['flexionY']['barras'], 0),
-    ('Separación en Y', lambda r: r['flexionY']['separacion'], 0),
+    ('Separación en Y', lambda r: r['flexionY']['separacion'], 'cm'),
     ('Aplastamiento: φPnb', lambda r: min(r['aplastamiento']['phiPnbColumna'], r['aplastamiento']['phiPnbZapata']), 0),
     ('Longitud de desarrollo', lambda r: r['desarrollo']['ld'], 0),
 ]
@@ -98,7 +98,12 @@ from cifras import decimales as cifras_de  # noqa: E402
 
 
 def revisar_valor(cid, filas, etiqueta, esperado, dec):
-    dec = cifras_de(esperado, dec)
+    if dec == 'cm' and esperado is not None:   # separación de barras: la referencia va en mm y el documento en cm, sin ceros de relleno
+        v, quiere = filas.get(etiqueta), f'{esperado / 10:.2f}'.rstrip('0').rstrip('.')
+        if v is None or not re.fullmatch(r'-?\d+(\.\d{1,2})?', v.replace('\u2212', '-')) or abs(float(v.replace('\u2212', '-')) - esperado / 10) > 0.0051:
+            falla(f'{cid}: «{etiqueta}» = {v}, se esperaba {quiere} (cm)')
+        return
+    dec = 0 if dec == 'cm' else cifras_de(esperado, dec)
     if etiqueta not in filas:
         falla(f'{cid}: falta la fila «{etiqueta}»')
         return

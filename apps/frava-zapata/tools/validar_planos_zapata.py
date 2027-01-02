@@ -117,11 +117,11 @@ def revisar_dxf(caso, ruta):
         f = ref['flexion' + eje]
         hallado = False
         for t in tx:
-            m = re.search(rf'en {eje}: (\d+) Ø(\d+) c/(\d+) mm', t)
-            if m and int(m.group(1)) == f['barras'] and int(m.group(2)) == db and abs(int(m.group(3)) - f['separacion']) <= 1:
+            m = re.search(rf'en {eje}: (\d+) Ø(\d+) c/(\d+(?:\.\d)?) cm', t)
+            if m and int(m.group(1)) == f['barras'] and int(m.group(2)) == db and abs(float(m.group(3)) - f['separacion'] / 10) <= 0.06:
                 hallado = True
         if not hallado:
-            lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion']:.0f} mm»")
+            lam.falla(f"{nombre}: falta el rótulo «en {eje}: {f['barras']} Ø{db} c/{f['separacion'] / 10:.1f} cm»")
     rotulo_union(ref, tx, nombre)
     print(f'{nombre}: revisada')
 

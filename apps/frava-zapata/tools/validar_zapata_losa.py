@@ -402,8 +402,8 @@ def documentos(tmp, refs, cs):
             falla(i + ': el DXF tiene errores de auditoría')
         tx = ' | '.join(e.dxf.text if e.dxftype() == 'TEXT' else e.text for e in doc.modelspace() if e.dxftype() in ('TEXT', 'MTEXT')).lower()
         for t in ('PLANTA', 'CORTE A-A', 'VISTA ISOMÉTRICA', 'Cumple' if ref['cumple'] else 'No cumple', '%.2f' % ref['A'], '%.2f' % ref['B'],
-                  '%.2f' % d['h'], 'Ø%d' % d['diametro'], 'c/%d' % ref['armado']['inferior']['X']['columnas']['separacion'],
-                  'c/%d' % ref['armado']['superior']['X']['central']['separacion']):
+                  '%.2f' % d['h'], 'Ø%d' % d['diametro'], 'c/%g cm' % (ref['armado']['inferior']['X']['columnas']['separacion'] / 10),
+                  'c/%g cm' % (ref['armado']['superior']['X']['central']['separacion'] / 10)):
             if t.lower() not in tx and t.replace('c/', 'c/ ') not in tx:
                 falla('%s: falta en la lámina «%s»' % (i, t))
     p = vm.node('memorias_zapata.js')

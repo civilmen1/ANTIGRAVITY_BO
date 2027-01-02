@@ -33,7 +33,7 @@ CASOS = {   # id → (tipo, condición sobre la entrada y la referencia)
 
 def arm(pre, k):
     return [(pre + ': momento de diseño', lambda r: r[k]['Mu'], 1), (pre + ': acero', lambda r: r[k]['As'], 0),
-            (pre + ': barras', lambda r: r[k]['barras'], 0), (pre + ': separación', lambda r: r[k]['separacion'], 0)]
+            (pre + ': barras', lambda r: r[k]['barras'], 0), (pre + ': separación', lambda r: r[k]['separacion'], 'cm')]
 
 
 def corte(pre, k):
