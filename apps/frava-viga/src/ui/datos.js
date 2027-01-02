@@ -49,7 +49,7 @@ const campos = {
   diametroPiel: ['Diámetro del acero de piel', 'mm'],
   forma: ['Forma'], apoyo: ['Apoyo'], bw: ['Ancho del alma bw', 'mm'], hf: ['Espesor del ala hf', 'mm'],
   bf: ['Ancho del ala bf', 'mm'], alaLibre: ['Distancia libre al alma vecina', 'mm'],
-  separacionCapas: ['Separación libre entre capas', 'mm'], n1: ['Barras en la capa inferior'],
+  separacionCapas: ['Separación libre entre capas', 'cm'], n1: ['Barras en la capa inferior'],
   n2: ['Barras en la segunda capa'], alturaMaxima: ['Altura máxima', 'mm'], pasoAltura: ['Paso de altura', 'mm'],
   pesoUnitario: ['Peso unitario', 'kN/m³'], diametros: ['Diámetros', 'mm'], hormigones: ['Hormigones'],
   secciones: ['Secciones', 'mm'], wDSinPeso: ['Carga muerta wD sin peso propio', 'kN/m'],
@@ -85,6 +85,18 @@ function calcular(tipo, datos) {
   // Una casilla borrada debe producir un error, incluso si el motor tiene un valor por defecto.
   for (const k of Object.keys(entrada)) if (entrada[k] === undefined) entrada[k] = NaN;
   const salida = motores[tipo](entrada);
+  salida.errores = salida.errores.map(t => t.replace('25 mm libres entre capas', '2.5 cm libres entre capas')
+    .replace('separación de estribos resulta menor que 10 mm', 'separación de estribos resulta menor que 1 cm'));
+  salida.avisos = salida.avisos.map(t => {
+    if (t.startsWith('Paso viable')) return 'Paso viable en cm enteros. Aumente la sección o las ramas para alcanzar 1 cm (C.11.4.5).';
+    if (t.startsWith('El acero provisto no alcanza')) return t + ' Aumente el acero de tracción.';
+    const control = salida.resultado?.controles?.find(c => c.clave === 'cumpleCuantia' && t.startsWith(c.nombre));
+    if (!control) return t;
+    const [cara, zona] = control.nombre.toLowerCase().split(' · ');
+    const accion = control.minimo ? 'Aumente el acero' : 'Aumente la sección o reduzca el acero';
+    const limite = control.minimo ? 'mínima' : 'máxima';
+    return `Cuantía ${limite} · ${cara}, ${zona} · ${control.cita}. ${accion} en esa zona.`;
+  });
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };
 }

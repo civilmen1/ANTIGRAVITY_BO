@@ -53,7 +53,7 @@ test('Memoria, vistas, lámina, DXF y CSV comparten el armado de dos diámetros'
   assert.match(csv, /Superior continua,20,2,6\.20/);
   assert.match(csv, /Superior apoyo,20,2,2\.19/);
   assert.match(csv, /Inferior centro,16,1,2\.70/);
-  assert.equal(sismica.verificaciones(d, r).length, r.controles.length);
+  assert.equal(sismica.verificaciones(d, r).length, r.controles.length + 2); // Cuantía de estribos en extremo y centro.
   const html = planoVigaHtml(a), dxf = planoVigaDxf(a);
   assert.equal((dxf.match(/\nCIRCLE\n/g) || []).length, 10);
   assert.equal((html.match(/<circle /g) || []).length, 10);

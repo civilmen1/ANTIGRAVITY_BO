@@ -1,3 +1,4 @@
+import { camposEnCm } from '../../../../frava-canal/src/draw/numero';
 import { cuadroControles } from '../../../../frava-canal/src/draw/controlDocumento';
 import PanelViga from '../PanelViga';
 import React from 'react';
@@ -28,7 +29,8 @@ export function Apoyo({ d, setD, acento }) {
 export function PantallaVigaV2({ memoria, inicio, resolver, children, tarjetas, exportaciones, ...props }) {
   const { C } = useTema();
   const { tipo, titulo, filas, verificaciones, html } = memoria;
-  const { d, set, setD, r } = useHerramienta(inicio, resolver);
+  const { d, set, setD, r } = useHerramienta(() => camposEnCm(inicio, campos),
+    datos => resolver(camposEnCm(datos, campos, true)));
   const { entrada, resultado, ok, errores, avisos, notas } = r;
   const texto = textoViga(d);
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;

@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { control, deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { desarrolloBase } = require('../calc/detalle');
 const { documentoViga } = require('./documentoViga');
@@ -32,13 +33,13 @@ function pasos(p, r, filas) {
       `${zona === 'Apoyo' ? apoyo : centro}·π·${db}²/4`, cara['As' + zona], 'mm²');
     paso('Área mínima', cita, 'Amín = máx(0.25·√fc; 1.4)·b·d/fy', `máx(0.25·√${fc}; 1.4)·${b}·${d}/${fy}`, cara.minimo, 'mm²');
     paso('Área máxima', cita, 'Amáx = 0.025·b·d', `0.025·${b}·${d}`, cara.maximo, 'mm²');
-    paso('Libre en apoyo', 'C.7.10.5.3', 'sl = (b − 2cc − db)/(n − 1) − db', `(${b} − 2·${cc} − ${db})/(${apoyo} − 1) − ${db}`, libre);
+    paso('Libre en apoyo', 'C.7.10.5.3', 'sl = (b − 2cc − db)/(n − 1) − db', `(${b} − 2·${cc} − ${db})/(${apoyo} − 1) − ${db}`, libre, 'mm→cm');
     if (libre <= 150) paso('Ramas', 'C.7.10.5.3', 'nr = ⌈(n − 1)/2⌉ + 1',
       `⌈(${apoyo} − 1)/2⌉ + 1`, cara.ramas, '');
     const { K, raiz } = desarrolloBase(cara, cara.anchoUtil / (centro - 1) - db);
     if (empalme) {
       paso('Libre en el centro', 'C.12.2.2', 'sl = (b − 2cc − db)/(n − 1) − db',
-        `(${b} − 2·${cc} − ${db})/(${centro} − 1) − ${db}`, cara.anchoUtil / (centro - 1) - db);
+        `(${b} − 2·${cc} − ${db})/(${centro} − 1) − ${db}`, cara.anchoUtil / (centro - 1) - db, 'mm→cm');
       if (cara === superior) paso('Hormigón bajo la barra', 'C.12.2.4', 'z = h − rec − de − db',
         `${h} − ${p.recubrimiento} − ${estribo} − ${db}`, h - cc - db);
     }
@@ -101,10 +102,10 @@ function pasos(p, r, filas) {
     paso('Estribos', 'C.11-1', 'Vs = máx(0; V/φ − Vc)', `máx(0; ${v}/0.75 − ${q.Vc})`, q.Vs, 'kN');
     if (q.s != null) {
       const F = `${q.Av}·mín(${fyt}; 420)`;
-      paso('Refuerzo mínimo', 'C.11-13', 's1 = Av·fyt/máx(0.062·√fc·b; 0.35·b)', `${F}/máx(0.062·√${fc}·${b}; 0.35·${b})`, q.sMinimo);
-      paso('Paso máximo', 'C.11.4.5', 's2 = mín(d/2; 600)/k', `mín(${d}/2; 600)/${q.Vs > q.VsMax / 2 ? 2 : 1}`, q.sMaximo);
-      if (q.sCalculo != null) paso('Por resistencia', 'C.11-15', 's3 = Av·fyt·d/(1000·Vs)', `${F}·${d}/(1000·${q.Vs})`, q.sCalculo);
-      paso('Paso por cortante', 'C.11.4.5', 'sv = 10·⌊mín(si)/10⌋', `10·⌊mín(${[q.sMinimo, q.sMaximo, q.sCalculo].filter(v => v != null).join('; ')})/10⌋`, q.s);
+      paso('Refuerzo mínimo', 'C.11-13', 's1 = Av·fyt/máx(0.062·√fc·b; 0.35·b)', `${F}/máx(0.062·√${fc}·${b}; 0.35·${b})`, q.sMinimo, 'mm→cm');
+      paso('Paso máximo', 'C.11.4.5', 's2 = mín(d/2; 600)/k', `mín(${d}/2; 600)/${q.Vs > q.VsMax / 2 ? 2 : 1}`, q.sMaximo, 'mm→cm');
+      if (q.sCalculo != null) paso('Por resistencia', 'C.11-15', 's3 = Av·fyt·d/(1000·Vs)', `${F}·${d}/(1000·${q.Vs})`, q.sCalculo, 'mm→cm');
+      paso('Paso por cortante', 'C.11.4.5', 'sv = 10·⌊mín(si)/10⌋', `10·⌊mín(${[q.sMinimo, q.sMaximo, q.sCalculo].filter(v => v != null).join('; ')})/10⌋`, q.s, 'mm→cm');
     }
   }
   grupo = 'Confinamiento';
@@ -112,8 +113,8 @@ function pasos(p, r, filas) {
   paso('Longitud', ref, 'Lc = 2h', `2·${h}`, r.longitudConfinada);
   const limite = q => q.s == null ? '' : '; ' + q.s;
   paso('Extremo', ref, 'sc = 10·⌊mín(d/4; 8db; 24de; 300; sv)/10⌋',
-    `10·⌊mín(${d}/4; 8·${menor}; 24·${estribo}; 300${limite(r.extremo)})/10⌋`, sc);
-  paso('Centro', ref, 's = máx(sc; 10·⌊mín(d/2; sv)/10⌋)', `máx(${sc}; 10·⌊mín(${d}/2${limite(r.centro)})/10⌋)`, s);
+    `10·⌊mín(${d}/4; 8·${menor}; 24·${estribo}; 300${limite(r.extremo)})/10⌋`, sc, 'mm→cm');
+  paso('Centro', ref, 's = máx(sc; 10·⌊mín(d/2; sv)/10⌋)', `máx(${sc}; 10·⌊mín(${d}/2${limite(r.centro)})/10⌋)`, s, 'mm→cm');
   if (sc) {
     const n = r.estribosPorExtremo;
     if (n) {
@@ -124,7 +125,7 @@ function pasos(p, r, filas) {
       n ? `2·${n} + ⌈${r.resto}/${s}⌉ − 1` : `⌈(${luz} − 100)/${sc}⌉ + 1`, r.totalEstribos, '');
   }
   if (empalme) {
-    paso('Paso en empalme', 'C.21.5.2.3', 'se = 10·⌊mín(d/4; 100)/10⌋', `10·⌊mín(${d}/4; 100)/10⌋`, empalme.separacion);
+    paso('Paso en empalme', 'C.21.5.2.3', 'se = 10·⌊mín(d/4; 100)/10⌋', `10·⌊mín(${d}/4; 100)/10⌋`, empalme.separacion, 'mm→cm');
     paso('Espacio disponible', 'C.21.5.2.3', 'Ldisp = L − 4h', `${luz} − 4·${h}`, empalme.disponible);
   }
 }
@@ -135,31 +136,37 @@ const sismica = documentoViga({
     'C.10.2 (pp. 149–150). Equilibrio sin descontar hormigón desplazado. Se resuelve la raíz positiva de 0.85·fc·β1·b·c² + (600·As′ − T)·c − 600·As′·d′ = 0. Si fs′ alcanza −ft o fy se resuelve el equilibrio lineal con ese límite.',
     'Mn usa ft = fy y Mpr usa 1.25·fy (p. 30). DMO suma Mn y DES suma Mpr en las caras de apoyo (C.21.3.3 y C.21.5.4.1, pp. 377 y 387–388).',
     'C.11 y C.21.5.4.2 (p. 390). φ = 0.75. En DES con Vsismo ≥ Vd/2 se anula Vc en 2h. Se limita fyt a 420 MPa. El paso máximo se divide por dos si Vs supera Vs,máx/2.',
-    'C.21.3.4 y C.21.5.3 (pp. 378–379, 386–387). Primer estribo a 50 mm. Se redondean los pasos hacia abajo a 10 mm. Con más de 150 mm libres se apoya cada barra (C.7.10.5.3, p. 115).',
+    'C.21.3.4 y C.21.5.3 (pp. 378–379, 386–387). Primer estribo a 5 cm. Los pasos se redondean hacia abajo a centímetros enteros. Con más de 15 cm libres se apoya cada barra (C.7.10.5.3, p. 115).',
     'C.12.2.2 y C.12.15.1. R = mín(√fc; 8.3). Para empalme superior se aplica t = 1.3 si hay más de 300 mm bajo la barra. Anclaje DES según C.21-9 (p. 398).',
   ],
   resumenCaso: (d, r) => [['Sección', d.b + ' × ' + d.h, 'mm'], ['Cortante de diseño', num(r.Vdiseno, 1), 'kN'],
-    ['Paso extremo / central', r.separacionConfinada + ' / ' + r.separacionCentral, 'mm'], ['Estribos', r.totalEstribos]],
+    ['Paso extremo / central', enCm(r.separacionConfinada) + ' / ' + enCm(r.separacionCentral), 'cm'], ['Estribos', r.totalEstribos]],
   filas: r => [
     ['Disipación', r.des ? 'Especial · DES' : 'Moderada · DMO'],
     ['Canto útil superior / inferior', num(r.superior.d, 1) + ' / ' + num(r.inferior.d, 1), 'mm'],
     ['Canto útil menor', num(r.dMin, 1), 'mm'],
+    ...['superior', 'inferior'].flatMap(cara => [
+      ['Acero ' + cara + ' en apoyo', num(r[cara].AsApoyo), 'mm²'],
+      ['Acero ' + cara + ' en centro', num(r[cara].AsCentro), 'mm²'],
+    ]),
     ...Object.entries(nombres).map(([k, nombre]) => [nombre, num(r[k], 2), 'kN·m']),
     ['Suma sísmica', num(r.Msismo, 2), 'kN·m'],
     ...[['Sismo', r.Vsismo], ['Gravedad', r.Vgravedad], ['Envolvente Ve', r.Ve], ['Diseño', r.Vdiseno],
       ['Centro', r.Vcentro], ['Hormigón en 2h · Vc', r.extremo.Vc], ['Estribos en 2h · Vs', r.Vs],
       ['Estribos centrales · Vs', r.centro.Vs], ['Máximo Vs', r.extremo.VsMax]].map(([k, v]) => ['Cortante · ' + k, num(v, 1), 'kN']),
     ['Aporte de hormigón en 2h', r.sinVc ? 'Se omite' : 'Se incluye'],
-    ['Primer estribo desde la cara', 50, 'mm'],
-    ['Confinamiento por cara', r.longitudConfinada, 'mm'], ['Paso confinado', r.separacionConfinada, 'mm'],
-    ['Paso central máximo', r.separacionCentral, 'mm'], ['Estribos por extremo', r.estribosPorExtremo ?? (r.totalEstribos ? 'Tramo único' : 'Sin solución')],
+    ['Primer estribo desde la cara', 5, 'cm'],
+    ['Confinamiento por cara', r.longitudConfinada, 'mm'], ['Paso confinado', enCm(r.separacionConfinada), 'cm'],
+    ['Paso central máximo', enCm(r.separacionCentral), 'cm'], ['Estribos por extremo', r.estribosPorExtremo ?? (r.totalEstribos ? 'Tramo único' : 'Sin solución')],
     ['Total de estribos', r.totalEstribos], ['Ramas mínimas', r.ramasMinimas],
     ['Gancho superior', num(r.ldhNudo.superior, 1), 'mm'], ['Gancho inferior', num(r.ldhNudo.inferior, 1), 'mm'],
     ...(r.empalme ? [['Empalme superior', num(r.empalme.superior, 1), 'mm'], ['Empalme inferior', num(r.empalme.inferior, 1), 'mm'],
-      ['Paso en empalme', r.empalme.separacion, 'mm'], ['Espacio disponible', num(r.empalme.disponible, 1), 'mm'],
+      ['Paso en empalme', enCm(r.empalme.separacion), 'cm'], ['Espacio disponible', num(r.empalme.disponible, 1), 'mm'],
       ['Empalmes', r.empalme.cabe ? 'Caben' : 'No caben']] : []),
   ],
-  verificaciones: (_, r) => r.controles.map(c => {
+  verificaciones: (_, r) => r.controles.filter(c => c.clave !== 'cumpleCuantia').map(c => {
+    if (c.nombre.startsWith('Paso viable')) return deDetalle(control('Paso viable en cm enteros · ' + c.cita,
+      c.valor / 10, c.limite / 10, 'cm', c.cumple, true, 0));
     const fila = control(c.nombre + ' · ' + c.cita, c.valor, c.limite, c.unidad, c.cumple, c.minimo, c.unidad ? 2 : 0);
     return ['kN', 'kN·m'].includes(c.unidad) ? fila : deDetalle(fila);
   }),
