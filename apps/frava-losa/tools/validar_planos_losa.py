@@ -144,10 +144,10 @@ def revisar_dxf(caso, ruta):
                               f"({'vertical' if sentido == 'v' else 'horizontal'}, {largo:.2f} m, {donde})")
     pedidos = ['PLANTA', 'SECCIÓN', 'VISTA ISOMÉTRICA', f'{lb:.2f}', f'{la:.2f}', f'h = {h} mm', f'{ext:.2f}']
     for pos, clave, db, n, largo, sentido, bordes, s in gr:
-        pedidos.append(f'{pos}: Ø{db} c/{s} mm')
+        pedidos.append(f'{pos}: Ø{db} c/{s / 10:g} cm')
     esq = piezas_esquina(caso, res)
     for pos, n, largo, s in esq:
-        pedidos.append(f'{pos}: Ø{db} c/{s} mm')
+        pedidos.append(f'{pos}: Ø{db} c/{s / 10:g} cm')
     if esq:
         pedidos.append(f"{res['esquinas']['lado']:.2f}")
     elif any('squina' in t for t in map(str, tx)):

@@ -45,16 +45,16 @@ FILAS = {  # (etiqueta exacta, función sobre la referencia, decimales); None se
         ('Carga total mayorada qu', lambda r: r['qu'], 2),
         ('Canto útil d', lambda r: r['d'], 1),
         ('Acero mínimo', lambda r: r['AsMin'], 0),
-        ('Separación máxima', lambda r: r['sMax'], 0),
+        ('Separación máxima', lambda r: r['sMax'], 'cm'),
         ('Cortante Vu', lambda r: r['Vu'], 1),
         ('Resistencia a cortante φVc', lambda r: r['phiVc'], 1),
         ('Espesor mínimo', lambda r: r['hMinimo'], 0),
         ('Acero de repartición', lambda r: r['temperatura']['As'], 0),
-        ('Separación del acero de repartición', lambda r: r['temperatura']['s'], 0),
+        ('Separación del acero de repartición', lambda r: r['temperatura']['s'], 'cm'),
     ] + [x for z, n in ZONAS for x in (
         ('Momento ' + n, de('franjas', z, 'M'), 2),
         ('Acero ' + n, de('franjas', z, 'As'), 0),
-        ('Separación ' + n, de('franjas', z, 's'), 0),
+        ('Separación ' + n, de('franjas', z, 's'), 'cm'),
         ('Momento resistente ' + n, de('franjas', z, 'phiMn'), 2))],
     'nervada': [
         ('Peso propio', lambda r: r['pesoPropio'], 2),
@@ -79,7 +79,7 @@ FILAS = {  # (etiqueta exacta, función sobre la referencia, decimales); None se
         ('Resistencia a cortante φVc', lambda r: r['phiVc'], 1),
         ('Altura mínima', lambda r: r['hMinimo'], 0),
         ('Acero de la loseta', lambda r: r['loseta']['As'], 0),
-        ('Separación máxima del acero de la loseta', lambda r: r['loseta']['sMax'], 0),
+        ('Separación máxima del acero de la loseta', lambda r: r['loseta']['sMax'], 'cm'),
     ],
 }
 CITAS = {'unaDireccion': ('ACI 318-08', 'NSR-10', 'C.13.5.5', 'C.9.5', 'C.7.12', 'C.11'),

@@ -24,7 +24,7 @@ try {
     exige(new RegExp('Lado del refuerzo de esquina[^|]*\\|' + n2(e.lado) + '(0|\\.00)?\\|').test(m), `${t}: falta «Lado del refuerzo de esquina» con ${n2(e.lado)}`);
     const filas = csv.split('\n').map((f) => f.split(','));
     for (const [k, nombre] of Object.entries(nombres)) {
-      const f = e[k], rotulo = `${nombre}: Ø${c.entrada.diametro} c/${f.s} mm`, fila = filas.find((x) => x[0] === nombre);
+      const f = e[k], rotulo = `${nombre}: Ø${c.entrada.diametro} c/${f.s / 10} cm`, fila = filas.find((x) => x[0] === nombre);
       exige(new RegExp(nombre + '[^|]*(\\|[^|]*){1,3}' + n2(e.M)).test(m), `${t}: el control «${nombre}» no trae la demanda ${n2(e.M)}`);
       exige(!!fila === !!f.s, `${t}: la planilla ${f.s ? 'no trae' : 'no debe traer'} «${nombre}»`);
       for (const [z, w] of [['el DXF', dxf], ['la lámina', html]]) exige(w.includes(rotulo) === !!f.s, `${t}: ${z} ${f.s ? 'no trae' : 'no debe traer'} «${rotulo}»`);

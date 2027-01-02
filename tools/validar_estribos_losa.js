@@ -76,7 +76,7 @@ try {
       if (!k.estribos) { exige(!m.includes(nombre + ', fuera de los estribos'), `${t}: «${nombre}» no lleva estribos`); continue; }
       for (const cita of ['C.11.11.3.1', 'C.11.11.3.2', 'C.11.11.3.3', 'C.11.11.7.2', 'C.12.13', `Estribos Ø${p.diametroEstribo}`]) exige(m.includes(cita), `${t}: la memoria no trae ${cita}`);
       for (const [cual, v] of [['con estribos', k.vuMax], ['fuera de los estribos', k.estribos.exterior.vuMax]]) exige(new RegExp(nombre + ', ' + cual + '[^|]*\\|(\\|)*' + n2(v) + '0?( MPa)?\\|').test(m), `${t}: falta «${nombre}, ${cual}» con ${n2(v)} MPa`);
-      const rotulo = `Ø${p.diametroEstribo} c/${p.sEstribo} · ${p.ramasEstribo} ramas · ${k.estribos.filas} filas`; for (const [z, w] of [['el DXF', dxf], ['la lámina', html]]) exige(w.includes(rotulo), `${t}: ${z} no trae «${rotulo}»`);
+      const rotulo = `Ø${p.diametroEstribo} c/${p.sEstribo / 10} cm · ${p.ramasEstribo} ramas · ${k.estribos.filas} filas`; for (const [z, w] of [['el DXF', dxf], ['la lámina', html]]) exige(w.includes(rotulo), `${t}: ${z} no trae «${rotulo}»`);
     }
     // Un juego completo por cada una de las cuatro columnas dibujadas.
     const C = [p.c1, p.c2], kg = (db) => Math.PI * db ** 2 / 4 * 7850e-6; let hierro = 0, porta = 0;

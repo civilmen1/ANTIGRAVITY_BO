@@ -53,7 +53,7 @@ FILAS = {  # (etiqueta exacta, función sobre la referencia, decimales); None se
     ] + [x for clave, nombre in FRANJAS for x in (
         ('Momento ' + nombre, de_franja(clave, 'M'), 2),
         ('Acero ' + nombre, de_franja(clave, 'As'), 0),
-        ('Separación ' + nombre, de_franja(clave, 's'), 0))],
+        ('Separación ' + nombre, de_franja(clave, 's'), 'cm'))],
     'directo': [
         ('Luz libre efectiva', lambda r: r['lnEfectiva'], 2),
         ('Momento estático total Mo', lambda r: r['Mo'], 1),
@@ -94,7 +94,12 @@ from cifras import decimales as cifras_de  # noqa: E402
 
 
 def revisar_valor(cid, filas, etiqueta, esperado, dec):
-    dec = cifras_de(esperado, dec)
+    if dec == 'cm' and esperado is not None:   # separación de barras: la referencia va en mm y el documento en cm, sin ceros de relleno
+        v, quiere = filas.get(etiqueta), f'{esperado / 10:.2f}'.rstrip('0').rstrip('.')
+        if v is None or not re.fullmatch(r'\d+(\.\d{1,2})?', v) or abs(float(v) - esperado / 10) > 0.0051:
+            falla(f'{cid}: «{etiqueta}» = {v}, se esperaba {quiere} (cm)')
+        return
+    dec = 0 if dec == 'cm' else cifras_de(esperado, dec)
     if etiqueta not in filas:
         falla(f'{cid}: falta la fila «{etiqueta}»')
         return

@@ -56,7 +56,7 @@ NUMEROS = [
     ('Resistencia a cortante de la sección maciza φVc', lambda r: r['phiVcMacizo'], 1),
     ('Macizado desde cada apoyo', lambda r: r['macizado'], 2), ('Largo de vigueta', lambda r: r['largoVigueta'], 2),
     ('Acero de la loseta', lambda r: r['loseta']['As'], 0),
-    ('Separación máxima del acero de la loseta', lambda r: r['loseta']['sMax'], 0),
+    ('Separación máxima del acero de la loseta', lambda r: r['loseta']['sMax'], 'cm'),
     ('Hormigón de carpeta y nervios', lambda r: r['cantidades']['hormigon'], 3),
 ]
 CITAS = ('SOBOCE', 'diciembre de 2025', 'C.11.2.1.1', 'C.7.12', 'momento mayorado')
@@ -165,7 +165,7 @@ def lamina(caso, ruta):
             lam.falla(f'{nombre}: falta en S-CONC-RBAR la malla de la carpeta (hasta 30 mm más corta en cada extremo)')
     pedidos = [f"h = {d['h']} mm", f"paso = {d['paso']} mm", 'carpeta = 50 mm', f"bw = {r['bw']} mm",
                f"Vigueta {r['serie']}", f"Complemento: {r['anchoComplemento']} × {r['altoComplemento']} mm",
-               f"Loseta: As ≥ {r['loseta']['As']:.0f} mm²/m, s ≤ {r['loseta']['sMax']:.0f} mm", f"{d['ln']:.2f}",
+               f"Loseta: As ≥ {r['loseta']['As']:.0f} mm²/m, s ≤ {r['loseta']['sMax'] / 10:g} cm", f"{d['ln']:.2f}",
                f"Largo de vigueta: {r['largoVigueta']:.2f} m"]
     if r['macizado'] > 0:
         pedidos.append(f"Macizado: {r['macizado']:.2f} m desde cada apoyo")

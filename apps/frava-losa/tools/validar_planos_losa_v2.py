@@ -114,7 +114,7 @@ def revisar_maciza(caso, doc, nombre):
         circulos = sum(1 for e in doc.modelspace().query('CIRCLE[layer=="S-CONC-RBAR"]') if abs(e.dxf.radius - db / 2000) < 1e-4)
         if circulos < 3:
             lam.falla(f'{nombre}: el acero de temperatura debe ir en corte (al menos 3 círculos de Ø{db} en S-CONC-RBAR)')
-    pedidos = [f'{ln:.2f}', f"h = {d['h']} mm"] + [f'{g[0]}: Ø{g[2]} c/{g[7]} mm' for g in gr]
+    pedidos = [f'{ln:.2f}', f"h = {d['h']} mm"] + [f'{g[0]}: Ø{g[2]} c/{g[7] / 10:g} cm' for g in gr]
     if d['tramo'] != 'simple':
         pedidos.append(f"{caso['extensionSuperior']:.2f}")
     comunes(doc, nombre, lam.textos(doc), pedidos, res)
@@ -146,7 +146,7 @@ def revisar_nervada(caso, doc, nombre):
                 lam.falla(f"{nombre}: el nervio {k + 1} debe tener {pos['barras']} círculo(s) de Ø{db} con el eje a "
                           f'{y * 1000:.0f} mm del fondo y dentro del recubrimiento lateral (hay {n})')
     pedidos = [f"h = {d['h']} mm", f"hf = {d['hf']} mm", f"bw = {d['bw']} mm", f"s = {d['s']} mm", f"{d['ln']:.2f}",
-               f"Loseta: As ≥ {res['loseta']['As']:.0f} mm²/m, s ≤ {res['loseta']['sMax']:.0f} mm"]
+               f"Loseta: As ≥ {res['loseta']['As']:.0f} mm²/m, s ≤ {res['loseta']['sMax'] / 10:g} cm"]
     if pos and pos.get('barras'):
         pedidos.append(f"Nervio: {pos['barras']} Ø{db}")
     for clave, que in (('negativoInterior', 'Superior interior'), ('negativoExterior', 'Superior exterior')):
