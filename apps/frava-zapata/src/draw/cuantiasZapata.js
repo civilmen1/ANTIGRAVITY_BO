@@ -84,7 +84,7 @@ function momentoResistente({ As, seccion: { b, d, fc, fy } }) {
 function filasCuantia(d, r) {
   return cuantiasZapata(d, r).flatMap(q => {
     const phiMn = q.Mu > 0 ? momentoResistente(q) : null;
-    const resistencia = phiMn == null ? [] : [control('Flexión · ' + q.nombre.replace('flexión ', '') + ' · C.15.4',
+    const resistencia = phiMn == null ? [] : [control(('Flexión, ' + q.nombre.replace('flexión ', '')).replace(', en ', ' en ') + ' · C.15.4',
       q.Mu, phiMn, 'kN·m', q.Mu <= phiMn + 1e-6)];
     return [...resistencia, ...controlesCuantia(q.nombre, q)];
   });
