@@ -72,10 +72,10 @@ function controlLosa(nombre, valor, limite, unidad, ok, ...opciones) {
   return Object.assign([nombre, criterio, ok, calculado, uso], { ajuste: fila.ajuste });
 }
 
-function controlFlexion(nombre, f, unidad) {
+function controlFlexion(nombre, f, unidad, limiteEt) {
   const fila = controlLosa('Momento ' + nombre + ' · C.10.3.5', f.phiMn, f.M, unidad, f.cumple, true, 2,
     'φMn ≥ ' + num(f.M, 2) + ' ' + unidad + ', εt ≥ 0.004');
-  fila[3] = f.phiMn == null ? 'Sin armado viable.' : 'φMn = ' + fila[3] + ', εt = ' + num(f.et, 5);
+  fila[3] = f.phiMn == null ? 'Sin armado viable.' : 'φMn = ' + fila[3] + ', εt = ' + num(f.et, 2, f.et < limiteEt ? limiteEt : undefined);
   return fila;
 }
 

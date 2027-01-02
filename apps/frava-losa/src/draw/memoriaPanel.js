@@ -4,7 +4,7 @@ const { franjas } = require('../calc/notas');
 const { controlLosa, documentoLosa, controlFlexion } = require('./documentoLosa');
 
 // Ficha §2.2. El lado largo es horizontal. Orden de los trazos en sentido horario.
-const bordes = ['', '', 'NESO', 'EO', 'NE', 'NS', 'N', 'E', 'NEO', 'NES'];
+const { bordes, capasEsquina } = require('../calc/panel');
 const leyenda = 'Trazo grueso = borde continuo. Trazo fino = borde discontinuo.';
 function esquemaBordes(caso) {
   const caminos = ['M5 5 H85', 'M85 5 V55', 'M85 55 H5', 'M5 55 V5'];
@@ -25,6 +25,17 @@ function resumenPanel(d, r) {
     filas.push(['Momento ' + nombre, num(f?.M, 2), 'kN·m/m'], ['Acero ' + nombre, num(f?.As, 0), 'mm²/m'],
       ['Separación ' + nombre, num(f?.s, 0), 'mm']);
     if (f) controles.push(controlFlexion(nombre, f, 'kN·m/m'));
+  }
+  const e = r.esquinas;
+  if (e) {
+    filas.push(['Esquinas exteriores', e.cuales.join(', '), ''], ['Momento de esquina', num(e.M), 'kN·m/m'],
+      ['Lado del refuerzo de esquina', num(e.lado), 'm']);
+    for (const [k, nombre] of Object.entries(capasEsquina)) {
+      const f = e[k];
+      filas.push(f.s ? ['Separación · ' + nombre, num(f.s, 0), 'mm'] :
+        [nombre, f.AsProvisto != null ? 'Bastan las barras del panel' : 'Sin armado viable', '']);
+      controles.push(controlFlexion(nombre, f, 'kN·m/m', 0.004));
+    }
   }
   const c = r.cortante;
   for (const [luz, vu, vc] of [['corta', c.Vua, c.phiVca], ['larga', c.Vub, c.phiVcb]]) {
@@ -50,6 +61,11 @@ function memoriaPanelHtml(d, r, meta) {
     'C.7.12, p. 116 y C.13.3, p. 263. b = 1000 mm. Capa exterior corta dA = h − recubrimiento − Ø/2, dB = dA − Ø. As mín = ρbh, con ρ = 0.002 si fy < 420 MPa y max(0.0014, 0.0018·420/fy) en otro caso.',
     'Flexión · ficha §8.6 y C.9.3.2, pp. 135–137. a = As·fy/(0.85·f’c·b), Mn = As·fy·(d − a/2)/10⁶. Se obtiene As requerido con 0.90·Mn = M y se adopta al menos As mín.',
     's = min(1000·πØ²/(4As), 2h, 450 mm), hacia abajo a múltiplos de 10 mm. Con As provisto = 1000·πØ²/(4s) se revisan φMn ≥ M y εt ≥ 0.004.',
+    ...(r.esquinas ? [
+      'C.13.3.6 y C.13.3.6.1, p. 264. En cada esquina exterior se toma el mayor momento positivo del panel en las cuatro capas.',
+      'C.13.3.6.3 y C.13.3.6.4, p. 264. En un cuadrado de lado lb/5 se disponen barras paralelas a ambos bordes. La norma también admite barras diagonales.',
+      'CR13.3.6. Abajo se descuenta el acero continuo del panel y se verifica la suma. Arriba no se descuenta el refuerzo de borde porque su extensión es variable.',
+    ] : []),
     'C.13.9.9–10 y C.11-3. Vua = qa·qu·la/2, Vub = qb·qu·lb/2. φVc = 0.75·0.17·min(√f’c, 8.3)·d en kN/m. Por panel, viga larga = Vua y viga corta = max(Vub, qu·la/3).',
     'C.9.5.3, pp. 143–145, C.9-13. Para αfm > 2, h mín = max(90, 1000·lb·(0.8 + fy/1400)/(36 + 9·lb/la)) mm.',
   ], esquema, tablas);

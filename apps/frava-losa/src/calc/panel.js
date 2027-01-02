@@ -7,24 +7,53 @@ const { coeficientesMetodo3 } = require('./coeficientes');
 
 const { refuerzoTemperatura, aceroRectangular } = require('./tramo');
 
+// En planta lb es horizontal. Bordes continuos en sentido horario desde el norte.
+const bordes = ['', '', 'NESO', 'EO', 'NE', 'NS', 'N', 'E', 'NEO', 'NES'];
+const capasEsquina = {
+  superiorA: 'Esquina superior corta', superiorB: 'Esquina superior larga',
+  inferiorA: 'Esquina inferior corta', inferiorB: 'Esquina inferior larga',
+};
+
 // C.7.12.2 y C.13.3.1–2. Momento y áreas referidos al ancho b en mm.
 function armadoPanel({ h, fc, fy, diametro }, b = 1000, sMin = 10) {
   const AsMin = refuerzoTemperatura(h, fy).As * (b / 1000);
   const sMax = Math.min(2 * h, 450);
+  function reparto(As) {
+    const sCalculo = As ? b * areaBarra(diametro) / As : 0;
+    const s = Math.floor(Math.min(sCalculo, sMax) / 10 + 1e-9) * 10;
+    return { sCalculo, s: s >= sMin ? s : null };
+  }
+  function comprobar(seccion, M, AsProvisto) {
+    const { et, phiMn } = momentoNominal(seccion, AsProvisto);
+    return { AsProvisto, et, phiMn, cumple: phiMn >= M && et >= 0.004 };
+  }
   function armarFranja(M, d, comprimido = b, incremento = 0) {
     if (M === null) return null;
     const seccion = { b: comprimido, d, fc, fy };
     const AsReq = aceroRectangular(M, seccion);
     const As = AsReq === null ? null : Math.max(AsMin + incremento, AsReq);
     const base = { M, d, AsReq, As };
-    const sCalculo = As ? b * areaBarra(diametro) / As : 0;
-    const s = Math.floor(Math.min(sCalculo, sMax) / 10 + 1e-9) * 10;
-    if (s < sMin) return { ...base, s: null, cumple: false };
-    const AsProvisto = b * areaBarra(diametro) / s;
-    const { et, phiMn } = momentoNominal(seccion, AsProvisto);
-    return { ...base, sCalculo, s, AsProvisto, et, phiMn, cumple: phiMn >= M && et >= 0.004 };
+    const { sCalculo, s } = reparto(As);
+    if (!s) return { ...base, s: null, cumple: false };
+    return { ...base, sCalculo, s, ...comprobar(seccion, M, b * areaBarra(diametro) / s) };
   }
-  return { AsMin, sMax, armarFranja };
+
+  // CR13.3.6. Solo el acero inferior del panel atraviesa toda la zona garantizada.
+  function inferiorEsquina({ M, d, AsReq, As }, panel) {
+    const AsPanel = panel.AsProvisto ?? null;
+    const f = { M, d, AsReq, As, AsPanel, AsAdicional: null, sCalculo: null, s: null,
+      AsProvisto: null, et: null, phiMn: null, cumple: false };
+    if (As == null || AsPanel == null) return f;
+    f.AsAdicional = Math.max(0, As - AsPanel);
+    let total = AsPanel;
+    if (f.AsAdicional > 1e-6) {
+      Object.assign(f, reparto(f.AsAdicional));
+      if (!f.s) return f;
+      total += b * areaBarra(diametro) / f.s;
+    }
+    return { ...f, ...comprobar({ b, d, fc, fy }, M, total) };
+  }
+  return { AsMin, sMax, armarFranja, inferiorEsquina };
 }
 
 function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20, diametro = 10,
@@ -59,13 +88,24 @@ function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20
     MbNegDiscontinuo: [2, 3, 8].includes(caso) ? null : MbPos / 3,
   };
 
-  const { AsMin, sMax, armarFranja } = armadoPanel({ h, fc, fy, diametro });
+  const { AsMin, sMax, armarFranja, inferiorEsquina } = armadoPanel({ h, fc, fy, diametro });
   const armado = {
     aNeg: armarFranja(momentos.MaNeg, dA), aPos: armarFranja(MaPos, dA),
     aNegDiscontinuo: armarFranja(momentos.MaNegDiscontinuo, dA),
     bNeg: armarFranja(momentos.MbNeg, dB), bPos: armarFranja(MbPos, dB),
     bNegDiscontinuo: armarFranja(momentos.MbNegDiscontinuo, dB),
   };
+
+  // C.13.3.6.1, .3 y .4. Dos direcciones paralelas a los bordes en ambas caras.
+  const cuales = ['NE', 'SE', 'SO', 'NO'].filter(par => [...par].every(l => !bordes[caso].includes(l)));
+  let esquinas = null;
+  if (cuales.length) {
+    const M = Math.max(MaPos, MbPos);
+    const superiorA = armarFranja(M, dA), superiorB = armarFranja(M, dB);
+    esquinas = { cuales, lado: lb / 5, M, superiorA, superiorB,
+      inferiorA: inferiorEsquina(superiorA, armado.aPos), inferiorB: inferiorEsquina(superiorB, armado.bPos) };
+    esquinas.cumple = Object.keys(capasEsquina).every(k => esquinas[k].cumple);
+  }
 
   // NSR-10 C.13.9.9–10 y C.11-3, kN/m. Límite de √fc según validar_losa.py.
   const Vua = c.qa * qu * la / 2;
@@ -77,8 +117,8 @@ function verificarPanel({ la, lb, caso, h, fc = 21, fy = 420, recubrimiento = 20
   // NSR-10 C.9.5.3.3 (C.9-13), αfm > 2.
   const hMinimo = Math.max(90, lb * 1000 * (0.8 + fy / 1400) / (36 + 9 * lb / la));
   const cumpleEspesor = h >= hMinimo;
-  const cumple = cumpleEspesor && cortante.cumple && Object.values(armado).every(f => f === null || f.cumple);
-  return { m, pesoPropio, qDu, qLu, qu, coeficientes: c, momentos, dA, dB, AsMin, sMax, armado,
+  const cumple = cumpleEspesor && (!esquinas || esquinas.cumple) && cortante.cumple && Object.values(armado).every(f => f === null || f.cumple);
+  return { m, pesoPropio, qDu, qLu, qu, coeficientes: c, momentos, dA, dB, AsMin, sMax, armado, esquinas,
     cortante, cargaVigaLarga: Vua, cargaVigaCorta, hMinimo, cumpleEspesor, cumple };
 }
 
@@ -92,6 +132,13 @@ function calcularPanel(datos) {
     'Coeficientes con interpolación lineal en m; la norma no escribe la regla.',
     'Momentos de la franja central, por metro de ancho.');
   if (r) {
+    if (r.esquinas) {
+      notas.push('Refuerzo de esquinas exteriores (' + r.esquinas.cuales.join(', ') +
+        '). El calculista detalla los anclajes de C.13.3.3 y C.13.3.4.');
+      for (const [k, nombre] of Object.entries(capasEsquina)) {
+        if (!r.esquinas[k].cumple) avisos.push(nombre + ' no cumple. Aumente el espesor y vuelva a verificar la flexión.');
+      }
+    }
     if (!r.cumpleEspesor) avisos.push('El espesor no alcanza el mínimo.');
     if (!r.cortante.cumple) avisos.push('El cortante supera la resistencia disponible.');
     for (const [clave, f] of Object.entries(r.armado)) {
@@ -101,4 +148,4 @@ function calcularPanel(datos) {
   return salida;
 }
 
-module.exports = { calcularPanel, armadoPanel };
+module.exports = { calcularPanel, armadoPanel, bordes, capasEsquina };

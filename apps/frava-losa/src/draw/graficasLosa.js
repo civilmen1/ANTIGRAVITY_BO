@@ -1,3 +1,4 @@
+const { capasEsquina } = require('../calc/panel');
 const { num, esc } = require('../../../frava-canal/src/draw/controlDocumento');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
 const { calcularVigueta } = require('../calc/vigueta');
@@ -12,6 +13,10 @@ function figura(titulo, svg, nota, clase = '') {
 
 // Una fila por magnitud y sección. El rótulo queda fuera de la barra incluso en el máximo.
 function barras(titulo, eje, filas, nota, decimales = 2) {
+  return figura(titulo, svgBarras(eje, filas, decimales), nota);
+}
+
+function svgBarras(eje, filas, decimales = 2) {
   const max = Math.max(...filas.map(([, v]) => v ?? 0));
   const base = 12 + filas.length * 19;
   const texto = (x, y, t, ancla = 'start') =>
@@ -29,7 +34,7 @@ function barras(titulo, eje, filas, nota, decimales = 2) {
     if (w) svg += `<rect x="164" y="${y - 5}" width="${w}" height="10" fill="${['#203f52', '#8599a4', '#e4eaed'][tono]}" stroke="#182731" stroke-width="0.6"/>`;
     svg += texto(169 + w, y + 3, (valor === max ? 'Máx ' : '') + num(valor, decimales));
   });
-  return figura(titulo, svg + texto(290, base + 32, eje, 'middle') + '</svg>', nota);
+  return svg + texto(290, base + 32, eje, 'middle') + '</svg>';
 }
 
 // Mayor luz libre que satisface las tres comprobaciones del motor, al centímetro inferior.
@@ -41,6 +46,22 @@ function luzMaxima(d, serie, largoMaximo) {
     else b = cm;
   }
   return a / 100;
+}
+
+function flexionPanel(r) {
+  const filas = [];
+  for (const [k, f] of Object.entries(r.armado)) {
+    if (!f) continue;
+    const nombre = (k.startsWith('a') ? 'Corta' : 'Larga') +
+      (k.endsWith('Pos') ? ' (+)' : k.endsWith('Discontinuo') ? ' (−) discontinua' : ' (−) continua');
+    filas.push([nombre + ' · M', f.M], [nombre + ' · φMn', f.phiMn, 1]);
+  }
+  if (r.esquinas) for (const [k, nombre] of Object.entries(capasEsquina)) {
+    const f = r.esquinas[k];
+    filas.push([nombre + ' · M', f.M], [nombre + ' · φMn', f.phiMn, 1]);
+  }
+  return { xml: svgBarras('Momento (kN·m/m)', filas),
+    nota: 'Con el armado calculado, compare cada demanda con su resistencia φMn. El guion indica que no hay armado viable.' };
 }
 
 function comparaciones(tipo, d, r) {
@@ -58,15 +79,8 @@ function comparaciones(tipo, d, r) {
     }), 'Con las cargas y dimensiones ingresadas, compare el esfuerzo máximo con la resistencia de cada perímetro.');
   const momento = 'Momento (kN·m/m)';
   if (tipo === 'panel') {
-    const filas = [];
-    for (const [k, f] of Object.entries(r.armado)) {
-      if (!f) continue;
-      const nombre = (k.startsWith('a') ? 'Corta' : 'Larga') +
-        (k.endsWith('Pos') ? ' (+)' : k.endsWith('Discontinuo') ? ' (−) discontinua' : ' (−) continua');
-      filas.push([nombre + ' · M', f.M], [nombre + ' · φMn', f.phiMn, 1]);
-    }
-    return barras('Flexión por franja', momento, filas,
-      'Con el armado calculado, compare cada demanda con su resistencia φMn. El guion indica que no hay armado viable.') +
+    const { xml, nota } = flexionPanel(r);
+    return figura('Flexión por franja', xml, nota) +
       barras('Reparto de la carga mayorada', 'Carga (kN/m²)',
         [['Luz corta · qa·qu', r.coeficientes.qa * r.qu], ['Luz larga · qb·qu', r.coeficientes.qb * r.qu, 1]],
         'Con las luces y los bordes del panel, cada barra indica la carga asignada a esa dirección por la tabla C.13.9-4.');
@@ -107,7 +121,7 @@ function graficasLosa(tipo, caso, medidas) {
   const esquema = vistas.map(([id, nombre]) => {
     const titulo = id === 'perfil' && vistas.length === 4 ? 'Corte longitudinal' : id === 'transversal' ? 'Corte transversal' : nombre;
     const nota = id === '3d' ? 'Vista esquemática sin escala.' :
-      ['Cotas en metros salvo indicación.', notaVista(tipo, id, d, medidas)].filter(Boolean).join(' ');
+      ['Cotas en metros salvo indicación.', notaVista(tipo, id, d, medidas, r.esquinas)].filter(Boolean).join(' ');
     return figura(titulo, vistaLosa(caso, id, { ...medidas, impresa: true }), nota);
   }).join('');
   const mapas = mapasLosa(tipo, caso).map(m => figura(m.titulo, mapaIsovalores(m), m.nota, 'mapa')).join('');
@@ -115,4 +129,4 @@ function graficasLosa(tipo, caso, medidas) {
     '<h3>Gráficas de diseño</h3>' + mapas + comparaciones(tipo, d, r) + '</section>';
 }
 
-module.exports = { graficasLosa, comparaciones, luzMaxima };
+module.exports = { flexionPanel, graficasLosa, comparaciones, luzMaxima };

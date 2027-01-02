@@ -20,7 +20,23 @@ function barra(v, puntos, superior) {
   v.trazos.at(-1).contorno = '#B52323';
 }
 
-function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
+// Coordenadas en metros desde el centro del panel, en los dos ejes de la planta.
+function barrasEsquina({ d, r, refuerzo }, representativas, dibujar) {
+  for (const { vertical, superior, longitud, cantidad, s } of refuerzo) {
+    const n = cantidad / r.esquinas.cuales.length;
+    for (const par of r.esquinas.cuales) {
+      const sx = par.includes('E') ? 1 : -1, sy = par.includes('N') ? 1 : -1;
+      for (let i = 0; i < (representativas ? 1 : n); i++) {
+        const u = representativas ? longitud * (superior ? .22 : .39) : i * s / 1000;
+        dibujar([0, longitud].map(t => [sx * (d.lb / 2 - (vertical ? u : t)),
+          sy * (d.la / 2 - (vertical ? t : u))]), superior, vertical);
+      }
+    }
+  }
+}
+
+function planta(modelo) {
+  const { d: { la, lb }, barras, continuos, diametro, extension, r } = modelo;
   const escala = elegirEscala(Math.max(lb * 1000 / 120, la * 1000 / 98));
   const k = 1000 / escala, x = lb * k / 2, y = la * k / 2;
   const v = grupo([-44, 0], 1 / k, 'PLANTA', 178);
@@ -50,12 +66,20 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
       v.texto(...punto(0, etiqueta), `P${i + 1} · ` + posicion + ': Ø' + diametro + ' c/' + s + ' mm', 2.2, vertical ? 0 : 90);
     }
   }
+  const cotaLarga = -y - (r.esquinas ? 22 : 14);
   for (const signo of [-1, 1]) {
-    v.linea([[signo * x, -y - (x < 34 ? 11 : 2.5)], [signo * x, -y - 15]], COTA);
+    v.linea([[signo * x, -y - (x < 34 ? 11 : 2.5)], [signo * x, cotaLarga - 1]], COTA);
     v.linea([[-x - (y < 34 ? 12 : 2.5), signo * y], [-x - 16, signo * y]], COTA);
   }
+  if (r.esquinas) {
+    barrasEsquina(modelo, true, (pts, superior) => barra(v, pts.map(([a, b]) => [a * k, b * k]), superior));
+    // SO siempre es exterior cuando hay refuerzo. Acotar junto al borde sur.
+    const fin = -x + r.esquinas.lado * k;
+    v.linea([[fin, -y - 11], [fin, -y - 15]], COTA);
+    dimension(v, [-x, -y - 14], [fin, -y - 14], r.esquinas.lado.toFixed(2), false, -4);
+  }
   dimension(v, [-x, y + 22], [-x + extension * k, y + 22], 'Extensión ' + extension.toFixed(2), false, 2.5);
-  dimension(v, [-x, -y - 14], [x, -y - 14], lb.toFixed(2), false, -5);
+  dimension(v, [-x, cotaLarga], [x, cotaLarga], lb.toFixed(2), false, -5);
   dimension(v, [-y, -x - 15], [y, -x - 15], la.toFixed(2), true, -3);
   if (continuos.length) v.texto(-38, -76, 'Borde continuo · trazo doble');
   if (continuos.length < 4) v.texto(38, -76, 'Borde discontinuo · trazo simple');
@@ -63,15 +87,18 @@ function planta({ d: { la, lb }, barras, continuos, diametro, extension }) {
   return v;
 }
 
-function seccion({ d: { la, h, recubrimiento = 20 }, extension, diametro, barras }) {
-  const escala = elegirEscala(Math.max(la * 1000 / 165, h / 26));
+function seccion({ d: { la, h, recubrimiento = 20 }, extension, diametro, barras, r }) {
+  const escala = elegirEscala(Math.max(la * 1000 / (r.esquinas ? 80 : 165), h / 26));
   const x = la * 500 / escala, y = h / (2 * escala);
   const eje = y - (recubrimiento + diametro / 2) / escala;
   const largo = extension * 1000 / escala;
-  const v = grupo([148, -62], escala / 1000, 'SECCIÓN POR LA LUZ CORTA', 72);
-  v.ancho = 206;
-  v.rotulos[0].p[0] -= 47;
-  v.texto(-47, 25, 'Escala 1:' + escala);
+  // Con la planilla ampliada, la sección queda bajo la isométrica.
+  const centro = r.esquinas ? 87 : 148;
+  const v = grupo([centro, -62], escala / 1000, 'SECCIÓN POR LA LUZ CORTA', 72);
+  v.ancho = r.esquinas ? 94 : 206;
+  const ajuste = r.esquinas ? 0 : -47;
+  v.rotulos[0].p[0] += ajuste;
+  v.texto(ajuste, 25, 'Escala 1:' + escala);
   v.linea(rectangulo(x, y), CONC);
   const hayBarra = borde => barras.some(b => b.vertical && b.bordes.includes(borde));
   if (hayBarra(null)) barra(v, [[-x, -eje], [x, -eje]], false);
@@ -141,6 +168,10 @@ function isometrica(perfil, profundidad, modelo, corte, camara, piezas = []) {
       }
     }
   } else if (panel) {
+    barrasEsquina(modelo, false, (pts, superior, vertical) => {
+      const z = (superior ? 1 : -1) * (eje - (vertical ? 0 : diametro / 1000));
+      acero.push(pts.map(([x, y]) => [d.lb / 2 + x, y, z]));
+    });
     for (const { vertical, bordes, cantidad, s, longitud } of barras) {
       const n = cantidad / bordes.length;
       const fondo = eje - (vertical ? 0 : diametro / 1000);
@@ -168,8 +199,12 @@ function isometrica(perfil, profundidad, modelo, corte, camara, piezas = []) {
       }
     }
   }
+  if (r.esquinas) {
+    modelo.refuerzo.forEach(({ posicion, s }, i) =>
+      v.texto(0, -28 - 5 * i, posicion + ': Ø' + diametro + ' c/' + s + ' mm'));
+  }
   const { giro, elevacion } = camara ?? {};
-  return proyectarArmado(v, caras, acero, { ...(r.nervio || piezas.length ? { alto: 74, cima: 28 } : {}), giro, elevacion });
+  return proyectarArmado(v, caras, acero, { ...(r.esquinas ? { alto: 60 } : r.nervio || piezas.length ? { alto: 74, cima: 28 } : {}), giro, elevacion });
 }
 
 function seccionTramo(largo, h) {
@@ -262,7 +297,8 @@ function datosPanel(modelo) {
       ...barras.map(b => ['M · ' + b.posicion, b.M.toFixed(2) + ' kN·m/m']),
       ['Acero mínimo', r.AsMin.toFixed(2) + ' mm²/m'], ['Espesor mínimo', r.hMinimo.toFixed(2) + ' mm']],
     notas: ['Armado de la franja central por el método de coeficientes (NSR-10 C.13.9).',
-      'La longitud de las barras superiores es un dato del proyectista.',
+      r.esquinas ? 'Esquinas ' + r.esquinas.cuales.join(', ') + ' con refuerzo de lado lb/5. La extensión indicada corresponde a las barras de borde.' :
+        'La longitud de las barras superiores es un dato del proyectista.',
       'Anclajes, empalmes, ganchos y el armado de las franjas de borde los define el calculista.'],
   };
 }
@@ -295,7 +331,7 @@ function datosPlanoLosa(modelo, meta = {}) {
     cajetin: { proyecto: meta.proyecto || 'Losas', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'LO-01', ...datosRevision({ ...meta, version }) },
   }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
-  if (modelo.refuerzo?.length) {
+  if (r.direcciones && modelo.refuerzo?.length) {
     // Reservar el cuadro de revisiones aun con tres tipos de apoyo y seis portaestribos.
     const { textos, lineas } = plano.complemento;
     const y = textos.find(t => t.valor === 'PLANILLA DE ACEROS').p[1];
