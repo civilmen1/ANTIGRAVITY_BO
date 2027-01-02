@@ -5,7 +5,7 @@ const { OBRAS } = require('../src/ui/menu');
 const { casosV2, memorias } = require('../tools/memorias_viga');
 
 test('El menú conserva las obras anteriores y ofrece las tres memorias antes del plano', () => {
-  assert.deepEqual(OBRAS.map(o => o.id), ['flexion', 'cortante', 'flecha', 'flexionT', 'flechaT', 'alternativas', 'plano', 'sismica']);
+  assert.deepEqual(OBRAS.map(o => o.id), ['flexion', 'cortante', 'flecha', 'flexionT', 'flechaT', 'alternativas', 'plano', 'sismica', 'torsion']);
   for (const o of OBRAS.slice(3, 6)) assert.deepEqual(o.entregables, ['Memoria']);
 });
 

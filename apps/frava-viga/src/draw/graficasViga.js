@@ -31,6 +31,11 @@ function curvas(ejeX, ejeY, series, decimales, abajo = false) {
     const color = ['#0b6081', '#182731', '#995021', '#555555', '#777777'][i];
     const pico = datos.reduce((a, b) => Math.abs(b[1]) > Math.abs(a[1]) ? b : a);
     const y = 202 + 15 * i;
+    if (datos.length === 1) {
+      g += `<circle cx="${X(pico[0])}" cy="${Y(pico[1])}" r="4" fill="#ad4519"/>`;
+      g += texto(68, y, nombre + ' · ' + num(pico[0]) + ' kN, ' + num(pico[1]) + ' kN·m', 'start');
+      return;
+    }
     g += linea(datos.map(([x, v]) => [X(x), Y(v)]), color, trazo, i ? 1.6 : 2.4);
     g += linea([[68, y - 3], [111, y - 3]], color, trazo, 2);
     g += texto(120, y, nombre + ' · ' + num(pico[1], decimales), 'start');
@@ -107,6 +112,16 @@ function barras(titulo, ejeX, ejeY, filas, nota, decimales) {
   return figura(titulo, svg(190, g), nota);
 }
 
+function interaccionTorsion({ entrada: d, resultado: r }) {
+  // Intersecciones con los ejes de la elipse C.11-18.
+  const V = r.esfuerzoMax * d.b * r.d / 1000;
+  const T = r.esfuerzoMax * 1.7 * r.Aoh ** 2 / r.ph / 1e6;
+  const limite = Array.from({ length: 91 }, (_, i) => [V * Math.sin(i * Math.PI / 180), T * Math.cos(i * Math.PI / 180)]);
+  return { titulo: 'Interacción cortante–torsión',
+    xml: curvas('Vu (kN)', 'Td (kN·m)', [['Límite C.11-18 · Td máximo (kN·m)', limite], ['Diseño', [[d.Vu, r.Td]]]], 2),
+    nota: 'Sección y materiales fijos. El punto de diseño debe quedar sobre la curva o entre ella y el origen.' };
+}
+
 function graficasViga(tipo, caso) {
   const { entrada: d, resultado: r } = caso;
   const a = detalleViga(caso);
@@ -114,13 +129,17 @@ function graficasViga(tipo, caso) {
   const esquema = vistas.filter(v => !v.mapa).map(v => {
     const { xml, nota } = v.generar();
     const longitudinal = ['perfil', 'planta'].includes(v.id);
-    const pie = longitudinal ? 'Luz de ' + num(d.L ?? d.ln, 2) + ' m.' : ['seccion', 'centro'].includes(v.id)
+    const pie = a.torsion ? a.rotulo + '. Cotas en mm.' : longitudinal ? 'Luz de ' + num(d.L ?? d.ln, 2) + ' m.' : ['seccion', 'centro'].includes(v.id)
       ? (a.sismica ? 'Cotas en milímetros.' : 'Cotas en metros salvo indicación.') : nota;
     return figura(v.etiqueta, longitudinal ? xml.replace('<svg ', '<svg class="longitudinal" ') : xml,
       pie, ['seccion', 'centro'].includes(v.id) ? '70%' : '100%');
   }).join('');
   const m = vistas.find(v => v.mapa).generar();
   let graficas = figura(m.titulo, m.xml, m.nota, '76%');
+  if (tipo === 'torsion') {
+    const { titulo, xml, nota } = interaccionTorsion(caso);
+    graficas = figura(titulo, xml, nota) + graficas;
+  }
   if (tipo.startsWith('flexion')) graficas += bloque(a.d, r);
   if (tipo === 'cortante') graficas += barras('Aportes frente a la demanda', 'Componente o demanda', 'Fuerza (kN)',
     [['φVc', r.phiVc], ['φVs provisto', r.phiVn - r.phiVc], ['φVn', r.phiVn], ['Vu', d.Vu]],
@@ -135,8 +154,8 @@ function graficasViga(tipo, caso) {
         'Luz y cargas externas fijas. Cada barra muestra la menor altura que cumple. Se omiten opciones sin solución.', 2);
     });
   }
-  return '<section><h3>Esquema de diseño</h3>' + (esquema || '<p>Ninguna alternativa cumple.</p>') +
+  return '<section><h3>Esquema de diseño</h3>' + (esquema || (tipo === 'torsion' ? '<p>Sin armado viable a flexión.</p>' : '<p>Ninguna alternativa cumple.</p>')) +
     '<h3>Gráficas de diseño</h3>' + graficas + '</section>';
 }
 
-module.exports = { graficasViga };
+module.exports = { graficasViga, interaccionTorsion };

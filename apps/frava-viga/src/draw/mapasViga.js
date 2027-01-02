@@ -12,6 +12,7 @@ const flecha = {
   nota: 'Cargas, materiales y armado fijos. Por encima de 1.00 se supera el límite de flecha viva o total.',
 };
 const mapas = {
+  torsion: { ...acero, nota: 'Torque, cortante, materiales y ancho fijos. Área de flexión antes del mínimo y del reparto de torsión. En blanco, casos sin solución.' },
   sismica: { id: 'corte', etiqueta: 'Mapa', x: 'ln', titulo: 'Cortante requerido en estribos del apoyo',
     magnitud: 'Vs', unidad: 'kN', decimales: 1, valor: r => r.Vs,
     nota: 'Armado, ancho y cargas fijos. Lea Vs en función de la luz libre y la altura. En blanco, geometría no calculable.' },
@@ -50,7 +51,7 @@ function mapasViga(tipo, caso) {
     return Number.isFinite(v) ? v : null;
   };
   const ys = rango(d[y], n, d.wD);
-  let xs = rango(d[x], n, 2 * (caso.resultado.phiVc ?? 0));
+  let xs = rango(d[x], n, tipo === 'torsion' ? Math.max(1, caso.resultado.phiMn) : 2 * (caso.resultado.phiVc ?? 0));
   if (mapa.limite) {
     // Ampliar sólo el eje de luz si la región visible queda a un lado del límite.
     const usos = ys.flatMap(h => [evaluar(xs[0], h), evaluar(xs.at(-1), h)]).filter(Number.isFinite);

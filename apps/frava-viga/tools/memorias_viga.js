@@ -14,7 +14,8 @@ const { fhwa, alternativaFila, alternativaPlano } = require('../src/ui/datosCost
 const { calcularPlano } = require('../src/ui/plano');
 const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
 const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
-const memorias = { costos: memoriaCostosHtml, sismica: memoriaSismicaHtml, flexionT: memoriaFlexionTHtml, flechaT: memoriaFlechaTHtml, alternativas: memoriaAlternativasHtml,
+const { memoriaTorsionHtml } = require('../src/draw/memoriaTorsion');
+const memorias = { torsion: memoriaTorsionHtml, costos: memoriaCostosHtml, sismica: memoriaSismicaHtml, flexionT: memoriaFlexionTHtml, flechaT: memoriaFlechaTHtml, alternativas: memoriaAlternativasHtml,
   flexion: memoriaFlexionHtml, cortante: memoriaCortanteHtml, flecha: memoriaFlechaHtml };
 const casos = {
   'viga-flexion': inicial.flexion,
@@ -27,6 +28,7 @@ const casos = {
 const rect = { forma: 'rectangular', b: 400, h: 900, fc: 25, fy: 420, recubrimiento: 40, estribo: 10, diametro: 25 };
 const ala = { bw: 300, hf: 120, alaLibre: 3000 };
 const casosV2 = {
+  'viga-torsion': ['torsion', inicialV2.torsion],
   'viga-t': ['flexionT', inicialV2.flexionT],
   'viga-dos-capas': ['flexionT', { ...rect, Mu: 1100 }],
   'viga-t-flecha': ['flechaT', inicialV2.flechaT],
