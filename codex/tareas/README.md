@@ -222,6 +222,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 211 | Losa: ábaco y descolgado en la losa sin vigas | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 212 | Losa: estribos de punzonamiento en la losa sin vigas | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 213 | Losa: refuerzo de las esquinas exteriores del panel | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
+| 215 | Blood: el cálculo del panel de Losa en WebAssembly (piloto) | codex | apps/frava-losa | En curso |
 
 ## Ciclo automático
 
