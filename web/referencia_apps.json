@@ -4237,35 +4237,36 @@
     "0.75",
     "0.04",
     "3.00",
-    "150"
+    "15"
    ],
    "numeros": [
     "-950",
     "0.0",
     "1.57",
-    "120.00",
-    "120.00",
+    "1.57 % ≤ 4.00 %",
+    "1.57 % ≥ 1.00 %",
     "180.1",
     "208.5",
     "2146",
     "2513",
     "3D",
-    "40.00",
     "4402",
     "549",
     "939",
     "ACI 318-08, según el texto de NSR-10 Título C",
     "Cuantía máxima (C.10.9.1)",
+    "Cuantía máxima · longitudinal · C.10.9.1",
+    "Cuantía mínima · longitudinal · C.10.9.1",
     "Descargar plano (PDF A3)",
     "Eje de barra exterior · Geometría d0 = recubrimiento + estribo + db/2 = 40 + 10 + 20/2 = 60.00 mm",
     "Factor de carga axial máxima (C.10.3.6)",
-    "Grapas X · libre ≤ 150 mm · C.7.10.5.3, p. 115 gX = ⌊(nx − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
-    "Grapas Y · libre ≤ 150 mm · C.7.10.5.3, p. 115 gY = ⌊(ny − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
+    "Grapas X · libre ≤ 15 cm · C.7.10.5.3, p. 115 gX = ⌊(nx − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
+    "Grapas Y · libre ≤ 15 cm · C.7.10.5.3, p. 115 gY = ⌊(ny − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
     "Los parámetros «Factor de carga axial máxima (C.10.3.6)» y «Cuantía máxima (C.10.9.1)» son editables. La memoria indica los valores usados.",
     "Norma: ACI 318-08, según el texto de NSR-10 Título C.",
-    "Separación libre X · C.7.6.3, p. 107 sX = (b − 2·d0)/(nx − 1) − db = (400 − 2·60)/(3 − 1) − 20 = 120.00 mm",
-    "Separación libre Y · C.7.6.3, p. 107 sY = (h − 2·d0)/(ny − 1) − db = (400 − 2·60)/(3 − 1) − 20 = 120.00 mm",
-    "Separación mínima · C.7.6.3, p. 107 smin = máx(1.5·db; 40) = máx(1.50·20; 40) = 40.00 mm",
+    "Separación libre X · C.7.6.3, p. 107 sX = ((b − 2·d0)/(nx − 1) − db)/10 = ((400 − 2·60)/(3 − 1) − 20)/10 = 12 cm",
+    "Separación libre Y · C.7.6.3, p. 107 sY = ((h − 2·d0)/(ny − 1) − db)/10 = ((400 − 2·60)/(3 − 1) − 20)/10 = 12 cm",
+    "Separación mínima · C.7.6.3, p. 107 smin = máx(1.5·db; 40)/10 = máx(1.50·20; 40)/10 = 4 cm",
     "Vista 3D esquemática · arrastra para girar, pellizca para zoom"
    ]
   },
@@ -4289,34 +4290,35 @@
     "0",
     "420",
     "3.00",
-    "150"
+    "15"
    ],
    "numeros": [
     "0.85",
     "1.57",
+    "1.57 % ≤ 4.00 %",
+    "1.57 % ≥ 1.00 %",
     "1040.00",
     "1057",
-    "120.00",
-    "120.00",
     "176.1",
     "2146",
     "3D",
-    "40.00",
     "4402",
     "ACI 318-08, según el texto de NSR-10 Título C",
     "Cuantía máxima (C.10.9.1)",
+    "Cuantía máxima · longitudinal · C.10.9.1",
+    "Cuantía mínima · longitudinal · C.10.9.1",
     "Descargar plano (PDF A3)",
     "Eje de barra exterior · Geometría d0 = recubrimiento + estribo + db/2 = 40 + 10 + 20/2 = 60.00 mm",
     "Empalme a tracción · clase B · C.12.15.1, p. 252 y C.12.17.2, p. 257 L = máx(300; 1.3·fy·db/(k·√fc)) = máx(300; 1.30·420·20/(2.10·√25)) = 1040.00 mm",
     "Factor de carga axial máxima (C.10.3.6)",
-    "Grapas X · libre ≤ 150 mm · C.7.10.5.3, p. 115 gX = ⌊(nx − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
-    "Grapas Y · libre ≤ 150 mm · C.7.10.5.3, p. 115 gY = ⌊(ny − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
+    "Grapas X · libre ≤ 15 cm · C.7.10.5.3, p. 115 gX = ⌊(nx − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
+    "Grapas Y · libre ≤ 15 cm · C.7.10.5.3, p. 115 gY = ⌊(ny − 2)/2⌋ = ⌊(3 − 2)/2⌋ = 0.00",
     "Los parámetros «Factor de carga axial máxima (C.10.3.6)» y «Cuantía máxima (C.10.9.1)» son editables. La memoria indica los valores usados.",
     "Norma: ACI 318-08, según el texto de NSR-10 Título C.",
-    "Separación libre X · C.7.6.3, p. 107 sX = (b − 2·d0)/(nx − 1) − db = (400 − 2·60)/(3 − 1) − 20 = 120.00 mm",
-    "Separación libre Y · C.7.6.3, p. 107 sY = (h − 2·d0)/(ny − 1) − db = (400 − 2·60)/(3 − 1) − 20 = 120.00 mm",
-    "Separación libre en empalme · C.7.6.4, p. 107 se = s − db = 120 − 20 = 100.00 mm",
-    "Separación mínima · C.7.6.3, p. 107 smin = máx(1.5·db; 40) = máx(1.50·20; 40) = 40.00 mm",
+    "Separación libre X · C.7.6.3, p. 107 sX = ((b − 2·d0)/(nx − 1) − db)/10 = ((400 − 2·60)/(3 − 1) − 20)/10 = 12 cm",
+    "Separación libre Y · C.7.6.3, p. 107 sY = ((h − 2·d0)/(ny − 1) − db)/10 = ((400 − 2·60)/(3 − 1) − 20)/10 = 12 cm",
+    "Separación libre en empalme · C.7.6.4, p. 107 se = s − db/10 = 12 − 20/10 = 10 cm",
+    "Separación mínima · C.7.6.3, p. 107 smin = máx(1.5·db; 40)/10 = máx(1.50·20; 40)/10 = 4 cm",
     "Use Pu positivo y Muy = 0 para verificar solo en X. Con Muy distinto de cero se aplica Bresler.",
     "Vista 3D esquemática · arrastra para girar, pellizca para zoom"
    ]
@@ -4359,12 +4361,11 @@
     "500",
     "20",
     "10",
-    "300"
+    "30"
    ],
    "numeros": [
     "10 mm · mínimo 10 mm",
-    "300 mm · máximo 320 mm",
-    "320",
+    "30 cm · máximo 32 cm",
     "3D",
     "ACI 318-08, según el texto de NSR-10 Título C",
     "Consulte «Verificar» para el apoyo lateral con grapas (C.7.10.5.3). Los ganchos se detallan aparte.",
@@ -4432,6 +4433,23 @@
     "Esfuerzos admisibles según ONUDI, tabla 2. Clasificación y apoyos según la transcripción de Hoyos, UAGRM.",
     "Grupo B · MPa · fc‖ 10.79 · fc⊥ 2.75 · fm 14.71 · ft 10.30 · fv 1.18 · Emín 7355.0 · Eprom 9806.7",
     "Vista 3D esquemática · arrastra para girar, pellizca para zoom"
+   ]
+  },
+  "costos": {
+   "entradas": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "numeros": [
+    "Año 0 para inversión y anual para mantenimiento. Excel guarda la inversión consolidada. Al importar, verifica el nivel de servicio.",
+    "Ejemplo publicado en 1998 por la FHWA. Los importes del ejemplo no son precios de Bolivia."
    ]
   }
  },

@@ -1,4 +1,4 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -8,7 +8,7 @@ const { completar, inicial } = require('../ui/datos');
 const { dimensionesColumna } = require('../calc/seccion');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { verificarColumna } = require('../calc/verificar');
-const { despiece, errorObra, avisoSeparacion, separacionInicial } = require('./acerosColumna');
+const { despiece, errorObra, veredictoColumna, separacionInicial } = require('./acerosColumna');
 const { esAxial } = require('./materialesAxial');
 const { planoAxial, vistaAxial } = require('./planosAxial');
 const { version } = require('../../app.json').expo;
@@ -79,12 +79,12 @@ function seccion(caso) {
   if (sismo && !espiral) {
     v.texto(0, -y - 20, 'P2 · Ø' + estribo + apoyo);
     v.texto(0, -y - 25, rotuloZonas(sc, caso.separacionEstribos));
-  } else v.texto(0, -y - 21, 'P2 · ' + transversal + caso.separacionEstribos + ' mm' + apoyo);
+  } else v.texto(0, -y - 21, 'P2 · ' + transversal + enCm(caso.separacionEstribos, 1) + ' cm' + apoyo);
   return v;
 }
 
 function rotuloZonas(sc, s) {
-  return sc ? `c/${sc} en Lo · c/${s} en el centro (mm)` : 'Sin separación admisible en Lo';
+  return sc ? `c/${enCm(sc, 1)} cm en Lo · c/${enCm(s, 1)} cm en el centro` : 'Sin separación admisible en Lo';
 }
 
 function isometrica(caso, escena, corte, opciones) {
@@ -317,12 +317,10 @@ function planoHormigon(caso) {
       ['Pu/φPn', numeroVisible(ver.resultado.relacion), true]);
     caso = { ...caso, resultado: ver.resultado };
     const { sismo, cortante } = ver.resultado;
-    const aviso = avisoSeparacion(cortante, caso.separacionEstribos, sismo, d.armado.estribo);
-    if (aviso) notasEmpalme.push(aviso);
     if (sismo) {
       const maximo = sismo.separacionEmpalme;
       notasEmpalme.push((sismo.des ? 'DES' : 'DMO') + ' · Empalme en la mitad central.' +
-        (maximo == null ? '' : ' Separación máxima en el empalme de ' + maximo + ' mm.'));
+        (maximo == null ? '' : ' Separación máxima en el empalme de ' + enCm(maximo, 1) + ' cm.'));
       if (!sismo.cumple) notasEmpalme.push('No cumple el confinamiento sísmico (C.21). Revise el armado.');
     }
     if (ver.resultado.cortante) {
@@ -335,6 +333,9 @@ function planoHormigon(caso) {
     const { traccion, longitud } = ver.resultado.detalle.empalme;
     notasEmpalme.push(`Empalme a ${traccion ? 'tracción clase B' : 'compresión'} de ${Math.ceil(longitud)} mm en todas las barras.`);
   }
+  const { cumple, aviso } = veredictoColumna(d, carga ? caso.resultado : r, caso.separacionEstribos, 1);
+  filas.push(['Veredicto', cumple ? 'Cumple' : 'No cumple', true]);
+  if (aviso) notasEmpalme.unshift(aviso);
   const corte = seccion(caso);
   const grupos = [corte, interaccion(r, carga), isometrica(caso, null, corte), elevacionArmada(caso, corte)];
   const subtitulo = 'Armado y diagrama de interacción';
@@ -435,7 +436,7 @@ function vistaColumna(tipo, caso, vista, opciones = {}) {
     return svgGrupo(iso, figura);
   }
   const perfil = elevacionArmada(obra, corte);
-  if (!obra.resultado?.sismo) perfil.texto(0, -34, 'P2 · ' + obra.separacionEstribos.toFixed(2) + ' mm');
+  if (!obra.resultado?.sismo) perfil.texto(0, -34, 'P2 · ' + enCm(obra.separacionEstribos, 1) + ' cm');
   return svgGrupo(perfil, figura);
 }
 

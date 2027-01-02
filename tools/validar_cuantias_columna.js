@@ -14,7 +14,7 @@ function control(id, c, nombre, cual, cita, valor, limite) {
   for (const [t, v] of [[calculado, valor], [criterio, limite]]) exige(Math.abs(numero(t) - v) <= (Math.abs(v) < 0.1 ? 0.0006 : 0.0051), `${id}: «${rotulo}» muestra «${t}», se esperaba ${v.toFixed(3)} %`);
 }
 function enCm(id, t, zona) {
-  const malo = t.match(/(?<![A-Za-z]|[+−(] ?)(c\/|[Ee]spiral Ø\d+ paso) ?\d+(\.\d+)?( mm\b|(?! ?cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
+  const malo = t.match(/(?<![A-Za-z’']|[+−(] ?)(c\/|[Ee]spiral Ø\d+ paso) ?\d+(\.\d+)?( mm\b|(?! ?cm|\.\d|\d))/); exige(!malo, `${id}: ${zona} da «${malo && malo[0]}» y no cm`);
   const m = t.match(/\|[^|]*([Ss]eparaci[oó]n|[Pp]aso (libre|m[aá]ximo|por|factible|disponible|de la)|Distancia entre ramas|Ramas ·)[^|]*\|(s )?[≤≥]? ?\d[\d. /]*\|?mm(?!²)/); exige(!m, `${id}: ${zona} trae una separación en mm: ${m && m[0]}`);
 }
 function desarrollo(id, h) { for (const f of (h.split('<table class="desarrollo">')[1] || '').split('</table>')[0].split('<tr').slice(1)) { const y = limpio('<' + f); exige(!(/separaci[oó]n|^paso|distancia entre ramas|^máxim[ao] (admisible|en empalme)/i.test(y.split('|')[1]) && /\|mm\|/.test(y)), `${id}: el desarrollo da una separación en mm: ${y.slice(0, 160)}`); } }

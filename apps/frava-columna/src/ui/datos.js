@@ -1,3 +1,4 @@
+const { camposEnCm } = require('../../../frava-canal/src/draw/numero');
 const { inicialAxial, calcularAxial } = require('./datosAxiales');
 const { factorAxial, cuantiaMaxima } = require('../calc/observaciones');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
@@ -21,7 +22,8 @@ const campos = {
   disipacion: ['Capacidad de disipación'],
   seccion: ['Sección'], D: ['Diámetro D', 'mm'], barras: ['Número de barras'],
   diametroLongitudinal: ['Diámetro longitudinal', 'mm'], diametroTransversal: ['Diámetro transversal', 'mm'],
-  separacion: ['Separación de estribos', 'mm'], paso: ['Paso de la espiral', 'mm'], fyt: ['Acero transversal fyt', 'MPa'],
+  separacionEstribos: ['Separación de obra', 'cm'],
+  separacion: ['Separación de estribos', 'cm'], paso: ['Paso de la espiral', 'cm'], fyt: ['Acero transversal fyt', 'MPa'],
   b: ['Ancho b', 'mm'], h: ['Altura h', 'mm'], fc: ["Hormigón f'c", 'MPa'], fy: ['Acero fy', 'MPa'],
   refuerzoTransversal: ['Refuerzo transversal'], barrasX: ['Barras por cara X'], barrasY: ['Barras por cara Y'],
   diametro: ['Diámetro longitudinal', 'mm'], recubrimiento: ['Recubrimiento', 'mm'], estribo: ['Diámetro transversal', 'mm'],
@@ -66,8 +68,20 @@ function calcular(tipo, datos) {
     }
   }
   const salida = motores[tipo](entrada);
+  // El motor conserva sus unidades internas. Adaptar solo los mensajes de separación.
+  const mensaje = texto => texto.replace('entre 25 y 75 mm', 'entre 2.5 y 7.5 cm')
+    .replace('entre ramas supera 350 mm', 'entre ramas supera 35 cm')
+    .replace('pasos de 10 mm', 'pasos de 1 cm').replace('separación inferior a 10 mm', 'separación inferior a 1 cm')
+    .replace('paso libre resulta inferior a 25 mm', 'paso libre resulta inferior a 2.5 cm')
+    .replace('so = 100 mm', 'so = 10 cm');
+  salida.avisos = salida.avisos.map(mensaje);
+  salida.notas = salida.notas.map(mensaje);
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };
 }
 
-module.exports = { inicial, campos, completar, calcular };
+function medidasObra(obra) {
+  return valoresNumericos(camposEnCm(obra, campos, true), Object.keys(obra));
+}
+
+module.exports = { medidasObra, inicial, campos, completar, calcular };

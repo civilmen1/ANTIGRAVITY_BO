@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { verificarColumna } = require('../calc/verificar');
 const { calcularDiagrama } = require('../calc/diagrama');
 const { calcularEsbeltez } = require('../calc/esbeltez');
@@ -72,10 +73,10 @@ function mapa(tipo, id, d, r) {
     ejeX = eje('Ø longitudinal', 'mm'); ejeY = eje('Ø transversal', 'mm');
     const espiral = r.nucleo != null;
     campo = espiral ? 'pasoMaximoPorCuantia' : 'separacionMaxima';
-    magnitud = 's máx'; unidad = 'mm'; limite = d.separacion;
+    magnitud = 's máx'; unidad = 'cm'; limite = d.separacion / 10;
     titulo = espiral ? 'Paso máximo por cuantía' : 'Separación máxima de estribos';
-    nota = 'Sección y separación adoptada fijas. Donde el máximo es menor que ' + limite.toFixed(2) +
-      ' mm, se requiere reducir la separación. Revise también el diámetro' + (espiral ? ' y el paso libre.' : '.');
+    nota = 'Sección y separación adoptada fijas. Donde el máximo es menor que ' + enCm(d.separacion) +
+      ' cm, se requiere reducir la separación. Revise también el diámetro' + (espiral ? ' y el paso libre.' : '.');
   } else {
     const madera = tipo === 'madera';
     motor = madera ? calcularMadera : calcularAcero;
@@ -93,16 +94,17 @@ function mapa(tipo, id, d, r) {
   xs ??= muestras(.7 * x, 1.3 * x, x);
   ys ??= muestras(.7 * y, 1.3 * y, y);
   if (id !== 'interaccion') punto = { x, y, texto: 'Diseño' };
+  const escalaValor = id === 'separacion' ? 10 : 1;
   const valores = ys.map(v => xs.map(u => {
     const caso = motor({ ...d, [kx]: u, [ky]: v * ey });
     const valor = caso.resultado?.[campo];
-    return caso.ok && Number.isFinite(valor) ? valor : null;
+    return caso.ok && Number.isFinite(valor) ? valor / escalaValor : null;
   }));
   // Al acercarse a la inestabilidad, mantener visibles las bandas próximas al límite.
   const niveles = id === 'amplificacion' && valores.some(fila => fila.some(v => v > 5))
     ? [1.1, 1.2, 1.3, 1.6, 2, 3, 5, 10, 20, 50] : undefined;
   return { id, xs, ys, valores, niveles, punto, ejeX, ejeY, titulo, magnitud, unidad, decimales: id === 'amplificacion' ? 3 : 2, nota,
-    escala: { x: 1, y: ey, valor: 1 }, limite: { valor: limite, texto: 'Límite' }, contorno };
+    escala: { x: 1, y: ey, valor: escalaValor }, limite: { valor: limite, texto: 'Límite' }, contorno };
 }
 
 function mapasColumna(tipo, caso, id) {

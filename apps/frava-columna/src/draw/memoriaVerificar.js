@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { documentoColumna, metodoSeccion, filasSeccion } = require('./documentoColumna');
 
@@ -13,20 +14,20 @@ function filasVerificar(r) {
       filas.push(['Cortante Vu ' + eje, num(t.Vu, 2), 'kN'], ['Resistencia φVc ' + eje, num(t.phiVc, 2), 'kN'],
         ['Vs requerido ' + eje, num(t.Vs, 2), 'kN'], ['Vs máximo ' + eje, num(t.VsMax, 2), 'kN']);
     }
-    if (separacionMaxima != null) filas.push([r.sismo ? 'Límite general por cortante y C.7' : 'Separación máxima transversal', separacionMaxima, 'mm']);
+    if (separacionMaxima != null) filas.push([r.sismo ? 'Límite general por cortante y C.7' : 'Separación máxima transversal', enCm(separacionMaxima), 'cm']);
   }
   if (r.sismo) {
     const z = r.sismo;
     filas.push(['Longitud confinada Lo por extremo', num(z.longitudConfinada, 2), 'mm'],
-      ['Separación máxima en Lo', z.separacionConfinada, 'mm'], ['Separación máxima central', z.separacionCentral, 'mm']);
+      ['Separación máxima en Lo', enCm(z.separacionConfinada), 'cm'], ['Separación máxima central', enCm(z.separacionCentral), 'cm']);
     if (z.corteLo) {
       for (const [eje, t] of [[r.Mu == null ? 'X' : 'resultante', z.corteLo.x], ['Y', z.corteLo.y]]) {
         if (t) filas.push(['Vs requerido en Lo · ' + eje + ' (Vc = 0)', num(t.Vs, 2), 'kN'],
-          ['Paso por cortante en Lo · ' + eje, t.s, 'mm']);
+          ['Paso por cortante en Lo · ' + eje, enCm(t.s), 'cm']);
       }
     }
-    if (z.hx != null) filas.push(['Distancia entre ramas hx', num(z.hx, 2), 'mm']);
-    if (z.separacionEmpalme != null) filas.push(['Separación máxima en el empalme', z.separacionEmpalme, 'mm']);
+    if (z.hx != null) filas.push(['Distancia entre ramas hx', enCm(z.hx), 'cm']);
+    if (z.separacionEmpalme != null) filas.push(['Separación máxima en el empalme', enCm(z.separacionEmpalme), 'cm']);
   }
   return [...filas, ['Resistencia axial de diseño φPn', num(r.phiPn, 0), 'kN'], ['Relación Pu/φPn', num(r.relacion)]];
 }

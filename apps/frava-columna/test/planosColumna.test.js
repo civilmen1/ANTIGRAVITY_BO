@@ -59,7 +59,7 @@ test('Sección circular con la primera barra arriba y estribos medidos por el ej
   const html = planoColumnaHtml(circular);
   assert.equal(html.match(/<circle /g).length, 10);
   assert.match(html, /D = 0.50/);
-  assert.match(html, /Estribos circulares Ø10 c\/300 mm/);
+  assert.match(html, /Estribos circulares Ø10 c\/30 cm/);
   assert.doesNotMatch(html, /undefined|NaN|vueltas/);
   const centros = [...planoColumnaDxf(circular).matchAll(/AcDbCircle\n 10\n(.+)\n 20\n(.+)\n 30\n0\n 40\n(.+)\n/g)];
   assert.equal(centros.length, 10);
@@ -72,7 +72,7 @@ test('Espiral continua con paso no divisible y anclaje en ambos extremos', () =>
   const espiral = { ...circular, separacionEstribos: 60,
     datos: { ...circular.datos, refuerzoTransversal: 'espiral' } };
   const html = planoColumnaHtml(espiral);
-  assert.match(html, /Espiral Ø10 paso 60 mm/);
+  assert.match(html, /Espiral Ø10 paso 6 cm/);
   assert.match(html, /1,5 vueltas adicionales/);
   assert.match(html, /C\.7\.10\.4\.4/);
   const etiqueta = 'Factor axial máx. (C.10.3.6)';
@@ -95,9 +95,9 @@ test('La isométrica proyecta los estribos y las barras de la sección sin dupli
   }
 });
 
-test('La salida para PDF y SVG conserva el contenido aprobado en la tarea 184', () => {
+test('La salida PDF y SVG incluye el veredicto y el paso en cm', () => {
   const meta = { fecha: '04/12/2026' };
   const html = planoColumnaHtml(caso, meta);
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    'f97b23632181e864786f20930a7dbacacad8a6ef40204103b11679842655b839');
+    '07701f8871e2e3c375da9c0da8a42759d0aa4544a88432bee76aed59cda44e45');
 });

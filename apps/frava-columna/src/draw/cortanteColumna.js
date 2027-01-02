@@ -1,5 +1,6 @@
+const { detalleEnCm } = require('./cuantiasColumna');
 const { resistenciaCortante } = require('../../../frava-viga/src/calc/cortante');
-const { control, deDetalle } = require('../../../frava-canal/src/draw/controlDocumento');
+const { control } = require('../../../frava-canal/src/draw/controlDocumento');
 const { grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { limiteEstribos } = require('../calc/transversal');
 
@@ -11,7 +12,7 @@ function pasosCortante(filas, controles, datos, { cortante, detalle }, s, enLo =
   const limites = [];
   if (v.refuerzoTransversal !== 'espiral') {
     v.sc = p('Confinamiento', 'C.7.10.5.2, p. 115', 'sc = mín(16·diametro; 48·estribo; b; h)',
-      limiteEstribos(v.diametro, v.estribo, v.b, v.h), 'mm');
+      limiteEstribos(v.diametro, v.estribo, v.b, v.h), 'mm→cm');
     limites.push('sc');
   }
   for (const [eje, t] of [['X', x], ['Y', y]]) {
@@ -31,12 +32,12 @@ function pasosCortante(filas, controles, datos, { cortante, detalle }, s, enLo =
     paso('Aporte requerido', 'C.11-1', 'Vs = máx(0; Vu/0.75 − Vc)', t.Vs, 'kN');
     paso('Aporte límite', 'C.11.4.7.9, p. 191', 'VsMax = 0.66·mín(√fc; 8.3)·' + bw + '·d/1000', t.VsMax, 'kN');
     if (t.s != null) {
-      paso('Por refuerzo mínimo', 'C.11-13', 'sMinimo = Av·ft/máx(0.062·√fc·' + bw + '; 0.35·' + bw + ')', t.sMinimo, 'mm');
-      paso('Por geometría', 'C.11.4.5, p. 187', t.Vs > t.VsMax / 2 ? 'sMaximo = mín(d/4; 300)' : 'sMaximo = mín(d/2; 600)', t.sMaximo, 'mm');
-      if (t.sCalculo != null) paso('Por resistencia', 'C.11-15', 'sCalculo = Av·ft·d/(Vs·1000)', t.sCalculo, 'mm');
+      paso('Por refuerzo mínimo', 'C.11-13', 'sMinimo = Av·ft/máx(0.062·√fc·' + bw + '; 0.35·' + bw + ')', t.sMinimo, 'mm→cm');
+      paso('Por geometría', 'C.11.4.5, p. 187', t.Vs > t.VsMax / 2 ? 'sMaximo = mín(d/4; 300)' : 'sMaximo = mín(d/2; 600)', t.sMaximo, 'mm→cm');
+      if (t.sCalculo != null) paso('Por resistencia', 'C.11-15', 'sCalculo = Av·ft·d/(Vs·1000)', t.sCalculo, 'mm→cm');
       const clave = 's' + eje;
-      v[clave] = paso('Separación por cortante', 'Redondeo a 10 mm',
-        clave + ' = 10·⌊mín(sMinimo; sMaximo' + (t.sCalculo == null ? '' : '; sCalculo') + ')/10⌋', t.s, 'mm');
+      v[clave] = paso('Separación por cortante', 'Redondeo a 1 cm',
+        clave + ' = 10·⌊mín(sMinimo; sMaximo' + (t.sCalculo == null ? '' : '; sCalculo') + ')/10⌋', t.s, 'mm→cm');
       limites.push(clave);
     }
     if (enLo && !s) continue; // Sin paso positivo, no se puede calcular Av/s.
@@ -47,9 +48,9 @@ function pasosCortante(filas, controles, datos, { cortante, detalle }, s, enLo =
     controles.push(control('Cortante ' + nombre + ' · Vu ≤ φVn', t.Vu, phiVn, 'kN', t.Vu <= phiVn));
   }
   if (limites.length) {
-    grupoPasos(filas, 'Separación transversal', v)('Máxima admisible', 'Redondeo a 10 mm',
-      'slim = 10·⌊' + (limites.length === 1 ? limites[0] : 'mín(' + limites.join('; ') + ')') + '/10⌋', separacionMaxima, 'mm');
-    if (s > 0) controles.push(deDetalle(control(enLo ? 'Separación en Lo · C.21.6.5.2' : 'Separación de obra · C.11 y confinamiento', s, separacionMaxima, 'mm', s <= separacionMaxima)));
+    grupoPasos(filas, 'Separación transversal', v)('Máxima admisible', 'Redondeo a 1 cm',
+      'slim = 10·⌊' + (limites.length === 1 ? limites[0] : 'mín(' + limites.join('; ') + ')') + '/10⌋', separacionMaxima, 'mm→cm');
+    if (s > 0) controles.push(detalleEnCm(enLo ? 'Separación en Lo · C.21.6.5.2' : 'Separación de obra · C.11 y confinamiento', s, separacionMaxima, s <= separacionMaxima));
   }
 }
 
