@@ -42,8 +42,8 @@ FILAS = {
         ('Deformación del acero εt', lambda r: r['et'], 4),
         ('Factor de reducción φ', lambda r: r['phi'], 3),
         ('Momento resistente de diseño φMn', lambda r: r['phiMn'], 1),
-        ('Separación entre barras', lambda r: r['separacion'], 0),
-        ('Separación máxima por fisuración', lambda r: r['sMaxFisuracion'], 0),
+        ('Separación entre barras', lambda r: r['separacion'], 'cm'),
+        ('Separación máxima por fisuración', lambda r: r['sMaxFisuracion'], 'cm'),
     ],
     'flechaT': [
         ('Canto útil d', lambda r: r['d'], 1),

@@ -86,7 +86,7 @@ def revisar_dxf(caso, ruta):
     cerradas = [lam.caja_de(p) for p in lam.polilineas(doc, 'S-CONC-RBAR', cerradas=True)]
     hay_estribo = any(abs(c[2] - c[0] - eb) < TOL and abs(c[3] - c[1] - eh) < TOL for c in cerradas)
     if cor['s']:
-        pedidos.append(f"Estribos Ø{est} c/{cor['s']} mm")
+        pedidos.append(f"Estribos Ø{est} c/{cor['s'] / 10:g} cm")
         if not hay_estribo:
             lam.falla(f'{nombre}: falta en S-CONC-RBAR el estribo cerrado ({eb:.3f} × {eh:.3f} m, cara exterior)')
         n = int(math.floor(luz * 1000 / cor['s'] + 1e-9)) + 1
