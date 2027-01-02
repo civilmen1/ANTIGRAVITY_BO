@@ -88,6 +88,8 @@ function planoBombeo(r, meta = {}, vista) {
   const fondo = Y(r.cotaFondo), minimo = Y(d.cotaMinima), maximo = Y(nivelSuperior);
   const boca = fondo + d.holgura * k, eje = horizontal ? Y(d.cotaBomba) : maximo + 5;
   const toma = -68 + l/2, pared = -68 + l;
+  // En pantalla y en la memoria los textos se agrandan: se separan las piezas para que no se pisen.
+  const [retencion, compuerta, cola, xNivel] = vista ? [44, 92, 42, -124] : [24, 50, 0, -106];
   corte.linea([[-68, maximo+2], [-68, fondo], [pared, fondo], [pared, maximo+2]]);
   corte.linea([[-68, minimo], [pared, minimo]], agua);
   if (d.almacena) corte.linea([[-68, maximo], [pared, maximo]], agua, [3, 1]);
@@ -102,26 +104,27 @@ function planoBombeo(r, meta = {}, vista) {
   const niveles = [[maximo, 'Máx. ' + metros(r.cotaMaxima)], [minimo, 'Mín. ' + metros(d.cotaMinima)],
     [boca, 'Boca ' + metros(r.cotaFondo + d.holgura)], [fondo, 'Fondo ' + metros(r.cotaFondo)]];
   niveles.forEach(([y, nombre], j) => {
-    const fila = 16 - 13*j;
+    const fila = vista ? 22 - 17*j : 16 - 13*j;
     corte.linea([[-68, y], [-75, y], [-85, fila], [-90, fila]], fino);
-    corte.texto(-106, fila - 1, nombre);
+    corte.texto(xNivel, fila - 1, nombre);
   });
-  corte.linea([[toma, boca], [toma, eje], [70, eje], [76, eje+6], [82, eje+6]], metal);
-  corte.linea([[86, eje+6], [91, eje+11], [116, eje+11]], metal);
-  corte.linea([[81, eje+3], [83, eje+9]], fino);
-  corte.linea([[85, eje+3], [87, eje+9]], fino);
+  corte.linea([[toma, boca], [toma, eje], [70+cola, eje], [76+cola, eje+6], [82+cola, eje+6]], metal);
+  corte.linea([[86, eje+6], [91, eje+11], [116, eje+11]].map(([u, w]) => [u+cola, w]), metal);
+  corte.linea([[81+cola, eje+3], [83+cola, eje+9]], fino);
+  corte.linea([[85+cola, eje+3], [87+cola, eje+9]], fino);
   simbolo(corte, horizontal ? 0 : toma, horizontal ? eje : (minimo + boca)/2,
     horizontal ? 3.5 : Math.min(3, (minimo - boca) * .4, l/3));
   corte.texto(0, 34, horizontal ? 'Bomba · eje ' + metros(d.cotaBomba) : 'Bomba sumergible');
   corte.linea(horizontal ? [[0, 31], [0, eje+4]] : [[0,31], [toma+4, (minimo+boca)/2]], fino);
-  for (const [u, nombre] of [[24, 'Retención'], [50, 'Compuerta']]) {
+  for (const [u, nombre] of [[retencion, 'Retención'], [compuerta, 'Compuerta']]) {
     corte.linea([[u-3,eje-3],[u+3,eje+3],[u+3,eje-3],[u-3,eje+3],[u-3,eje-3]], metal);
-    if (u === 24) corte.linea([[u+4,eje-3],[u+4,eje+3]], metal);
+    if (u === retencion) corte.linea([[u+4,eje-3],[u+4,eje+3]], metal);
     else corte.linea([[u,eje],[u,eje+5],[u-2,eje+5],[u+2,eje+5]], metal);
-    corte.linea([[u,eje+6],[u,31]], fino);
-    corte.texto(u,34,nombre);
+    const abajo = vista && u === retencion;
+    corte.linea(abajo ? [[u,eje-5],[u,eje-9]] : [[u,eje+6],[u,31]], fino);
+    corte.texto(u,abajo ? eje-14 : 34,nombre);
   }
-  corte.texto(103, 39, 'Llegada ' + metros(d.cotaLlegada));
+  corte.texto(103 + cola, vista ? eje - 14 : 39, 'Llegada ' + metros(d.cotaLlegada));
   corte.texto(-43,-41,'Sumergencia ' + metros(d.sumergencia) + ' · Holgura ' + f(d.holgura*100) + ' cm');
   corte.texto(19,-41,horizontal ? 'Succión Ø ' + f(d.Ds*1000) + ' mm' : 'Succión integrada');
   corte.texto(83,-41,'Impulsión Ø ' + f(d.D*1000) + ' mm · L ' + metros(d.L));
@@ -131,7 +134,7 @@ function planoBombeo(r, meta = {}, vista) {
   const detalle = grupo([198, -38], 1/k, 'DETALLE DE ADMISIÓN · SIN ESCALA', 122);
   detalle.linea([[-31, 34], [-31, -36], [23, -36], [23, 34]]);
   detalle.linea([[-31, 18], [23, 18]], agua);
-  detalle.texto(-14, 21, 'Nivel mínimo');
+  detalle.texto(-20, 21, 'Nivel mínimo');
   detalle.linea([[-7, -17], [-7, 36], [17, 36]], metal);
   detalle.linea([[-1, -17], [-1, 30], [17, 30]], metal);
   if (horizontal) {
