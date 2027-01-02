@@ -1,10 +1,13 @@
+const { revisarCuantias } = require('./cuantiasCajon');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { nombres, defecto, recubrimientos } = require('../calc/cajonEstructura');
 const { filasEntrada } = require('../ui/datos');
-const { documentoVial, tablaVial } = require('./documentoVial');
+const { documentoVial } = require('./memoriaVial');
+const { tablaVial } = require('./documentoVial');
 
 const TITULO_ESTRUCTURA = 'Memoria · Estructura de alcantarilla cajón';
-const barra = c => c.cumple ? `Ø${c.barra.diam} c/${c.barra.sep / 10}` : 'Sin solución';
+const barra = c => c.cumple ? `Ø${c.barra.diam} c/${enCm(c.barra.sep)} cm` : 'Sin solución';
 const veredicto = ok => ok == null ? 'Sin verificar' : ok ? 'Cumple' : 'No cumple';
 
 function filasCargas(c) {
@@ -32,7 +35,7 @@ function filasEstructura(r) {
   return filas;
 }
 
-const metodo = `<p>Los esfuerzos de cada caso provienen del marco y se orientan hacia el máximo buscado. La posición se mide desde el eje izquierdo o inferior. LL incluye el impacto. La separación se busca por diámetros crecientes y pasos descendentes de 25 mm hasta cumplir servicio.</p><p>La ABC remite el diseño a AASHTO LRFD, aquí en su 7.ª ed. (2014).
+const metodo = `<p>Los esfuerzos de cada caso provienen del marco y se orientan hacia el máximo buscado. La posición se mide desde el eje izquierdo o inferior. LL incluye el impacto. La separación se busca por diámetros crecientes y pasos descendentes de 2.5 cm hasta cumplir servicio.</p><p>La ABC remite el diseño a AASHTO LRFD, aquí en su 7.ª ed. (2014).
   Las ediciones posteriores renumeran los artículos (p. ej. 5.7.3.4 → 5.6.7); verificar contra la edición exigida por el contrato.</p>
   <p>R1 · Rodríguez Serquén, A. Puentes con AASHTO-LRFD 2014 (7th Ed.), Perú, 2016, pp. 14–15.
   Camión de 3.63, 14.52 y 14.52 t cada 4.27 m y tándem de dos ejes de 11.34 t cada 1.20 m.
@@ -51,9 +54,12 @@ const metodo = `<p>Los esfuerzos de cada caso provienen del marco y se orientan 
   Huellas recortadas a la losa, avance Lc/20 y envolvente en 201 secciones entre caras.</p>
   <p>R1, pp. 75, 79 y 88–92. φMn = 0.90 As fy (d − As fy/(1.70 f’c b)), b = 1000 mm.
   AsMin corresponde al menor de 1.33 Mu y 1.1 fr b h²/6, con fr = 0.63√f’c.
-  Ec. 5.10.8.2-1, AsTemp = 750 h/(2 fy) entre 233 y 1270 mm²/m. Art. 5.10.3.2, s ≤ mín(1.5 h, 450 mm).</p>`;
+  Ec. 5.10.8.2-1, AsTemp = 750 h/(2 fy) entre 233 y 1270 mm²/m. Art. 5.10.3.2, s ≤ mín(1.5 h, 45 cm) con h en cm.</p>
+  <p>Se compara As/(b·d) en flexión y As/(b·h) por temperatura. R1, III-19 no fija una cuantía máxima.
+  Para usar φ = 0.90 se exige 0.65 + 0.15·(dt/c − 1) ≥ 0.90, es decir, c/dt ≤ 0.375 con dt = d.</p>`;
 
 function memoriaEstructuraHtml(d, r, meta, otro) {
+  r = revisarCuantias(d, r);
   const grupos = Object.entries(r.elementos);
   const generales = { ...defecto, ...d, recubrimientos: { ...recubrimientos, ...d.recubrimientos } };
   const ingresados = { ...d, ...d.recubrimientos };
@@ -69,21 +75,22 @@ function memoriaEstructuraHtml(d, r, meta, otro) {
     for (const [cara, c] of Object.entries(e.caras)) {
       const etiqueta = nombres[k] + ' · ' + cara;
       acero.push([etiqueta, num(c.d, 1), num(c.AsReq, 1), num(c.AsMin, 1), num(e.AsTemp, 1), num(c.As, 1),
-        barra(c), num(c.fss, 1), c.fss === 0 ? 'Sin límite' : num(c.sFisura, 1)]);
+        barra(c), num(c.fss, 1), c.fss === 0 ? 'Sin límite' : enCm(c.sFisura)]);
       verificaciones.push([etiqueta + ' · Flexión y fisuración · R1, Ec. 5.7.3.4-1', c.cumple
-        ? `s = ${c.barra.sep} mm, fss = ${num(c.fss, 1)} MPa` : 'Sin barra admisible',
-        (c.sFisura > 0 && c.fss ? 's ≤ ' + num(c.sFisura, 1) + ' mm, ' : '') + 'fss ≤ ' + num(0.6 * generales.fy, 1) + ' MPa', veredicto(c.cumple)]);
+        ? `s = ${enCm(c.barra.sep)} cm, fss = ${num(c.fss, 1)} MPa` : 'Sin barra admisible',
+        (c.sFisura > 0 && c.fss ? 's ≤ ' + enCm(c.sFisura) + ' cm, ' : '') + 'fss ≤ ' + num(0.6 * generales.fy, 1) + ' MPa', veredicto(c.cumple)]);
     }
   }
+  verificaciones.push(...r.cuantias);
   verificaciones.push(control('Suelo · Presión de servicio', r.presionSuelo.qmax, d.qadm, 'kPa', r.presionSuelo.cumple,
     false, 2, d.qadm == null ? 'Sin qadm' : '≤ ' + num(d.qadm, 2) + ' kPa'));
   const detalle = `<h2>4. Solicitaciones</h2><p>Momentos en kN·m/m y cortantes en kN/m. Pos indica tracción interior
     y Neg exterior. En el muro interior, la cara derecha se considera interior.</p>${solicitaciones}
-    <h2>5. Armadura</h2><p>Áreas en mm²/m, d y sFisura en mm, fss en MPa. Ø en mm y separación en cm.
+    <h2>5. Armadura</h2><p>Áreas en mm²/m, d en mm y sFisura en cm, fss en MPa. Ø en mm y separación en cm.
     La armadura longitudinal de distribución por cara corresponde a AsTemp.</p>
     ${tablaVial(acero, ['Grupo y cara', 'd', 'AsReq', 'AsMin', 'AsTemp', 'As', 'Barra', 'fss', 'sFisura'], 'armadura')}`;
   const controles = `<p>R1, p. 98. Cortante a dv = 0.72h desde la cara, Vu ≤ φVc = 0.90 · 0.166√f’c b dv (N).
-    R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s ≤ (1250000/10.19716) γe/(βs fss) − 2dc y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
+    R1, pp. 89 y 116, Ec. 5.7.3.4-1. Con sección fisurada, s (cm) ≤ ((1250000/10.19716) γe/(βs fss) − 2dc)/10 y fss ≤ 0.6fy = ${num(0.6 * generales.fy, 1)} MPa.
     Suelo en Servicio I, qmax = máx((W + VLL)/Bc + 6|McLL|/Bc²) ≤ qadm del proyecto.</p>
     `;
   return documentoVial({ otro, titulo: TITULO_ESTRUCTURA, tipo: 'EST', entrada: d, resultado: r,

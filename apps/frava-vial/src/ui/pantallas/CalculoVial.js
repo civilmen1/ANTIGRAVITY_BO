@@ -122,6 +122,11 @@ export default function CalculoVial({ children, calculo, filas, memoria, tipo, o
         </Text>
         <Mensajes mensajes={[...avisos, ...notas]} />
         <Resultados valores={filas} />
+        {!!resultado.cuantias?.length && <>
+          <Titulo>Cuantías de acero</Titulo>
+          <Resultados valores={resultado.cuantias.map(([nombre, valor, limite, estado]) =>
+            [nombre, valor + ' · Criterio ' + limite, estado])} />
+        </>}
       </>}
       <BotonesMemoria {...props} deshabilitado={!ok} generar={meta => memoria(entrada, resultado, meta, otro)} />
       {tipo === 'estructura' && faltaOtro &&

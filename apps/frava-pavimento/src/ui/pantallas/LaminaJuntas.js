@@ -6,24 +6,24 @@ import { BotonesPlano, nombreDxf } from '../../../../frava-canal/src/ui/document
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
 import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
-import { inicial, camposLosa, alabeo } from '../datos';
+import { inicial, camposPasadores, camposLosa, alabeo } from '../datos';
 import { laminaJuntas } from '../menu';
 import { calcularJuntasPlano, planillaJuntas } from '../../draw/planillaJuntas';
 import { planoJuntasHtml, planoJuntasDxf } from '../../draw/planoJuntas';
 
 const campos = { ...camposLosa, carriles: ['Número de carriles'], anchoCarril: ['Ancho de carril', 'm'],
-  L: ['Longitud de losa', 'm'], P: ['Carga de rueda', 'kN'], separacion: ['Separación de pasadores', 'm'] };
+  L: ['Longitud de losa', 'm'], P: ['Carga de rueda', 'kN'], separacion: ['Separación de pasadores', 'cm'] };
 
 export default function LaminaJuntas(props) {
   const [edicion, editar] = useState({});
   React.useEffect(() => {
     if (props.rigido?.origen) editar(({ h, k, ...resto }) => resto);
   }, [props.rigido]);
-  const { h, k, E: modulo, P, fc, separacion, ancho } = inicial.pasadores;
+  const { h, k, E: modulo, P, fc, separacion, ancho } = camposPasadores(inicial.pasadores);
   const d = { carriles: 2, anchoCarril: ancho, L: alabeo.L, h: props.rigido ? props.rigido.D / 100 : h,
     k: props.rigido?.k ?? k, E: modulo, P, fc, separacion, diametro: inicial.amarre.diametro,
     fy: inicial.amarre.fy, ...edicion };
-  const valores = valoresNumericos(d, Object.keys(d));
+  const valores = valoresNumericos(camposPasadores(d, true), Object.keys(d));
   const errores = Object.keys(d).filter(key => valores[key] == null).map(key => 'Complete el campo ' + campos[key][0] + '.');
   const { carriles, anchoCarril, L, diametro, fy, ...pasadores } = valores;
   const calculo = errores.length ? { errores } : calcularJuntasPlano({

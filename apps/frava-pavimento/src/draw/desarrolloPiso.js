@@ -1,3 +1,4 @@
+const { cuantiaRetraccion } = require('./cuantiasPavimento');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const { unidades } = require('./cargasPiso');
 const cita = 'TR34 · BarChip 4-1 a 4-27';
@@ -59,10 +60,10 @@ function puntual(pasos, v, c, junta) {
     if (varios) p('Borde del par', 'X = Ci·mín(1; libre/simple)', c.borde, 'kN');
     capacidad = 'X';
     if (c.ubicacion === 'junta') {
-      v.s = junta.separacion ?? 300;
+      v.s = (junta.separacion ?? 300) / 10;
       p(
         'Transferencia · ' + junta.tipo,
-        junta.tipo === 'serrada' ? 'Cj = mín(X/0.85 + Y; Ci; 2·X)' : 'Cj = mín(X + Y·1.8·l/s; Ci; 2·X)',
+        junta.tipo === 'serrada' ? 'Cj = mín(X/0.85 + Y; Ci; 2·X)' : 'Cj = mín(X + Y·1.8·l/(10·s); Ci; 2·X)',
         c.capacidad,
         'kN'
       );
@@ -111,6 +112,7 @@ function piso(pasos, d, r) {
   if (r.aceroRetraccion != null) {
     Object.assign(v, { fy: 500, f: 1.5, ...d.retraccion });
     p('Retracción informativa', 'As = f·22.5·h·L/(2·0.75·fy)', r.aceroRetraccion, 'mm²/m', 'U. Nacional de Colombia');
+    p('Cuantía equivalente de retracción (informativa)', 'ρ = 100·As/(1000·h)', cuantiaRetraccion(r), '%', 'U. Nacional de Colombia');
   }
   if (r.pasador) pasador(pasos, v, d.junta, r.pasador);
   const c = r.cargas[r.indice];

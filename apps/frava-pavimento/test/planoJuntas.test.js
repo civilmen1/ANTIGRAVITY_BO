@@ -14,13 +14,13 @@ const caso = { id: 'prueba', tipo: 'juntas', via: { carriles: 2, anchoCarril: 3.
 test('La lámina y la planilla comparten cantidades y longitudes de los motores', () => {
   const { resultado: r } = calcularJuntasPlano(caso);
   const html = planoJuntasHtml(r);
-  assert.match(html, /Pasadores lisos Ø31.8 mm c\/0.30 m, L = 0.46 m/);
-  assert.match(html, /Barras de amarre corrugadas Ø12.7 mm c\/1.20 m, L = 0.81 m/);
+  assert.match(html, /Pasadores lisos Ø31.8 mm c\/30 cm, L = 0.46 m/);
+  assert.match(html, /Barras de amarre corrugadas Ø12.7 mm c\/120 cm, L = 0.81 m/);
   assert.match(html, /0.40 m mínimo/);
   assert.match(html, /Admisible 25.6 MPa · Cumple/);
   const [, p, a, total] = planillaJuntas(r).trim().split('\r\n');
-  assert.match(p, /^Pasadores,31.8,0.3,0.46,5352,/);
-  assert.match(a, /^Barras de amarre,12.7,1.2,0.81,892,/);
+  assert.match(p, /^Pasadores,31.8,30,0.46,5352,/);
+  assert.match(a, /^Barras de amarre,12.7,120,0.81,892,/);
   assert.ok(Math.abs(Number(total.split(',')[5]) - Number(p.split(',')[5]) - Number(a.split(',')[5])) < 0.011);
 });
 

@@ -41,13 +41,14 @@ function enCm(mm, decimales = 2) {
   return mm != null && Number.isFinite(Number(mm)) ? formatoCm.format(mm / 10) : '—';
 }
 
-// El formulario conserva el texto mientras se edita. El diseño siempre usa mm.
-function camposEnCm(datos, campos, alGuardar = false) {
+// El formulario conserva el texto mientras se edita. El diseño conserva la unidad de origen (mm salvo indicación expresa).
+function camposEnCm(datos, campos, alGuardar = false, unidad = 'mm') {
   const salida = { ...datos };
   for (const [clave, valor] of Object.entries(datos)) {
     if (campos[clave]?.[1] !== 'cm') continue;
     const texto = String(valor ?? '').trim().replace(',', '.');
     if (!texto) salida[clave] = '';
+    else if (unidad === 'm') salida[clave] = alGuardar ? Number(texto) / 100 : dato.format(Number(texto) * 100);
     else salida[clave] = alGuardar ? Number(texto) * 10 : dato.format(Number(texto) / 10);
   }
   return salida;

@@ -1,4 +1,4 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -76,7 +76,7 @@ function detalleJunta(x, h, titulo, nombre, { longitud, diametro, separacion }, 
   v.linea([[0, y], [0, y + alto]], JOIN);
   if (longitud) v.linea([[-mitad, -1], [mitad, -1]], RBAR);
   dimension(v, [y, 54], [y + alto, 54], metros(h), true, 4);
-  if (longitud) v.texto(0, -21, nombre + ' Ø' + diametro.toFixed(1) + ' mm c/' + metros(separacion) + ', L = ' + metros(longitud));
+  if (longitud) v.texto(0, -21, nombre + ' Ø' + diametro.toFixed(1) + ' mm c/' + enCm(separacion * 1000, 1) + ' cm, L = ' + metros(longitud));
   return v;
 }
 
@@ -195,7 +195,7 @@ function datosPlanoPavimento(caso, meta = {}) {
     const h = espesores[0] / 100;
     if (via.carriles > 1 && juntas.barra) {
       const { diametro, separacion, longitud } = juntas.barra;
-      grupos[2].texto(0, -50, 'Amarre Ø' + diametro.toFixed(1) + ' mm c/' + metros(separacion) + ', L = ' + metros(longitud));
+      grupos[2].texto(0, -50, 'Amarre Ø' + diametro.toFixed(1) + ' mm c/' + enCm(separacion * 1000, 1) + ' cm, L = ' + metros(longitud));
     }
     const detalle = detalleJunta(196, h, 'JUNTA TRANSVERSAL', 'Pasadores lisos', juntas.pasador ?? {}, true);
     for (const vista of [planta, detalle]) {

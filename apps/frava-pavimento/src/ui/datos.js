@@ -1,3 +1,4 @@
+const { camposEnCm } = require('../../../frava-canal/src/draw/numero');
 const { entradaMotor } = require('../../../frava-canal/src/costos/datosCostos');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { PSI_MPA, CM_IN } = require('../calc/aashto93');
@@ -115,7 +116,7 @@ function calcular(tipo, datos) {
     r.avisos = salida.avisos;
     r.notas = salida.notas;
   }
-  return { entrada, ...salida };
+  return { entrada, ...salida, errores: salida.errores.map(errorSeparacion) };
 }
 
 const camposLosa = {
@@ -126,11 +127,19 @@ const camposLosa = {
   dTinferior: ['Variación inferior', '°C'], Sc: campos.Sc, base: ['Base'],
   dT: ['Construcción menos mínima media mensual ΔT', '°C'], epsilon: ['Retracción ε'],
   gammaC: ['Peso unitario γc', 'kN/m³'], f: ['Fricción f'], posicion: ['Posición de la carga'],
-  separacion: ['Separación entre centros', 'm'], ancho: ['Ancho de losa', 'm'],
+  separacion: ['Separación entre centros', 'cm'], ancho: ['Ancho de losa', 'm'],
   Kc: ['Soporte del pasador Kc', 'GPa/m'], abertura: ['Abertura z', 'mm'],
   Ed: ['Módulo del acero Ed', 'MPa'], fc: campos.fc, diametro: ['Diámetro', 'mm'],
   fy: ['Fluencia fy', 'MPa'], factorFr: ['Factor de trabajo fr/fy'],
 };
+
+const camposPasadores = (datos, guardar = false) => camposEnCm(datos, camposLosa, guardar, 'm');
+
+function errorSeparacion(texto) {
+  return texto.replace('entre 0,2 y 0,6 m', 'entre 20 y 60 cm')
+    .replace('separación de al menos 0,20 m', 'separación de al menos 20 cm')
+    .replace('Separación debe estar entre 150 y 600.', 'Separación de pasadores debe estar entre 15 y 60 cm.');
+}
 
 const ejemplo = 'Ejemplo · MAR p. 45';
 const apoyoMAR = { h: ejemplo, E: ejemplo, nu: ejemplo, k: ejemplo };
@@ -154,4 +163,4 @@ function origenLosa(tipo, k, valor) {
   return valor === defecto ? fuentes[tipo][k] : 'Usuario';
 }
 
-module.exports = { motores, camposPca, inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };
+module.exports = { camposPasadores, errorSeparacion, motores, camposPca, inicial, campos, calcular, camposLosa, fuentes, origenLosa, alabeo, fatiga };

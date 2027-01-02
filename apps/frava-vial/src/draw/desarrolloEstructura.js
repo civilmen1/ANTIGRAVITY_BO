@@ -1,4 +1,5 @@
 const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { cuantiasCara } = require('./cuantiasCajon');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const { detalleEnvolvente, defecto, nombres, recubrimientos } = require('../calc/cajonEstructura');
 
@@ -108,24 +109,31 @@ function armado(pasos, grupo, a, v) {
   }
   p('Área de barra', 'Ab = π·db²/4', (Math.PI * diam ** 2) / 4, 'mm²');
   const limite = Math.min(1.5 * h, 450, (v.Ab * 1000) / Math.max(a.AsReq, a.AsMin, a.AsTemp));
-  p('Límite por armado', 'slim = mín(1.5·h; 450; 1000·Ab/máx(AsReq; AsMin; At))', limite, 'mm');
+  p('Límite por armado', 'slim = mín(1.5·h; 450; 1000·Ab/máx(AsReq; AsMin; At))/10', limite / 10, 'cm');
   v.pasos = Math.floor(limite / 25) - sep / 25;
   p(
     'Separación por búsqueda · ' + v.pasos + ' reducciones',
-    's = 25·(⌊slim/25⌋ − pasos)',
-    sep,
-    'mm',
+    's = 2.5·(⌊slim/2.5⌋ − pasos)',
+    sep / 10,
+    'cm',
     'R1 · 5.10.3.2',
-    red => 25 * (Math.floor(red(limite) / 25) - v.pasos)
+    red => 2.5 * (Math.floor(red(v.slim) / 2.5) - v.pasos)
   );
-  p('Acero provisto', 'As = 1000·Ab/s', a.As, 'mm²/m');
+  p('Acero provisto', 'As = 100·Ab/s', a.As, 'mm²/m');
+  const q = cuantiasCara(v, a);
+  v.beta = q.beta;
+  p('Cuantía de flexión', 'ρ = 100·As/(1000·d)', q.flexion, '%');
+  if (q.minima != null) p('Cuantía mínima de flexión', 'ρmin = 100·AsMin/(1000·d)', q.minima, '%', 'R1 · 5.7.3.3.2');
+  p('Cuantía de temperatura', 'ρt = 100·As/(1000·h)', q.temperatura, '%');
+  p('Cuantía mínima de temperatura', 'ρtm = 100·At/(1000·h)', q.termica, '%', 'R1 · 5.10.8');
+  p('Cuantía máxima (φ = 0.90)', 'ρmax = 100·0.85·fc·beta·0.375/fy', q.maxima, '%', 'R1 · 5.5.4.2.1-2');
   p('Relación modular', 'n = 2040000/(15300·√(fc·10.19716))', 2040000 / (15300 * Math.sqrt(fc * 10.19716)));
   p('Cuantía transformada', 'rn = As·n/(1000·d)', (a.As * v.n) / (1000 * a.d));
   p('Brazo relativo', 'j = 1 − (√(2·rn + rn²) − rn)/3', 1 - (Math.sqrt(2 * v.rn + v.rn ** 2) - v.rn) / 3);
   p('Esfuerzo de servicio', 'fss = Ms·10^6/(As·j·d)', a.fss, 'MPa');
   p('Factor de fisuración', 'βs = 1 + dc/(0.7·d)', 1 + v.dc / (0.7 * a.d));
   if (a.sFisura != null)
-    p('Separación máxima por fisuración', 'smax = 1250000·gammaE/(10.19716·βs·fss) − 2·dc', a.sFisura, 'mm', 'R1 · 5.7.3.4-1');
+    p('Separación máxima por fisuración', 'smax = (1250000·gammaE/(10.19716·βs·fss) − 2·dc)/10', a.sFisura / 10, 'cm', 'R1 · 5.7.3.4-1');
 }
 
 module.exports = { estructura };

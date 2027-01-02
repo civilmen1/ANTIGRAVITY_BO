@@ -72,7 +72,7 @@ test('Amarre fuera de la tabla de pasadores · conserva la barra calculada', () 
   const caso = calcular('amarre', { ...inicial.amarre, h: .35, W: 9 });
   const { xml } = vistaPavimento('amarre', caso, 'perfil');
   assert.ok(xml.includes('Amarre Ø12.7'));
-  assert.ok(xml.includes(caso.resultado.separacion.toFixed(2) + ' m'));
+  assert.ok(xml.includes(Math.round(caso.resultado.separacion * 100) + ' cm'));
 });
 
 test('Estaciones y contraste · mapas, curvas y veredicto con W18 recalculado', () => {

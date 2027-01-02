@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { rotulos } = require('../opcionesPiso');
 const { svg } = require('./documentoPavimento');
 
@@ -35,7 +36,7 @@ function seccionPiso(e, r) {
     ${e.junta ? `<path d="M170 30v${e.junta.tipo === 'serrada' ? alto / 3 : alto}" stroke="#fff" stroke-width="4"/>` : ''}
     ${r.pasador ? `<path d="M112 ${30 + alto / 2}h116" stroke="#af4014" stroke-width="5"/>` : ''}
     <rect x="10" y="${30 + alto}" width="320" height="9" fill="#ebd6a9"/>
-    <text x="10" y="${57 + alto}">Suelo · ${r.pasador ? 'Pasadores Ø' + e.junta.pasador + ' cada ' + (e.junta.separacion ?? 300) + ' mm' : 'Sin pasadores'}</text>`);
+    <text x="10" y="${57 + alto}">Suelo · ${r.pasador ? 'Pasadores Ø' + e.junta.pasador + ' c/' + enCm(e.junta.separacion ?? 300, 1) + ' cm' : 'Sin pasadores'}</text>`);
 }
 
 const { curvaEspesor } = require('./seriesPavimento');
