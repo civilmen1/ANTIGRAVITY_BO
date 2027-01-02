@@ -40,11 +40,11 @@ function filasCuantia(nombre, ...args) {
 function pasosCuantia(filas, grupo, ...args) {
   const { As, AsMin, areaMin, cita, seccion, solicitado } = cuantiaLosa(...args);
   if (!As) return;
-  const datos = { ...seccion, Ap: As, AsMin, areaMin };
+  const datos = { ...seccion, Ap: As, AsMin, Ag: areaMin };
   const p = grupoPasos(filas, grupo, datos);
   const origen = solicitado ? 'solicitada' : 'colocada';
-  p('Cuantía ' + origen + ' para el mínimo', cita, 'ρ = 100·Ap/areaMin', 100 * As / areaMin, '%');
-  p('Cuantía mínima', cita, 'ρmin = 100·AsMin/areaMin', 100 * AsMin / areaMin, '%');
+  p('Cuantía ' + origen + ' para el mínimo', cita, 'ρ = 100·Ap/Ag', 100 * As / areaMin, '%');
+  p('Cuantía mínima', cita, 'ρmin = 100·AsMin/Ag', 100 * AsMin / areaMin, '%');
   if (!seccion) return;
   const { fc, b, d, bf } = seccion;
   datos.beta = factorBeta1(fc);
