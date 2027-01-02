@@ -78,6 +78,7 @@ const camposPca = {
 };
 
 const campos = {
+  k1: ['Constante k1', 'psi'], k2: ['Exponente k2'], humedad: ['Humedad'],
   tratamiento: ['Tratamiento'], tipo: ['Tipo'], meses: ['Duración', 'meses'],
   Qc: ['Compresión no confinada Qc a 7 días', 'MPa'], estabilidad: ['Estabilidad Marshall', 'kN'],
   MR: ['MR especificado', 'MPa'], CV: ['Coeficiente de variación CV', '%'], IQI: ['IQI'],
@@ -100,7 +101,7 @@ const campos = {
 
 const reglas = {
   valoresNumericos,
-  textos: ['tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'],
+  textos: ['humedad', 'tratamiento', 'modo', 'juntas', 'berma', 'nombre', 'tipo', 'ubicacion', 'clase', 'pavimento', 'base', 'posicion'],
   opcional: (k, datos, grupo) => ['a', 'roca', 'IQI'].includes(k) ||
     (k === 'E' && 'meses' in datos) || (k === 'espesor' && grupo === 'carpeta'),
 };

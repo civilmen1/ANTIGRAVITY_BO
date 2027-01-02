@@ -1,3 +1,5 @@
+const { PSI_MPA } = require('../calc/aashto93');
+const { moduloK } = require('../calc/ktheta');
 const { motores } = require('../ui/datos');
 const { intervalo } = require('./mapasPavimento');
 const { serieSvg, mecanismos, curvaEspesor } = require('./seriesPavimento');
@@ -32,6 +34,13 @@ function graficasPavimento(tipo, d, r, factores, solo) {
         requerido: r['SN' + (i + 1)], aporte: c.SN, total: suma += c.SN })),
       [['requerido', 'Requerido'], ['aporte', 'Aporte'], ['total', 'Acumulado']], 'Capa', 'SN (–)', null, 3);
     });
+  if (tipo === 'flexible') for (const [id, nombre, c] of curvasK(r)) {
+    agregar(id, 'Módulo de la ' + nombre + ' según θ', 'El círculo grande marca el diseño.', () => {
+      const diseno = c.theta * 1000 / PSI_MPA;
+      const datos = intervalo(diseno).map(x => ({ x, E: moduloK(c, x * PSI_MPA / 1000) / PSI_MPA }));
+      return serieSvg({ datos, diseno, ejeX: 'Estado de esfuerzos θ (kPa)', ejeY: 'Módulo (MPa)', series: [['E', 'E']] });
+    });
+  }
   if (tipo === 'rigido' || tipo === 'losa') {
     const rigido = tipo === 'rigido', clave = rigido ? 'W18' : 'h';
     const diseno = rigido ? d.W18 / 1e6 : d.h * 1000;
@@ -72,4 +81,11 @@ function graficasPavimento(tipo, d, r, factores, solo) {
   return figuras;
 }
 
-module.exports = { graficasPavimento };
+function curvasK(r) {
+  return ['base', 'subbase'].flatMap((nombre, i) => {
+    const c = r?.materialesCapa?.[i + 1];
+    return c?.theta == null ? [] : [['theta-' + nombre, nombre, c]];
+  });
+}
+
+module.exports = { graficasPavimento, curvasK };

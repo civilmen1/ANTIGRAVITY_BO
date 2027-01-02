@@ -4,7 +4,7 @@ import { PanelDiseno } from '../../../frava-canal/src/ui/panelEsquema';
 import { mapaIsovalores } from '../../../frava-canal/src/draw/isovalores';
 import { mapas, mapasPavimento } from '../draw/mapasPavimento';
 import { idsVistas, vistaPavimento } from '../draw/vistasPavimento';
-import { graficasPavimento } from '../draw/graficasPavimento';
+import { graficasPavimento, curvasK } from '../draw/graficasPavimento';
 
 const nombres = { '3d': '3D', planta: 'Planta', perfil: 'Perfil' };
 
@@ -20,6 +20,7 @@ export default function PanelPavimento({ tipo, caso, ...props }) {
     } });
   }
   const curvas = {
+    flexible: curvasK(caso.resultado).map(([id, nombre]) => [id, 'E–θ ' + nombre]),
     transito: [['flota', 'Vehículos'], ['anual', 'Acumulado']],
   };
   for (const [id, etiqueta] of curvas[tipo] ?? []) {

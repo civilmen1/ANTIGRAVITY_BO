@@ -1,4 +1,8 @@
 const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { medias } = require('../calc/ktheta');
+
+// Filas de las tablas de θ, DAP-03 pp. 63 y 65.
+const filasCarpeta = ['menos de 2 plg', '2 a 4 plg', '4 a 6 plg', 'más de 6 plg'];
 const { MINIMOS, KN_LB } = require('../calc/flexible');
 const { cuentaGrupo } = require('../../../frava-canal/src/draw/controlDocumento');
 const { PSI_MPA, CM_IN, factorEquivalencia } = require('../calc/aashto93');
@@ -93,7 +97,26 @@ function diseno(pasos, d, r, flexible) {
     [d.carpeta, d.base, d.subbase].forEach((capa, indice) => {
       const i = indice + 1, clave = 'E' + i;
       const { psi: modulo, fuente } = r.materialesCapa[indice];
-      if (capa.E != null) psi(['Carpeta', 'Base', 'Subbase'][indice], clave, capa.E);
+      const { theta, fila } = r.materialesCapa[indice];
+      if (theta != null) {
+        const nombre = i === 2 ? 'base' : 'subbase';
+        const q = cuentaGrupo(pasos, 'Modelo k-θ de la ' + nombre, v, 'DAP-03 pp. 63, 65 y 79');
+        Object.assign(v, { k1: capa.k1, k2: capa.k2 });
+        if (i === 2) r.iteraciones.forEach((paso, j) => {
+          v.esfuerzo = paso.theta;
+          q(`Iteración ${j + 1} · tabla para ${filasCarpeta[paso.fila]} · θ = ${numeroVisible(paso.theta)} psi · carpeta ${numeroVisible(paso.D)} cm`,
+            'Epaso = k1·esfuerzo^k2', paso.psi, 'psi');
+        });
+        if (i === 2 && fila < 3) {
+          q('Carpeta de ' + filasCarpeta[fila] + ' · mínimos cuadrados',
+            'θ = ' + medias[fila] + ' + 60000/73500000·(mín(Mrpsi; 15000) − 8500)', theta, 'psi');
+        } else {
+          v.θ = theta;
+          q('Carpeta de ' + filasCarpeta[fila] + ' · θ de tabla en psi', 'θSI = θ·1000/145.038', theta * 1000 / PSI_MPA, 'kPa');
+        }
+        q('Módulo de la ' + nombre, clave + 'psi = k1·θ^k2', modulo, 'psi');
+        q('Módulo en SI', clave + ' = ' + clave + 'psi/145.038', modulo / PSI_MPA, 'MPa');
+      } else if (capa.E != null) psi(['Carpeta', 'Base', 'Subbase'][indice], clave, capa.E);
       else if (capa.Qc != null) {
         psi('Compresión a 7 días', 'Qc', capa.Qc);
         p('Base tratada con cemento', 'E2psi = 452689·exp(0.0007·Qcpsi)', modulo, 'psi', fuente);
