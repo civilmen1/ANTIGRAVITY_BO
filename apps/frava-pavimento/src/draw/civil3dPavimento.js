@@ -1,5 +1,6 @@
 // Espesores adoptados en cm. Tanto el detalle como el corredor usan estas capas.
 function espesoresPavimento({ tipo, entrada, resultado }) {
+  if (tipo === 'mecanicista') return [entrada.carpeta.h, entrada.base.h, entrada.subbase?.h ?? 0];
   if (tipo === 'flexible') return resultado.capas.map(c => c.D);
   return [resultado.D, 0, entrada.subbase?.espesor ?? 0];
 }

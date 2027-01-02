@@ -3,6 +3,7 @@ const { crearMenu } = require('../../../frava-canal/src/ui/menu');
 const OBRAS = [
   ['transito', 'Tránsito de diseño', 'Ejes equivalentes W18 desde el aforo por tipo de vehículo (AASHTO 93)'],
   ['flexible', 'Pavimento flexible', 'Número estructural y espesores por capas (AASHTO 93)'],
+  ['mecanicista', 'Flexible mecanicista', 'Fatiga y ahuellamiento por capas elásticas (DAP-06)'],
   ['rigido', 'Pavimento rígido', 'Espesor de losa con k compuesto y pérdida de soporte (AASHTO 93)'],
 ].map(([id, titulo, descripcion]) => ({ id, titulo, descripcion, grupo: 'Pavimentos', entregables: id === 'transito'
   ? ['Memoria'] : ['Memoria', 'Plano', 'DXF', 'Civil 3D'] }));
@@ -34,6 +35,7 @@ OBRAS.push({ id: 'piso', titulo: 'Piso con macrofibra', grupo: 'Pisos industrial
   descripcion: 'Estanterías, montacargas y apilado sobre losa apoyada en el suelo', entregables: ['Memoria', 'CSV'] });
 
 const TRAZOS = {
+  mecanicista: 'M2 12 H22 M2 17 H22 M2 22 H22 M4 2 V9 L2 7 M4 9 L6 7 M18 2 V9 L16 7 M18 9 L20 7',
   costos: 'M2 3 V21 H22 M6 17 V11 M11 17 V6 M16 17 V9 M21 17 V4',
   piso: 'M2 15 H22 V20 H2 Z M5 3 V12 M2 9 L5 12 L8 9 M19 3 V12 M16 9 L19 12 L22 9 M12 15 V20',
   pca: 'M2 4 V20 H22 M5 5 L9 13 L14 16 L21 17 M5 9 L10 11 L15 14 L21 15',

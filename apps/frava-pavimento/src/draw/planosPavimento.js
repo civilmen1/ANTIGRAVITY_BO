@@ -162,7 +162,7 @@ function figuraPavimento(v, P) {
 }
 
 function capasPlano(caso) {
-  const flexible = caso.tipo === 'flexible';
+  const flexible = ['flexible', 'mecanicista'].includes(caso.tipo);
   const espesores = caso.tipo === 'pca'
     ? [caso.resultado.h / 10, 0, (caso.entrada.subbase?.espesor ?? 0) / 10]
     : espesoresPavimento(caso);
@@ -186,10 +186,11 @@ function datosPlanoPavimento(caso, meta = {}) {
   const error = errorVia(via);
   if (error) throw new Error(error);
   const { flexible, espesores, capas, espesor } = capasPlano(caso);
-  const valor = flexible ? 'SN = ' + r.SNtotal.toFixed(2) : 'k = ' + r.k.toFixed(1) + ' MPa/m';
+  const mecanicista = caso.tipo === 'mecanicista';
+  const valor = mecanicista ? '' : flexible ? 'SN = ' + r.SNtotal.toFixed(2) : 'k = ' + r.k.toFixed(1) + ' MPa/m';
   const juntas = caso.juntas ?? d.juntas;
   const modulada = !flexible && Number.isFinite(juntas?.L) && juntas.L > 0;
-  const grupos = [seccion(via, capas, espesor), detalleCapas(capas, espesor, valor), paquete(capas, espesor, modulada)];
+  const grupos = [seccion(via, capas, espesor), mecanicista ? detalleMecanicista(d,r,capas,espesor) : detalleCapas(capas, espesor, valor), paquete(capas, espesor, modulada)];
   if (modulada) {
     const planta = plantaJuntas({ ...juntas, ...via }, true);
     const h = espesores[0] / 100;
@@ -206,7 +207,16 @@ function datosPlanoPavimento(caso, meta = {}) {
       grupos.push(vista);
     }
   }
-  const filas = [
+  const filas = mecanicista ? [
+    ['Verificación',r.cumple ? 'Cumple' : 'No cumple',true],
+    ['Tránsito ajustado',numeroVisible(r.N)+' ejes'],
+    ['Eje',numeroVisible(r.eje)+' kN'],
+    ...['carpeta','base','subrasante'].filter(k => r[k]).flatMap(k => [
+      [(k === 'subrasante' ? 'εz' : 'εt')+' '+k+' · '+r[k].punto,numeroVisible(r[k].epsilon)+' με'],
+      ['Daño de '+k,numeroVisible(r[k].dano,2,r[k].dano > 1 ? 1 : undefined)]]),
+    ['σz subrasante',numeroVisible(r.subrasante.sz)+' kPa'],
+    ['Deflexión máxima',numeroVisible(r.deflexion.maxima)+' mm'],
+  ] : [
     ['Tránsito W18', String(d.W18), true], ['Confiabilidad R', d.R + ' %'], ['Desviación So', String(d.So)],
     ['ΔPSI', ((d.pi ?? (flexible ? 4.2 : 4.5)) - d.pt).toFixed(2)],
     ...(flexible ? [['Mr de subrasante', r.Mr.toFixed(2) + ' MPa'],
@@ -216,11 +226,11 @@ function datosPlanoPavimento(caso, meta = {}) {
   ];
   const subtitulo = 'Sección típica y detalle de capas';
   return componerLamina({
-    titulo: flexible ? 'PAVIMENTO FLEXIBLE' : 'PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, filas,
+    titulo: mecanicista ? 'FLEXIBLE MECANICISTA' : flexible ? 'PAVIMENTO FLEXIBLE' : 'PAVIMENTO RÍGIDO', subtitulo, escala: 'S/E', grupos, filas,
     notas: [...(!flexible && !modulada ? ['Modulación de juntas: ver lámina de juntas'] : []),
       'Cotas en metros. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],
     cajetin: { proyecto: meta.proyecto || 'Pavimentos', contenido: subtitulo, elaborado: meta.usuario,
-      fecha: meta.fecha, lamina: flexible ? 'PF-01' : 'PR-01', ...datosRevision({ ...meta, version }) },
+      fecha: meta.fecha, lamina: mecanicista ? 'PM-01' : flexible ? 'PF-01' : 'PR-01', ...datosRevision({ ...meta, version }) },
   }, figuraPavimento);
 }
 
@@ -247,3 +257,57 @@ function dxfPavimento(datos) {
 }
 
 module.exports = { capasPlano, paquete, seccion, losa, plantaJuntas, detalleJunta, JOIN, RBAR, personalizar, figuraPavimento, dxfPavimento, PAVE, FINO, datosPlanoPavimento, planoPavimentoHtml, planoPavimentoDxf };
+
+// Planta de las huellas y corte por sus centros, a la misma escala.
+function detalleMecanicista(d, r, capas, espesor) {
+  const escala = elegirEscala(Math.max(10, (espesor * 1000 + 20 * d.carga.a) / 72,
+    (10 * d.carga.D + 60 * d.carga.a) / 100));
+  const k = 10 / escala, a = k * d.carga.a, D = k * d.carga.D;
+  const v = grupo([-34, -35], escala / 1000, 'HUELLAS Y CONTROL DE CAPAS', 110);
+  v.ancho = 192;
+  const C = -23, B = C - D / 2, A = B - 3 * a - 8, y = 31 - a;
+  const centros = { A, B, C };
+  v.texto(52, 38, 'Escala 1:'+escala);
+  v.texto(52, 31, 'q = '+numeroVisible(d.carga.q) + ' kPa');
+  v.texto(52, 24, 'a = '+numeroVisible(d.carga.a) + ' cm');
+  v.texto(52, 17, 'A · rueda aislada');
+  for (const x of [A, B, C + D / 2]) {
+    v.linea(Array.from({ length: 49 }, (_, i) => [x + a * Math.cos(i * Math.PI / 24), y + a * Math.sin(i * Math.PI / 24)]), BASE);
+  }
+  dimension(v, [B, 38], [C + D / 2, 38], 'D = '+numeroVisible(d.carga.D) + ' cm');
+  for (const x of [B, C + D / 2]) v.linea([[x, y], [x, 39]], FINO);
+  v.linea([[A, y], [A + a, y]], FINO);
+  for (const [p, x] of Object.entries(centros)) v.texto(x, y - 3, p);
+  let nivel = y - a - 6;
+  const superior = nivel;
+  let anterior = 15;
+  capas.forEach(({ nombre, capa, cm, color }, i) => {
+    const inferior = nivel - cm * k, medio = (nivel + inferior) / 2;
+    const E = [d.carpeta, d.base, d.subbase][i].E;
+    // Reservar el centro del corte para las marcas y sus rótulos.
+    const rect = [[-85, inferior], [9, inferior], [9, nivel], [-85, nivel]];
+    v.linea(rect, capa, undefined, color);
+    v.linea([...rect, rect[0]], capa);
+    const etiqueta = Math.min(medio, anterior - 10);
+    v.linea([[9, medio], [17, etiqueta], [21, etiqueta]], FINO);
+    v.texto(56, etiqueta + 1, nombre + ' · '+numeroVisible(cm) + ' cm');
+    v.texto(56, etiqueta - 3, 'E = '+numeroVisible(E) + ' MPa');
+    anterior = etiqueta;
+    nivel = inferior;
+  });
+  v.texto(56, Math.min(nivel - 5, anterior - 10), 'Subrasante · '+numeroVisible(d.subrasante.E) + ' MPa');
+  for (const x of Object.values(centros)) {
+    v.linea([[x, superior + 3], [x, nivel - 2]], FINO, [4, 1, 1, 1]);
+    v.trazos.at(-1).linetype = 'CENTER';
+  }
+  function marcar(p, z, texto) {
+    const x = centros[p], b = superior - z * k;
+    v.linea([[x - 2, b], [x, b + 2], [x + 2, b], [x, b - 2], [x - 2, b]], FINO);
+    v.texto(x + 8, b + 2.6, texto + ' '+p);
+  }
+  marcar(r.carpeta.punto, d.carpeta.h, 'εt');
+  if (r.base) marcar(r.base.punto, d.carpeta.h + d.base.h, 'εt');
+  marcar(r.subrasante.punto, espesor * 100, 'εz');
+  v.texto(0, -49, 'εt · tracción en el fondo de la capa ligada     /     εz · compresión en la subrasante');
+  return v;
+}

@@ -19,6 +19,7 @@ const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
 const prueba = { periodo: 35, tasa: 4, fuenteTasa: 'Caso de prueba',
   precios: { moneda: 'unidades', fecha: '2026-01', fuente: 'Caso de prueba' } };
 const memorias = {
+  mecanicista: require('../src/draw/memoriaMecanicista').memoriaMecanicistaHtml,
   costos: require('../src/draw/memoriaCostos').memoriaCostosHtml,
   piso: require('../src/draw/memoriaPiso').memoriaPisoHtml,
   pca: memoriaPcaHtml,

@@ -7,6 +7,7 @@ const { calcularRigido } = require('../calc/rigido');
 const { calcularTransito } = require('../calc/transito');
 
 const motores = {
+  mecanicista: require('../calc/mecanicista').calcularMecanicista,
   drenaje: require('../calc/drenaje').calcularDrenaje,
   piso: require('../calc/piso').calcularPiso,
   pca: require('../calc/pca').calcularPca,
@@ -20,6 +21,14 @@ const fatiga = { Sc: 4 };
 const apoyo = { h: 0.25, E: 28, nu: 0.15, k: 27 };
 const friccion = { gammaC: 22.5, f: 1.5 };
 const inicial = {
+  mecanicista: {
+    W18: 4000000, R: 90, So: 0.44, Sw: 0.04, C: 1,
+    carpeta: { h: 16.5, E: 2999.266, nu: 0.35 },
+    base: { h: 15, E: 144.8442, nu: 0.35, tratamiento: 'granular' },
+    subbase: { h: 19, E: 123.3677, nu: 0.35 },
+    subrasante: { E: 35.59814, nu: 0.45 },
+    carga: { a: 10.8, D: 32.4, q: 548.584 },
+  },
   piso: {
     h: 180, fck: 30, k: 50, fR1: 2, fR4: 2.2,
     junta: { tipo: 'serrada', pasador: 16, separacion: 300, e: 5 }, retraccion: { L: 6, fy: 500 },

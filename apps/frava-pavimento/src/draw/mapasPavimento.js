@@ -15,6 +15,7 @@ const ejes = {
 };
 
 const mapas = {
+  mecanicista: { danoMaximo: ['Daño máximo'], bulbo: ['Bulbo σz'] },
   transito: { ejes: ['W18', 'Ejes equivalentes acumulados', 'millones', r => r.W18,
     'Flota y distribución fijas. Las bandas indican el tránsito acumulado en el carril.'] },
   flexible: { numeroEstructural: ['SN', 'Número estructural requerido', '–', r => r.SN3,
@@ -50,6 +51,7 @@ function intervalo(x, a = x - Math.abs(x) * .3, b = x + Math.abs(x) * .3) {
 function mapasPavimento(tipo, caso, id) {
   if (!caso?.ok || !caso.entrada || !caso.resultado || !mapas[tipo]) return [];
   const { entrada, resultado: r } = caso;
+  if (tipo === 'mecanicista') return mapasMecanicista(entrada, r, id);
   const [cx, cy, ejeX, ejeY, ex = 1, ey = 1, ev = 1] = ejes[tipo];
   const espesor = tipo === 'pca' || tipo === 'piso';
   const d = espesor ? { ...entrada, modo: 'verificar', h: r.h } : entrada;
@@ -95,3 +97,42 @@ function mapasPavimento(tipo, caso, id) {
 }
 
 module.exports = { mapasPavimento, mapas, intervalo };
+
+function mapasMecanicista(d, r, id) {
+  const { modelo } = require('../calc/mecanicista');
+  const { respuestasMulticapa } = require('../calc/multicapa');
+  const mapas = [];
+  if (!id || id === 'danoMaximo') {
+    const x = d.carpeta.h, y = d.subrasante.E;
+    const xs = intervalo(x, .7 * x, Math.max(40, 1.3 * x)), ys = intervalo(y);
+    const valores = ys.map(E => xs.map(h => {
+      const s = motores.mecanicista({ ...d, carpeta: { ...d.carpeta, h }, subrasante: { ...d.subrasante, E } }).resultado;
+      return s ? Math.max(s.carpeta.dano, s.base?.dano ?? 0, s.subrasante.dano) : null;
+    }));
+    mapas.push({ id: 'danoMaximo', titulo: 'Mayor daño de diseño', magnitud: 'Daño', unidad: '–', decimales: 2,
+      ejeX: eje('Carpeta', 'cm'), ejeY: eje('E de subrasante', 'MPa'), xs, ys, valores,
+      punto: { x, y, texto: 'Diseño' }, limite: { valor: 1, texto: 'Límite' },
+      nota: 'Con la misma carga, tránsito y base, los daños superiores a 1.00 no cumplen.' });
+  }
+  if (!id || id === 'bulbo') {
+    const m = modelo(d), mitad = m.D / 2;
+    const limites = m.caras.filter(f => f.cara === 'superior').map(f => f.z);
+    const H = limites.at(-1);
+    const xs = Array.from({ length: 33 }, (_, i) => (i - 16) * mitad / 8);
+    const ys = limites.flatMap((z, i) => Array.from({ length: 5 }, (_, j) =>
+      z + ((limites[i + 1] ?? H * 1.6) - z) * j / 5)).concat(H * 1.6);
+    const valores = ys.map(z => {
+      const capa = limites.findLastIndex(t => t <= z);
+      // Simetría respecto a C. Las dos ruedas comparten los mismos radios.
+      const s = respuestasMulticapa(m.capas, m, Array.from({ length: 25 }, (_, i) => ({ z, capa, r: i * mitad / 8 })));
+      return xs.map((_, i) => s[Math.abs(i - 8)].sz + s[Math.abs(i - 24)].sz);
+    });
+    const punto = r.interfaces.at(-1).puntoSz;
+    mapas.push({ id: 'bulbo', titulo: 'Bulbo de presión vertical', magnitud: 'σz', unidad: 'kPa', decimales: 2,
+      ejeX: eje('Distancia a C', 'm'), ejeY: eje('Profundidad', 'm'), ejeYAbajo: true, xs, ys, valores,
+      contorno: limites.slice(1).map(z => [[xs[0], z], [xs.at(-1), z]]),
+      punto: { x: punto === 'C' ? 0 : mitad, y: H, texto: punto },
+      nota: 'Corte por la rueda doble de diseño. Las líneas horizontales separan '+m.caras.filter(f => f.cara === 'superior').map(f => f.nombre).join(', ') + '.' });
+  }
+  return mapas;
+}
