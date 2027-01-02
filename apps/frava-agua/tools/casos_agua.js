@@ -1,3 +1,6 @@
+const { formularioBombeo } = require('../src/ui/datosBombeo');
+const { apertura } = require('../src/ui/ejemplos');
+const casoBombeo = formularioBombeo(apertura('bombeo'));
 const { calcularVertiente } = require('../src/calc/captacion');
 const { datosLaminaCaptacion, dxfCaptacion } = require('../src/draw/planosCaptacion');
 const { calcularPluvial, leerPluvial } = require('../src/calc/pluvial');
@@ -118,7 +121,7 @@ if (require.main === module) {
       tipo: 'aduccion', caso, codigo: codigoHoja(numero), escalaH, escalaV, dxf: dxfAduccion(r, meta, numero),
     }));
   });
-  for (const [caso, calcular, entrada] of [...casosObras, ...casosPurga]) {
+  for (const [caso, calcular, entrada] of [...casosObras, ...casosPurga, ['bombeo', () => casoBombeo]]) {
     const r = calcular(entrada);
     if (!r.ok) throw new Error(r.errores.join('\n'));
     const { escala, cajetin } = datosPlanoAgua(r, meta);
@@ -169,5 +172,5 @@ if (require.main === module) {
   process.stdout.write(JSON.stringify(salidas));
 }
 
-module.exports = { casosPurga, casos, casosObras, casosRed, casosColector, casoPluvial, casoVertiente,
+module.exports = { casoBombeo, casosPurga, casos, casosObras, casosRed, casosColector, casoPluvial, casoVertiente,
   casosAduccionTabla, casoRedTabla, casosColectorTabla, casoPluvialTabla, ESTE, NORTE };

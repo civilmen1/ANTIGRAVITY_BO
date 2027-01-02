@@ -5,6 +5,7 @@ const { calcularFormulario, valoresNumericos } = require('../src/ui/datosPoblaci
 const { leerTablaPuntos, EXTRAS, aRed, aPerfil, aSanitario, aPluvial } = require('../src/calc/tablaPuntos');
 
 const motores = {
+  bombeo: d => require('../src/ui/datosBombeo').formularioBombeo(d),
   poblacion: calcularFormulario,
   captacion: d => require('../src/calc/captacion').calcularVertiente(d),
   tanque: d => require('../src/calc/tanque').calcularTanque({ ...d, incendio: d.incendio === 'si' }),

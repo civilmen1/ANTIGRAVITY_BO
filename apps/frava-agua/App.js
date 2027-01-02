@@ -14,6 +14,7 @@ import { ZONA_POR_REGION } from './src/calc/poblacion';
 import { TRAZOS_AGUA } from './src/ui/iconos';
 import { OBRAS } from './src/ui/menu';
 import Aduccion from './src/ui/pantallas/Aduccion';
+import Bombeo from './src/ui/pantallas/Bombeo';
 import Poblacion from './src/ui/pantallas/Poblacion';
 import Tanque from './src/ui/pantallas/Tanque';
 import RompePresion from './src/ui/pantallas/RompePresion';
@@ -32,7 +33,7 @@ function PanelCostos({ caso, ...props }) {
 
 const configCostos = { ...costos, Panel: PanelCostos, memoriaCostosHtml,
   archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
-const PANTALLAS = { costos: Costos, captacion: Captacion, poblacion: Poblacion, aduccion: Aduccion, tanque: Tanque, rompePresion: RompePresion, camarasPurga: CamarasPurga, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
+const PANTALLAS = { costos: Costos, captacion: Captacion, poblacion: Poblacion, aduccion: Aduccion, bombeo: Bombeo, tanque: Tanque, rompePresion: RompePresion, camarasPurga: CamarasPurga, red: Red, sanitario: Sanitario, pluvial: Pluvial, sumidero: Sumidero };
 
 export default function App() {
   const [poblacion, setPoblacion] = useState(null);

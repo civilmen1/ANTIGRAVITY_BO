@@ -1,5 +1,6 @@
 const { texto, linea, svgProyeccion } = require('./graficosPoblacion');
 const { formatoBO: fmt } = require('./perfilAduccion');
+const { hidraulica, alturaBombas } = require('../calc/bombeo');
 const { calcularAduccion } = require('../calc/aduccion');
 const { calcularSumidero } = require('../calc/sumideros');
 const { intensidadIDF } = require('../calc/pluvial');
@@ -29,11 +30,18 @@ function grafica(ejeX, ejeY, xs, series, dec = 2, etiquetas) {
     }
   }
   if (etiquetas) etiquetas.forEach((t, i) => partes.push(rotulo(x(xs[i]), 200, t)));
-  series.forEach(({ nombre, valores, limite }, i) => {
+  series.forEach(({ nombre, valores, limite, punto }, i) => {
     const mayor = Math.max(...valores.filter(Number.isFinite));
     if (!Number.isFinite(mayor)) return;
     const fila = 244 + 18 * i;
     const constante = limite && valores.every(v => v === mayor);
+    if (punto) {
+      partes.push('<circle cx="103" cy="' + (fila - 4) + '" r="5" fill="#B85413"/>',
+        rotulo(130, fila, nombre + ' · ' + fmt(mayor, dec) + ' m', 'start'));
+      const j = valores.findIndex(Number.isFinite);
+      partes.push('<circle cx="' + x(xs[j]) + '" cy="' + y(valores[j]) + '" r="5" stroke="white" fill="#B85413"/>');
+      return;
+    }
     partes.push(trazo([[85, fila - 4], [121, fila - 4]], i),
       rotulo(130, fila, nombre + (constante ? ' ' : ' · Máx. ') + fmt(mayor, dec), 'start'));
     let puntos = [];
@@ -118,6 +126,26 @@ function graficasAgua(tipo, r) {
   }
   if (tipo === 'tanque') comparar([{ id: 'Regulación', v: r.Vr }, { id: 'Incendio', v: r.Vi },
     { id: 'Reserva', v: r.Vre }], 'Componente', 'Volumen', 'm³', t => t.v, [], 3);
+  if (tipo === 'bombeo') {
+    const { curva, cotaLlegada, residual, L } = r.entrada;
+    const inicio = curva ? curva[0][0] * r.enMarcha : 0;
+    const fin = curva ? curva[2][0] * r.enMarcha : 1.3 * r.Qb;
+    const xs = [...new Set([r.Qb, inicio, fin, r.Qop, ...(curva ? curva.map(([q]) => q * r.enMarcha) : []), ...Array.from({ length: 41 }, (_, j) =>
+      Math.max(fin, r.Qb) * j / 40)])].filter(Number.isFinite).sort((a,b) => a-b);
+    const series = [{ nombre: 'Sistema', valores: xs.map(q => hidraulica(r, q).Hb) }];
+    if (curva) series.push({ nombre: 'Bombas en marcha', valores: xs.map(q =>
+      q < inicio || q > fin ? null : alturaBombas(r, q)) });
+    if (r.Qop != null) series.push({ nombre: 'Operación · ' + fmt(r.Qop) + ' L/s', punto: true,
+      valores: xs.map(q => q === r.Qop ? r.Hop : null) });
+    agregar('Curvas de operación', grafica('Caudal total (L/s)', 'Altura (m)', xs, series),
+      'Con la instalación fija, el cruce determina el caudal de operación. ' + (!curva ? 'Falta la curva del fabricante.'
+        : r.Qop == null ? 'Sin cruce dentro del catálogo.' : 'Compare con Qb = ' + fmt(r.Qb) + ' L/s.'));
+    agregar('Piezométrica y envolvente de parada', grafica('Distancia desde la bomba (m)', 'Cota (m)', [0, L], [
+      { nombre: 'Régimen', valores: [cotaLlegada + residual + r.perdidaI, cotaLlegada + residual] },
+      { nombre: 'Máxima', valores: [cotaLlegada + r.dH, cotaLlegada] },
+      { nombre: 'Mínima', valores: [cotaLlegada - r.dH, cotaLlegada] },
+    ]), 'Con Qb de diseño, lea los extremos sin protección a la salida. Unión esquemática a la llegada de nivel fijo. Verifique el perfil por separado.');
+  }
   if (tipo === 'aduccion') {
     const xs = rango(r.entrada.Q);
     agregar('Curva del sistema', grafica('Caudal (L/s)', 'Pérdida (m)', xs, [{ nombre: 'Pérdida total',

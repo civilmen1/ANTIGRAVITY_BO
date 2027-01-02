@@ -1,9 +1,11 @@
+const bombeo = require('./datosBombeo');
 const { EJEMPLOS } = require('../calc/plantillas');
 const { K1 } = require('../calc/poblacion');
 const { SUPERFICIES } = require('../calc/pluvial');
 const { INICIAL_SUMIDERO } = require('../calc/sumideros');
 
 const VACIOS = {
+  bombeo: bombeo.vacio,
   camarasPurga: { tipo: 'lodos', camara: 0, material: '' },
   aduccion: {
     filas: [], inicial: '', llegada: '', destino: 'tanque', residual: '', Q: '', Qmaxd: '', estiaje: '',
@@ -46,6 +48,7 @@ const VACIOS = {
 };
 
 const DATOS = {
+  bombeo: bombeo.ejemplo,
   camarasPurga: { D: '0.1524', presionEstatica: '35', recubrimiento: '1.12', L1: '500', dz1: '30', L2: '400', dz2: '24' },
   captacion: { Qdis: '1.5', QminFuente: '2', QmaxFuente: '3', Dc: '63.5' },
   poblacion: { zona: 'altiplano', Po: '5000', anioBase: '2026', t: '20', i: '2.5', Do: '100', k2: '1.8' },

@@ -1,7 +1,7 @@
 const { svgGrupo } = require('../../../frava-canal/src/draw/vista3d');
 const { dibujarMapa, casoAgua, mapasAgua, idsMapas } = require('./mapasAgua');
 const { vistaPlantaRed, vista3dRed } = require('./plantaRed');
-const { perfilRed } = require('./graficasAgua');
+const { perfilRed, graficasAgua } = require('./graficasAgua');
 const { vista3dCamara } = require('./vista3dCamara');
 const { vistaPlantaSanitario, vistaPerfilSanitario } = require('./esquemasSanitario');
 const { vistaPlantaPluvial, vistaPerfilPluvial, vista3dSumidero, datosLaminaSumidero } = require('./esquemasPluvial');
@@ -13,7 +13,7 @@ const { vistaCaptacion } = require('./planosCaptacion');
 const { vista3dAgua } = require('./vista3dAgua');
 const { vistaOrtogonalAgua, grupo, render } = require('./planosAgua');
 
-const nombres = { presion: 'Presión', estatica: 'Estática', piezo: 'Cotas', velocidad: 'Velocidad',
+const nombres = { Hb: 'Altura Hb', presion: 'Presión', estatica: 'Estática', piezo: 'Cotas', velocidad: 'Velocidad',
   poblacion: 'Población', volumen: 'Volumen', vaciado: 'Vaciado', llenado: 'Llenado', intensidad: 'Intensidad',
   captacion: 'Captación', distancia: 'Distancia' };
 const sinRed = 'El mapa requiere al menos tres nudos de consumo no alineados.';
@@ -81,7 +81,10 @@ function vistasAgua(tipo, r, opciones, extras = []) {
       return { xml: dibujarMapa(m), nota: m.nota };
     },
   })) : [];
-  return [...esquemasAgua(tipo, r, opciones), ...extras, ...mapas];
+  const curvas = tipo === 'bombeo' && r.ok ? ['Operación', 'Ariete'].map((etiqueta, i) => ({
+    id: 'curva' + i, etiqueta, generar: () => graficasAgua(tipo, r)[i],
+  })) : [];
+  return [...esquemasAgua(tipo, r, opciones), ...extras, ...mapas, ...curvas];
 }
 
 module.exports = { vistasAgua, esquemasAgua, sinRed };
