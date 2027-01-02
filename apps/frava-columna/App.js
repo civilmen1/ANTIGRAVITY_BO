@@ -12,6 +12,7 @@ import { APP_ID, APP_VERSION } from './src/config';
 import { MENU, TRAZOS } from './src/ui/menu';
 import { AceroArmada, Madera } from './src/ui/pantallas/Axial';
 import Diagrama from './src/ui/pantallas/Diagrama';
+import Nudo from './src/ui/pantallas/Nudo';
 import Verificar from './src/ui/pantallas/Verificar';
 import Esbeltez from './src/ui/pantallas/Esbeltez';
 import Transversal from './src/ui/pantallas/Transversal';
@@ -20,7 +21,7 @@ configurarLeads({ app: APP_ID, version: APP_VERSION });
 
 const configCostos = { ...costos, Panel: PanelColumna, memoriaCostosHtml,
   archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
-const PANTALLAS = { costos: Costos, 'acero-armada': AceroArmada, madera: Madera, diagrama: Diagrama, verificar: Verificar, esbeltez: Esbeltez, transversal: Transversal };
+const PANTALLAS = { costos: Costos, 'acero-armada': AceroArmada, madera: Madera, diagrama: Diagrama, verificar: Verificar, nudo: Nudo, esbeltez: Esbeltez, transversal: Transversal };
 
 export default function App() {
   const conectarCostos = useCostos(configCostos);

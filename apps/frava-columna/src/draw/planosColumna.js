@@ -72,6 +72,12 @@ function seccion(caso) {
       v.texto(-x + rec + 10, y + 5, recubrimiento + ' mm');
     }
   }
+  if (caso.tipo === 'nudo') {
+    v.texto(0, -y - 15, cantidad + ' Ø' + diametro + ' · Columna');
+    v.texto(0, -y - 21, caso.resultado.cumplePaso ? 'P1 · Estribos Ø' + estribo + ' c/' + enCm(caso.separacionEstribos) + ' cm' +
+      grapas.map((g, i) => ' · P' + (i + 2) + ' × ' + g.trazos.length + ' ' + g.eje).join('') : 'Sin paso admisible');
+    return v;
+  }
   if (cantidad) v.texto(0, -y - 15, 'P1 · ' + cantidad + ' Ø' + diametro);
   const transversal = espiral ? `Espiral Ø${estribo} paso `
     : `Estribos${circular ? ' circulares' : ''} Ø${estribo} c/`;
@@ -352,12 +358,13 @@ function planoHormigon(caso) {
 }
 
 function datosPlanoColumna(caso, meta = {}) {
-  const plano = esAxial(caso.tipo) ? planoAxial(caso) : planoHormigon(caso);
+  const nudo = caso.tipo === 'nudo';
+  const plano = nudo ? require('./planosNudo').laminaNudo(caso, seccion(caso)) : esAxial(caso.tipo) ? planoAxial(caso) : planoHormigon(caso);
   return componerLamina({
     ...plano, escala: 'S/E',
     cajetin: { proyecto: meta.proyecto || caso.proyecto || 'Columnas', contenido: plano.subtitulo,
-      elaborado: meta.usuario, fecha: meta.fecha, lamina: 'CO-01', ...datosRevision({ ...meta, version }) },
-  }, figura, esAxial(caso.tipo) ? null : require('./acerosColumna').acerosCsv(caso));
+      elaborado: meta.usuario, fecha: meta.fecha, lamina: nudo ? 'NU-01' : 'CO-01', ...datosRevision({ ...meta, version }) },
+  }, figura, esAxial(caso.tipo) || (nudo && !caso.resultado.cumplePaso) ? null : require('./acerosColumna').acerosCsv(caso));
 }
 
 function rotular(texto) {
@@ -407,6 +414,12 @@ function vistaColumna(tipo, caso, vista, opciones = {}) {
   if (!caso?.ok) return '';
   const d = caso.entrada;
   const obra = { ...caso, tipo, datos: d };
+  if (tipo === 'nudo') {
+    const { obraNudo, plantaNudo, alzado, conjunto } = require('./planosNudo');
+    const modelo = obraNudo(caso);
+    return svgGrupo(vista === 'perfil' ? alzado(modelo) : vista === 'planta' ? plantaNudo(modelo) :
+      vista === 'seccion' ? seccion(modelo) : conjunto(modelo, opciones), figura);
+  }
   if (tipo !== 'esbeltez' && tipo !== 'transversal' && Object.hasOwn(caso, 'altura') && !(Number.isFinite(caso.altura) && caso.altura > 0)) return '';
   if (d.armado && Object.hasOwn(caso, 'separacionEstribos') && errorObra(caso)) return '';
   if (esAxial(tipo)) {

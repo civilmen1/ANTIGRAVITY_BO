@@ -12,10 +12,13 @@ const { memoriaAxialHtml } = require('../src/draw/memoriaAxial');
 const { fhwa, disenoColumna } = require('../src/ui/datosCostos');
 const { memoriaCostosHtml } = require('../src/draw/memoriaCostos');
 const { csvCostos } = require('../../frava-canal/src/costos/tablaCostos');
-const memorias = { costos: memoriaCostosHtml, 'acero-armada': memoriaAxialHtml, madera: memoriaAxialHtml, transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
+const { memoriaNudoHtml } = require('../src/draw/memoriaNudo');
+const memorias = { nudo: memoriaNudoHtml, costos: memoriaCostosHtml, 'acero-armada': memoriaAxialHtml, madera: memoriaAxialHtml, transversal: memoriaTransversalHtml, diagrama: memoriaDiagramaHtml, verificar: memoriaVerificarHtml, esbeltez: memoriaEsbeltezHtml };
 const circular = { ...inicial.diagrama, seccion: 'circular', refuerzoTransversal: 'espiral' };
 const espiral = { ...inicial.transversal, seccion: 'circular', refuerzoTransversal: 'espiral', separacion: 50 };
 const casos = {
+  'nudo-interior': ['nudo', inicial.nudo],
+  'nudo-extremo': ['nudo', { ...inicial.nudo, disipacion: 'moderada', nVigas: 1, nTrans: 1, columnaSuperior: false }],
   'costos-fhwa': ['costos', fhwa],
   'costos-disenos': ['costos', {
     periodo: 30, tasa: 5, fuenteTasa: 'Caso de prueba · 2026',

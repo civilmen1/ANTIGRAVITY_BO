@@ -7,10 +7,15 @@ const { verificarColumna } = require('../calc/verificar');
 const { calcularEsbeltez } = require('../calc/esbeltez');
 const { calcularTransversal } = require('../calc/transversal');
 
+const { calcularNudo } = require('../calc/nudo');
 const seccion = { seccion: 'rectangular', D: 500, barras: 8, b: 400, h: 400, fc: 25, fy: 420, refuerzoTransversal: 'estribos',
   barrasX: 3, barrasY: 3, diametro: 20, recubrimiento: 40, estribo: 10, cuantiaMax: 0.04 };
 const inicial = {
   ...inicialAxial,
+  nudo: { disipacion: 'especial', fc: 28, fy: 420, fyt: 420, b: 500, h: 500, barrasX: 4, barrasY: 4,
+    diametro: 20, recubrimiento: 40, estribo: 10, columnaSuperior: true, PuInfMin: 900, PuInfMax: 1500,
+    PuSupMin: 700, PuSupMax: 1200, H: 3, nVigas: 2, bv: 300, hv: 500, nSup: 4, dSup: 20, nInf: 3,
+    dInf: 20, recViga: 40, deViga: 10, AsLosa: 0, excentricidad: 0, nTrans: 2, bt: 300, ht: 500 },
   diagrama: seccion,
   verificar: { ...seccion, disipacion: 'minima', lu: 2700, Pu: 900, Mux: 150, Muy: 0, Vux: 0, Vuy: 0, fyt: 420 },
   transversal: { seccion: 'rectangular', b: 400, h: 500, D: 500, refuerzoTransversal: 'estribos',
@@ -18,7 +23,15 @@ const inicial = {
   esbeltez: { seccion: 'rectangular', D: 300, b: 300, h: 300, fc: 25, lu: 4500, k: 1, Pu: 500, M2: 40, M1: 40, betaDns: 0.6, cargaTransversal: false },
 };
 const editable = { ayuda: 'parámetro de norma, editable' };
+const axial = { teclado: 'numbers-and-punctuation' };
 const campos = {
+  columnaSuperior: ['Columna superior'], H: ['Distancia entre puntos de inflexión H', 'm'],
+  PuInfMin: ['Pu inferior mínimo', 'kN', axial], PuInfMax: ['Pu inferior máximo', 'kN', axial],
+  PuSupMin: ['Pu superior mínimo', 'kN', axial], PuSupMax: ['Pu superior máximo', 'kN', axial],
+  nVigas: ['Vigas del plano'], bv: ['Ancho de viga', 'mm'], hv: ['Altura de viga', 'mm'],
+  nSup: ['Barras superiores'], dSup: ['Diámetro superior', 'mm'], nInf: ['Barras inferiores'], dInf: ['Diámetro inferior', 'mm'],
+  recViga: ['Recubrimiento de viga', 'mm'], deViga: ['Estribo de viga', 'mm'], AsLosa: ['Acero desarrollado de losa', 'mm²'],
+  excentricidad: ['Excentricidad', 'mm'], nTrans: ['Vigas transversales'], bt: ['Ancho transversal', 'mm'], ht: ['Altura transversal', 'mm'],
   disipacion: ['Capacidad de disipación'],
   seccion: ['Sección'], D: ['Diámetro D', 'mm'], barras: ['Número de barras'],
   diametroLongitudinal: ['Diámetro longitudinal', 'mm'], diametroTransversal: ['Diámetro transversal', 'mm'],
@@ -41,11 +54,11 @@ function completar(d) {
   return { factorPnMax: d.refuerzoTransversal === 'espiral' ? 0.8 : 0.75, ...d };
 }
 
-const motores = { diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
+const motores = { nudo: calcularNudo, diagrama: calcularDiagrama, verificar: verificarColumna, esbeltez: calcularEsbeltez, transversal: calcularTransversal };
 function calcular(tipo, datos) {
   if (tipo === 'costos') return require('./configCostos').calcular(datos);
   if (Object.hasOwn(inicialAxial, tipo)) return calcularAxial(tipo, datos);
-  const { seccion, refuerzoTransversal, cargaTransversal, disipacion, ...numeros } = completar(datos);
+  const { seccion, refuerzoTransversal, cargaTransversal, disipacion, columnaSuperior, ...numeros } = completar(datos);
   const circular = seccion === 'circular';
   for (const k of circular ? ['b', 'h', 'barrasX', 'barrasY'] : ['D', 'barras']) delete numeros[k];
   if (tipo === 'transversal' && refuerzoTransversal === 'estribos') {
@@ -53,14 +66,19 @@ function calcular(tipo, datos) {
   }
   const sismico = tipo === 'verificar' && disipacion && disipacion !== 'minima';
   if (tipo === 'verificar' && !sismico) delete numeros.lu;
+  if (tipo === 'nudo') {
+    if (!columnaSuperior) for (const k of ['PuSupMin', 'PuSupMax', 'H']) delete numeros[k];
+    if (Number(numeros.nTrans) === 0) for (const k of ['bt', 'ht']) delete numeros[k];
+  }
   const entrada = valoresNumericos(numeros, Object.keys(numeros));
   // Un campo borrado no debe activar un valor por defecto del motor.
   for (const k in entrada) if (entrada[k] == null) entrada[k] = NaN;
   if (sismico) entrada.disipacion = disipacion;
   if (circular || tipo === 'transversal') entrada.seccion = seccion;
   if (tipo === 'esbeltez') entrada.cargaTransversal = cargaTransversal;
+  else if (tipo === 'nudo') Object.assign(entrada, { disipacion, columnaSuperior });
   else entrada.refuerzoTransversal = refuerzoTransversal;
-  if (tipo === 'diagrama' || tipo === 'verificar') {
+  if (tipo === 'diagrama' || tipo === 'verificar' || tipo === 'nudo') {
     entrada.armado = {};
     for (const k of ['barras', 'barrasX', 'barrasY', 'diametro', 'recubrimiento', 'estribo']) {
       if (k in entrada) entrada.armado[k] = entrada[k];

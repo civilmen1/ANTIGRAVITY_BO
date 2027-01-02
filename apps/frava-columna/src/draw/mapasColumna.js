@@ -7,7 +7,9 @@ const { calcularAcero } = require('../calc/compresionAcero');
 const { calcularMadera } = require('../calc/madera');
 const { curvasInteraccion } = require('./diagramaSvg');
 
+const { calcularNudo } = require('../calc/nudo');
 const ids = {
+  nudo: ['jerarquia'],
   diagrama: ['interaccion'], verificar: ['interaccion', 'biaxial'], esbeltez: ['amplificacion'],
   transversal: ['separacion'], 'acero-armada': ['uso'], madera: ['uso'],
 };
@@ -26,7 +28,14 @@ function muestras(a, b, dato) {
 function mapa(tipo, id, d, r) {
   let motor, kx, ky, ejeX, ejeY, titulo, nota, contorno, xs, ys, punto;
   let magnitud = 'Uso', unidad = '–', limite = 1, campo = 'relacion', ey = 1;
-  if (id === 'interaccion' || id === 'biaxial') {
+  if (id === 'jerarquia') {
+    motor = calcularNudo;
+    kx = 'b'; ky = 'h';
+    ejeX = eje('Ancho b', 'mm'); ejeY = eje('Canto h', 'mm');
+    magnitud = 'ΣMnc/ΣMnb'; limite = 1.2;
+    titulo = 'Columna fuerte y viga débil';
+    nota = 'Cargas, vigas y armado fijos. La isolínea 1.20 es referencia donde no se exige C.21-4. En blanco, fuera del dominio.';
+  } else if (id === 'interaccion' || id === 'biaxial') {
     motor = verificarColumna;
     kx = 'Mux';
     ejeX = momento(kx);

@@ -1,7 +1,8 @@
 const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { mapaIsovalores } = require('../../../frava-canal/src/draw/isovalores');
 const { mapasColumna } = require('./mapasColumna');
-const { diagramaSvg, graficoVerificacion } = require('./diagramaSvg');
+const { diagramaSvg, graficoVerificacion, curvasInteraccion } = require('./diagramaSvg');
+const { calcularDiagrama } = require('../calc/diagrama');
 const { calcularMadera } = require('../calc/madera');
 const { calcularAcero } = require('../calc/compresionAcero');
 const { calcularEsbeltez } = require('../calc/esbeltez');
@@ -9,7 +10,7 @@ const { calcularEsbeltez } = require('../calc/esbeltez');
 const figura = (titulo, svg, nota) =>
   `<figure><h3>${esc(titulo)}</h3>${svg}<figcaption>${esc(nota)}</figcaption></figure>`;
 
-function curva({ puntos, ejeX, ejeY, punto, fin, barras, bloque, dec = 2 }) {
+function curva({ puntos, ejeX, ejeY, punto, marcas = [], fin, barras, bloque, dec = 2 }) {
   const maxX = fin ?? Math.max(...puntos.map(p => p[0]));
   const valores = puntos.map(p => p[1]);
   const max = Math.max(...valores, bloque?.[1] ?? -Infinity);
@@ -36,6 +37,7 @@ function curva({ puntos, ejeX, ejeY, punto, fin, barras, bloque, dec = 2 }) {
   } else {
     svg += linea('M' + puntos.map(([x, y]) => [X(x), Y(y)]).join('L'), '#076958', 2.5);
   }
+  for (const [x, y] of marcas) svg += `<circle cx="${X(x)}" cy="${Y(y)}" r="4" fill="#B42318" stroke="white"/>`;
   if (punto) {
     const [x, y] = punto;
     svg += `<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="#182731" stroke="white"/>`
@@ -87,16 +89,34 @@ function distribuciones({ grupo, h, c, a, compresion, acero }) {
       num(compresion, 2) + ' MPa hasta ' + num(a, 2) + ' mm.');
 }
 
+function graficasNudo(d, r) {
+  const diagrama = calcularDiagrama(d).resultado;
+  const { nominal } = curvasInteraccion({ ...diagrama, curva: [...diagrama.curva, ...r.cargas] });
+  const marcas = r.cargas.map(p => [p.Mn, p.Pn]);
+  const grafico = curva({ puntos: nominal, marcas, ejeX: 'Mn (kN·m)', ejeY: 'Pn (kN)', dec: 1 });
+  const flecha = (x,y,dir,nombre,valor) =>
+    `<g transform="translate(${x} ${y})"><path d="M0 0h${dir*94}l${-dir*9} -5m${dir*9} 5l${-dir*9} 5" stroke="#076958" stroke-width="3" fill="none"/><text x="${dir*47}" y="-12">${nombre} ${num(valor)}</text></g>`;
+  const fuerzas = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 245" font-size="14" text-anchor="middle" fill="#182731">
+    <path d="M200 225V194H44V72H200${d.columnaSuperior ? 'V12H340V72' : 'H340'}${d.nVigas === 2 ? 'H496V194H340' : 'V194'}V225Z" fill="#e3eceb" stroke="#536679"/>
+    ${flecha(190,104,-1,'Tneg',r.Tneg)}${d.nVigas === 2 ? flecha(450,104,-1,'C = Tpos',r.Tpos) : flecha(190,181,-1,'Tpos',r.Tpos)}
+    ${flecha(222,51,1,'Vcol',r.Vcol)}${flecha(317,141,-1,'Vj',r.Vj)}</svg>`;
+  return figura('Interacción nominal Mn–Pn', grafico, 'Sección y armado fijos. Los puntos rojos corresponden a los extremos de Pu. ' +
+    r.cargas.map(p => p.tramo + ' ('+num(p.Mn)+' / '+num(p.Pu)+')').join(' · ')) +
+    figura('Fuerzas del nudo (kN)', fuerzas, 'Vcol se opone a la tracción de la viga. ' +
+      (d.nVigas === 1 ? 'Las tracciones son alternativas. Rige el sentido ' + r.sentido + '.' : 'La viga opuesta empuja arriba con una compresión igual a su tracción inferior Tpos.'));
+}
+
 function graficasColumna(tipo, caso, perfiles) {
   const { vistaColumna } = require('./planosColumna');
   const { entrada: d, resultado: r } = caso;
   // Los datos de entrada ya incluyen la sección circular armada y los perfiles axiales.
   const conSeccion = (d.armado && d.seccion === 'circular') || d.forma || r.clase;
-  const vistas = tipo === 'esbeltez' || conSeccion ? ['perfil', '3d'] : ['planta', 'perfil', '3d'];
+  const vistas = tipo === 'nudo' ? ['planta', 'seccion', 'perfil', '3d'] : tipo === 'esbeltez' || conSeccion ? ['perfil', '3d'] : ['planta', 'perfil', '3d'];
   const esquema = vistas.map(id => vistaColumna(tipo, caso, id)).filter(Boolean)
     .map(svg => '<figure>' + svg + '</figure>').join('') || '<p>Revise las dimensiones de la obra para generar las vistas.</p>';
   let graficas = '';
-  if (d.armado) {
+  if (tipo === 'nudo') graficas += graficasNudo(d, r);
+  else if (d.armado) {
     graficas += figura('Interacción nominal y de diseño', r.curva ? diagramaSvg(r) : graficoVerificacion(d, r),
       'Sección y armado fijos. La curva gruesa incluye el tope axial discontinuo.' +
       (r.biaxial ? ' El rombo es la proyección sobre X. Para ambos momentos use el mapa biaxial.' : ''));

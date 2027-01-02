@@ -60,7 +60,7 @@ function sismoColumna(datos, { detalle, cuantia, cortante }, avisos, notas) {
   if (des && Pu * 1000 <= Ag * fc / 10) avisos.push('Pu ≤ Ag·f’c/10. El elemento se diseña como viga (C.21.6.1, p. 390).');
   notas.push('El estudio sísmico del proyecto define la capacidad de disipación.',
     'Vu debe incluir el cortante por capacidad (' + (des ? 'C.21.6.5.1, p. 395' : 'C.21.3.3, p. 377') + ').',
-    'No se revisan la columna fuerte–viga débil, el nudo ni las columnas bajo muros discontinuos.',
+    'Para el nudo y la columna fuerte–viga débil use «Nudo viga–columna» en secciones rectangulares con estribos. No se revisan columnas bajo muros discontinuos.',
     'Empalme a tracción en la mitad central (' + (des ? 'C.21.6.3.2, pp. 391–392' : 'C.21.3.5.3, p. 379') + ').');
   if (des && circular) notas.push('En sección circular se adopta so = 100 mm, el valor más exigente (C.21.6.4.3).');
   if (corteLo) notas.push('Por seguridad se toma Vc = 0 en Lo al ser Pu < Ag·f’c/20 (C.21.6.5.2, p. 395).');
