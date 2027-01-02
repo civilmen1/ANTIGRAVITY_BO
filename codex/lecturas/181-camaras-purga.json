@@ -1,0 +1,8 @@
+{
+  "tema": "cámaras, válvulas y tuberías de purga de aire (ventosas) y de purga de lodos o desagüe en aducciones de agua potable: ubicación, diámetros, dimensiones de la cámara, accesorios, descarga, operación",
+  "comparar": ["apps/frava-agua/src/calc/camarasPurga.js", "apps/frava-agua/src/draw/planoPurga.js", "apps/frava-agua/src/draw/purga.js"],
+  "documentos": [
+    { "nombre": "NB 689 Norma", "url": "https://www.anesapa.org/data/files/NB689AguaPotableNORMA.pdf", "paginas": "49-51,79" },
+    { "nombre": "Reglamento NB 689 vol. 1", "url": "https://www.anesapa.org/data/files/NB689AguaPotableREGLAMvol01.pdf", "paginas": "168-172,302,327-334" }
+  ]
+}

@@ -1,0 +1,32 @@
+namespace losa
+
+test "esquina cubierta por las barras del panel" {
+    let r: [f64; 156] = [0.0; 156]
+    verificar_panel(mut r, 4.0, 5.0, 1, 150.0, 21.0, 420.0, 20.0, 10.0, 0.0, 2.0, 24.0, 1.2, 1.6)
+    assert r[31] == 1.0
+    assert r[32] == 15.0
+    let inferior_b: u64 = 36 + 9 * 12
+    assert r[inferior_b + 5] == 0.0
+    assert r[inferior_b + 7] == -1.0
+    assert r[inferior_b + 8] == r[inferior_b + 4]
+}
+
+test "esquina con acero adicional limitado por el espesor" {
+    let r: [f64; 156] = [0.0; 156]
+    verificar_panel(mut r, 4.0, 5.0, 1, 150.0, 21.0, 420.0, 20.0, 10.0, 0.0, 12.0, 24.0, 1.2, 1.6)
+    let inferior_b: u64 = 36 + 9 * 12
+    assert r[inferior_b + 5] > 0.0
+    assert r[inferior_b + 7] == 300.0
+    assert r[inferior_b + 8] > r[inferior_b + 4]
+    assert r[35] == 1.0
+}
+
+test "demanda sin solucion de flexion" {
+    let r: [f64; 156] = [0.0; 156]
+    verificar_panel(mut r, 4.0, 5.0, 1, 150.0, 21.0, 420.0, 20.0, 10.0, 0.0, 1000.0, 24.0, 1.2, 1.6)
+    assert r[31] == 0.0
+    assert r[35] == 0.0
+    let positiva_a: u64 = 36 + 12
+    assert r[positiva_a + 2] == -1.0
+    assert r[positiva_a + 7] == -1.0
+}

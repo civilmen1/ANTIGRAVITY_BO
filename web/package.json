@@ -1,0 +1,11 @@
+{
+  "name": "frava-web",
+  "private": true,
+  "description": "Sitio web de FRAVA (apps.frava.tech): portada, construcción y validación del sitio estático",
+  "scripts": {
+    "validar": "node validar_web.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

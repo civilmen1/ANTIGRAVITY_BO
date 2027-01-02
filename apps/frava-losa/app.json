@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "FRAVA Losa",
+    "slug": "frava-losa",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#EEF1F0",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EEF1F0"
+    },
+    "android": {
+      "package": "com.civilmens.fravalosa",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14130F"
+      },
+      "permissions": [
+        "INTERNET"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "owner": "civilmen",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "FRAVA Losa",
+      "shortName": "Losa",
+      "favicon": "./assets/icon.png",
+      "backgroundColor": "#EEF1F0",
+      "themeColor": "#0E1B26"
+    },
+    "experiments": {
+      "baseUrl": "/losa"
+    }
+  }
+}

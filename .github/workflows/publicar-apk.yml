@@ -1,0 +1,38 @@
+name: Publicar APK
+
+# Lo llaman los flujos frava-*-apk.yml cuando la APK ya pasó sus pruebas y se compiló.
+# Deja cada APK en una dirección fija y pública, que es la que enlazan www.frava.com.bo y apps.frava.tech:
+#   https://github.com/civilmen1/ANTIGRAVITY_BO/releases/download/apk/frava-<app>.apk
+on:
+  workflow_call:
+    inputs:
+      app:
+        required: true
+        type: string
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      APP: ${{ inputs.app }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frava-${{ inputs.app }}-apk
+          path: apk
+
+      - name: Subir a la descarga pública
+        run: |
+          mv apk/app-release.apk "frava-$APP.apk"
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --title "FRAVA · Apps para Android" \
+            --notes "Última versión de cada app de FRAVA para Android. Se actualizan solas con cada integración. También funcionan en el navegador: https://apps.frava.tech" \
+            || gh release view apk >/dev/null
+          for intento in 1 2 3; do
+            gh release upload apk "frava-$APP.apk" --clobber && exit 0
+            sleep 10
+          done
+          exit 1

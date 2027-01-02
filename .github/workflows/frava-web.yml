@@ -1,0 +1,61 @@
+name: FRAVA Web - apps.frava.tech
+
+# Construye el sitio estático (portada, /agua/ y /canal/), lo valida en Chromium
+# y lo publica en la rama gh-pages, que GitHub Pages sirve en apps.frava.tech.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cl_lfg/exciting-allen-0yl9w5
+    paths:
+      - 'apps/frava-*/**'
+      - 'web/**'
+      - '.github/workflows/frava-web.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frava-web
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dependencias de las apps
+        run: |
+          (cd apps/frava-canal && npm ci)
+          for d in apps/frava-*/; do
+            if [ -f "$d/app.json" ] && [ -f "$d/package-lock.json" ] && [ "$d" != "apps/frava-canal/" ]; then (cd "$d" && npm ci); fi
+          done
+
+      - name: Construir el sitio
+        run: bash web/construir.sh
+
+      - name: Validar en Chromium (escritorio y móvil)
+        run: |
+          cd web
+          npm ci
+          npx playwright install --with-deps chromium
+          node validar_web.js
+
+      - name: Publicar en gh-pages
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          cd web/sitio
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Sitio apps.frava.tech desde ${SHA}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages

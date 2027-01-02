@@ -1,0 +1,5 @@
+Package {
+    name: "losa"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["verificarPanel"] }
+}

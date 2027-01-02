@@ -1,0 +1,111 @@
+namespace losa
+
+priv fn indicador(valor: bool) -> f64 {
+    if valor { 1.0 } else { 0.0 }
+}
+
+// Contrato con panel.js: 36 escalares y diez franjas de 12 valores.
+// -1 representa null solo en campos no negativos. et y phiMn tienen signo.
+priv fn guardar(mut salida: [f64], indice: u64, f: Franja) {
+    let inicio = 36 + indice * 12
+    let campos: [f64; 12] = [
+        f.momento, f.d, f.requerida, f.area, f.panel, f.adicional,
+        f.calculada, f.s, f.provista, f.et, f.phi_mn, indicador(f.cumple)
+    ]
+    for i in 0..12 { salida[inicio + i] = campos[i] }
+}
+
+@export("verificarPanel")
+pub fn verificar_panel(mut salida: [f64], la: f64, lb: f64, caso: u32, h: f64,
+    fc: f64, fy: f64, recubrimiento: f64, diametro: f64, muerta: f64, viva: f64,
+    peso: f64, factor_muerta: f64, factor_viva: f64) {
+    let m = la / lb
+    let da = h - recubrimiento - diametro / 2.0
+    let db = da - diametro
+    let propio = peso * h / 1000.0
+    let qd = factor_muerta * (propio + muerta)
+    let ql = factor_viva * viva
+    let qu = qd + ql
+    salida[0] = m
+    salida[1] = propio
+    salida[2] = qd
+    salida[3] = ql
+    salida[4] = qu
+
+    // C.13.9.6. Las columnas de momento negativo pueden estar vacías.
+    let c: [f64; 8] = [0.0; 8]
+    for i in 0..8 {
+        c[i] = coeficiente(i, caso.to_u64(), m)
+        salida[5 + i] = c[i]
+    }
+    let ma = (c[2] * qd + c[4] * ql) * (la * la)
+    let mb = (c[3] * qd + c[5] * ql) * (lb * lb)
+    let na = if c[0] < 0.0 { -1.0 } else { c[0] * qu * (la * la) }
+    let nb = if c[1] < 0.0 { -1.0 } else { c[1] * qu * (lb * lb) }
+    let ad = if caso == 2 || caso == 5 || caso == 9 { -1.0 } else { ma / 3.0 }
+    let bd = if caso == 2 || caso == 3 || caso == 8 { -1.0 } else { mb / 3.0 }
+    salida[13] = na
+    salida[14] = nb
+    salida[15] = ma
+    salida[16] = mb
+    salida[17] = ad
+    salida[18] = bd
+
+    let cuantia = if fy < 420.0 { 0.002 } else { std.f64.max(0.0014, 0.0018 * 420.0 / fy) }
+    let sec = Seccion {
+        fc, fy, minimo: cuantia * 1000.0 * h, s_max: std.f64.min(2.0 * h, 450.0),
+        area_por_metro: 1000.0 * (std.f64.PI * (diametro * diametro) / 4.0)
+    }
+    salida[19] = da
+    salida[20] = db
+    salida[21] = sec.minimo
+    salida[22] = sec.s_max
+    let momentos: [f64; 6] = [na, ma, ad, nb, mb, bd]
+    let cumple = true
+    let provistas: [f64; 2] = [-1.0, -1.0]
+    for i in 0..6 {
+        let d = if i < 3 { da } else { db }
+        let f = armar(sec, momentos[i], d, false, -1.0)
+        guardar(mut salida, i, f)
+        if i == 1 { provistas[0] = f.provista }
+        if i == 4 { provistas[1] = f.provista }
+        if momentos[i] >= 0.0 && !f.cumple { cumple = false }
+    }
+
+    // C.13.3.6. Bits de las esquinas exteriores en orden NE, SE, SO, NO.
+    let esquinas: [f64; 9] = [15.0, 0.0, 0.0, 4.0, 0.0, 6.0, 12.0, 0.0, 0.0]
+    salida[32] = esquinas[caso.to_u64() - 1]
+    if salida[32] != 0.0 {
+        let mayor = std.f64.max(ma, mb)
+        salida[33] = lb / 5.0
+        salida[34] = mayor
+        let ok = true
+        for i in 0..4 {
+            let eje = i % 2
+            let d = if eje == 0 { da } else { db }
+            let f = armar(sec, mayor, d, i >= 2, provistas[eje])
+            guardar(mut salida, 6 + i, f)
+            ok = ok && f.cumple
+        }
+        salida[35] = indicador(ok)
+        cumple = cumple && ok
+    }
+
+    // C.13.9.9–10, C.11-3 y C.9-13.
+    let va = c[6] * qu * la / 2.0
+    let vb = c[7] * qu * lb / 2.0
+    let resistencia = 0.75 * 0.17 * std.f64.min(std.f64.sqrt(fc), 8.3)
+    let ra = resistencia * da
+    let rb = resistencia * db
+    let cortante = va <= ra && vb <= rb
+    let minimo = std.f64.max(90.0, lb * 1000.0 * (0.8 + fy / 1400.0) / (36.0 + 9.0 * lb / la))
+    salida[23] = va
+    salida[24] = vb
+    salida[25] = ra
+    salida[26] = rb
+    salida[27] = indicador(cortante)
+    salida[28] = std.f64.max(vb, qu * la / 3.0)
+    salida[29] = minimo
+    salida[30] = indicador(h >= minimo)
+    salida[31] = indicador(cumple && cortante && h >= minimo)
+}

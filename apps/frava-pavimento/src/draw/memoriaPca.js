@@ -1,0 +1,99 @@
+const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
+const { dato, documentoPavimento, svg } = require('./documentoPavimento');
+const { camposPca } = require('../ui/datos');
+const { P0, KIP } = require('../calc/pca');
+
+const colores = { fatiga: '#005c88', erosion: '#af4014' };
+const nombres = { fatiga: 'Fatiga', erosion: 'Erosión', simple: 'Simple', tandem: 'Tándem', tridem: 'Trídem' };
+const decimal = (n, d = 1) => num(n, d).replace('.', ',');
+const porcentaje = n => decimal(n, 2);
+const admisible = n => n == null ? 'ilimitado' : decimal(n, 0);
+
+function filasPca(r) {
+  return [
+    ['Reacción de diseño k', decimal(r.kDiseno), 'MN/m³'],
+    ['Camiones de diseño', decimal(r.camiones, 0)],
+    ['Espesor de losa', r.h == null ? 'Sin solución' : decimal(r.h), 'mm'],
+    ...(r.h == null ? [] : [
+      ['Daño por fatiga', decimal(r.fatiga), '%'], ['Daño por erosión', decimal(r.erosion), '%'],
+      ['Rige', nombres[r.rige]],
+    ]),
+  ];
+}
+
+function tablaEjes(r) {
+  return [['Tipo', 'kN', 'n', 'SR', 'N fatiga', 'N erosión', 'Fatiga %', 'Erosión %'],
+    ...r.filas.map(f => [nombres[f.tipo], f.carga, decimal(f.repeticiones, 0), decimal(f.relacion, 4),
+      admisible(f.Nfatiga), admisible(f.Nerosion), porcentaje(f.fatiga), porcentaje(f.erosion)])];
+}
+
+function seccionPca(e, r) {
+  const h = r.h * 0.24, s = (e.subbase?.espesor ?? 0) * 0.24;
+  return svg(h + s + 45, `<rect x="10" y="6" width="320" height="${h}" fill="#c8dce6"/>
+    <text x="20" y="${11 + h / 2}">Losa de hormigón · ${r.h} mm</text>
+    ${s ? `<rect x="10" y="${6 + h}" width="320" height="${s}" fill="#ebd6a9"/>
+      <text x="20" y="${11 + h + s / 2}">Subbase ${e.subbase.tipo === 'cemento' ? 'tratada con cemento' : 'granular'} · ${e.subbase.espesor} mm</text>` : ''}
+    <path d="M10 ${6 + h + s}h320" stroke="#142836" stroke-width="2"/>
+    <text x="20" y="${26 + h + s}">Apoyo · k = ${num(r.kDiseno, 1)} MN/m³</text>`);
+}
+
+const { curvaEspesor } = require('./seriesPavimento');
+function curvaPca(r) {
+  return curvaEspesor(r, true);
+}
+
+function entradaPca(e) {
+  const filas = [];
+  const agregar = (k, valor, defecto) => {
+    const [nombre, unidad] = camposPca[k];
+    filas.push([nombre, dato(valor ?? defecto), unidad, valor == null ? 'Por defecto · PCA 1984' : 'Ingresado']);
+  };
+  agregar('modo', e.modo === 'dimensionar' ? 'Buscar espesor' : 'Verificar');
+  if (e.modo !== 'dimensionar') agregar('h', e.h);
+  agregar('MR', e.MR);
+  agregar('LSF', e.LSF, 1.1);
+  agregar('juntas', e.juntas === 'trabazon' ? 'Trabazón de agregados' : 'Pasadores', 'Pasadores');
+  agregar('berma', e.berma == null ? undefined : e.berma ? 'Sí' : 'No', 'No');
+  agregar('k', e.k);
+  if (e.subbase) {
+    agregar('tipo', e.subbase.tipo);
+    agregar('espesor', e.subbase.espesor);
+  }
+  if (e.transito.camiones != null) agregar('camiones', e.transito.camiones);
+  else for (const [k, defecto] of Object.entries({ tpdc: undefined, crecimiento: 0, anios: 20, direccion: 0.5, carril: 1 })) {
+    agregar(k, e.transito[k], defecto);
+  }
+  return tablaVial(e.ejes.map(f => [nombres[f.tipo], dato(f.carga), dato(f.por1000)]), ['Tipo', 'Carga (kN)', 'Ejes por 1000 camiones'])
+    + '<h3>Datos generales</h3>' + tablaVial(filas, ['Dato', 'Valor', 'Unidad', 'Origen']);
+}
+
+function detallePca(e, r) {
+  if (!r.filas) return '';
+  const [titulos, ...filas] = tablaEjes(r);
+  return `<h3>Sección a escala vertical</h3>${seccionPca(e, r)}
+    <h3>Interpolación bilineal en espesor y k · PCA 1984, tablas 6a a 8b</h3>
+    ${tablaVial(Object.keys(P0).map(t => [nombres[t], P0[t], decimal(r.esfuerzo[t], 5), decimal(r.factorErosion[t], 5)]),
+      ['Tipo', 'P₀ (kip)', 'σeq (MPa)', 'FE'])}
+    <h3>Daño por eje</h3>${tablaVial(filas, titulos, 'dano')}`;
+}
+
+const danoTabla = n => n > 1000 ? '> 1000' : num(n, 1);
+
+function memoriaPcaHtml(e, r, meta) {
+  const detalle = detallePca(e, r) + '<h3>Daño según el espesor</h3>'
+    + tablaVial(r.curva.map(p => [p.h, danoTabla(p.fatiga), danoTabla(p.erosion)]), ['h (mm)', 'Fatiga %', 'Erosión %'], 'desempeno');
+  return documentoPavimento('pca', e, r, meta, [
+    e.subbase && 'MUST. Se interpola k combinado entre las filas de k de subrasante y columnas de espesor de subbase. Se toma 100 mm como 4 pulgadas.',
+    '1 pulgada = 25,4 mm. 1 psi/pulgada = 0,2713 MN/m³. 1 psi = 0,00689476 MPa. 1 kip = 4,4482216 kN.',
+    e.transito.camiones == null && 'MUST, tabla 6.12. Camiones = TPDC × (1 + crecimiento/100)^(años/2) × dirección × carril × 365 × años.',
+    'El eje desarrollado es el que más aporta al mecanismo de mayor daño acumulado. Las fracciones de fila y columna ponderan las cuatro celdas de cada tabla.',
+    'Packard y Tayabji. Si SR ≥ 0,55, Nf = 10^(11,737 − 12,077 SR). Si 0,45 < SR < 0,55, Nf = [4,2577/(SR − 0,4325)]^3,268. Si SR ≤ 0,45, Nf ilimitado.',
+    'Erosión. x = R² × 10^FE / 41,35 − 9. Si x ≤ 0, Ne ilimitado. Si x > 0, log₁₀(C₂ Ne) = 14,524 − 6,777 x^0,103. C₂ = ' + (e.berma ? '0,94 con berma.' : '0,06 sin berma.'),
+    'Daño (%) = 100 × Σ(n/N) para cada mecanismo. Un N ilimitado aporta cero.',
+    e.modo === 'dimensionar' && 'Se busca el primer espesor que cumple entre 110 y 350 mm en pasos de 10 mm.',
+  ], filasPca(r), 'PCA 1984 exige fatiga y erosión ≤ 100 % cada una.', detalle,
+  { entradaHtml: entradaPca(e), subtitulo: 'Pavimento rígido · PCA 1984', metodo: 'PCA 1984 · Espectro de cargas por grupo de ejes.' });
+}
+
+module.exports = { memoriaPcaHtml, filasPca, tablaEjes, seccionPca, curvaPca, colores, nombres, porcentaje };
