@@ -15,9 +15,9 @@ test('Armado ofrece los cuatro entregables y rotula el cálculo inclinado en A3 
   const salida = salidaArmado({ B: 4.2, i: 15 });
   for (const generar of [planoMuroDxf, planoMuroHtml]) {
     const plano = generar('armado', salida);
-    for (const texto of ['Indicadas', 'Pantalla Ø16 c/100', 'Horizontal Ø12 c/320 · dos capas',
-      'Puntera Ø16 c/220', 'Talón Ø16 c/60 · cara superior', 'Temperatura Ø12 c/250',
-      'VISTA ISOMÉTRICA', 'Traslapo clase B', 'Cara frontal Ø12 c/410', 'ACI 318-08, según NSR-10 Título C']) {
+    for (const texto of ['Indicadas', 'Pantalla Ø16 c/10 cm', 'Horizontal Ø12 c/32 cm · dos capas',
+      'Puntera Ø16 c/22 cm', 'Talón Ø16 c/6 cm · cara superior', 'Temperatura Ø12 c/25 cm',
+      'VISTA ISOMÉTRICA', 'Traslapo clase B', 'Cara frontal Ø12 c/41 cm', 'ACI 318-08, según NSR-10 Título C']) {
       assert.ok(plano.includes(texto), texto);
     }
   }
@@ -46,7 +46,7 @@ test('Se indican la cara inferior y los refuerzos sin separación viable', () =>
   const inferior = salidaArmado({ H: 1, B: 4, puntera: 1, q: 0 });
   const delgada = salidaArmado({ H: 7.5, B: 5.2, puntera: 1.2, espesorBase: .7, espesorZapata: .3 });
   for (const generar of [planoMuroDxf, planoMuroHtml]) {
-    assert.match(generar('armado', inferior), /Talón Ø16 c\/\d+ · cara inferior/);
+    assert.match(generar('armado', inferior), /Talón Ø16 c\/\d+ cm · cara inferior/);
     const plano = generar('armado', delgada);
     assert.match(plano, /Talón: no cabe/);
     assert.match(plano, /No cumple/);
@@ -65,7 +65,7 @@ test('La llamada de puntera sale por la izquierda y se lee debajo de la zapata y
   assert.ok(v.trazos.some(({ puntos: p }) => p.length === 4 && p[0][0] > u && p[1][0] < u &&
     p.at(-1)[0] === x && Math.abs(p.at(-1)[1] - y - 4) < 1e-8));
   assert.equal(require('node:crypto').createHash('sha256').update(planoMuroHtml('armado', salida, meta)).digest('hex'),
-    '18c054d5ebb109dbb0960868c5ecdad5602934b8f6f94709e9f24eef0e5e69fc');
+    '9d6928c7b1f6e569593abe51dade2a8f283723be7d5f29b5d43922e5e70e95e0');
 });
 
 test('La planilla cuenta el gancho en el eje de la puntera y omite secciones inviables', () => {

@@ -76,7 +76,7 @@ test('Armado muestra la cara calculada y solo las verificaciones estructurales',
     assert.equal(resultado.talonZapata.cara, cara);
     const html = memorias.armado(entrada, resultado);
     assert.ok(html.includes('Talón · cara ' + cara));
-    assert.equal(html.match(/Ø \d+ c\/ \d+<\/text>/g).length, 6);
+    assert.equal(html.match(/Ø\d+ c\/\d+ cm<\/text>/g).length, 6);
     assert.doesNotMatch(html, /Bishop|undefined|NaN/);
     assert.equal(html.match(/ · Separación libre<\/td>/g).length, 6);
     assert.equal(html.match(/ · Cortante<\/td>/g).length, 3);

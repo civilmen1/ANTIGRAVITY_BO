@@ -72,7 +72,7 @@ export default function Armado(props) {
         return <React.Fragment key={nombre}>
           <Titulo>{nombre}{e.cara && ' · cara ' + e.cara}</Titulo>
           <Text style={{ fontFamily: F.textoB, color: cumple ? C.ok : C.mal }}>
-            {estado(cumple)} · {rotulo}{rotulo !== '—' && ' mm'}{e.capas && (e.capas === 1 ? ' · 1 capa' : ' · 2 capas')}
+            {estado(cumple)} · {rotulo}{e.capas && (e.capas === 1 ? ' · 1 capa' : ' · 2 capas')}
           </Text>
           {e.combinacionM && <>
             <Texto>Gobierna Mu · {e.combinacionM}</Texto>
@@ -80,6 +80,7 @@ export default function Armado(props) {
           </>}
           {e.anclajeInterior && <Texto>Anclaje exterior · {e.anclaje.tipo ?? 'No cabe'} · Interior · {e.anclajeInterior.tipo ?? 'No cabe'}</Texto>}
           <Resultados valores={e.Vu != null ? filasElemento(e) : [
+            ...(e === r.horizontal ? [['Cuantía mínima', num(100 * e.cuantia), '%']] : []),
             ['Acero total', num(e.As, 0), 'mm²/m'],
             ['Acero provisto por capa', num(e.AsProvisto, 0), 'mm²/m'],
           ]} />

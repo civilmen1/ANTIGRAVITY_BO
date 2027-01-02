@@ -1,10 +1,10 @@
 const { acerosMuro } = require('./acerosMuro');
 const { RAD } = require('../calc/empujes');
-const { num } = require('../../../frava-canal/src/draw/controlDocumento');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 
-function armaduras(d, r) {
+function armaduras(d, r, decimales = 2) {
   return acerosMuro(d, r).map(b => ({
-    ...b, rotulo: b.e.barras ? b.e.barras + ' Ø ' + b.db : b.e.separacion > 0 ? `Ø ${b.db} c/ ${num(b.e.separacion, 0)}` : '—',
+    ...b, rotulo: b.e.barras ? b.e.barras + ' Ø ' + b.db : b.e.separacion > 0 ? `Ø${b.db} c/${enCm(b.e.separacion, decimales)} cm` : '—',
   }));
 }
 
@@ -43,7 +43,7 @@ function croquisArmado(d, r) {
     ${trazos.join('')}
     <g font-family="sans-serif">${leyenda}
       <text x="12" y="${finY}" font-size="14" fill="#173749">Talón · cara ${r.talonZapata.cara}</text>
-      <text x="254" y="${finY}" font-size="14" fill="#173749">Ø y separación en mm</text>
+      <text x="254" y="${finY}" font-size="14" fill="#173749">Ø en mm, separación en cm</text>
     </g></svg>`;
 }
 

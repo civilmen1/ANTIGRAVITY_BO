@@ -8,6 +8,7 @@ const { RAD } = require('../calc/empujes');
 const { inicial } = require('../ui/datos');
 const { OBRAS } = require('../ui/menu');
 const { estado } = require('./documentoMuro');
+const { revisarMuro } = require('./cuantiasMuro');
 const { circulosDxf } = require('./planoArmado');
 const { plantaArmada, datosArmado, dibujarArmado, ACERO } = require('./seccionArmada');
 const { perfilTalud } = require('./planoTalud');
@@ -466,7 +467,8 @@ function vistaMuro(tipo, caso, vista, opciones = {}) {
   return svgGrupo(corte, figura);
 }
 
-function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
+function datosPlanoMuro(tipo, caso, meta = {}) {
+  const { entrada, resultado, ok } = tipo === 'armado' ? revisarMuro(caso) : caso;
   if (!ok) throw new Error('Corrige los datos antes de generar la lámina.');
   const talud = tipo === 'talud' || tipo === 'circulo';
   const perfil = (talud ? perfilTalud : perfilMuro)(tipo, entrada, resultado);
@@ -498,7 +500,7 @@ function datosPlanoMuro(tipo, { entrada, resultado, ok }, meta = {}) {
   if (perfil.planilla) {
     const { textos, lineas } = lamina.complemento;
     textos.push({ p: [292, 43], valor: 'PLANILLA DE ACEROS POR METRO', h: 3.5, alineacion: 0 });
-    const cab = ['Posición', 'Ø mm', 's mm', 'Barras/m', 'L (m)', 'kg/m'];
+    const cab = ['Posición', 'Ø mm', 's cm', 'Barras/m', 'L (m)', 'kg/m'];
     [cab, ...perfil.planilla].forEach((fila, i) => {
       const y = 48 + i * (perfil.dentellon ? 4.5 : 5);
       fila.forEach((valor, j) => {

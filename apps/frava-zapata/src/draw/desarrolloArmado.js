@@ -6,13 +6,7 @@ const { pasosCuantia } = require('./cuantiasZapata');
 
 function desarrollo(filas, entrada, r) {
   if (r) pasosCuantia(filas, entrada, r);
-  return desarrolloBase(filas.map(fila => {
-    const [grupo, concepto, cita, formula, cuenta, valor, unidad, entero] = fila;
-    if (unidad !== 'mm→cm' && !(unidad === 'mm' && concepto === 'Separación entre ejes')) return fila;
-    const [simbolo, expresion] = formula.split(' = ');
-    return [grupo, concepto, cita, simbolo + 'Cm = (' + expresion + ')/10',
-      '(' + cuenta + ')/10', valor / 10, 'cm', entero && (red => entero(red) / 10)];
-  }), entrada);
+  return desarrolloBase(filas, entrada);
 }
 
 function pasosCantos(filas, h, rec, db, dx, dy, canto, emp = 0, nombres = ['dx', 'dy']) {

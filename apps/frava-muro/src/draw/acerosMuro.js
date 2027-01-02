@@ -94,7 +94,7 @@ function despieceMuro(entrada, r) {
     const peso = cantidad * longitud * areaBarra(db / 1000) * 7850;
     total += peso;
     const posicion = e === r.horizontal ? 'Horizontal' : e === r.temperatura ? 'Temperatura' : nombre;
-    return [posicion, db, e.separacion ?? '', cantidad.toFixed(2), numeroVisible(longitud), peso.toFixed(2)];
+    return [posicion, db, e.separacion ? e.separacion / 10 : '', cantidad.toFixed(2), numeroVisible(longitud), peso.toFixed(2)];
   });
   return { filas: [...filas, ['Total', '', '', '', '', total.toFixed(2)]], total };
 }
@@ -104,7 +104,7 @@ function planillaMuro(entrada, r) {
 }
 
 function acerosMuroCsv(filas) {
-  return 'Posicion,Diametro_mm,Separacion_mm,Barras_por_m,Longitud_m,Peso_kg_m\n' +
+  return 'Posicion,Diametro_mm,Separacion_cm,Barras_por_m,Longitud_m,Peso_kg_m\n' +
     filas.map(f => f.join(',')).join('\n') + '\n';
 }
 
