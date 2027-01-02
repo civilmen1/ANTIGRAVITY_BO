@@ -229,7 +229,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 219 | Zapata: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 | 220 | Muro: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 221 | Columna: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
-| 222 | Pavimento y Vial: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-pavimento | EN CURSO |
+| 222 | Pavimento y Vial: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
