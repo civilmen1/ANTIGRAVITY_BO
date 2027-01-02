@@ -35,21 +35,21 @@ def elem(pre, k):
     return [(pre + ': cortante Vu', lambda r: r[k]['Vu'], 1), (pre + ': resistencia φVc', lambda r: r[k]['phiVc'], 1),
             (pre + ': momento Mu', lambda r: r[k]['Mu'], 1), (pre + ': altura útil d', lambda r: r[k]['d'], 0),
             (pre + ': acero requerido', lambda r: r[k]['AsRequerido'], 0), (pre + ': acero mínimo', lambda r: r[k]['AsMinimo'], 0),
-            (pre + ': acero adoptado', lambda r: r[k]['As'], 0), (pre + ': separación', lambda r: r[k]['separacion'], 0),
+            (pre + ': acero adoptado', lambda r: r[k]['As'], 0), (pre + ': separación', lambda r: r[k]['separacion'], 'cm'),
             (pre + ': acero provisto', lambda r: r[k]['AsProvisto'], 0)]
 
 
 FILAS = [('Coeficiente de empuje activo Ka', lambda r: r['Ka'], 3)] + elem('Pantalla', 'pantalla') + [
     ('Pantalla: acero mínimo en la junta', lambda r: r['pantalla']['AsJunta'], 0),
-    ('Pantalla: separación máxima por fisuración', lambda r: r['pantalla']['sFisuracion'], 0),
+    ('Pantalla: separación máxima por fisuración', lambda r: r['pantalla']['sFisuracion'], 'cm'),
     ('Pantalla: altura disponible para el gancho', lambda r: r['pantalla']['anclaje']['disponible'], 0),
     ('Pantalla: longitud del gancho ldh', lambda r: r['pantalla']['anclaje']['ldh'], 0),
     ('Pantalla: traslapo clase B', lambda r: r['pantalla']['anclaje']['traslapo'], 0),
     ('Junta: resistencia φVn', lambda r: r['junta']['phiVn'], 1),
-    ('Refuerzo horizontal: cuantía mínima', lambda r: r['horizontal']['cuantia'], 4),
+    ('Refuerzo horizontal: cuantía mínima', lambda r: 100 * r['horizontal']['cuantia'], 2),
     ('Refuerzo horizontal: acero total', lambda r: r['horizontal']['As'], 0),
     ('Refuerzo horizontal: capas', lambda r: r['horizontal']['capas'], 0),
-    ('Refuerzo horizontal: separación por capa', lambda r: r['horizontal']['separacion'], 0),
+    ('Refuerzo horizontal: separación por capa', lambda r: r['horizontal']['separacion'], 'cm'),
     ('Carga vertical mayorada Nu', lambda r: r['mayorado']['Nu'], 1),
     ('Excentricidad mayorada eu', lambda r: r['mayorado']['eu'], 3),
     ('Presión mayorada en la puntera', lambda r: r['mayorado']['quPuntera'], 1),
@@ -57,10 +57,10 @@ FILAS = [('Coeficiente de empuje activo Ka', lambda r: r['Ka'], 3)] + elem('Pant
 ] + elem('Puntera', 'puntera') + elem('Talón', 'talonZapata') + [
     ('Refuerzo de temperatura: acero', lambda r: r['temperatura']['As'], 0),
     ('Refuerzo de temperatura: capas', lambda r: r['temperatura']['capas'], 0),
-    ('Refuerzo de temperatura: separación', lambda r: r['temperatura']['separacion'], 0),
+    ('Refuerzo de temperatura: separación', lambda r: r['temperatura']['separacion'], 'cm'),
 ]
 FRENTE = [('Cara frontal: acero', lambda r: r['frente']['As'], 0),
-          ('Cara frontal: separación', lambda r: r['frente']['separacion'], 0)]
+          ('Cara frontal: separación', lambda r: r['frente']['separacion'], 'cm')]
 CITAS = ('ACI 318-08', 'NSR-10', 'C.9-2', 'C.14.1.2', 'C.14.3.3', 'C.10.5.1', 'C.10.5.3', 'C.10.5.4', 'C.7.12.2.1',
          'C.11.2.1.1', 'zapata rígida', 'C.9-7', 'C.10.6.4', 'C.14.3.2', 'C.15.8.2.2', 'C.11.6', 'C.12.5', 'C.12.15',
          'C.15.6')
@@ -73,7 +73,12 @@ from cifras import decimales as cifras_de  # noqa: E402
 
 
 def revisar(cid, filas, etiqueta, esperado, dec):
-    dec = cifras_de(esperado, dec)
+    if dec == 'cm' and esperado is not None:   # separación de barras: la referencia va en mm y el documento en cm, sin ceros de relleno
+        v, quiere = filas.get(etiqueta), f'{esperado / 10:.2f}'.rstrip('0').rstrip('.')
+        if v is None or not re.fullmatch(r'\d+(\.\d{1,2})?', v) or abs(float(v) - esperado / 10) > 0.0051:
+            falla(f'{cid}: «{etiqueta}» = {v}, se esperaba {quiere} (cm)')
+        return
+    dec = 0 if dec == 'cm' else cifras_de(esperado, dec)
     if etiqueta not in filas:
         falla(f'{cid}: falta la fila «{etiqueta}»')
         return

@@ -14,7 +14,7 @@ relleno a la derecha, metros):
       talón    → barra de lado a lado en la cara que da el cálculo, con ganchos donde el anclaje es 'gancho';
     y las barras en corte como círculos de su diámetro, por dentro de las barras que cruzan (no encima de ellas):
     horizontales a recubrimiento + Ø vertical + Ø/2 de cada cara, y temperatura a recubrimiento + Ø zapata + Ø/2;
-  - los rótulos «Ø16 c/130» de las armaduras, materiales, recubrimientos, veredicto, traslapo y la nota de la planilla;
+  - los rótulos «Ø16 c/13 cm» de las armaduras, materiales, recubrimientos, veredicto, traslapo y la nota de la planilla;
   - la planilla por metro de muro (CSV), con las longitudes por el eje de la barra e incluidos los ganchos.
 Los valores salen de validar_muro_v2.py.
 
@@ -99,7 +99,7 @@ def planilla(d, ref):
     return filas
 
 
-CABECERA = ['Posicion', 'Diametro_mm', 'Separacion_mm', 'Barras_por_m', 'Longitud_m', 'Peso_kg_m']
+CABECERA = ['Posicion', 'Diametro_mm', 'Separacion_cm', 'Barras_por_m', 'Longitud_m', 'Peso_kg_m']
 
 
 def revisar_csv(caso, ruta):
@@ -128,11 +128,11 @@ def revisar_csv(caso, ruta):
         total += peso
         try:
             v = [float(x) for x in tabla[pos]]
-            bien = v[0] == db and v[1] == sep and abs(v[2] - n) < 0.006 and abs(v[3] - largo) < 0.006 and abs(v[4] - peso) < 0.02 + 0.002 * peso
+            bien = v[0] == db and abs(v[1] - sep / 10) < 1e-9 and abs(v[2] - n) < 0.006 and abs(v[3] - largo) < 0.006 and abs(v[4] - peso) < 0.02 + 0.002 * peso
         except (ValueError, IndexError):
             bien = False
         if not bien:
-            lam.falla(f'{nombre}: fila {pos} = {tabla[pos]}; se espera Ø{db} c/{sep}, {n:.2f} por metro, {largo:.2f} m, {peso:.2f} kg/m')
+            lam.falla(f'{nombre}: fila {pos} = {tabla[pos]}; se espera Ø{db} c/{sep / 10:g} cm, {n:.2f} por metro, {largo:.2f} m, {peso:.2f} kg/m')
     try:
         if abs(float(tabla['Total'][-1]) - total) > 0.05 + 0.002 * total:
             raise ValueError
@@ -213,7 +213,7 @@ def revisar(caso, ruta):
             if not lam.hay_texto(tx, f'{que}: no cabe'):
                 lam.falla(f'{nombre}: falta el rótulo «{que}: no cabe»')
             continue
-        rotulo = f'Ø{db} c/{parte["separacion"]}'
+        rotulo = f'Ø{db} c/{parte["separacion"] / 10:g} cm'
         if not lam.hay_texto(tx, que) or not lam.hay_texto(tx, rotulo):
             lam.falla(f'{nombre}: falta el rótulo de «{que}» con «{rotulo}»')
     fijos = ['SECCIÓN', 'VISTA ISOMÉTRICA', f'{H:.2f}', f'{B:.2f}', f'{hz:.2f}', f"f'c = {d.get('fc', 21):g} MPa",
