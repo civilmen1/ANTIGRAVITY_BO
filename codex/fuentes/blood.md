@@ -10,6 +10,8 @@ Blood es un lenguaje compilado de Anomaly (los autores de OpenCode), con licenci
 | Android | `android-arm64`, compilación cruzada con NDK, API 28 o mayor. No figura como probado en su CI |
 | iOS | Solo desde una Mac con Xcode |
 | Prueba propia | `aceroRectangular` de Losa en WebAssembly: 208 bytes, idéntico al JavaScript en 3645 casos |
+| Panel de Losa (tarea 215) | 32 000 casos al azar idénticos, 18 kB, 1.71 µs por panel frente a 3.53 µs |
+| APK y Expo Go | Hermes no trae WebAssembly. En la APK se necesita un módulo nativo; en Expo Go no se puede |
 
 ## Cómo se adopta
 

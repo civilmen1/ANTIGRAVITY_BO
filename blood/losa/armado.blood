@@ -1,0 +1,75 @@
+namespace losa
+
+@derive(Copy)
+priv struct Seccion {
+    priv fc: f64
+    priv fy: f64
+    priv minimo: f64
+    priv s_max: f64
+    priv area_por_metro: f64
+}
+
+priv struct Franja {
+    priv momento: f64
+    priv d: f64
+    priv requerida: f64
+    priv area: f64
+    priv panel: f64
+    priv adicional: f64
+    priv calculada: f64
+    priv s: f64
+    priv provista: f64
+    priv et: f64
+    priv phi_mn: f64
+    priv cumple: bool
+}
+
+// NSR-10 C.10.2 y C.9.3. Franja de 1000 mm, momento en kN·m/m.
+priv fn comprobar(sec: Seccion, mut f: Franja, total: f64) {
+    let beta = if sec.fc <= 28.0 { 0.85 } else {
+        std.f64.max(0.65, 0.85 - 0.05 * (sec.fc - 28.0) / 7.0)
+    }
+    let a = total * sec.fy / (0.85 * sec.fc * 1000.0)
+    let c = a / beta
+    let et = 0.003 * (f.d - c) / c
+    let mn = total * sec.fy * (f.d - a / 2.0) / 1000000.0
+    let ety = sec.fy / 200000.0
+    let phi = if et <= ety { 0.65 } else if et >= 0.005 { 0.90 } else {
+        0.65 + (et - ety) * 0.25 / (0.005 - ety)
+    }
+    f.provista = total
+    f.et = et
+    f.phi_mn = phi * mn
+    f.cumple = f.phi_mn >= f.momento && et >= 0.004
+}
+
+// En la cara inferior de esquina se descuenta el acero que ya atraviesa el panel.
+priv fn armar(sec: Seccion, momento: f64, d: f64, inferior: bool, panel: f64) -> Franja {
+    let f = Franja {
+        momento, d, requerida: -1.0, area: -1.0, panel, adicional: -1.0,
+        calculada: -1.0, s: -1.0, provista: -1.0, et: 0.0, phi_mn: 0.0, cumple: false
+    }
+    if momento < 0.0 { return f }
+    let demanda = momento * 1000000.0 / (0.9 * sec.fy)
+    let disc = d * d - 4.0 * demanda * sec.fy / (1.7 * sec.fc * 1000.0)
+    if disc < 0.0 { return f }
+    f.requerida = 2.0 * demanda / (d + std.f64.sqrt(disc))
+    f.area = std.f64.max(sec.minimo, f.requerida)
+    let repartir = f.area
+    let total = 0.0
+    if inferior {
+        if panel < 0.0 { return f }
+        f.adicional = std.f64.max(0.0, f.area - panel)
+        repartir = f.adicional
+        total = panel
+    }
+    if !inferior || repartir > 0.000001 {
+        f.calculada = sec.area_por_metro / repartir
+        let s = std.f64.floor(std.f64.min(f.calculada, sec.s_max) / 10.0 + 1e-9) * 10.0
+        if s < 10.0 { return f }
+        f.s = s
+        total += sec.area_por_metro / s
+    }
+    comprobar(sec, mut f, total)
+    f
+}
