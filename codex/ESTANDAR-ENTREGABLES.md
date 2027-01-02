@@ -51,6 +51,13 @@ Contrato verificado por `tools/validar_memorias_*.py` (tareas 086 y 090):
 Después de «Método y ecuaciones» va «Desarrollo numérico»: cada resultado con su ecuación, la sustitución con números y el
 valor con unidad, en el orden del cálculo y por la rama que usó el programa. Todo valor de «Verificaciones» sale de un paso o es un
 dato de entrada. Lo que se obtiene por iteración se comprueba reemplazándolo en su ecuación. Lo revisa `web/desarrollo.js`.
+13. **Cuantías siempre revisadas.** Lo pidió el usuario: «revisar las cuantías siempre y la separación de barras en cm». Cada refuerzo de hormigón armado
+    lleva en Verificaciones su cuantía colocada, la mínima y, si la norma la limita, la máxima, en %, con el artículo. La colocada y su límite usan la misma
+    área (`b·d` o `b·h`, la que use la norma) y la memoria dice cuál. Si el máximo de flexión sale de la deformación εt, la fila lo dice. Una cuantía fuera de
+    límites hace que el diseño no cumpla y avisa qué cambiar. Se compara con el valor completo, no con el redondeado.
+14. **Separación de barras en cm.** Barras, estribos, espirales, pasadores y sus límites: `Ø10 c/27 cm`. Rige en pantalla (también al ingresar el dato),
+    memoria, lámina, DXF, planilla y CSV (`Separacion_cm`). El diámetro, el recubrimiento y las cotas de sección siguen en mm. El cálculo interno y los
+    diseños guardados no cambian de unidad: se convierte al mostrar y al leer el campo.
 
 ## 3. Láminas (PDF y DXF iguales)
 
