@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularPanel } = require('../calc/panel');
 const { calcularDirecto } = require('../calc/directo');
@@ -30,7 +31,7 @@ const inicial = {
 
 const campos = {
   diametroEstribo: ['Diámetro del estribo', 'mm'], fyEstribo: ['Fluencia del estribo fy', 'MPa'],
-  ramasEstribo: ['Ramas por fila'], separacionRamas: ['Separación entre ramas', 'mm'], sEstribo: ['Separación entre filas', 'mm'],
+  ramasEstribo: ['Ramas por fila'], separacionRamas: ['Separación entre ramas', 'cm'], sEstribo: ['Separación entre filas', 'cm'],
   hAbaco: ['Proyección bajo la losa', 'mm'], lAbaco1: ['Lado del ábaco en 1', 'm'], lAbaco2: ['Lado del ábaco en 2', 'm'],
   c1: ['Columna c1', 'mm'], c2: ['Columna c2', 'mm'],
   vano1: ['Vano en dirección 1'], vano2: ['Vano en dirección 2'],
@@ -85,6 +86,10 @@ function calcular(tipo, datos) {
     delete entrada.abaco;
   }
   const salida = motores[tipo](entrada);
+  if (!salida.ok && tipo === 'sinVigas') {
+    salida.errores = salida.errores.map(m => /separación entre (ramas|filas)/.test(m)
+      ? m.replace(/([0-9.]+) mm/, (_, mm) => enCm(mm) + ' cm') : m);
+  }
   if (salida.ok) Object.assign(salida.resultado, { avisos: salida.avisos, notas: salida.notas });
   return { entrada, ...salida };
 }

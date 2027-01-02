@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { dimension } = require('../../../frava-agua/src/draw/planosAgua');
 
 function seccionNervada(d, seccion, dibujarNervio, etiquetas = {}) {
@@ -50,7 +51,7 @@ function planoNervada({ d, r, diametro }, { seccion, circulo }) {
   for (const [nombre, f] of [['interior', nervio.negativoInterior], ['exterior', nervio.negativoExterior]]) {
     if (f) rotulos.push('Superior ' + nombre + ': ' + (f.As == null ? 'sin armado viable' : 'As ≥ ' + f.As.toFixed(0) + ' mm² por nervio'));
   }
-  rotulos.push('Loseta: As ≥ ' + loseta.As.toFixed(0) + ' mm²/m, s ≤ ' + loseta.sMax.toFixed(0) + ' mm');
+  rotulos.push('Loseta: As ≥ ' + loseta.As.toFixed(0) + ' mm²/m, s ≤ ' + enCm(loseta.sMax) + ' cm');
   if (riostras) rotulos.push('Riostras: ' + riostras);
   return {
     titulo: 'LOSA NERVADA', subtitulo: 'Sección transversal de tres módulos',

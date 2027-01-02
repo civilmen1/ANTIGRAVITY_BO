@@ -1,4 +1,4 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
@@ -58,7 +58,7 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
     };
     function agregar(nombre, inicio, fin, u, superior, s, apoyo) {
       const borde = superior && nombre.endsWith(' ext');
-      const posicion = (i + 1) + ' ' + nombre + (s ? ' c/' + s : '');
+      const posicion = (i + 1) + ' ' + nombre + (s ? ' c/' + enCm(s) + ' cm' : '');
       let fila = barras.find(f => f.posicion === posicion);
       if (!fila) {
         fila = { posicion, i, superior, s, cantidad: 0, gancho: borde ? gancho : null,
@@ -319,7 +319,7 @@ function datosSinVigas(m, util) {
       ['Columna c1 × c2', d.c1 + ' × ' + d.c2 + ' mm'],
       ['qu / uso vu', r.qu.toFixed(2) + ' kN/m² / ' + r.uso.toFixed(2)]],
     notas: [...(r.abaco ? [`Ábaco ${d.hAbaco} mm · ${d.lAbaco1} × ${d.lAbaco2} m`] : []),
-      'D1 horizontal y D2 vertical. Col = franja de columna. Separaciones c/ en mm. Negativos desde la cara (fig. C.13.3.8).',
+      'D1 horizontal y D2 vertical. Col = franja de columna. Separaciones c/ en cm. Negativos desde la cara (fig. C.13.3.8).',
       'Cortes con barras desplazadas para distinguir longitudes. Inferiores 150 mm dentro del apoyo exterior. Retiro desde el eje interior.',
       'Columna inferior continua. Central, mitad continua y resto recortado (rec). Extra superior al ' + porcentaje + '.',
       'Un panel con dos apoyos por dirección. No duplique las barras sobre apoyos interiores compartidas con el panel vecino.',
@@ -354,7 +354,7 @@ function detalleEstribos({ d, r }, { barra, rectangulo }) {
       barra(v, [[i - dx, j - dy], [i + dx, j + dy]], false);
     }
   });
-  dimension(v, [-31 - k * ancho / 2, -25], [-31 + k * ancho / 2, -25], (d.ramasEstribo - 1) + ' × ' + t + ' = ' + metros(ancho), false, -4);
+  dimension(v, [-31 - k * ancho / 2, -25], [-31 + k * ancho / 2, -25], (d.ramasEstribo - 1) + ' × ' + enCm(t) + ' = ' + enCm(ancho) + ' cm', false, -4);
   dimension(v, [-2 - k * ancho / 2, -57], [-2 + k * ancho / 2, -57], metros(ancho), true, -3);
   v.texto(29, 20, 'Corte D1 · ganchos 6Ø');
   const inicio = 29 - k * e.alcance / 2, fin = inicio + k * e.alcance, z = d.h * k / 2;
@@ -373,8 +373,8 @@ function detalleEstribos({ d, r }, { barra, rectangulo }) {
     v.linea([[u, 9 + z + .3], [u, 16.5]], cota);
   }
   v.linea([[inicio - 3, 16], [inicio + 2 * paso + 3, 16]], cota);
-  v.texto(inicio - 8, 15.5, '1ª ' + s);
-  v.texto(inicio + 2 * paso + 8, 15.5, 'c/' + s);
+  v.texto(inicio - 8, 15.5, '1ª ' + enCm(s) + ' cm');
+  v.texto(inicio + 2 * paso + 8, 15.5, 'c/' + enCm(s) + ' cm');
   v.texto(29, -9, 'I interior · B1 y B2 de borde');
   v.texto(29, -14, 'Secciones a d/2 = ' + metros(dp / 2));
   tipos.forEach((tipo, i) => v.texto(29, -20 - 5 * i,

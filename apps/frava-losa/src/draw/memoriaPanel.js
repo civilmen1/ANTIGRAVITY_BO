@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasLosa');
 const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { franjas } = require('../calc/notas');
@@ -23,8 +25,8 @@ function resumenPanel(d, r) {
   for (const [k, nombre] of Object.entries(franjas)) {
     const f = r.armado[k];
     filas.push(['Momento ' + nombre, num(f?.M, 2), 'kN·m/m'], ['Acero ' + nombre, num(f?.As, 0), 'mm²/m'],
-      ['Separación ' + nombre, num(f?.s, 0), 'mm']);
-    if (f) controles.push(controlFlexion(nombre, f, 'kN·m/m'));
+      ['Separación ' + nombre, enCm(f?.s), 'cm']);
+    if (f) controles.push(controlFlexion(nombre, f, 'kN·m/m'), ...filasCuantia(nombre, d, r, f));
   }
   const e = r.esquinas;
   if (e) {
@@ -32,9 +34,9 @@ function resumenPanel(d, r) {
       ['Lado del refuerzo de esquina', num(e.lado), 'm']);
     for (const [k, nombre] of Object.entries(capasEsquina)) {
       const f = e[k];
-      filas.push(f.s ? ['Separación · ' + nombre, num(f.s, 0), 'mm'] :
+      filas.push(f.s ? ['Separación · ' + nombre, enCm(f.s), 'cm'] :
         [nombre, f.AsProvisto != null ? 'Bastan las barras del panel' : 'Sin armado viable', '']);
-      controles.push(controlFlexion(nombre, f, 'kN·m/m', 0.004));
+      controles.push(controlFlexion(nombre, f, 'kN·m/m', 0.004), ...filasCuantia(nombre, d, r, f));
     }
   }
   const c = r.cortante;
@@ -60,7 +62,7 @@ function memoriaPanelHtml(d, r, meta) {
     'C.13-8 y C.13-9. En cada dirección, M− = Cneg·qu·l² y M+ = (CposD·qDu + CposL·qLu)·l². En borde discontinuo M− = M+/3 (C.13.9.4).',
     'C.7.12, p. 116 y C.13.3, p. 263. b = 1000 mm. Capa exterior corta dA = h − recubrimiento − Ø/2, dB = dA − Ø. As mín = ρbh, con ρ = 0.002 si fy < 420 MPa y max(0.0014, 0.0018·420/fy) en otro caso.',
     'Flexión · ficha §8.6 y C.9.3.2, pp. 135–137. a = As·fy/(0.85·f’c·b), Mn = As·fy·(d − a/2)/10⁶. Se obtiene As requerido con 0.90·Mn = M y se adopta al menos As mín.',
-    's = min(1000·πØ²/(4As), 2h, 450 mm), hacia abajo a múltiplos de 10 mm. Con As provisto = 1000·πØ²/(4s) se revisan φMn ≥ M y εt ≥ 0.004.',
+    'Con h y Ø en mm, s = min(100·πØ²/(4As), 2h/10, 45) cm, hacia abajo al cm entero. Con As provisto = 100·πØ²/(4s) se revisan φMn ≥ M y εt ≥ 0.004.',
     ...(r.esquinas ? [
       'C.13.3.6 y C.13.3.6.1, p. 264. En cada esquina exterior se toma el mayor momento positivo del panel en las cuatro capas.',
       'C.13.3.6.3 y C.13.3.6.4, p. 264. En un cuadrado de lado lb/5 se disponen barras paralelas a ambos bordes. La norma también admite barras diagonales.',

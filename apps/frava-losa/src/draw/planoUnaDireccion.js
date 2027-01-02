@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { dimension } = require('../../../frava-agua/src/draw/planosAgua');
 
 function planoUnaDireccion({ d, ancho, barras, diametro, extension }, { seccion, barra, circulo, rectangulo }) {
@@ -45,7 +46,7 @@ function planoUnaDireccion({ d, ancho, barras, diametro, extension }, { seccion,
   return {
     titulo: 'LOSA MACIZA EN UNA DIRECCIÓN', subtitulo: 'Sección longitudinal y armado por metro',
     perfil, profundidad: ancho, corte: v,
-    rotulos: barras.map(b => b.posicion + ': Ø' + diametro + ' c/' + b.s + ' mm'),
+    rotulos: barras.map(b => b.posicion + ': Ø' + diametro + ' c/' + enCm(b.s) + ' cm'),
     notas: ['La longitud de las barras superiores es dato del calculista.',
       ...(vuelo ? ['La barra superior se ancla en el tramo vecino.'] : []),
       'En planta, el trazo discontinuo indica el acero superior.',

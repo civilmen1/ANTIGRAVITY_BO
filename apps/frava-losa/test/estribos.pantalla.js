@@ -19,11 +19,19 @@ for (const width of [360, 1366]) test('Estribos y ábaco en pantalla de ' + widt
   const paso = campo('Separación entre filas');
   assert.equal(await paso.count(), 0);
   await texto('Con estribos').click();
-  assert.equal(await paso.inputValue(), '80');
+  assert.equal(await paso.inputValue(), '8');
   await campo('Espesor h').fill('210');
   await campo('Carga viva').fill('4');
-  await texto('Ø10 c/80 · 4 ramas · 6 filas').waitFor();
+  await texto('Ø10 c/8 cm · 4 ramas · 6 filas').waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
+  for (const signo of ['.', ',']) {
+    await paso.fill('7' + signo);
+    assert.equal(await paso.inputValue(), '7' + signo);
+    await paso.press('End');
+    await paso.press('5');
+    assert.equal(await paso.inputValue(), '7' + signo + '5');
+    await p.getByText(/Ø10 c\/7.5 cm · 4 ramas/).first().waitFor();
+  }
   await paso.fill('');
   const error = p.getByText(/Indique separación entre filas/).first();
   await error.waitFor();

@@ -1,4 +1,4 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { vigueta, fabricante, fechasFichas } = require('../calc/catalogoSobopret');
 const { seccionNervada } = require('./planoNervada');
 
@@ -32,7 +32,7 @@ function planoVigueta({ d, r }, { seccion, barra, pieza }) {
   barra(corte, [[-x * mm, (y - 25) * mm], [x * mm, (y - 25) * mm]], false);
   const rotulos = ['Vigueta ' + r.serie + ' · ' + tipoVigueta,
     'Complemento: ' + anchoComplemento + ' × ' + altoComplemento + ' mm',
-    'Loseta: As ≥ ' + loseta.As.toFixed(0) + ' mm²/m, s ≤ ' + loseta.sMax.toFixed(0) + ' mm',
+    'Loseta: As ≥ ' + loseta.As.toFixed(0) + ' mm²/m, s ≤ ' + enCm(loseta.sMax) + ' cm',
     'Largo de vigueta: ' + r.largoVigueta.toFixed(2) + ' m'];
   if (r.macizado) rotulos.push('Macizado: ' + r.macizado.toFixed(2) + ' m desde cada apoyo');
   return { titulo: 'LOSA CON VIGUETA PRETENSADA', subtitulo: 'Sección transversal de tres módulos',

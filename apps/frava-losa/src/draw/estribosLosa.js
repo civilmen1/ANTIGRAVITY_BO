@@ -1,7 +1,7 @@
-const { num } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num } = require('../../../frava-canal/src/draw/numero');
 
 function rotuloEstribo(d, e) {
-  return 'Ø' + num(d.diametroEstribo, 'dato') + ' c/' + num(d.sEstribo, 'dato') + ' · ' + d.ramasEstribo + ' ramas · ' + e.filas + ' filas';
+  return 'Ø' + num(d.diametroEstribo, 'dato') + ' c/' + enCm(d.sEstribo) + ' cm · ' + d.ramasEstribo + ' ramas · ' + e.filas + ' filas';
 }
 
 // Un juego por apoyo. La planilla cuenta las piezas completas y el costo solo la parte del panel.
@@ -17,7 +17,7 @@ function despieceEstribos(d, apoyos) {
       const posicion = marca + nombre;
       const fila = filas.find(f => f.posicion === posicion);
       if (fila) fila.cantidad += cantidad;
-      else filas.push({ posicion, diametro, cantidad, longitud: largo / 1000, parte });
+      else filas.push({ posicion, s: marca === 'Estribo' ? s : t, diametro, cantidad, longitud: largo / 1000, parte });
     };
     agregar('Estribo', db, e.brazos * e.filas * n / 2, 2 * (t + db + d.h - 2 * d.recubrimiento) + 12 * db);
     for (const [i, lado] of [d.c1, d.c2].entries()) {

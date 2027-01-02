@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { avisosCuantia } = require('./cuantiasLosa');
 const { desarrolloLosa } = require('./desarrolloLosa');
 const { deDetalle, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -19,7 +21,7 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
   const entrada = Object.entries(d).map(([k, v]) => {
     const [nombre, unidad] = campos[k];
     const origen = v === inicial[tipo][k] ? fuentes[k] || 'FRAVA Losa · ejemplo' : 'Usuario';
-    return [nombre, opciones[k]?.[v] ?? v, unidad, origen];
+    return [nombre, unidad === 'cm' ? enCm(v) : opciones[k]?.[v] ?? v, unidad, origen];
   });
   const { filas } = resumen;
   const controles = resumen.controles.map(f => {
@@ -38,14 +40,22 @@ function documentoLosa(tipo, d, r, datos, resumen, ecuaciones, esquema = '', tab
     for (const [clave, nombre] of Object.entries(etiquetas)) {
       const f = elementos[clave];
       if (!f || datosResumen.length === 6) continue;
-      const barras = r.nervio ? num(f.barras, 0) + ' Ø' + d.diametro : 'Ø' + d.diametro + ' c/' + num(f.s, 0);
-      datosResumen.push(['Armado ' + nombre, barras, 'mm']);
+      const titulo = 'Armado ' + nombre;
+      if (r.nervio && f.As != null) datosResumen.push([titulo + ' solicitado', num(f.As), 'mm²']);
+      else if (f.barras) datosResumen.push([titulo, num(f.barras, 0) + ' Ø' + d.diametro, 'mm']);
+      else if (f.s) datosResumen.push([titulo, 'Ø' + d.diametro + ' c/' + enCm(f.s), 'cm']);
+      else datosResumen.push([titulo, 'Sin armado viable', '']);
     }
+  }
+  if (r.armado || r.franjas || r.nervio || r.direcciones) {
+    const areas = r.nervio ? 'Ambas cuantías se refieren a bw·d. Arriba se usa el acero solicitado hasta que el calculista elija las barras.' :
+      'La mínima usa el área bruta de la franja' + (r.abaco?.califica ? ' con el ábaco donde corresponde' : '') + ' y la máxima usa el ancho comprimido por el canto útil de cada capa.';
+    ecuaciones.push(areas + ' Para εt = 0.004, c = 3d/7 y a = β1·c (C.10.3.5). En las fórmulas, s se sustituye en mm y sCm indica el resultado en cm.');
   }
   const html = documentoHtml({ app: 'Losa', prefijo: 'FL', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles, resumen: datosResumen,
     css: 'figure figcaption{break-after:auto}.diseno svg{display:block;margin:auto;width:100%;max-height:110mm}.diseno .mapa svg{width:135mm}',
-    avisos: r.avisos, notas: r.notas,
+    avisos: [...(r.avisos ?? []), ...avisosCuantia(resumen.controles)], notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>
     ${tablaVial(entrada, ['Dato', 'Valor', 'Unidad', 'Origen'])}${esquema}
     <h2>Método y ecuaciones</h2><p>${norma}.</p>
@@ -99,7 +109,7 @@ function metodoTramo(d) {
     'C.9-2, p. 133. qu = factorMuerta·(peso propio + carga muerta adicional) + factorViva·carga viva. d = h − recubrimiento − diámetro/2.',
     'C.13.5.5, pp. 270–271. Los coeficientes aproximados se aplican solo a tramos continuos. Allí |M− interior| = wu·ln²/divisor, con divisor 12 si ln ≤ 3 m. ' + esfuerzos[d.tramo],
     'Flexión (C.9.3.2, pp. 135–137). Para bloque rectangular a = As·fy/(0.85·f’c·b), Mn = As·fy·(d − a/2)/10⁶ en kN·m. Se dimensiona con φ = 0.90 y se comprueba con el acero adoptado.',
-    'C.7.12, p. 116. Para retracción y temperatura, As = ρ·1000·espesor y separación ≤ min(5·espesor, 450 mm). Se usa ρ = 0.002 si fy < 420 MPa y max(0.0014, 0.0018·420/fy) en otro caso.',
+    'C.7.12, p. 116. Para retracción y temperatura, As = ρ·1000·espesor y separación ≤ min(5·espesor/10, 45) cm con espesor en mm. Se usa ρ = 0.002 si fy < 420 MPa y max(0.0014, 0.0018·420/fy) en otro caso.',
     'C.11-3. Vc = 0.17·mín(√f’c, 8.3)·b·d/1000 (C.11.1.2) en kN antes de aumentos, con φ = 0.75. Tabla C.9.5(a). h mínimo = 1000·ln·(0.4 + fy/700)/K, con ln en m.',
   ];
 }

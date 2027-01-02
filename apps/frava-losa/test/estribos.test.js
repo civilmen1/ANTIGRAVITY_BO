@@ -103,7 +103,9 @@ test('Memoria, mapa, planilla y DXF con los tres tipos reforzables', () => {
   assert.equal(resumenSinVigas(d, r).controles.every(f => f[2]), r.cumple);
   cerca(mapasLosa('sinVigas', calculo)[0].valores[6][6], r.uso);
   assert.equal(m.refuerzo.length, 9);
-  assert.match(planoLosaDxf(m, {}), /Ø10 c\/80 · 4 ramas/);
+  assert.match(planoLosaDxf(m, {}), /Ø10 c\/8 cm · 4 ramas/);
   assert.ok(plano.complemento.textos.every(t => t.p[1] < 236));
+  assert.match(acerosLosaCsv(m), /Peso_kg,Separacion_cm/);
+  assert.match(acerosLosaCsv(m), /^Estribo I,.*?,8$/m);
   assert.match(acerosLosaCsv(m), /^Portaestribo D1 B1,12,8,/m);
 });

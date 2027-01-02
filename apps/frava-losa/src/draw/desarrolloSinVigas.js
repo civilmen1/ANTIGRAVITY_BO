@@ -1,3 +1,4 @@
+const { pasosCuantia } = require('./cuantiasLosa');
 const { grupoPasos, pasoMinimo, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { pasosDemanda, pasosResistencia } = require('../../../frava-viga/src/draw/desarrolloViga');
 const { momentoNominal } = require('../../../frava-viga/src/calc/flexion');
@@ -35,9 +36,9 @@ function pasosSinVigas(filas, d, r) {
   if (r.estribos) {
     p('Recubrimiento de barras', 'C.11.11.3.4', 'rec = recubrimiento + diametroEstribo', base.rec, 'mm');
     p('Canto mínimo', 'C.11.11.3', 'dmin = máx(150; 16·diametroEstribo)', Math.max(150, 16 * d.diametroEstribo), 'mm');
-    p('Primera fila y paso máximo', 'C.11.11.3.3', 'smax = dp/2', base.dp / 2, 'mm');
-    p('Separación máxima de ramas', 'C.11.11.3.3', 'tmax = mín(2·dp; mín(c1; c2)/(ramasEstribo − 1))',
-      Math.min(2 * base.dp, Math.min(d.c1,d.c2) / (d.ramasEstribo - 1)), 'mm');
+    p('Primera fila y paso máximo', 'C.11.11.3.3', 'smaxCm = dp/20', base.dp / 20, 'cm');
+    p('Separación máxima de ramas', 'C.11.11.3.3', 'tmaxCm = mín(2·dp; mín(c1; c2)/(ramasEstribo − 1))/10',
+      Math.min(2 * base.dp, Math.min(d.c1, d.c2) / (d.ramasEstribo - 1)) / 10, 'cm');
     p('Semiancho del brazo', 'Fig. CR11.11.3', 'g = (ramasEstribo − 1)·separacionRamas/2', (d.ramasEstribo - 1) * d.separacionRamas / 2, 'mm');
   }
   p('Canto medio', 'C.11.11', 'dp = h − rec − db', base.dp, 'mm');
@@ -49,7 +50,7 @@ function pasosSinVigas(filas, d, r) {
     const id = 'Dirección ' + e.direccion;
     const datos = { ...base, ...e, le: e.lnEfectiva, bc: e.franjas.columna.ancho };
     const q = grupoPasos(filas, id, datos);
-    q('Luz libre', 'Geometría', 'ln = l − c/1000', e.ln, 'm');
+    q('Luz libre', 'Geometría', 'ln = l − (c)/1000', e.ln, 'm');
     q('Canto útil', 'Capas', e.d > base.dp ? 'd = dp + db/2' : 'd = dp − db/2', e.d, 'mm');
     if (r.abaco) {
       datos.lat = r.direcciones[2 - e.direccion].lAbaco;
@@ -99,13 +100,14 @@ function pasosSinVigas(filas, d, r) {
       if (a.As == null) continue;
       paso('Acero mínimo', 'C.13.3.1', a.b ? 'AsMin = Amin·(h·b + hAbaco·comp)/(1000·h)' : 'AsMin = Amin·b/1000', seccion.AsMin, 'mm²');
       paso('Acero adoptado', 'C.13.3.1', 'As = máx(AsReq; AsMin)', a.As, 'mm²');
-      paso('Separación mínima', 'C.7.6.1', 'smin = db + máx(25; db)', f.sMin, 'mm');
-      paso('Separación calculada', 'C.13.3.2', 's = 10·⌊mín(Ab·b/As; 2·h; 450)/10⌋',
-        a.s ?? Math.floor(Math.min(a.sCalculo ?? base.Ab * b / a.As, f.sMax) / 10) * 10, 'mm',
-        red => 10 * Math.floor(Math.min(red(base.Ab) * red(b) / red(a.As), f.sMax) / 10));
+      paso('Separación mínima', 'C.7.6.1', 'sminCm = (db + máx(25; db))/10', f.sMin / 10, 'cm');
+      paso('Separación calculada', 'C.13.3.2', 'sCm = ⌊mín(Ab·b/As; 2·h; 450)/10⌋',
+        a.s ? a.s / 10 : Math.floor(Math.min(a.sCalculo ?? base.Ab * b / a.As, f.sMax) / 10), 'cm',
+        red => Math.floor(Math.min(red(base.Ab) * red(b) / red(a.As), f.sMax) / 10));
       if (!a.s) continue;
       paso('Barras', 'Franja completa', 'N = ⌈b/s⌉', a.barras, 'ud');
       paso('Acero provisto', 'Franja completa', 'Ap = Ab·b/s', a.AsProvisto, 'mm²');
+      pasosCuantia(filas, grupo, d, r, a, f);
       pasosResistencia(filas, grupo, { ...a, ...momentoNominal(bloque, a.AsProvisto) }, bloque);
       if (a.bordeAbaco) {
         const borde = grupo + ' · borde del ábaco';
@@ -149,7 +151,7 @@ function pasosColumna(filas, base, c, exterior = false) {
     (exterior ? ' + qw·u1·u2/10^6' : base.abaco ? ' + qw·(u1·u2 − x·y)/10^6' : ''), c.Vu, 'kN');
   p('Relación de lados', 'C.11-31', exterior ? 'beta = máx(u1; u2)/mín(u1; u2)' : 'beta = máx(c1; c2)/mín(c1; c2)', c.beta);
   p('Resistencia unitaria', 'C.11-31 a 33', 'φvc = 0.75·mín(√fc; 8.3)·mín(0.17·(1 + 2/beta); 0.083·(alfa·dp/bo + 2); 0.33)', c.phiVn, 'MPa');
-  p('Resistencia total', 'C.11.11.2', 'φVc = phiVn·Ac/1000', c.phiVc, 'kN');
+  p('Resistencia total', 'C.11.11.2', 'φVc = (phiVn·Ac)/1000', c.phiVc, 'kN');
   p('Esfuerzo directo', 'C.11.11.7', 'v0 = Vu·1000/Ac', c.v0, 'MPa');
   if (c.libres.length) p('Límite para γf = 1', 'C.13.5.3.3(a)', c.tipo === 'esquina' ? 'Vlim = 0.5·phiVc' : 'Vlim = 0.75·phiVc', c.limite, 'kN');
   for (const t of c.transferencias) {

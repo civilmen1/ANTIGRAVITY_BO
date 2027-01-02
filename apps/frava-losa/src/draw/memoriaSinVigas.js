@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasLosa');
 const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { zonas } = require('../calc/sinVigas');
 const { controlLosa, controlFlexion, documentoLosa } = require('./documentoLosa');
@@ -43,8 +45,8 @@ function resumenSinVigas(d, r) {
         dato(titulo + ' · As requerido', a.AsReq, 'mm²', 1);
         dato(titulo + ' · As adoptado', a.As, 'mm²', 1);
         dato(titulo + ' · As provisto', a.AsProvisto, 'mm²', 1);
-        filas.push([titulo, a.s ? a.barras + ' Ø' + d.diametro + ' c/' + a.s + ' mm' : 'Sin armado viable']);
-        controles.push(controlFlexion(titulo, a.bordeAbaco ? { ...a, cumple: a.cumpleCara } : a, 'kN·m'));
+        filas.push([titulo, a.s ? a.barras + ' Ø' + d.diametro + ' c/' + enCm(a.s) + ' cm' : 'Sin armado viable']);
+        controles.push(controlFlexion(titulo, a.bordeAbaco ? { ...a, cumple: a.cumpleCara } : a, 'kN·m'), ...filasCuantia(titulo, d, r, a, f));
         if (a.bordeAbaco) {
           controles.push(controlFlexion(titulo + ', borde del ábaco', a.bordeAbaco, 'kN·m'));
           dato(titulo + ', borde del ábaco · As', a.bordeAbaco.As, 'mm²');
@@ -121,7 +123,7 @@ function memoriaSinVigasHtml(d, r, meta) {
     ...(califica ? ['C.13.3.7, p. 264. El negativo de columna usa la compresión dentro del ábaco. En el borde se comprueba la losa sola con las barras largas y la parte desarrollada de las cortas (C.12.2.2).'] : []),
     'C.9.5.3.2 y tabla C.9.5(c), pp. 144–145. Interpolación lineal de espesores con la mayor luz libre. Mínimo ' + (califica ? 100 : 125) + ' mm.',
     'C.13.6.1–6, pp. 272–277. Método directo con βt = 0. Mo = ' + (r.abaco ? 'qm' : 'qu') + '·lt·máx(ln, 0.65·l)²/8. Se muestran momentos absolutos en el ancho completo de cada franja.',
-    'C.7.12.2.1 y C.13.3.1–2, p. 263. As ≥ ρbh. Separación hasta mín(2h, 450) mm, redondeada hacia abajo a 10 mm. Se exige s ≥ Ø + máx(25, Ø) por C.7.6.1, p. 107.',
+    'C.7.12.2.1 y C.13.3.1–2, p. 263. As ≥ ρbh. Separación hasta mín(2h/10, 45) cm, redondeada hacia abajo al cm entero. Se exige s ≥ (Ø + máx(25, Ø))/10 cm por C.7.6.1, p. 107.',
     'C.11.11.1, p. 215. Viga ancha ' + (r.abaco ? 'junto a la columna y a d del ábaco. Rige el mayor Vu/φVc.' : 'a d de la cara.') + ' El incremento (0.70 − 0.26)Mo/ln en el apoyo interior se obtiene por equilibrio del vano extremo.',
     'Punzonamiento a d/2. C.11-31 a C.11-33, p. 216. Se toma la menor resistencia y φ = 0.75. C.11.11.7, pp. 225–226. J suma las inercias de n lados longitudinales y m transversales respecto al centroide propio.',
     'C.13.6.3.6, p. 275 y C.13-7, p. 278. Transferencia normal al borde de 0.30 Mo con el ancho aferente. En las demás direcciones se usa el desequilibrio de carga viva con vanos iguales.',

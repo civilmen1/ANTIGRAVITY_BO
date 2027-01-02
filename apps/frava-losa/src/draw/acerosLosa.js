@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { areaBarra } = require('../../../frava-viga/src/calc/seccion');
 const { bordes, capasEsquina } = require('../calc/panel');
 
@@ -118,16 +119,21 @@ function armadoTramo(calculo, ancho, extension, parcial = false) {
   return modelo;
 }
 
-function acerosLosaCsv({ barras, diametro: base, refuerzo = [] }) {
+function acerosLosaCsv({ barras, diametro: base, refuerzo = [], r }, lamina = false) {
   const filas = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
+  // Solo la planilla por franjas incluye separaciones. La lámina tiene cinco columnas fijas.
+  const conPaso = r?.direcciones && !lamina;
+  if (conPaso) filas[0] += ',Separacion_cm';
   let total = 0;
-  for (const { posicion, cantidad, longitud, diametro = base } of [...barras, ...refuerzo]) {
+  for (const { posicion, cantidad, longitud, s, diametro = base } of [...barras, ...refuerzo]) {
     const kgMetro = areaBarra(diametro) * 7850 / 1e6;
     const peso = cantidad * longitud * kgMetro;
     total += peso;
-    filas.push([posicion, diametro, cantidad, longitud.toFixed(2), peso.toFixed(1)].join(','));
+    const fila = [posicion, diametro, cantidad, longitud.toFixed(2), peso.toFixed(1)];
+    if (conPaso) fila.push(s ? enCm(s) : '');
+    filas.push(fila.join(','));
   }
-  return [...filas, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n';
+  return [...filas, 'Total,,,,' + total.toFixed(1) + (conPaso ? ',' : '')].join('\n') + '\n';
 }
 
 module.exports = { trazosLongitudinales, modeloMaterialesVigueta, errorTramo, armadoTramo, errorPlano, armadoLosa, acerosLosaCsv };

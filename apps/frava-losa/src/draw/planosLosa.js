@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { armadoSinVigas, vistasSinVigas, datosSinVigas } = require('./planoSinVigas');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -63,7 +64,7 @@ function planta(modelo) {
       // Dejar libre la franja del rótulo superior cuando pasa la guía de la barra inferior.
       v.linea([punto(u, inicio), punto(u, inicio + signo * 4.5)], COTA);
       if (!lado) v.linea([punto(u, inicio + 11), punto(u, etiqueta - 4)], COTA);
-      v.texto(...punto(0, etiqueta), `P${i + 1} · ` + posicion + ': Ø' + diametro + ' c/' + s + ' mm', 2.2, vertical ? 0 : 90);
+      v.texto(...punto(0, etiqueta), `P${i + 1} · ` + posicion + ': Ø' + diametro + ' c/' + enCm(s) + ' cm', 2.2, vertical ? 0 : 90);
     }
   }
   const cotaLarga = -y - (r.esquinas ? 22 : 14);
@@ -201,7 +202,7 @@ function isometrica(perfil, profundidad, modelo, corte, camara, piezas = []) {
   }
   if (r.esquinas) {
     modelo.refuerzo.forEach(({ posicion, s }, i) =>
-      v.texto(0, -28 - 5 * i, posicion + ': Ø' + diametro + ' c/' + s + ' mm'));
+      v.texto(0, -28 - 5 * i, posicion + ': Ø' + diametro + ' c/' + enCm(s) + ' cm'));
   }
   const { giro, elevacion } = camara ?? {};
   return proyectarArmado(v, caras, acero, { ...(r.esquinas ? { alto: 60 } : r.nervio || piezas.length ? { alto: 74, cima: 28 } : {}), giro, elevacion });
@@ -330,7 +331,7 @@ function datosPlanoLosa(modelo, meta = {}) {
     notas: ['Cotas en metros salvo indicación. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).', ...notas],
     cajetin: { proyecto: meta.proyecto || 'Losas', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'LO-01', ...datosRevision({ ...meta, version }) },
-  }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
+  }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo, true));
   if (r.direcciones && modelo.refuerzo?.length) {
     // Reservar el cuadro de revisiones aun con tres tipos de apoyo y seis portaestribos.
     const { textos, lineas } = plano.complemento;
