@@ -226,7 +226,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 216 | Pavimento flexible: módulo de base y subbase con el modelo k-θ | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
 | 217 | Losa: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 218 | Viga: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-viga | ACEPTADA · integrada (1 ronda) |
-| 219 | Zapata: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-zapata | EN CURSO |
+| 219 | Zapata: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-zapata | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
