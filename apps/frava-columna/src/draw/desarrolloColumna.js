@@ -1,3 +1,4 @@
+const { pasosCuantia } = require('./cuantiasColumna');
 const { pasosSismo } = require('./sismoColumna');
 const { separacionInicial } = require('./acerosColumna');
 const { pasosCortante } = require('./cortanteColumna');
@@ -35,14 +36,13 @@ function transversal(filas, d, r) {
   const v = { ...d, ...dimensionesColumna(d), dl: d.diametroLongitudinal, dt: d.diametroTransversal,
     s: d.separacion, Dc: r.nucleo, ρmin: r.cuantiaMinima };
   const p = grupoPasos(filas, 'Refuerzo transversal', v);
-  if (!r.nucleo) return p('Separación máxima', 'C.7.10.5', 'smax = mín(16·dl; 48·dt; b; h)', r.separacionMaxima, 'mm');
+  if (!r.nucleo) return p('Separación máxima', 'C.7.10.5', 'smax = mín(16·dl; 48·dt; b; h)', r.separacionMaxima, 'mm→cm');
   const cita = 'C.10.9.3';
   p('Núcleo', cita, 'Dc = D − 2·recubrimiento', r.nucleo, 'mm');
-  p('Cuantía mínima', cita, 'ρmin = 0.45·((D/Dc)² − 1)·fc/mín(fyt; 700)', r.cuantiaMinima);
   v.At = p('Área transversal', cita, 'At = π·dt²/4', areaCircular(v.dt), 'mm²');
-  p('Cuantía provista', cita, 'ρs = 100·4·At·(Dc − dt)/(Dc²·s)', 100 * r.cuantia, '%');
-  p('Paso máximo', cita, 'smax = 4·At·(Dc − dt)/(Dc²·ρmin)', r.pasoMaximoPorCuantia, 'mm');
-  p('Paso libre', 'C.7.10.4', 'sl = s − dt', r.pasoLibre, 'mm');
+  pasosCuantia(filas, d, r);
+  p('Paso máximo', cita, 'smax = 4·At·(Dc − dt)/(Dc²·ρmin)', r.pasoMaximoPorCuantia, 'mm→cm');
+  p('Paso libre', 'C.7.10.4', 'sl = s − dt', r.pasoLibre, 'mm→cm');
 }
 
 function puntoEje(filas, tablas, v, seccion, eje, Mu, capacidad, perfiles) {
@@ -125,23 +125,23 @@ function pasosDetalle(d, { detalle }) {
   const p = grupoPasos(filas, 'Detalle longitudinal', v);
   v.d0 = p('Eje de barra exterior', 'Geometría', 'd0 = recubrimiento + estribo + db/2', ejeBarra(d.armado), 'mm');
   const cita = 'C.7.6.3, p. 107';
-  p('Separación mínima', cita, 'smin = máx(1.5·db; 40)', separacionMinima, 'mm');
+  p('Separación mínima', cita, 'smin = máx(1.5·db; 40)/10', separacionMinima / 10, 'cm');
   if (separacion.y == null) {
-    p('Separación libre · cuerda', cita, 's = (D − 2·d0)·sin(π/barras) − db', separacion.x, 'mm');
+    p('Separación libre · cuerda', cita, 's = ((D − 2·d0)·sin(π/barras) − db)/10', separacion.x / 10, 'cm');
   } else {
     for (const [eje, n, lado] of [['X', 'nx', 'b'], ['Y', 'ny', 'h']]) {
       const libre = separacion[eje.toLowerCase()];
-      p('Separación libre ' + eje, cita, 's' + eje + ' = (' + lado + ' − 2·d0)/(' + n + ' − 1) − db', libre, 'mm');
+      p('Separación libre ' + eje, cita, 's' + eje + ' = ((' + lado + ' − 2·d0)/(' + n + ' − 1) − db)/10', libre / 10, 'cm');
       if (d.refuerzoTransversal !== 'espiral') {
         const todas = libre > 150;
-        p('Grapas ' + eje + (todas ? ' · libre > 150 mm' : ' · libre ≤ 150 mm'), 'C.7.10.5.3, p. 115',
+        p('Grapas ' + eje + (todas ? ' · libre > 15 cm' : ' · libre ≤ 15 cm'), 'C.7.10.5.3, p. 115',
           'g' + eje + ' = ' + (todas ? n + ' − 2' : '⌊(' + n + ' − 2)/2⌋'), detalle['grapas' + eje]);
       }
     }
   }
   if (empalme) {
-    v.s = Math.min(...Object.values(separacion));
-    p('Separación libre en empalme', 'C.7.6.4, p. 107', 'se = s − db', v.s - db, 'mm');
+    v.s = Math.min(...Object.values(separacion)) / 10;
+    p('Separación libre en empalme', 'C.7.6.4, p. 107', 'se = s − db/10', v.s - db / 10, 'cm');
     if (empalme.traccion) {
       v.k = db <= 20 ? 2.1 : 1.7;
       p('Empalme a tracción · clase B', 'C.12.15.1, p. 252 y C.12.17.2, p. 257',
@@ -163,7 +163,6 @@ function flexocompresion(filas, tablas, d, r, perfiles, controles, separacion) {
   v.Ag = p('Área bruta', 'Geometría', v.circular ? 'Ag = π·D²/4' : 'Ag = b·h', v.circular ? areaCircular(v.D) : v.b * v.h, 'mm²');
   v.Ab = p('Área de barra', 'Geometría', 'Ab = π·diametro²/4', areaCircular(v.diametro), 'mm²');
   p('Acero longitudinal', 'C.10.9.1', v.circular ? 'Ast = barras·Ab' : 'Ast = (2·nx + 2·ny − 4)·Ab', s.Ast, 'mm²');
-  p('Cuantía', 'C.10.9.1', 'ρ = Ast/Ag', r.cuantia);
   p('Bloque equivalente', 'C.10.2.7.3', 'β1 = máx(0.65; 0.85 − 0.05·máx(0; fc − 28)/7)', s.beta1);
   p('Compresión pura', 'C.10.3.6', 'Po = (0.85·fc·(Ag − Ast) + fy·Ast)/1000', r.Po, 'kN');
   p('Máximo de diseño', 'C.10.3.6', 'φPn,máx = α·φc·Po', r.phiPnMax, 'kN');
@@ -185,6 +184,7 @@ function desarrolloColumna(tipo, d, r, perfiles = [], controles = [], separacion
   if (tipo === 'esbeltez') esbeltez(filas, d, r);
   else if (tipo === 'transversal') transversal(filas, d, r);
   else flexocompresion(filas, tablas, d, r, perfiles, controles, separacion);
+  if (d.armado) pasosCuantia(filas, d, r, separacion);
   return desarrollo(filas, d) + tablas.join('');
 }
 

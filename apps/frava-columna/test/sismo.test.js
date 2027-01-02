@@ -27,7 +27,7 @@ test('En DES se omite Vc solo por debajo del umbral y en los extremos', () => {
   assert.equal(resultado.detalle.empalme.traccion, true);
   assert.equal(resultado.sismo.cumple, true);
   assert.equal(avisoSeparacion(null, 120, resultado.sismo), undefined);
-  assert.match(avisoSeparacion(null, 130, resultado.sismo), /120 mm/);
+  assert.match(avisoSeparacion(null, 130, resultado.sismo), /12 cm/);
 });
 
 test('Niveles simétricos, grapas por nivel, extremos superpuestos y paso de obra menor', () => {
@@ -41,9 +41,9 @@ test('Niveles simétricos, grapas por nivel, extremos superpuestos y paso de obr
   assert.equal(despiece({ ...plano, separacionEstribos: 40 }).piezas, 76);
   for (const generar of [planoColumnaHtml, planoColumnaDxf]) {
     const texto = generar(plano);
-    assert.match(texto, /c\/50 en Lo · c\/120 en el centro/);
+    assert.match(texto, /c\/5 cm en Lo · c\/12 cm en el centro/);
     assert.match(texto, /Lo = 500 mm/);
-    assert.match(texto, /mitad central.*100 mm/);
+    assert.match(texto, /mitad central.*10 cm/);
   }
 });
 
@@ -76,7 +76,7 @@ test('La espiral conserva un solo paso y controla el mínimo libre de obra', () 
   const z = resultado.sismo;
   assert.equal(z.separacionConfinada, z.separacionCentral);
   assert.equal(z.separacionEmpalme, null);
-  assert.match(avisoSeparacion(null, 30, z), /25 mm/);
+  assert.match(avisoSeparacion(null, 30, z), /2.5 cm/);
   assert.equal(avisoSeparacion(null, 35, z), undefined);
   assert.equal(despiece({ datos: entrada, ...medidas }).piezas, 1);
 });

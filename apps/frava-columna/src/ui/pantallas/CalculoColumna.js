@@ -1,4 +1,4 @@
-import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
+import { num as numeroVisible, camposEnCm, enCm } from '../../../../frava-canal/src/draw/numero';
 import PanelColumna from '../PanelColumna';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -10,12 +10,11 @@ import { useTema, papelDibujo, F } from '../../../../frava-canal/src/ui/tema';
 import { norma } from '../../calc/observaciones';
 import { pasosDetalle } from '../../draw/desarrolloColumna';
 import { estado } from '../../draw/documentoColumna';
-import { inicial, campos, completar, calcular } from '../datos';
+import { inicial, campos, completar, calcular, medidasObra } from '../datos';
 import { OBRAS } from '../menu';
 
 import { escribirTexto } from '../../../../frava-canal/src/data/almacen';
 import { compartir } from '../../../../frava-canal/src/data/compartir';
-import { valoresNumericos } from '../../../../frava-agua/src/ui/datosPoblacion';
 import { acerosCsv, errorObra, veredictoColumna, separacionInicial } from '../../draw/acerosColumna';
 import { planoColumnaDxf, planoColumnaHtml } from '../../draw/planosColumna';
 
@@ -25,7 +24,7 @@ import { esAxial, errorAxial, materialesCsv } from '../../draw/materialesAxial';
 
 export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...props }) {
   const axial = esAxial(tipo);
-  const caso = { tipo, datos: entrada, resultado, ...valoresNumericos(obra, Object.keys(obra)) };
+  const caso = { tipo, datos: entrada, resultado, ...medidasObra(obra) };
   const espiral = entrada?.seccion === 'circular' && entrada.refuerzoTransversal === 'espiral';
   const error = axial ? errorAxial(caso.altura, resultado) : errorObra(caso);
   const planilla = axial ? 'materiales' : 'aceros';
@@ -38,7 +37,7 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...p
     <Titulo>Datos de la obra</Titulo>
     <Campo etiqueta="Altura de la columna" unidad="m" valor={obra.altura}
       onChange={altura => cambiar({ ...obra, altura })} />
-    {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : resultado?.sismo ? 'Separación en la zona central' : campos.separacion[0]) + ' · dato del calculista'} unidad="mm" valor={obra.separacionEstribos}
+    {!axial && <Campo etiqueta={(espiral ? campos.paso[0] : resultado?.sismo ? 'Separación en la zona central' : campos.separacion[0]) + ' · dato del calculista'} unidad={campos.separacionEstribos[1]} valor={obra.separacionEstribos}
       onChange={separacionEstribos => cambiar({ ...obra, separacionEstribos })} />}
     {error && <Texto>{error}</Texto>}
     {ok && <>
@@ -59,10 +58,10 @@ export function PlanoColumna({ tipo, entrada, ok, resultado, obra, cambiar, ...p
 
 export default function CalculoColumna({ tipo, memoria, filas, grafico, children, ...props }) {
   const { C } = useTema();
-  const [d, cambiar] = useState(inicial[tipo]);
-  const { entrada, resultado: r, ok, errores, avisos, notas } = useMemo(() => calcular(tipo, d), [tipo, d]);
-  const [obra, cambiarObra] = useState({ altura: '3.00', separacionEstribos: String(separacionInicial) });
-  const medidas = valoresNumericos(obra, Object.keys(obra));
+  const [d, cambiar] = useState(() => camposEnCm(inicial[tipo], campos));
+  const { entrada, resultado: r, ok, errores, avisos, notas } = useMemo(() => calcular(tipo, camposEnCm(d, campos, true)), [tipo, d]);
+  const [obra, cambiarObra] = useState({ altura: '3.00', separacionEstribos: enCm(separacionInicial) });
+  const medidas = medidasObra(obra);
   const texto = Object.fromEntries(Object.entries(completar(d)).map(([k, v]) => [k, String(v)]));
   const set = k => v => cambiar(prev => ({ ...prev, [k]: v }));
   const inputs = (...lista) => <DatosNumericos campos={lista} etiquetas={campos} d={texto} set={set} />;
@@ -72,7 +71,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     ...prev, seccion,
     ...(tipo === 'transversal' && seccion === 'rectangular' ? { refuerzoTransversal: 'estribos' } : {}),
   }));
-  const { aviso, faltaSeparacion, cumple } = veredictoColumna(entrada, r, medidas.separacionEstribos);
+  const { aviso, faltaSeparacion, cumple, cuantias } = veredictoColumna(entrada, r, medidas.separacionEstribos);
   return <PanelColumna tipo={tipo} acento={props.acento} caso={{ entrada, resultado: r, ok, ...medidas }} datos={<>
     <Texto>{norma}</Texto>
     {props.cabecera}
@@ -106,6 +105,11 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
     {ok && <>
       <Text style={{ fontFamily: F.textoB, color: cumple ? C.ok : C.mal }}>Veredicto global · {estado(cumple)}</Text>
       <Resultados valores={filas(r)} />
+      {armado && cuantias.length > 0 && <>
+        <Titulo>Cuantías de acero</Titulo>
+        <Resultados valores={cuantias.map(([nombre, valor, limite, veredicto]) =>
+          [nombre, valor + ' ' + limite, veredicto])} />
+      </>}
       {grafico && <>
         <Titulo>{r.biaxial ? 'Proyección sobre X · |Mux| y Pu' : 'Diagrama de interacción'}</Titulo>
         <View style={{ width: '100%', maxWidth: 600, aspectRatio: 540 / 474 }}>
@@ -118,7 +122,7 @@ export default function CalculoColumna({ tipo, memoria, filas, grafico, children
         {r.sismo && <Texto>Empalme a tracción clase B en la mitad central.</Texto>}
         {!r.sismo && r.detalle.empalme && <Texto>Se empalman todas las barras en la misma sección. Si c es menor que dt en algún eje, se aplica tracción clase B.</Texto>}
         {pasosDetalle(entrada, r).map(([, concepto, cita, formula, cuenta, valor, unidad]) =>
-          <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(numeroVisible(n)))} = {numeroVisible(valor)} {unidad}</Texto>)}
+          <Texto key={concepto}>{concepto} · {cita}{'\n'}{formula} = {cuenta.replace(/\d+\.\d+/g, n => String(numeroVisible(n)))} = {unidad === 'cm' ? Number(numeroVisible(valor)) : numeroVisible(valor)} {unidad}</Texto>)}
       </>}
       {props.detalle?.(r, entrada)}
     </>}

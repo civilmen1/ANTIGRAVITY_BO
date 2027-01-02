@@ -45,13 +45,13 @@ test('La memoria comprueba la resistencia con la separación ingresada', () => {
   }
 });
 
-test('Lámina y planilla mantienen los 250 mm aunque se requieran 140 mm', () => {
+test('Lámina y planilla mantienen los 25 cm aunque se requieran 14 cm', () => {
   const plano = { ...obra, tipo: 'verificar', datos: caso.entrada };
   for (const generar of [planoColumnaHtml, planoColumnaDxf]) {
     const texto = generar(plano);
     assert.match(texto, /Vux \/ Vuy/);
     assert.match(texto, /-300 \/ 260 kN/);
-    assert.match(texto, /250 mm excesiva.*140 mm/);
+    assert.match(texto, /25 cm excesiva.*14 cm/);
   }
   assert.match(acerosCsv(plano), /Estribo,10,13,/);
 });

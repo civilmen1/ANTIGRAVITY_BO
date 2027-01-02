@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasColumna');
 const { verificarColumna } = require('../calc/verificar');
 const { detalleColumna } = require('../calc/detalle');
 const { positivo } = require('../../../frava-agua/src/calc/tanque');
@@ -10,12 +12,12 @@ function errorObra({ altura, separacionEstribos }) {
   }
 }
 
-function avisoSeparacion(cortante, separacion, sismo, estribo = 10) {
-  if (sismo?.espiral && separacion < 25 + estribo) return 'El paso libre de obra debe ser ≥ 25 mm (C.7.10.4.3).';
+function avisoSeparacion(cortante, separacion, sismo, estribo = 10, decimales = 2) {
+  if (sismo?.espiral && separacion < 25 + estribo) return 'El paso libre de obra debe ser ≥ 2.5 cm (C.7.10.4.3).';
   const limite = sismo?.separacionCentral ?? cortante?.separacionMaxima;
   if (limite != null && positivo(separacion) && separacion > limite) {
-    return limite === 0 ? 'No hay separación admisible en pasos de 10 mm. Revise el armado.'
-      : `Separación de obra de ${separacion} mm excesiva. Use como máximo ${limite} mm.`;
+    return limite === 0 ? 'No hay separación admisible en pasos de 1 cm. Revise el armado.'
+      : `Separación de obra de ${enCm(separacion, decimales)} cm excesiva. Use como máximo ${enCm(limite, decimales)} cm.`;
   }
 }
 
@@ -102,11 +104,18 @@ function acerosCsv(caso) {
   return ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg', ...filas, 'Total,,,,' + total.toFixed(1), ''].join('\n');
 }
 
-function veredictoColumna(entrada, r, separacion) {
-  const aviso = avisoSeparacion(r?.cortante, separacion, r?.sismo, entrada.armado?.estribo);
+function veredictoColumna(entrada, r, separacion, decimales = 2) {
+  const paso = avisoSeparacion(r?.cortante, separacion, r?.sismo, entrada.armado?.estribo, decimales);
+  const cuantias = filasCuantia(entrada, r, separacion);
+  const fallas = cuantias.filter(f => f[3] === 'No cumple');
+  const acciones = new Set(fallas.map(([nombre]) => nombre.includes('longitudinal')
+    ? (nombre.includes('máxima') ? 'Reduzca el acero longitudinal.' : 'Aumente el acero longitudinal.')
+    : nombre.includes('espiral') ? 'Reduzca el paso o aumente el diámetro de la espiral (C.10.9.3).'
+    : 'Reduzca la separación o aumente el acero transversal.'));
+  const aviso = [paso, ...acciones].filter(Boolean).join(' ') || undefined;
   const faltaSeparacion = !!(r?.cortante || r?.sismo) && !(separacion > 0);
   const cumple = !faltaSeparacion && !aviso && (r?.cumple ?? (r?.cumpleCuantia && r?.cumpleSeparacion));
-  return { aviso, faltaSeparacion, cumple };
+  return { aviso, faltaSeparacion, cumple, cuantias };
 }
 
 module.exports = { veredictoColumna, planillaAceros, separacionInicial, errorObra, avisoSeparacion, despiece, acerosCsv };

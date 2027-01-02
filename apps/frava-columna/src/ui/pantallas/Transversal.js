@@ -24,7 +24,7 @@ export default function Transversal(props) {
     {({ inputs, d, set }) => <>
       {inputs('diametroLongitudinal', 'diametroTransversal')}
       {d.refuerzoTransversal === 'espiral' ? <>
-        <Campo etiqueta={campos.paso[0]} unidad="mm" valor={String(d.separacion)} onChange={set('separacion')} />
+        <Campo etiqueta={campos.paso[0]} unidad={campos.paso[1]} valor={String(d.separacion)} onChange={set('separacion')} />
         {inputs('fc', 'fyt', 'recubrimiento')}
       </> : inputs('separacion')}
     </>}
