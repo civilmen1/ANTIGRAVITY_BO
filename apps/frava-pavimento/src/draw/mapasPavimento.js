@@ -125,7 +125,10 @@ function mapasMecanicista(d, r, id) {
       const capa = limites.findLastIndex(t => t <= z);
       // Simetría respecto a C. Las dos ruedas comparten los mismos radios.
       const s = respuestasMulticapa(m.capas, m, Array.from({ length: 25 }, (_, i) => ({ z, capa, r: i * mitad / 8 })));
-      return xs.map((_, i) => s[Math.abs(i - 8)].sz + s[Math.abs(i - 24)].sz);
+      return xs.map((_, i) => {
+        const sz = s[Math.abs(i - 8)].sz + s[Math.abs(i - 24)].sz;
+        return Math.abs(sz) < .005 ? 0 : sz; // Residuo de la integración; se vería como 0.00 negativo.
+      });
     });
     const punto = r.interfaces.at(-1).puntoSz;
     mapas.push({ id: 'bulbo', titulo: 'Bulbo de presión vertical', magnitud: 'σz', unidad: 'kPa', decimales: 2,

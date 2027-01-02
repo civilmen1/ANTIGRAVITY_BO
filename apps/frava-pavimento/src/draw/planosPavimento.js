@@ -267,10 +267,10 @@ function detalleMecanicista(d, r, capas, espesor) {
   v.ancho = 192;
   const C = -23, B = C - D / 2, A = B - 3 * a - 8, y = 31 - a;
   const centros = { A, B, C };
-  v.texto(52, 38, 'Escala 1:'+escala);
-  v.texto(52, 31, 'q = '+numeroVisible(d.carga.q) + ' kPa');
-  v.texto(52, 24, 'a = '+numeroVisible(d.carga.a) + ' cm');
-  v.texto(52, 17, 'A · rueda aislada');
+  v.texto(47, 38, 'Escala 1:'+escala);
+  v.texto(47, 31, 'q = '+numeroVisible(d.carga.q) + ' kPa');
+  v.texto(47, 24, 'a = '+numeroVisible(d.carga.a) + ' cm');
+  v.texto(47, 17, 'A · rueda aislada');
   for (const x of [A, B, C + D / 2]) {
     v.linea(Array.from({ length: 49 }, (_, i) => [x + a * Math.cos(i * Math.PI / 24), y + a * Math.sin(i * Math.PI / 24)]), BASE);
   }
@@ -290,22 +290,24 @@ function detalleMecanicista(d, r, capas, espesor) {
     v.linea([...rect, rect[0]], capa);
     const etiqueta = Math.min(medio, anterior - 10);
     v.linea([[9, medio], [17, etiqueta], [21, etiqueta]], FINO);
-    v.texto(56, etiqueta + 1, nombre + ' · '+numeroVisible(cm) + ' cm');
-    v.texto(56, etiqueta - 3, 'E = '+numeroVisible(E) + ' MPa');
+    v.texto(47, etiqueta + 1, nombre + ' · '+numeroVisible(cm) + ' cm');
+    v.texto(47, etiqueta - 3, 'E = '+numeroVisible(E) + ' MPa');
     anterior = etiqueta;
     nivel = inferior;
   });
-  v.texto(56, Math.min(nivel - 5, anterior - 10), 'Subrasante · '+numeroVisible(d.subrasante.E) + ' MPa');
+  v.texto(47, Math.min(nivel - 5, anterior - 10), 'Subrasante · '+numeroVisible(d.subrasante.E) + ' MPa');
   for (const x of Object.values(centros)) {
     v.linea([[x, superior + 3], [x, nivel - 2]], FINO, [4, 1, 1, 1]);
     v.trazos.at(-1).linetype = 'CENTER';
   }
-  function marcar(p, z, texto) {
+  function marcar(p, z, texto, h = Infinity) {
     const x = centros[p], b = superior - z * k;
+    // En capas delgadas el rótulo baja para no cruzar el borde superior.
+    const alto = h * k < 7 ? -4.6 : 2.6;
     v.linea([[x - 2, b], [x, b + 2], [x + 2, b], [x, b - 2], [x - 2, b]], FINO);
-    v.texto(x + 8, b + 2.6, texto + ' '+p);
+    v.texto(x + 8, b + alto, texto + ' '+p);
   }
-  marcar(r.carpeta.punto, d.carpeta.h, 'εt');
+  marcar(r.carpeta.punto, d.carpeta.h, 'εt', d.carpeta.h);
   if (r.base) marcar(r.base.punto, d.carpeta.h + d.base.h, 'εt');
   marcar(r.subrasante.punto, espesor * 100, 'εz');
   v.texto(0, -49, 'εt · tracción en el fondo de la capa ligada     /     εz · compresión en la subrasante');
