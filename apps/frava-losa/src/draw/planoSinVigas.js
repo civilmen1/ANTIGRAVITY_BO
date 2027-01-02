@@ -3,6 +3,9 @@ const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
 
+const { despieceEstribos, recorrerBrazos, rotuloEstribo } = require('./estribosLosa');
+const { lineaExterior } = require('../calc/estribosSinVigas');
+
 const hormigon = 'S-CONC', cota = 'C-ANNO-DIMS';
 const metros = x => numeroVisible(x);
 const punto = (i, u, v) => i ? [v, u] : [u, v];
@@ -24,7 +27,8 @@ function posicionesExtra(inicio, fin, existentes, cantidad) {
 // Las dos medias franjas de columna se reparten en los extremos del ancho del panel.
 function armadoSinVigas({ entrada: d, resultado: r }) {
   const barras = [], apoyos = [];
-  const { diametro, recubrimiento } = d;
+  const { diametro } = d;
+  const recubrimiento = r.estribos?.recubrimientoBarras ?? d.recubrimiento;
   const rec = (recubrimiento + diametro / 2) / 1000;
   const [a, b] = r.direcciones;
   for (const x of [0, a.l]) for (const y of [0, b.l]) {
@@ -122,7 +126,7 @@ function armadoSinVigas({ entrada: d, resultado: r }) {
       }
     }
   }
-  return { d, r, barras, diametro, apoyos, critico };
+  return { d, r, barras, diametro, apoyos, critico, refuerzo: despieceEstribos(d, apoyos) };
 }
 
 function vista(centro, ancho, alto, titulo, minimo) {
@@ -172,6 +176,10 @@ function planta(m, { rectangulo, barra }) {
     }
   }
   for (const f of barras) for (const { trazo } of f.piezas) barra(v, trazo.map(transformar), f.superior);
+  for (const { xy, columna } of apoyos) {
+    recorrerBrazos(d, columna, (a, b) => barra(v, [a,b].map(([u,w]) =>
+      transformar([xy[0] + u/1000, xy[1] + w/1000])), false));
+  }
   v.texto(0, -57, 'Trazo continuo inferior · Discontinuo superior');
   return v;
 }
@@ -207,7 +215,7 @@ function cortes({ d, r }, { rectangulo, barra }) {
         }
         if (!(borde ? f.negExterior : f.negInterior)?.s) continue;
         for (const l of col ? [L.larga, L.corta] : [L.central]) {
-          const u = x - signo * (c + k * l), w = borde ? x - c + d.recubrimiento * k / 1000 : x + signo * (c + k * l);
+          const u = x - signo * (c + k * l), w = borde ? x - c + (r.estribos?.recubrimientoBarras ?? d.recubrimiento) * k / 1000 : x + signo * (c + k * l);
           const h = nivel + z + (l === L.corta ? 1.7 : 0);
           barra(v, borde ? [[w, h - .8], [w, h], [u, h]] : [[w, h], [u, h]], false);
           v.linea([[u, h], [u, h + .8]], cota);
@@ -284,10 +292,19 @@ function isometrica({ d, r, barras, apoyos }, camara) {
     caras.push(...extruir([[w - b, bajo], [w + b, bajo], [w + b, bajo - .8], [w - b, bajo - .8]],
       u - a, u + a, { relleno: '#758994' }));
   }
-  return proyectarArmado(v, caras, barras.flatMap(f => f.piezas.map(p => p.trazo)), camara);
+  const acero = barras.flatMap(f => f.piezas.map(p => p.trazo));
+  for (const { xy, columna } of apoyos) {
+    recorrerBrazos(d, columna, (a, b) => {
+      const z = h - (d.recubrimiento + d.diametroEstribo / 2) / 1000;
+      const p = ([u,w], altura) => [xy[0] + u/1000, xy[1] + w/1000, altura];
+      acero.push([p(a,z), p(b,z), p(b,-z), p(a,-z), p(a,z)]);
+    });
+  }
+  return proyectarArmado(v, caras, acero, camara);
 }
 
 function vistasSinVigas(m, util, id, camara) {
+  if (id === 'detalle' && m.refuerzo.length) return detalleEstribos(m, util);
   const dibujar = { planta, perfil: cortes, detalle, '3d': isometrica };
   return dibujar[id](m, id === '3d' ? camara : util);
 }
@@ -309,6 +326,60 @@ function datosSinVigas(m, util) {
       'Las cantidades incluyen el borde paralelo y el ajuste de las medias franjas para pasar dos inferiores por dirección dentro de la jaula.',
       'Barras de ' + porcentaje + ' y 20% alternadas, con separación conjunta. Empalme B según memoria.',
       ...(ganchos ? ['Superiores de borde (ext) hasta el exterior de la losa con gancho de ' + ganchos + ' (C.13.3.4).'] : [])] };
+}
+
+// Planta y corte local en la misma escala. La dirección positiva siempre tiene brazo.
+function detalleEstribos({ d, r }, { barra, rectangulo }) {
+  const tipos = r.columnas.filter(c => c.estribos);
+  const c = tipos.reduce((a, b) => a.uso >= b.uso ? a : b);
+  const e = c.estribos, dp = r.dPunzonamiento, t = d.separacionRamas, s = d.sEstribo;
+  const ancho = (d.ramasEstribo - 1) * t;
+  const exterior = lineaExterior(d, c, dp, e.alcance);
+  const v = vista([-68, -62], 126, 68, 'PUNZONAMIENTO · ' + c.tipo.toUpperCase() + (c.direccion ? ' ' + c.direccion : '') + ' · mm',
+    Math.max((d.c1 + 2 * e.alcance + dp) / 46, (d.c2 + 2 * e.alcance + dp) / 40, d.h / 11));
+  const k = 1 / (1000 * v.factor);
+  const centro = ([x, y]) => [-31 + k * x, -2 + k * y];
+  v.linea(rectangulo(d.c1 / 2, d.c2 / 2).map(centro), hormigon);
+  const x = (d.c1 + dp) / 2, y = (d.c2 + dp) / 2;
+  const izq = c.direccion === 1 ? -d.c1 / 2 : -x, inf = c.direccion === 2 ? -d.c2 / 2 : -y;
+  const interior = [[x, inf], [x, y], [izq, y]];
+  if (c.direccion !== 1) interior.push([izq, inf]);
+  if (c.direccion !== 2) interior.unshift([izq, inf]);
+  for (const puntos of [interior, exterior]) v.linea(puntos.map(centro), cota, [1, .6]);
+  recorrerBrazos(d, c, (a, b) => {
+    barra(v, [a, b].map(centro), false);
+    for (const [u, w] of [a, b]) {
+      const [i, j] = centro([u, w]);
+      const dx = a[0] === b[0] ? .4 : 0, dy = dx ? 0 : .4;
+      barra(v, [[i - dx, j - dy], [i + dx, j + dy]], false);
+    }
+  });
+  dimension(v, [-31 - k * ancho / 2, -25], [-31 + k * ancho / 2, -25], (d.ramasEstribo - 1) + ' × ' + t + ' = ' + metros(ancho), false, -4);
+  dimension(v, [-2 - k * ancho / 2, -57], [-2 + k * ancho / 2, -57], metros(ancho), true, -3);
+  v.texto(29, 20, 'Corte D1 · ganchos 6Ø');
+  const inicio = 29 - k * e.alcance / 2, fin = inicio + k * e.alcance, z = d.h * k / 2;
+  const alto = z - (d.recubrimiento + d.diametroEstribo / 2) * k;
+  const gancho = 6 * d.diametroEstribo * k / Math.SQRT2;
+  for (const nivel of [9 - z, 9 + z]) v.linea([[inicio - 4, nivel], [fin + 5, nivel]], hormigon);
+  v.linea([[inicio, 9 - z - 2], [inicio, 9 - z]], hormigon);
+  for (let n = 1; n <= e.filas; n++) {
+    const u = inicio + n * s * k;
+    barra(v, [[u + gancho, 9 + alto - gancho], [u, 9 + alto], [u, 9 - alto], [u + gancho, 9 - alto + gancho]], false);
+  }
+  dimension(v, [inicio, 0], [fin, 0], 'Alcance ' + metros(e.alcance), false, -4);
+  // Etiquetas apartadas de los dos intervalos cortos para que se lean a escala.
+  const paso = s * k;
+  for (const u of [inicio, inicio + paso, inicio + 2 * paso]) {
+    v.linea([[u, 9 + z + .3], [u, 16.5]], cota);
+  }
+  v.linea([[inicio - 3, 16], [inicio + 2 * paso + 3, 16]], cota);
+  v.texto(inicio - 8, 15.5, '1ª ' + s);
+  v.texto(inicio + 2 * paso + 8, 15.5, 'c/' + s);
+  v.texto(29, -9, 'I interior · B1 y B2 de borde');
+  v.texto(29, -14, 'Secciones a d/2 = ' + metros(dp / 2));
+  tipos.forEach((tipo, i) => v.texto(29, -20 - 5 * i,
+    (tipo.direccion ? 'B' + tipo.direccion : 'I') + ' · ' + rotuloEstribo(d, tipo.estribos)));
+  return v;
 }
 
 module.exports = { armadoSinVigas, vistasSinVigas, datosSinVigas };

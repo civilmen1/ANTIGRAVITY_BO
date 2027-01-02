@@ -8,12 +8,14 @@ const { calcularVigueta } = require('../calc/vigueta');
 const { series } = require('../calc/catalogoSobopret');
 
 const { calcularSinVigas } = require('../calc/sinVigas');
+const { camposEstribo } = require('../calc/estribosSinVigas');
 const motores = { sinVigas: calcularSinVigas, vigueta: calcularVigueta, panel: calcularPanel, directo: calcularDirecto, unaDireccion: calcularUnaDireccion, nervada: calcularNervada };
 const tramoInicial = { tramo: 'simple', vanos: 3, apoyoExterior: 'viga', fc: 21, fy: 420, recubrimiento: 20,
   cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 };
 
 const inicial = {
-  sinVigas: { abaco: 'no', hAbaco: 80, lAbaco1: 2.2, lAbaco2: 2, l1: 6, l2: 5.5, c1: 450, c2: 450, h: 220, vano1: 'extremo', vano2: 'interior',
+  sinVigas: { estribos: 'no', diametroEstribo: 10, fyEstribo: 420, ramasEstribo: 4, separacionRamas: 120, sEstribo: 80,
+    abaco: 'no', hAbaco: 80, lAbaco1: 2.2, lAbaco2: 2, l1: 6, l2: 5.5, c1: 450, c2: 450, h: 220, vano1: 'extremo', vano2: 'interior',
     vanos1: 3, vanos2: 3, fc: 25, fy: 420, recubrimiento: 20, diametro: 12,
     cargaMuerta: 1.5, cargaViva: 2, pesoHormigon: 24, factorMuerta: 1.2, factorViva: 1.6 },
   vigueta: { paso: 500, h: 200, ln: 4.5, apoyo: 100, fc: 21, cargaMuerta: 1.5, cargaViva: 2,
@@ -27,6 +29,8 @@ const inicial = {
 };
 
 const campos = {
+  diametroEstribo: ['Diámetro del estribo', 'mm'], fyEstribo: ['Fluencia del estribo fy', 'MPa'],
+  ramasEstribo: ['Ramas por fila'], separacionRamas: ['Separación entre ramas', 'mm'], sEstribo: ['Separación entre filas', 'mm'],
   hAbaco: ['Proyección bajo la losa', 'mm'], lAbaco1: ['Lado del ábaco en 1', 'm'], lAbaco2: ['Lado del ábaco en 2', 'm'],
   c1: ['Columna c1', 'mm'], c2: ['Columna c2', 'mm'],
   vano1: ['Vano en dirección 1'], vano2: ['Vano en dirección 2'],
@@ -46,6 +50,7 @@ const campos = {
 };
 
 const opciones = {
+  estribos: { no: 'Sin estribos', si: 'Con estribos' },
   abaco: { no: 'Sin ábaco', si: 'Con ábaco' },
   serie: Object.fromEntries(series.map(s => [s, s])),
   tramo: { simple: 'Simple', extremo: 'Extremo', interior: 'Interior', voladizo: 'Voladizo' },
@@ -73,6 +78,10 @@ function calcular(tipo, datos) {
       delete entrada.lAbaco1;
       delete entrada.lAbaco2;
     } else if (!entrada.hAbaco) entrada.hAbaco = NaN;
+    if (entrada.abaco === 'si' || entrada.estribos !== 'si') {
+      for (const k of camposEstribo) delete entrada[k];
+    }
+    delete entrada.estribos;
     delete entrada.abaco;
   }
   const salida = motores[tipo](entrada);

@@ -40,7 +40,7 @@ export function PlanoTramo({ tipo, calculo, ancho, setAncho, extensionSuperior, 
       onPress={() => props.pedirDescarga(descargar, planilla + '-' + tipo)} />
     <BotonCostos tipo={tipo} caso={calculo} ancho={metros.ancho} extension={metros.extensionSuperior}
       modelo={modelo} comparar={props.comparar} />
-    <Texto>{sinVigas ? 'Un panel con sus dos apoyos por dirección. No duplique las barras compartidas con el panel vecino. Longitudes sin ganchos, empalmes ni anclajes.' : vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
+    <Texto>{sinVigas && modelo?.refuerzo?.length ? 'Juego completo de las cuatro columnas. Se incluyen los ganchos de estribos y barras de borde. No duplique piezas compartidas con paneles vecinos.' : sinVigas ? 'Un panel con sus dos apoyos por dirección. No duplique las barras compartidas con el panel vecino. Longitudes sin ganchos, empalmes ni anclajes.' : vigueta ? 'La planilla incluye viguetas, complementos y hormigón.' : nervada ? 'La planilla solo incluye las barras inferiores de los nervios.'
       : 'La planilla incluye el anclaje indicado en voladizo. No incluye empalmes ni ganchos.'}</Texto>
   </>;
 }
