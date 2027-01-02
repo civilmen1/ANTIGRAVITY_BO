@@ -88,7 +88,8 @@ export default function Flexible(props) {
       const capa = { d: d[k], cambiar: v => cambiar({ ...d, [k]: v }) };
       return <View key={k}>
         <Titulo>{k === 'base' ? 'Base' : 'Subbase'}</Titulo>
-        <Alternativa {...capa} claves={['E', especial ? (tratamiento === 'cemento' ? 'Qc' : 'estabilidad') : 'CBR']} acento={props.acento} />
+        <Alternativa {...capa} granular={especial ? undefined : k}
+          claves={especial ? ['E', tratamiento === 'cemento' ? 'Qc' : 'estabilidad'] : ['E', 'CBR', 'k1']} acento={props.acento} />
         <Texto>Deje a vacío para calcularlo desde el módulo.</Texto>
         <Campos {...capa} lista={especial ? ['a'] : ['a', 'm']} />
       </View>;

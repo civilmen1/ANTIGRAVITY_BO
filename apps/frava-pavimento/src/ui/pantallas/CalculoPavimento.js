@@ -1,3 +1,4 @@
+import { intervalosK } from '../../calc/ktheta';
 import { Cuadro } from '../../../../frava-canal/src/costos/Cuadro';
 export { Cuadro };
 import { num as numeroVisible } from '../../../../frava-canal/src/draw/numero';
@@ -58,17 +59,29 @@ export function Campos({ d, cambiar, lista, tipo, origenes }) {
 }
 
 // El motor recibe únicamente la alternativa visible.
-export function Alternativa({ d, cambiar, claves, acento }) {
+export function Alternativa({ d, cambiar, claves, acento, granular }) {
   const actual = claves.find(k => k in d);
+  const rangos = granular && intervalosK(granular, d.humedad);
   function elegir(k) {
     if (k === actual) return;
     const nuevo = { ...d, [k]: '' };
     delete nuevo[actual];
+    if (actual === 'k1') {
+      delete nuevo.k2;
+      delete nuevo.humedad;
+    }
+    if (k === 'k1') Object.assign(nuevo, { k2: '', humedad: '' });
     cambiar(nuevo);
   }
   return <>
-    <Opciones opciones={claves.map(k => [k, k])} valor={actual} onChange={elegir} acento={acento} />
-    <Campos d={d} cambiar={cambiar} lista={[actual]} />
+    <Opciones opciones={claves.map(k => [k, k === 'k1' ? 'k-θ' : k])} valor={actual} onChange={elegir} acento={acento} />
+    <Campos d={d} cambiar={cambiar} lista={actual === 'k1' ? ['k1', 'k2'] : [actual]} />
+    {actual === 'k1' && <>
+      <Texto>Humedad del ensayo</Texto>
+      <Opciones acento={acento} valor={d.humedad} onChange={humedad => cambiar({ ...d, humedad })}
+        opciones={[['seca', 'Seca'], ['humeda', 'Húmeda'], ['saturada', 'Saturada']]} />
+      {rangos && <Texto>DAP-03 p. {granular === 'base' ? 63 : 65} · k1 de {rangos.k1.join(' a ')} psi · k2 de {rangos.k2.join(' a ')}</Texto>}
+    </>}
   </>;
 }
 

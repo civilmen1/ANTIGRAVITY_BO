@@ -1,3 +1,4 @@
+const { validarK, filaCarpeta, estadoK } = require('./ktheta');
 const { bisecar } = require('../../../frava-agua/src/calc/colector');
 const { positivo, enRango } = require('../../../frava-agua/src/calc/tanque');
 const { contrastarTransito } = require('./transito');
@@ -19,7 +20,7 @@ const materiales = {
 };
 const KN_LB = 0.0044482216;
 
-function coeficienteCapa(capa, tipo, { errores, avisos }) {
+function coeficienteCapa(capa, tipo, { errores, avisos }, estado) {
   const [p, t, min, max, bajo, alto, pagina] = materiales[tipo];
   const granular = tipo === 'base' || tipo === 'subbase';
   const { E, CBR, estabilidad, Qc, a } = capa ?? {};
@@ -29,7 +30,8 @@ function coeficienteCapa(capa, tipo, { errores, avisos }) {
   if (['CBR', 'Qc', 'estabilidad'].some(k => k !== ensayo && capa?.[k] != null))
     errores.push(`Para ${tipo} solo se admite E o ${ensayo} como fuente del módulo.`);
   if (E != null && capa?.[ensayo] != null) errores.push(`Elige E o ${ensayo} para ${tipo}.`);
-  if (E != null && positivo(E)) psi = E * PSI_MPA;
+  if (estado) psi = estado.psi;
+  else if (E != null && positivo(E)) psi = E * PSI_MPA;
   else if (E == null && granular && positivo(CBR)) {
     psi = tipo === 'base' ? 4511 * CBR ** 0.4189 : 5229 * CBR ** 0.2963;
   } else if (E == null && tipo === 'cemento' && positivo(Qc)) {
@@ -49,7 +51,7 @@ function coeficienteCapa(capa, tipo, { errores, avisos }) {
   if (a != null && !enRango(a, min, max)) avisos.push(`El a de ${tipo} está fuera de ${min}–${max} (${fuente}).`);
   if (a == null && bruto != null && bruto < min - 1e-12)
     errores.push(`El coeficiente de ${tipo} es menor que ${min} (${fuente}). Ingresa a de un ensayo o usa un material mejor.`);
-  return { psi, a: a ?? Math.min(max, bruto), bruto, max, fuente, p, t, granular };
+  return { ...estado, psi, a: a ?? Math.min(max, bruto), bruto, max, fuente, p, t, granular };
 }
 
 function suelo({ estaciones, Mr, CBR }) {
@@ -77,49 +79,78 @@ function calcularFlexible(datos) {
     errores.push('El paso debe ser positivo y el mínimo de subbase no negativo.');
   }
   if (errores.length) return salida;
-  const materialesCapa = [coeficienteCapa(carpeta, 'carpeta', salida),
-    coeficienteCapa(base, tratada ? tratamiento : 'base', salida), coeficienteCapa(subbase, 'subbase', salida)];
-  if (errores.length) return salida;
-  const [{ a: a1 }, { a: a2, psi: Eb }, { a: a3, psi: Es }] = materialesCapa;
   const { MrPsi, ...estacional } = suelo(datos);
-  const m2 = base.m ?? 1, m3 = subbase.m ?? 1;
-  if (![a1, a2, a3, m2, m3, Eb, Es, MrPsi].every(positivo)) {
-    errores.push('Los módulos y los coeficientes a y m deben ser positivos y finitos.');
-    return salida;
-  }
+  validarK(carpeta, 'carpeta', salida);
+  const baseK = validarK(base, tratada ? tratamiento : 'base', salida);
+  const subK = validarK(subbase, 'subbase', salida);
+  if ((baseK || subK) && MrPsi < 3000) errores.push('El modelo k-θ requiere Mr de al menos 3000 psi.');
+  if (baseK && MrPsi > 15000) avisos.push('Para θ de la base se limita Mr a 15 000 psi (DAP-03 p. 63).');
+  if (errores.length) return salida;
+  const ca = coeficienteCapa(carpeta, 'carpeta', salida);
+  let bg = baseK ? null : coeficienteCapa(base, tratada ? tratamiento : 'base', salida);
+  let sb = subK ? null : coeficienteCapa(subbase, 'subbase', salida);
+  const [, minCA, minBG] = MINIMOS.find(([tope]) => W18 <= tope);
+  if (errores.length) return salida;
 
   // DAP-03 p. 42. El denominador de Gt conserva el PSI inicial de referencia.
   const Zr = calcularZr(R);
   const Gt = Math.log10((pi - pt) / (4.2 - 1.5));
   const objetivo = Math.log10(W18);
-  const requeridos = [Eb, Es, MrPsi].map((E, i) => {
-    if (tratada && i === 0) return null;
+  function requerido(E) {
     const capacidad = sn => Zr * So + 9.36 * Math.log10(sn + 1) - 0.20
       + Gt / (0.40 + 1094 / (sn + 1) ** 5.19) + 2.32 * Math.log10(E) - 8.07;
     if (capacidad(30) < objetivo) errores.push('El SN requerido supera el intervalo de cálculo de 0 a 30.');
     return capacidad(0) >= objetivo ? 0 : bisecar(capacidad, objetivo, 0, 30);
-  });
-  if (errores.length) return salida;
-  const [SN1, SN2, SN3] = requeridos;
+  }
 
   // DAP-03 pp. 72–73. Descontar el aporte real de las capas ya adoptadas.
-  const [, minCA, minBG] = MINIMOS.find(([tope]) => W18 <= tope);
-  let SNtotal = 0;
-  const capas = [[a1, 1, minCA * CM_IN], [a2, m2, minBG * CM_IN], [a3, m3, subbaseMin]]
-    .map(([a, m, minimo], i) => {
-      const constructivo = tratada && i === 0;
-      const Dreq = constructivo ? Math.max(minimo, carpeta.espesor ?? 0) : Math.max(0, requeridos[i] - SNtotal) / (a * m) * CM_IN;
-      const D = constructivo ? Dreq : espesorAdoptado(Dreq, redondeo, minimo);
-      const SN = a * m * D / CM_IN;
-      SNtotal += SN;
-      return { a, m, Dreq, D, SN };
-    });
+  function dimensionar(sn, a, m, minimo, acumulado) {
+    const Dreq = sn == null ? Math.max(minimo, carpeta.espesor ?? 0) : Math.max(0, sn - acumulado) / (a * m) * CM_IN;
+    const D = sn == null ? Dreq : espesorAdoptado(Dreq, redondeo, minimo);
+    return { a, m, Dreq, D, SN: a * m * D / CM_IN };
+  }
+
+  let estado, SN1, primera;
+  const iteraciones = [];
+  let fila = 0;
+  // Al aumentar la fila, θ no aumenta y la carpeta nunca se adelgaza.
+  for (;;) {
+    if (baseK) estado = estadoK(base, fila, MrPsi);
+    const E = baseK ? estado.psi : bg.psi;
+    if (!positivo(E) || !positivo(ca.a)) {
+      errores.push('El módulo de la base y a de la carpeta deben ser positivos y finitos.');
+      return salida;
+    }
+    SN1 = tratada ? null : requerido(E);
+    primera = dimensionar(SN1, ca.a, 1, minCA * CM_IN, 0);
+    if (baseK) iteraciones.push({ fila, theta: estado.theta, psi: E, D: primera.D });
+    const anterior = fila;
+    fila = filaCarpeta(primera.D);
+    if (!baseK || fila === anterior) break;
+  }
+  if (baseK) bg = coeficienteCapa(base, 'base', salida, estado);
+  if (subK) sb = coeficienteCapa(subbase, 'subbase', salida, estadoK(subbase, fila));
+  if (errores.length) return salida;
+  const materialesCapa = [ca, bg, sb];
+  const m2 = base.m ?? 1, m3 = subbase.m ?? 1;
+  if (![bg.a, sb.a, m2, m3, sb.psi, MrPsi].every(positivo)) {
+    errores.push('Los módulos y los coeficientes a y m deben ser positivos y finitos.');
+    return salida;
+  }
+  const SN2 = requerido(sb.psi), SN3 = requerido(MrPsi);
+  if (errores.length) return salida;
+  const segunda = dimensionar(SN2, bg.a, m2, minBG * CM_IN, primera.SN);
+  const tercera = dimensionar(SN3, sb.a, m3, subbaseMin, primera.SN + segunda.SN);
+  const capas = [primera, segunda, tercera];
+  const SNtotal = primera.SN + segunda.SN + tercera.SN;
+  if (subK && (tercera.D / CM_IN < 6 - 1e-9 || tercera.D / CM_IN > 12 + 1e-9))
+    avisos.push('El espesor de la subbase está fuera de 6–12 plg para k-θ (DAP-03 p. 65).');
   if (!Number.isFinite(SNtotal)) {
     errores.push('Los espesores están fuera del rango numérico.');
     return salida;
   }
   return contrastarTransito(datos, salida, { Zr, ...estacional, materialesCapa, Mr: MrPsi / PSI_MPA, SN1, SN2, SN3,
-    capas, SNtotal, cumple: SNtotal >= SN3 - 1e-9 }, 'flexible', calcularFlexible);
+    ...(baseK && { iteraciones }), capas, SNtotal, cumple: SNtotal >= SN3 - 1e-9 }, 'flexible', calcularFlexible);
 }
 
 module.exports = { calcularFlexible, MINIMOS, KN_LB };
