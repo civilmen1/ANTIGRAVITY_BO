@@ -12,7 +12,7 @@ const kgPorMm2Metro = 7850 / 1e6;
 const nombres = { panel: 'Panel sobre vigas', unaDireccion: 'Maciza en una dirección',
   nervada: 'Nervada', vigueta: 'Vigueta pretensada', sinVigas: 'Losa sin vigas' };
 
-function aceroSinVigas({ r, barras, diametro }) {
+function aceroSinVigas({ r, barras, diametro, refuerzo = [] }) {
   // El primer eje puede ser exterior. El segundo siempre se comparte.
   const limites = r.direcciones.map(({ extremo, c, l }) => ({ inicio: extremo ? -c / 2000 : 0, fin: l, extremo }));
   let metros = 0;
@@ -28,7 +28,8 @@ function aceroSinVigas({ r, barras, diametro }) {
     }
   }
   const area = limites.reduce((s, e) => s * (e.fin - e.inicio), 1);
-  return metros * areaBarra(diametro) * kgPorMm2Metro / area;
+  const adicional = refuerzo.reduce((s, f) => s + f.parte * f.cantidad * f.longitud * areaBarra(f.diametro), 0);
+  return (metros * areaBarra(diametro) + adicional) * kgPorMm2Metro / area;
 }
 
 function aceroLosa(tipo, caso, ancho, extension, modelo) {
@@ -61,8 +62,10 @@ function alternativaLosa(tipo, caso, ancho, extension, modelo) {
   const nervada = tipo === 'nervada', vigueta = tipo === 'vigueta';
   const medidas = nervada ? [h, bw, s, aligeramiento] : vigueta ? [paso, h] : [h];
   if (r.abaco) medidas.push('abaco', d.hAbaco, d.lAbaco1, d.lAbaco2);
+  const reforzada = r.columnas?.some(c => c.estribos);
+  if (reforzada) medidas.push('estribos', d.diametroEstribo, d.fyEstribo, d.ramasEstribo, d.separacionRamas, d.sEstribo);
   const origen = [tipo, ...medidas, fc].join('-');
-  const nombre = nombres[tipo] + (r.abaco ? ' con ábaco' : '') + ' · h ' + Number(num(h)) +
+  const nombre = nombres[tipo] + (r.abaco ? ' con ábaco' : reforzada ? ' con estribos' : '') + ' · h ' + Number(num(h)) +
     (nervada ? ' · s ' + Number(num(s)) : vigueta ? ' · paso ' + Number(num(paso)) : '');
   const luz = tipo === 'sinVigas' ? Math.min(...r.direcciones.map(e => e.ln)) : tipo === 'panel' ? d.la : d.ln;
   const partidas = [];

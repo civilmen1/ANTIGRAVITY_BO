@@ -39,9 +39,9 @@ function mapasLosa(tipo, caso, solo) {
     }));
     const mapa = { id, xs, ys, valores, ejeX: eje(x), ejeY: eje(y), decimales: 2,
       punto: { x: d[x], y: d[y], texto: 'Diseño' } };
-    if (id === 'punzonamiento') return { ...mapa, titulo: 'Punzonamiento · uso máximo', magnitud: 'vu/φvc',
+    if (id === 'punzonamiento') return { ...mapa, titulo: 'Punzonamiento · uso máximo', magnitud: r.estribos ? 'vu/φvn' : 'vu/φvc',
       unidad: '–', limite: { valor: 1, texto: 'Límite' },
-      nota: (r.abaco ? 'Máximo entre la columna y el borde del ábaco. ' : '') + 'Con c2, luces, materiales y cargas externas fijos, varíe h y c1. Por encima de 1.00 se supera φvc. Revise aparte el límite de esquina. En blanco, geometría inválida.' };
+      nota: r.estribos ? 'Mayor uso junto a cada columna y fuera de los estribos. Varían h y c1. Por encima de 1.00 se supera φvn. Revise aparte la esquina. En blanco, datos no admisibles.' : (r.abaco ? 'Máximo entre la columna y el borde del ábaco. ' : '') + 'Con c2, luces, materiales y cargas externas fijos, varíe h y c1. Por encima de 1.00 se supera φvc. Revise aparte el límite de esquina. En blanco, geometría inválida.' };
     if (id === 'acero') return { ...mapa, titulo: 'Acero requerido máximo', magnitud: 'As',
       unidad: r.nervio ? 'mm²/nervio' : 'mm²/m',
       nota: 'Con espesor, materiales, apoyos y carga muerta adicional fijos, lea el mayor As requerido entre las secciones calculables.' };

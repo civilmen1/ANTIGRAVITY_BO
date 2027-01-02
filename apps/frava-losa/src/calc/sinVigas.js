@@ -7,6 +7,8 @@ const { repartirMomentos } = require('./directo');
 const { armadoPanel } = require('./panel');
 const { aceroRectangular, refuerzoTemperatura } = require('./tramo');
 
+const { validarEstribos, reforzarColumna, limitesFilas } = require('./estribosSinVigas');
+
 const zonas = { negInterior: 'apoyo interior', positivo: 'vano', negExterior: 'apoyo exterior' };
 const ejes = [0, 1];
 
@@ -170,7 +172,9 @@ function verificarSinVigas(p) {
   exigir(enRango(fy, 280, 520), 'fy debe estar entre 280 y 520 MPa (tabla C.9.5(c)).');
   exigir(enRango(fc, 17, 70) && enRango(diametro, 8, 25), 'Use f’c entre 17 y 70 MPa y Ø entre 8 y 25 mm.');
   exigir([cargaMuerta, cargaViva].every(x => enRango(x, 0, Infinity)), 'Las cargas deben ser no negativas.');
-  const dp = h - recubrimiento - diametro, dx = dp + diametro / 2, dy = dp - diametro / 2;
+  const estribos = validarEstribos(p);
+  if (estribos) p = { ...p, recubrimiento: estribos.recubrimientoBarras };
+  const dp = h - p.recubrimiento - diametro, dx = dp + diametro / 2, dy = dp - diametro / 2;
   exigir(dy > 0, 'El espesor no permite colocar las dos capas.');
   const geometria = [1, 2].map(i => {
     const l = p['l' + i], c = p['c' + i], vano = p['vano' + i], vanos = p['vanos' + i];
@@ -216,6 +220,14 @@ function verificarSinVigas(p) {
   if (extremos.length === 2) apoyos.push(extremos);
   const datos = { direcciones, dp: dp + hAbaco, qu, qLu, fcCorte, qw, califica };
   const columnas = apoyos.map(a => verificarColumna(p, datos, a));
+  if (estribos) for (const c of columnas) {
+    const e = reforzarColumna(p, c, datos);
+    c.estribos = e;
+    if (e) {
+      c.uso = Math.max(c.vuMax / e.phiVn, e.exterior.vuMax / e.exterior.phiVn);
+      c.cumple = e.cumple;
+    }
+  }
   const perimetros = columnas.flatMap(c => c.bordeAbaco ? [c, c.bordeAbaco] : [c]);
   const { ldh, empalme } = detalleFlexion({ fc, fy, diametro }, diametro * 2);
   const controles = {
@@ -227,7 +239,7 @@ function verificarSinVigas(p) {
     cumpleTransferencia: columnas.every(c => c.transferencias.every(t => t.cumple)),
   };
   return { pesoPropio, muerta, qDu, qLu, qu, relacion, lnMayor, divisores, fraccion, hTabla, hMinimo,
-    abaco: hAbaco ? { califica, qEquivalente } : null, ...(hAbaco ? { qw, faltas } : {}),
+    estribos, abaco: hAbaco ? { califica, qEquivalente } : null, ...(hAbaco ? { qw, faltas } : {}),
     dPunzonamiento: dp + hAbaco, direcciones, columnas, ldh, empalme, uso: Math.max(...perimetros.map(c => c.uso)),
     ...controles, cumple: Object.values(controles).every(Boolean) };
 }
@@ -236,9 +248,15 @@ function calcularSinVigas(datos) {
   const salida = resolverCaso(datos, verificarSinVigas);
   const { resultado: r, avisos, notas } = salida;
   if (!r) return salida;
+  if (r.estribos) {
+    datos = { ...datos, recubrimiento: r.estribos.recubrimientoBarras };
+    const tipos = r.columnas.filter(c => c.estribos).map(c => c.tipo + (c.direccion ? ' ' + c.direccion : ''));
+    avisos.push(tipos.length ? 'Columnas con estribos de punzonamiento: ' + tipos.join(', ') + '.' : 'Ninguna columna necesita estribos.');
+    if (datos.h < 250) avisos.push('Con h menor de 250 mm puede ser difícil anclar los estribos (CR11.11.3).');
+  }
   notas.push('NSR-10 Título C. Solo gravedad uniforme (C.13.6.1.5). No usar como sistema de resistencia sísmica (C.13.1.9, p. 262).',
     'Vanos contiguos iguales. Compruebe diferencias de hasta un tercio y desalineación de columnas hasta 10 % (C.13.6.1).',
-    (r.abaco ? 'Sin capiteles,' : 'Sin ábacos, capiteles,') + ' vigas de borde ni refuerzo de cortante. Sin aberturas cerca de columnas (C.11.11.6, p. 225).',
+    (r.abaco ? 'Sin capiteles,' : 'Sin ábacos, capiteles,') + (r.estribos ? ' vigas de borde ni pernos con cabeza.' : ' vigas de borde ni refuerzo de cortante.') + ' Sin aberturas cerca de columnas (C.11.11.6, p. 225).',
     'Columnas exteriores al ras. En borde paralelo se mantiene el armado por metro. Pasar al menos dos barras inferiores por dirección dentro del refuerzo de columna (C.13.3.8.5).',
     'En esquina solo se admite transferencia por flexión con Vu ≤ 0.50φVc. No se analiza excentricidad en dos ejes.',
     'Las cantidades por franja son teóricas. La planilla ajusta el reparto de cada media franja para colocar las barras de integridad y cubrir el borde paralelo.',
@@ -263,7 +281,16 @@ function calcularSinVigas(datos) {
   for (const c of r.columnas) {
     const apoyo = 'Columna ' + c.tipo + (c.direccion ? ' ' + c.direccion : '') + '. ';
     if (c.bordeAbaco?.cumple === false) avisos.push(apoyo + 'Por punzonamiento exterior use un ábaco más grande o una losa más gruesa.');
-    if (!c.cumple) avisos.push(apoyo + 'Aumente el espesor o la columna por punzonamiento (C.11.11.7 y C.13.5.3.3(a)).');
+    if (c.estribos) {
+      const e = c.estribos;
+      if (c.vuMax > e.phiVn) avisos.push(apoyo + (c.vuMax > .75 * .5 * Math.min(8.3, Math.sqrt(datos.fc))
+        ? 'Se supera el tope de 0.5√f’c. Aumente el espesor de la losa.'
+        : 'Use más ramas, mayor diámetro o filas más juntas.'));
+      if (e.filas > limitesFilas(r.dPunzonamiento, datos.sEstribo, r.direcciones).maximo)
+        avisos.push(apoyo + 'Las filas mínimas superan el largo de las barras superiores. Revise el paso o aumente la columna para prescindir de estribos.');
+      if (!e.exterior.cumple)
+        avisos.push(apoyo + 'Fuera de los estribos, use una losa más gruesa o una columna mayor.');
+    } else if (!c.cumple) avisos.push(apoyo + (r.estribos ? 'Los estribos no cubren la esquina. ' : '') + 'Aumente el espesor o la columna por punzonamiento (C.11.11.7 y C.13.5.3.3(a)).');
     for (const t of c.transferencias) if (!t.cumple) avisos.push(apoyo + 'Dirección ' + t.direccion + '. Aumente h o cambie el armado de transferencia (C.13.5.3.4 y C.10.3.5).');
   }
   return salida;

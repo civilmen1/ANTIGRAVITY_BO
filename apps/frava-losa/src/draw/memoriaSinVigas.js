@@ -2,6 +2,9 @@ const { deDetalle, num } = require('../../../frava-canal/src/draw/controlDocumen
 const { zonas } = require('../calc/sinVigas');
 const { controlLosa, controlFlexion, documentoLosa } = require('./documentoLosa');
 
+const { propiedadesExterior, limitesFilas } = require('../calc/estribosSinVigas');
+const { rotuloEstribo } = require('./estribosLosa');
+
 function resumenSinVigas(d, r) {
   const filas = [], controles = [];
   const dato = (nombre, valor, unidad, dec = 2) => filas.push([nombre, num(valor, dec), unidad]);
@@ -15,7 +18,7 @@ function resumenSinVigas(d, r) {
   dato('Carga mayorada qu', r.qu, 'kN/m²');
   dato('Espesor mínimo', r.hMinimo, 'mm');
   dato('Canto de punzonamiento', r.dPunzonamiento, 'mm');
-  dato('Uso máximo vu/φvc', r.uso, '–');
+  dato(r.estribos ? 'Uso máximo vu/φvn' : 'Uso máximo vu/φvc', r.uso, '–');
   dato('Gancho de borde ldh', r.ldh, 'mm');
   dato('Empalme inferior clase B', r.empalme, 'mm');
   controles.push(deDetalle(controlLosa('Espesor · tabla C.9.5(c)', d.h, r.hMinimo, 'mm', r.cumpleEspesor, true)));
@@ -28,7 +31,7 @@ function resumenSinVigas(d, r) {
     dato(id + 'canto útil', e.d, 'mm', 1);
     if (r.abaco) dato(id + 'canto negativo de columna', e.dNeg, 'mm');
     dato(id + 'momento estático', e.Mo, 'kN·m');
-    if (e.extremo) dato(id + 'espacio de gancho tras descontar recubrimiento', e.c - d.recubrimiento, 'mm', 1);
+    if (e.extremo) dato(id + 'espacio de gancho tras descontar recubrimiento', e.c - (r.estribos?.recubrimientoBarras ?? d.recubrimiento), 'mm', 1);
     if (e.gancho) filas.push([id + 'gancho de borde', e.gancho.angulo + '°, alto ' + e.gancho.alto + ' de ' + num(e.gancho.libre, 0) + ' disponibles', 'mm']);
     for (const [nombre, f] of Object.entries(e.franjas)) {
       dato(id + 'ancho de franja ' + nombre, f.ancho, 'mm', 1);
@@ -58,6 +61,12 @@ function resumenSinVigas(d, r) {
   }
   for (const c of r.columnas) {
     const nombre = 'Columna ' + c.tipo + (c.direccion ? ' ' + c.direccion : '');
+    const e = c.estribos;
+    if (r.estribos) {
+      filas.push([nombre, e ? rotuloEstribo(d, e) : 'Sin estribos']);
+      const { maximo } = limitesFilas(r.dPunzonamiento, d.sEstribo, r.direcciones);
+      if (e && e.filas > maximo) detalle(nombre + ', filas · Fig. C.13.3.8', e.filas, maximo, 'ud');
+    }
     for (const perimetro of [c, c.bordeAbaco].filter(Boolean)) {
       const exterior = perimetro !== c;
       const titulo = nombre + (exterior ? ', borde del ábaco' : '');
@@ -67,7 +76,13 @@ function resumenSinVigas(d, r) {
       dato(titulo + ' · Vu', Vu, 'kN');
       dato(titulo + ' · φVc', phiVc, 'kN');
       dato(titulo + ' · vu máximo', vuMax, 'MPa', 3);
-      controles.push(controlLosa(titulo + ' · ' + cita, vuMax, phiVn, 'MPa', vuMax <= phiVn, false, 3));
+      if (e) {
+        for (const [zona, vu, resistencia] of [['con estribos', vuMax, e.phiVn], ['fuera de los estribos', e.exterior.vuMax, e.exterior.phiVn]]) {
+          const id = nombre + ', ' + zona;
+          filas.push([id + ' · vu / φvn', num(vu, 2, vu > resistencia ? resistencia : undefined) + ' / ' + num(resistencia), 'MPa']);
+          controles.push(controlLosa(id + ' · C.11.11.7.2', vu, resistencia, 'MPa', vu <= resistencia));
+        }
+      } else controles.push(controlLosa(titulo + ' · ' + cita, vuMax, phiVn, 'MPa', vuMax <= phiVn, false, 3));
       if (transferencias.some(t => t.modo === 'flexion')) controles.push(controlLosa(
         titulo + ' γf = 1 · C.13.5.3.3(a)', Vu, limite, 'kN', Vu <= limite));
     }
@@ -92,6 +107,12 @@ function resumenSinVigas(d, r) {
 function memoriaSinVigasHtml(d, r, meta) {
   const califica = r.abaco?.califica;
   return documentoLosa('sinVigas', d, r, meta, resumenSinVigas(d, r), [
+    ...(r.estribos ? [
+      'Estribos Ø' + d.diametroEstribo + ' mm. CR11.11.3(d) y (e), pp. 219–220. Un brazo por cara interior. Se aplica el vu máximo a todo el perímetro. Sin refuerzo en esquinas.',
+      'C.11.11.3, p. 218 y C.11.11.3.3. Primera fila y paso ≤ d/2, ramas a ≤ 2d. Ø ≤ 16 mm (C.12.13.2.1), fy ≤ 420 MPa (C.11.4.2). Cada esquina abraza un portaestribo que no aporta a flexión. Dos ganchos de 6Ø (C.7.1.3).',
+      'C.11.11.3.4 y fig. C.13.3.8. Se prueba desde ⌈d/s⌉ hasta ⌊0.30 ln menor/s⌋ por el alcance de las barras largas. Se elige la primera fila que satisface el control exterior o el máximo disponible.',
+      'C.11.11.7.2, pp. 225–226. Vértices en mm desde el eje. El cierre por el borde libre solo interviene en el área. Para J se omite b·d³/6 del lado seguro. Se conserva el momento de la columna.',
+    ] : []),
     ...(r.abaco ? [
       'C.13.2.5 y C.13.2.6, p. 263. Para calificar se exige proyección ≥ h/4 y ambos lados ≥ un tercio de su luz. El vuelo debe cubrir la proyección y dp/2.',
       'C.13.6.1.5. Para Mo y viga ancha se reparte el peso del ábaco en el panel. En la columna se descuenta el peso dentro del perímetro. En el borde del ábaco se suma todo su peso mayorado (C.11.11.1.2(a) y (b), p. 215).',
@@ -107,7 +128,27 @@ function memoriaSinVigasHtml(d, r, meta) {
     'C.13.5.3, pp. 268–270. γv = 1 − γf. Se toma el máximo absoluto de Vu/Ac ± γv·M·c/J en las dos caras. El acero de γf M se concentra en c + 3h o c + 1.5h junto al borde paralelo.' + (califica ? ' Aquí h incluye la proyección y el ancho se limita a la huella del ábaco.' : '') + ' Si falla la excentricidad normal al borde se admite γf = 1 con Vu ≤ 0.75φVc.',
     'Figura C.13.3.8, p. 266. Superiores desde la cara, mitad de columna a ' + (califica ? '0.33' : '0.30') + ' ln y resto a 0.20 ln, centrales a 0.22 ln. Inferiores de columna continuas, mitad central continua y resto hasta 0.15 ln del eje interior. Entrega exterior de 150 mm.',
     'C.13.3.4 y C.13.3.8.5, p. 265. Gancho superior de borde de 90° si cabe en el espesor y de 180° si no (C.7.1, p. 103). Empalme inferior clase B con separación libre al menos igual a Ø.',
-  ]);
+  ], '', r.estribos ? geometriaExterior(d, r) : '');
+}
+
+function geometriaExterior(d, r) {
+  const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
+  return r.columnas.filter(c => c.estribos).map(c => {
+    const { alcance, exterior: x } = c.estribos;
+    const { tramos, ejes } = propiedadesExterior(d, c, r.dPunzonamiento, alcance);
+    const vertices = tramos.map(({ a, L, D }, k) => [k + 1, num(a[0]), num(a[1]), L ? num(L) : '—', num(D)]);
+    const sumas = ejes.map(({ momento, inercia }, i) => ['D' + (i + 1), num(momento), num(inercia)]);
+    const esfuerzos = x.transferencias.map(t => {
+      const { ancho, centro, e } = ejes[t.direccion - 1];
+      return ['D' + t.direccion, num(ancho), num(centro), num(e), num(t.J), num(t.M), num(t.vu)];
+    });
+    return '<h3>Sección exterior · ' + c.tipo + (c.direccion ?? '') + '</h3>' +
+      '<p>Desde cada vértice hasta el siguiente, L = √(Δx² + Δy²) y D = xᵢ yᵢ₊₁ − yᵢ xᵢ₊₁. Para D se vuelve al primer punto.</p>' +
+      tablaVial(vertices, ['Punto', 'x (mm)', 'y (mm)', 'L (mm)', 'D (mm²)']) +
+      '<p>bo = ΣL = ' + num(x.bo) + ' mm. Área = |ΣD| / (2·10⁶) = ' + num(x.area) + ' m². Para cada coordenada u, momento = Σ[L·(uᵢ + uᵢ₊₁)/2] y centro = momento/bo. Con a y b medidos desde ese centro en cada tramo, inercia = Σ[L·(a² + ab + b²)/3], J = d·inercia y e = máx(|a|, |b|).</p>' +
+      tablaVial(sumas, ['Eje', 'Momento (mm²)', 'Inercia (mm³)']) +
+      tablaVial(esfuerzos, ['Eje', 'Ancho (mm)', 'Centro (mm)', 'e (mm)', 'J (mm⁴)', 'M (kN·m)', 'vu (MPa)']);
+  }).join('');
 }
 
 module.exports = { resumenSinVigas, memoriaSinVigasHtml };

@@ -47,6 +47,11 @@ function comparaciones(tipo, d, r) {
   if (tipo === 'sinVigas') return barras('Punzonamiento por apoyo', 'Esfuerzo (MPa)',
     r.columnas.flatMap(c => {
       const titulo = c.tipo + (c.direccion ?? '');
+      if (c.estribos) {
+        const { phiVn, exterior } = c.estribos;
+        return [[titulo + ' · vu', c.vuMax], [titulo + ' · φvn', phiVn, 1],
+          [titulo + ' · fuera · vu', exterior.vuMax], [titulo + ' · fuera · φvn', exterior.phiVn, 1]];
+      }
       const filas = [[titulo + ' · vu', c.vuMax], [titulo + ' · φvc', c.phiVn, 1]];
       if (c.bordeAbaco) filas.push([titulo + ' · ábaco · vu', c.bordeAbaco.vuMax], [titulo + ' · ábaco · φvc', c.bordeAbaco.phiVn, 1]);
       return filas;

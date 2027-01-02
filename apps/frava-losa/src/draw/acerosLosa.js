@@ -115,11 +115,11 @@ function armadoTramo(calculo, ancho, extension, parcial = false) {
   return modelo;
 }
 
-function acerosLosaCsv({ barras, diametro }) {
-  const kgMetro = areaBarra(diametro) * 7850 / 1e6;
+function acerosLosaCsv({ barras, diametro: base, refuerzo = [] }) {
   const filas = ['Posicion,Diametro_mm,Cantidad,Longitud_m,Peso_kg'];
   let total = 0;
-  for (const { posicion, cantidad, longitud } of barras) {
+  for (const { posicion, cantidad, longitud, diametro = base } of [...barras, ...refuerzo]) {
+    const kgMetro = areaBarra(diametro) * 7850 / 1e6;
     const peso = cantidad * longitud * kgMetro;
     total += peso;
     filas.push([posicion, diametro, cantidad, longitud.toFixed(2), peso.toFixed(1)].join(','));

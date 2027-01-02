@@ -287,7 +287,7 @@ function figura(v, P) {
 function datosPlanoLosa(modelo, meta = {}) {
   const { d, r } = modelo;
   const { titulo, subtitulo, grupos, filas, notas } = r.direcciones ? datosSinVigas(modelo, { barra, rectangulo }) : r.armado ? datosPanel(modelo) : datosTramo(modelo);
-  return componerLamina({
+  const plano = componerLamina({
     titulo, subtitulo, escala: 'S/E', grupos,
     filas: [["Hormigón f'c / acero fy", (d.fc ?? 21) + ' / ' + (d.fy ?? 420) + ' MPa'], ...filas,
       ['Verificación global', r.cumple ? 'Cumple' : 'No cumple'], ['Norma', 'ACI 318-08, según NSR-10 Título C']],
@@ -295,6 +295,19 @@ function datosPlanoLosa(modelo, meta = {}) {
     cajetin: { proyecto: meta.proyecto || 'Losas', contenido: subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'LO-01', ...datosRevision({ ...meta, version }) },
   }, figura, r.tipoVigueta ? null : require('./acerosLosa').acerosLosaCsv(modelo));
+  if (modelo.refuerzo?.length) {
+    // Reservar el cuadro de revisiones aun con tres tipos de apoyo y seis portaestribos.
+    const { textos, lineas } = plano.complemento;
+    const y = textos.find(t => t.valor === 'PLANILLA DE ACEROS').p[1];
+    const nota = textos.find(t => t.valor.startsWith('Longitudes rectas'));
+    nota.valor = 'Estribos y barras ext. incluyen su gancho. Sin empalmes.';
+    const fondo = nota.p[1];
+    const factor = Math.min(1, (221 - y) / (fondo - y));
+    const ajustar = p => { p[1] = y + factor * (p[1] - y); };
+    for (const t of textos) if (t.p[0] >= 292 && t.p[1] > y && t.p[1] <= fondo) ajustar(t.p);
+    for (const linea of lineas) if (linea[0][0] === 290 && linea[0][1] > y) linea.forEach(ajustar);
+  }
+  return plano;
 }
 
 // La nota común supone barras rectas. Con gancho de borde, la longitud ya lo incluye.
