@@ -54,7 +54,6 @@ function controlesUnion(r) {
     const a = r['aplastamiento' + n], p = r['pasadores' + n], col = n ? ' C' + n : '';
     filas.push(control('Aplastamiento' + col + ' · C.15.8.1.1, p. 303', r['Pu' + n],
       a.resistencia, 'kN', a.cumple, false, 1),
-    deDetalle(control('Pasadores' + col + ' · ' + minimo, p.As, a.AsPasadores, 'mm²', p.As >= a.AsPasadores - 1e-6, true, 1)),
     deDetalle(control('Desarrollo a compresión' + col + ' · ' + compresion, p.disponible, p.ldc, 'mm', p.cumple, true, 1)));
   }
   if (r.conMomentos) {
@@ -195,7 +194,7 @@ function pasosTraccion(filas, r, mat, d) {
   const q = grupoPasos(filas, 'Unión a tracción', { ...mat, ...u, dp, rc: u.recubrimiento, es: u.estribo,
     T: r.pasadores.traslapo, cx: d.cx * 1000, cy: d.cy * 1000, N: u.barras, Lc: u.ld, radio: doblez(dp).radio });
   q('Eje de barra', 'C.7.6.3', 'd0 = rc + es + dp/2', d0, 'mm');
-  q('Paso mínimo con empalme', 'C.7.6.3 y C.7.6.4', 's = 2·dp + máx(40; 1.5·dp)', u.paso, 'mm');
+  q('Paso mínimo con empalme', 'C.7.6.3 y C.7.6.4', 's = 2·dp + máx(40; 1.5·dp)', u.paso, 'mm→cm');
   q('Máximo por cara X', 'C.7.6.3', 'Nx = 1 + ⌊(cx − 2·d0)/paso⌋', u.mx, '',
     red => 1 + Math.floor((red(d.cx * 1000) - 2 * red(d0)) / red(u.paso)));
   q('Máximo por cara Y', 'C.7.6.3', 'Ny = 1 + ⌊(cy − 2·d0)/paso⌋', u.my, '',
@@ -209,8 +208,8 @@ function pasosTraccion(filas, r, mat, d) {
   q('Barras en el perímetro', nucleo, 'N = 2·(nx + ny) − 4', u.barras);
   q('Acero de unión', minimo, 'As = N·π·dp²/4', u.As, 'mm²');
   q('Cuantía máxima 4 %', 'C.10.9.1', 'ρ = 100·As/(cx·cy)', 100 * u.As / r.aplastamiento.A1, '%');
-  q('Separación X', 'C.7.6.3', 'sx = (cx − 2·d0)/(nx − 1)', (d.cx * 1000 - 2 * d0) / (nx - 1), 'mm');
-  q('Separación Y', 'C.7.6.3', 'sy = (cy − 2·d0)/(ny − 1)', (d.cy * 1000 - 2 * d0) / (ny - 1), 'mm');
+  q('Separación X', 'C.7.6.3', 'sx = (cx − 2·d0)/(nx − 1)', (d.cx * 1000 - 2 * d0) / (nx - 1), 'mm→cm');
+  q('Separación Y', 'C.7.6.3', 'sy = (cy − 2·d0)/(ny − 1)', (d.cy * 1000 - 2 * d0) / (ny - 1), 'mm→cm');
   q('Largo con traslapo', giro, 'L = disponible + traslapo + π·radio/2 + 12·dp', u.longitud, 'mm');
   q('Tope axial', 'C.10.3.6', 'Pmax = 0.75·0.65·(0.85·fcc·(cx·cy − As) + fy·As)/1000', u.verificaciones[0].x.tope, 'kN');
   for (const v of u.verificaciones) {

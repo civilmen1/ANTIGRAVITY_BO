@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasZapata');
 const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
 const { COMBINACIONES, materiales } = require('../calc/armado');
@@ -23,7 +25,7 @@ function filasBaseZapata(r) {
     const f = r['flexion' + eje];
     filas.push(['Momento de diseño en ' + eje, num(f.Mu, 1), 'kN·m'],
       ['Acero en ' + eje, num(f.As, 0), 'mm²'], ['Barras en ' + eje, num(f.barras, 0)],
-      ['Separación en ' + eje, num(f.separacion, 0), 'mm']);
+      ['Separación en ' + eje, enCm(f.separacion), 'cm']);
   }
   return filas;
 }
@@ -37,12 +39,13 @@ function filasApoyoZapata(r, memoria) {
   return filas.concat(filasUnion(r, memoria));
 }
 
-function verificacionesZapata(d, r) {
+function verificacionesZapata(d, r, incluirCuantias = true) {
   return [
     control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
     control('Contacto total · criterio de proyecto', r.ex / (r.B ?? d.B) + r.ey / (r.L ?? d.L), 1/6, '', r.contactoTotal, false, 5, 'ex/B + ey/L ≤ 1/6'),
-    ...comprobarArmado(cortantes.map(([nombre, k]) => [nombre, r[k]]), [['Flexión en X', r.flexionX], ['Flexión en Y', r.flexionY]], d, true),
+    ...comprobarArmado(cortantes.map(([nombre, k]) => [nombre, r[k]]), [['Flexión en X', r.flexionX], ['Flexión en Y', r.flexionY]]),
     ...controlesUnion(r),
+    ...(incluirCuantias ? filasCuantia(d, r) : []),
     deDetalle(control('Altura mínima · C.15.7', r.dy, 150, 'mm', r.cumpleAltura, true, 0, 'dy ≥ 150 mm')),
   ];
 }
@@ -63,7 +66,7 @@ function memoriaZapataHtml(d, r, meta) {
   ];
   if (r.B != null) metodo.push('Tanteo en pasos de 5 cm desde hMin hasta 2 m. Para cada altura se toma el menor B hasta 10 m con presión y contacto admisibles, redondeando L hacia arriba y usando Df efectiva = max(Df, h). Se aumenta h por cortante, punzonamiento, flexión, altura mínima o desarrollo de pasadores. El aplastamiento y el anclaje se verifican aparte.');
   return documentoZapata(d, r, meta, metodo, filasZapata(r, true), verificacionesZapata(d, r),
-    undefined, '', null, desarrollo(pasosZapata(d, r), d));
+    undefined, '', null, desarrollo(pasosZapata(d, r), d, r));
 }
 
 function pasosZapata(d, r) {

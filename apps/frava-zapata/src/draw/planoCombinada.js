@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { dimension } = require('../../../frava-agua/src/draw/planosAgua');
 
 function planoCombinada(d, r, { L, B, h, barras, db }) {
@@ -45,9 +46,9 @@ function planoCombinada(d, r, { L, B, h, barras, db }) {
           v.linea([[x + p, -fin], [x + p, fin]], 'S-CONC-RBAR');
         }
       }
-      barras.forEach(({ eje, cantidad, ancho }, i) => {
+      barras.forEach(({ eje, cantidad, ancho, separacion }, i) => {
         const franja = ancho == null ? '' : ' en ' + ancho.toFixed(2) + ' m';
-        v.texto(0, -y - 18 - 6 * i, `P${i + 1} · ` + eje + ': ' + cantidad + ' Ø' + db + franja, 2.5);
+        v.texto(0, -y - 18 - 6 * i, `P${i + 1} · ` + eje + ': ' + cantidad + ' Ø' + db + franja + ' c/' + enCm(separacion, 1) + ' cm', 2.5);
       });
       v.texto(0, -y - 42, 'Transversal en el resto: As ≥ ' + r.transversalMinimo.toFixed(0) + ' mm²/m', 2.5);
     },

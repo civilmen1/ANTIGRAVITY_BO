@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension, seccionRayada } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { armadoZapata, acerosZapataCsv, tieneArmado } = require('./acerosZapata');
@@ -101,7 +102,7 @@ function planoCorrida(caso, { rect, posiciones, isometricaZapata, vista, opcione
       v.linea(linea.map(([u, , z]) => [u * k, base + z * k]), acero);
     const rotulos = [...armado.barras, ...(p ? [{ eje: 'Pasadores', db: p.diametro, separacion: p.separacion }] : [])];
     rotulos.forEach((f, i) => v.texto(0, -35 - 5 * i,
-      'P' + (i + 1) + ' · ' + f.eje + ' Ø' + f.db + ' c/' + fijo(f.separacion) + ' mm'));
+      'P' + (i + 1) + ' · ' + f.eje + ' Ø' + f.db + ' c/' + enCm(f.separacion, 1) + ' cm'));
     return v;
   }
 

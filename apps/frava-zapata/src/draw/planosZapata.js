@@ -1,3 +1,5 @@
+const { revisarCuantias } = require('./cuantiasZapata');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { circulo } = require('../../../frava-agua/src/draw/vista3dAgua');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -68,7 +70,7 @@ function plantaZapata({ barras, db, pasadores = [] }, obra) {
       v.linea([[-a, pos], [-a - 6, pos]], COTA);
       v.texto(-a - 9, pos - 1, 'P1');
     }
-    v.texto(0, -y - 18 - 6 * i, `P${i + 1} · Barras en ${barra.eje}: ${barra.cantidad} Ø${db} c/${barra.separacion.toFixed(0)} mm`, 2.7);
+    v.texto(0, -y - 18 - 6 * i, `P${i + 1} · Barras en ${barra.eje}: ${barra.cantidad} Ø${db} c/${enCm(barra.separacion, 1)} cm`, 2.7);
   }
   for (const col of columnas) v.linea(rect(col.cx * k, -col.cy * k, col.cy * k, col.x * 2 * k), CONC);
   for (const puntos of obra.patas) v.linea(puntos.slice(1).map(([u, w]) => [u * 2 * k, w * 2 * k]), ACERO);
@@ -297,7 +299,7 @@ function vistaZapata(caso, vista, opciones) {
 }
 
 function datosPlanoZapata(caso, meta = {}) {
-  return componer(gruposZapata(caso), meta);
+  return componer(gruposZapata(revisarCuantias(caso)), meta);
 }
 
 function componer(obra, meta) {

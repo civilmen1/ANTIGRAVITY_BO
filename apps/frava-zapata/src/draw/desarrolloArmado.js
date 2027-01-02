@@ -1,6 +1,19 @@
 const { raizFc } = require('../calc/armado');
 // Muro es la carpeta compartida que Metro resuelve desde Zapata y Losa.
-const { desarrollo, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
+const { desarrollo: desarrolloBase, pasosCorte } = require('../../../frava-muro/src/draw/desarrolloArmado');
+
+const { pasosCuantia } = require('./cuantiasZapata');
+
+function desarrollo(filas, entrada, r) {
+  if (r) pasosCuantia(filas, entrada, r);
+  return desarrolloBase(filas.map(fila => {
+    const [grupo, concepto, cita, formula, cuenta, valor, unidad, entero] = fila;
+    if (unidad !== 'mm→cm' && !(unidad === 'mm' && concepto === 'Separación entre ejes')) return fila;
+    const [simbolo, expresion] = formula.split(' = ');
+    return [grupo, concepto, cita, simbolo + 'Cm = (' + expresion + ')/10',
+      '(' + cuenta + ')/10', valor / 10, 'cm', entero && (red => entero(red) / 10)];
+  }), entrada);
+}
 
 function pasosCantos(filas, h, rec, db, dx, dy, canto, emp = 0, nombres = ['dx', 'dy']) {
   const base = h * 1000 - emp - rec;
@@ -56,7 +69,7 @@ function pasosFlexion(filas, grupo, f, ancho, di, h, { fc, fy, rec, db }) {
     [grupo, 'Acero provisto', 'C.15.4', 'As,p = n·π·db²/4',
       `${f.barras}·π·${db}²/4`, f.barras * Math.PI * db ** 2 / 4, 'mm²'],
     [grupo, 'Separación', 'Geometría', 's = (b·1000 − 2·rec − db)/(n − 1)',
-      `(${ancho}·1000 − 2·${rec} − ${db})/(${f.barras} − 1)`, f.separacion, 'mm']);
+      `(${ancho}·1000 − 2·${rec} − ${db})/(${f.barras} − 1)`, f.separacion, 'mm→cm']);
 }
 
 module.exports = { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion };

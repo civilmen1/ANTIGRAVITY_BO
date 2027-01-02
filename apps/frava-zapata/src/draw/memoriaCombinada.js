@@ -1,3 +1,4 @@
+const { filasCuantia } = require('./cuantiasZapata');
 const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { COMBINACIONES, materiales } = require('../calc/armado');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
@@ -31,9 +32,10 @@ function resumenCombinada(d, r) {
   const verificaciones = [
     ...controlesUnion(r),
     control('Presión máxima · C.15.2.2', r.qmax, d.qadm, 'kPa', r.cumplePresion, false, 1, 'qmax ≤ ' + num(d.qadm, 1) + ' kPa'),
-    ...comprobarArmado(cortes, flexiones, d),
+    ...comprobarArmado(cortes, flexiones),
     deDetalle(control('Altura mínima · C.15.7', r.dT, 150, 'mm', r.cumpleAltura, true, 0, 'dT ≥ 150 mm')),
   ];
+  verificaciones.push(...filasCuantia(d, r));
   return { filas, verificaciones };
 }
 
@@ -169,7 +171,7 @@ function desarrolloCombinada(datos, r) {
   grupo = 'Fuera de las franjas';
   paso('Acero transversal', 'As/m = As,mín,1/bfranja', `${r.transversal1.AsMin}/${r.transversal1.ancho}`, r.transversalMinimo, 'mm²/m', 'C.7.12.2.1');
   pasosUnion(filas, datos, r);
-  return { pasos: desarrollo(filas, datos), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
+  return { pasos: desarrollo(filas, datos, r), diagramas: diagramasCombinada(cargas, L, a1, x2, cortes, r) };
 }
 
 // Conservar ambos lados de cada salto de V y las abscisas exactas usadas en el desarrollo.

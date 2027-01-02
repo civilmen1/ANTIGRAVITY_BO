@@ -1,3 +1,4 @@
+const { revisarCuantias } = require('../draw/cuantiasZapata');
 const { traccionUnion } = require('../calc/union');
 const { valoresNumericos } = require('../../../frava-agua/src/ui/datosPoblacion');
 const { calcularZapata } = require('../calc/zapata');
@@ -100,7 +101,7 @@ function completar(d, tipo) {
 }
 
 function calcular(tipo, datos) {
-  if (tipo === 'losaCimentacion') return require('./datosLosa').calcularEntradaLosa(datos);
+  if (tipo === 'losaCimentacion') return revisarCuantias(require('./datosLosa').calcularEntradaLosa(datos));
   if (tipo === 'costos') return require('./configCostos').calcular(datos);
   const d = completar(datos, tipo);
   if (tipo === 'combinada') {
@@ -115,7 +116,11 @@ function calcular(tipo, datos) {
   if (tipo === 'medianera') entrada.disipacion = d.disipacion;
   if (tipo === 'corrida') Object.assign(entrada, { muro: d.muro, tipo: d.tipo });
   const motor = motores[tipo];
-  return { entrada, ...motor(entrada) };
+  const salida = motor(entrada);
+  if (!salida.ok && tipo === 'medianera') {
+    salida.errores = salida.errores.map(e => e.replace('separar los estribos al menos 10 mm', 'separar los estribos al menos 1 cm'));
+  }
+  return revisarCuantias({ entrada, ...salida });
 }
 
 module.exports = { baseCorrida, materialesCorrida, camposCorrida, baseMedianera, campos, inicial, completar, calcular };

@@ -27,12 +27,6 @@ export function ResultadoUnion({ r }) {
 
 export function VerificacionesZapata({ controles, aislada = false }) {
   const filas = aislada ? cuadroControles(controles) : cuadroZapata(controles);
-  for (const [i, [titulo, , , , , datos]] of controles.entries()) {
-    if (!datos?.criterioFlexion) continue;
-    // La condición de diseño acompaña al nombre. El límite se expresa en mm².
-    filas[i + 1][0] = <Text>{titulo.split(' · ')[0]}{'\n'}<Text>{datos.criterioFlexion}</Text></Text>;
-    filas[i + 1][2] = controles[i][2];
-  }
   return <Cuadro filas={filas} />;
 }
 

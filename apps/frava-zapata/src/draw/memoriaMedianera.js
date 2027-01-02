@@ -1,9 +1,11 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasZapata');
 const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const viga = require('../../../frava-viga/src/draw/desarrolloViga');
 const { esfuerzosEnlace, divisores, predeterminados } = require('../calc/medianera');
 const { materiales } = require('../calc/armado');
-const { documentoZapata, filasArmado, filasCorte, comprobarArmado, minimo } = require('./documentoZapata');
+const { documentoZapata, controlSeparacion, filasArmado, filasCorte, comprobarArmado, minimo } = require('./documentoZapata');
 const { desarrollo, pasosCorte, pasosFlexion } = require('./desarrolloArmado');
 const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { filasBaseZapata, filasApoyoZapata, verificacionesZapata, pasosZapata } = require('./memoriaZapata');
@@ -30,19 +32,19 @@ function resumenMedianera(d, r) {
   for (const lado of ['superior', 'inferior']) {
     const f = v[lado], nombre = 'Viga ' + lado;
     enlace.push([nombre + ' · Mu', num(f.Mu), 'kN·m'], [nombre + ' · armado', f.barras ? f.barras + ' Ø' + d.diametroViga : '—', 'mm'],
-      [nombre + ' · separación', num(f.separacion), 'mm']);
+      [nombre + ' · separación', enCm(f.separacion), 'cm']);
     verificaciones.push(control(nombre + ' · C.10.2', f.Mu, f.phiMn, 'kN·m', f.cumpleResistencia ?? false));
     if (f.barras) verificaciones.push(
       control(nombre + ' cabida · C.7.6.1', f.barras, f.nMaxCapa, 'barras', f.cumpleCabida),
-      control(nombre + ' fisuración · C.10.6.4', f.separacion, f.sMaxFisuracion, 'mm', f.cumpleFisuracion),
+      controlSeparacion(nombre + ' fisuración · C.10.6.4', f.separacion, f.sMaxFisuracion, f.cumpleFisuracion),
       control(nombre + ' deformación · C.10.3.5', f.et, .004, '', f.cumpleDuctilidad, true));
   }
   enlace.push(['Viga · Vu', num(c.Vu), 'kN'], ['Viga · φVn', num(c.phiVn), 'kN'],
-    ['Estribos cerrados', 'Ø' + d.estribo + ' c/' + c.s, 'mm']);
+    ['Estribos cerrados', 'Ø' + d.estribo + ' c/' + enCm(c.s) + ' cm', '']);
   const exterior = [['Exterior · qu', num(z.qu), 'kPa'],
     ...filasCorte('Exterior', z.cortante), ...filasArmado('Exterior transversal', z.flexion),
     ['Exterior longitudinal', z.secundario.barras + ' Ø' + d.diametro, 'mm'],
-    ['Separación longitudinal', num(z.secundario.separacion), 'mm']];
+    ['Separación longitudinal', enCm(z.secundario.separacion), 'cm']];
   const grupos = [
     ['Reparto de cargas', reparto], ['Presiones de servicio', presiones], ['Viga de enlace', enlace],
     ['Zapata exterior', exterior], ['Zapata interior', prefijo('Interior', filasBaseZapata(interior))],
@@ -53,14 +55,15 @@ function resumenMedianera(d, r) {
     ]],
   ];
   verificaciones.push(control('Cortante de viga · C.11', c.Vu, c.phiVn, 'kN', c.cumple),
-    control('Estribos cerrados · C.15.13.4', c.s, c.sAmarre, 'mm', c.s <= c.sAmarre));
+    controlSeparacion('Estribos cerrados · C.15.13.4', c.s, c.sAmarre, c.s <= c.sAmarre));
   for (const [nombre, a] of [['Exterior', v.anclajeExterior], ['Interior', v.anclajeInterior]]) {
     verificaciones.push(control(nombre + ' anclaje de viga · C.15.13.2', a.disponible, a.ldh, 'mm', a.disponible >= a.ldh, true),
       control(nombre + ' doblez · C.12.5', a.alto, a.requerido, 'mm', a.cabe, true));
   }
   verificaciones.push(control('Altura exterior · C.15.7', z.dy, 150, 'mm', z.cumpleAltura, true),
-    ...comprobarArmado([['Cortante exterior', z.cortante]], [['Flexión exterior', z.flexion]], d),
-    ...prefijo('C1', controlesUnion(z)), ...prefijo('C2', verificacionesZapata(r.entradaInterior, interior)));
+    ...comprobarArmado([['Cortante exterior', z.cortante]], [['Flexión exterior', z.flexion]]),
+    ...prefijo('C1', controlesUnion(z)), ...prefijo('C2', verificacionesZapata(r.entradaInterior, interior, false)));
+  verificaciones.push(...filasCuantia(d, r));
   return { filas: grupos.flatMap(([, valores]) => valores), grupos, verificaciones };
 }
 
@@ -138,15 +141,15 @@ function memoriaMedianeraHtml(entrada, r, meta) {
     cc: d.recubrimientoViga + d.estribo, k: d.recubrimientoViga + d.estribo >= 65 ? .7 : 1 });
   pasosCorte(pasos, 'Cortante y detalle de viga', c, d.bv, c.d, d.fc, { limite: true });
   corte('Estribos requeridos', 'C.11-1', 'Vs = máx(0; Vu/0.75 − Vc)', c.Vs, 'kN');
-  corte('Tope de amarre', 'C.15.13.4', 'sA = 10·⌊mín(500·bv; 500·hv; 300)/10⌋', c.sAmarre, 'mm');
+  corte('Tope de amarre', 'C.15.13.4', 'sA = 10·⌊mín(500·bv; 500·hv; 300)/10⌋', c.sAmarre, 'mm→cm');
   corte('Área de dos ramas', 'C.11.4', 'Av = 2·π·estribo²/4', c.Av, 'mm²');
   const limites = ['sAmarre', 'sMinimo', 'sMaximo', 'sCalculo'].filter(k => c[k] != null);
   if (c.sMinimo != null) {
-    corte('Por refuerzo mínimo', 'C.11-13', 'sMinimo = Av·420/máx(0.062·√fc·bv·1000; 350·bv)', c.sMinimo, 'mm');
-    corte('Máximo de cálculo', 'C.11.4.5', c.Vs > c.VsMax / 2 ? 'sMaximo = mín(d/4; 300)' : 'sMaximo = mín(d/2; 600)', c.sMaximo, 'mm');
+    corte('Por refuerzo mínimo', 'C.11-13', 'sMinimo = Av·420/máx(0.062·√fc·bv·1000; 350·bv)', c.sMinimo, 'mm→cm');
+    corte('Máximo de cálculo', 'C.11.4.5', c.Vs > c.VsMax / 2 ? 'sMaximo = mín(d/4; 300)' : 'sMaximo = mín(d/2; 600)', c.sMaximo, 'mm→cm');
   }
-  if (c.sCalculo != null) corte('Por demanda', 'C.11-15', 'sCalculo = Av·420·d/(Vs·1000)', c.sCalculo, 'mm');
-  corte('Separación final', 'C.15.13.4', 'se = 10·⌊mín(' + limites.join('; ') + ')/10⌋', c.s, 'mm',
+  if (c.sCalculo != null) corte('Por demanda', 'C.11-15', 'sCalculo = Av·420·d/(Vs·1000)', c.sCalculo, 'mm→cm');
+  corte('Separación final', 'C.15.13.4', 'se = 10·⌊mín(' + limites.join('; ') + ')/10⌋', c.s, 'mm→cm',
     red => 10 * Math.floor(Math.min(...limites.map(k => red(c[k]))) / 10 + 1e-9));
   corte('Altura para gancho', 'C.12.5', 'Hg = hv·1000 − 2·cc', v.anclajeExterior.alto, 'mm');
   corte('Aporte de estribos', 'C.11-15', 'Ves = Av·420·d/(paso·1000)', c.aporte, 'kN');
@@ -168,7 +171,7 @@ function memoriaMedianeraHtml(entrada, r, meta) {
   cuenta('Reemplazo de relleno', 'C.15.2.2', 'sobre = (gc − gs)·bv·(hv − h2)·(B2 − cx2)/2', r.sobre, 'kN');
   cuenta('Carga interior sin alivio', 'Proyecto', 'PD = PD2 + Wv/2 + sobre', r.entradaInterior.PD, 'kN');
   pasos.push(...prefijo('Interior', pasosZapata(r.entradaInterior, r.interior)));
-  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'medianera', '', null, desarrollo(pasos, d), diagramasEnlace(d, r));
+  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'medianera', '', null, desarrollo(pasos, d, r), diagramasEnlace(d, r));
 }
 
 module.exports = { resumenMedianera, memoriaMedianeraHtml };
