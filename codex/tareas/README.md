@@ -230,7 +230,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 220 | Muro: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-muro | ACEPTADA · integrada (1 ronda) |
 | 221 | Columna: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-columna | ACEPTADA · integrada (1 ronda) |
 | 222 | Pavimento y Vial: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
-| 223 | Viga: torsión combinada con cortante y flexión | codex | apps/frava-viga | En curso |
+| 223 | Viga: torsión combinada con cortante y flexión | codex | apps/frava-viga | EN CURSO |
 
 ## Ciclo automático
 

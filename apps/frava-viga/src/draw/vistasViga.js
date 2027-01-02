@@ -1,3 +1,4 @@
+const { armadoTorsion } = require('./armadoTorsion');
 const { diametroPielInicial } = require('../calc/detalle');
 const { seccionT } = require('../calc/seccionT');
 const { seccionViga } = require('../calc/seccion');
@@ -18,6 +19,7 @@ function elastica(voladizo) {
 
 function detalleViga({ entrada, resultado: r, armado, corte }) {
   if (armado) return armado;
+  if (entrada.Tu != null) return armadoTorsion(entrada, r);
   if (entrada.disipacion) return armadoSismico(entrada, r);
   const fila = r.filas?.find(f => f.estado === 'cumple');
   if (r.filas && !fila) return null;
@@ -37,12 +39,12 @@ function vistasViga(tipo, caso, a = caso?.ok && detalleViga(caso)) {
   if (!caso?.ok) return [];
   const vistas = [];
   if (a) {
-    const nota = a.fila ? a.fila.hormigon.replace(/(\d),(?=\d)/g, '$1.') + ' · sección ' + (a.fila.seccion + 1) + ' · primera solución que cumple.'
+    const nota = a.torsion ? a.rotulo : a.fila ? a.fila.hormigon.replace(/(\d),(?=\d)/g, '$1.') + ' · sección ' + (a.fila.seccion + 1) + ' · primera solución que cumple.'
       : !(caso.entrada.L ?? caso.entrada.ln) ? 'Detalle local de la sección. La luz no está definida.' : '';
     const ids = { '3d': '3D', planta: 'Planta', perfil: 'Perfil', seccion: 'Sección' };
     if (a.sismica) Object.assign(ids, { seccion: 'Apoyo', centro: 'Centro' });
     for (const [id, etiqueta] of Object.entries(ids)) {
-      if (!(caso.entrada.L ?? caso.entrada.ln) && ['planta', 'perfil'].includes(id)) continue;
+      if (!a.torsion && !(caso.entrada.L ?? caso.entrada.ln) && ['planta', 'perfil'].includes(id)) continue;
       const conFlecha = id === 'perfil' && tipo.startsWith('flecha');
       vistas.push({ id, etiqueta, generar: camara => ({
         xml: vistaViga(a, id, camara, conFlecha ? elastica(a.superior) : null),

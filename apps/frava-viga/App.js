@@ -16,6 +16,7 @@ import Flecha from './src/ui/pantallas/Flecha';
 import FlexionT from './src/ui/pantallas/FlexionT';
 import FlechaT from './src/ui/pantallas/FlechaT';
 import Alternativas from './src/ui/pantallas/Alternativas';
+import Torsion from './src/ui/pantallas/Torsion';
 import Sismica from './src/ui/pantallas/Sismica';
 import Plano from './src/ui/pantallas/Plano';
 
@@ -24,7 +25,7 @@ configurarLeads({ app: APP_ID, version: APP_VERSION });
 const configCostos = { ...costos, Panel: PanelViga, memoriaCostosHtml,
   archivos: { leerBytes, escribirXlsx, leerXlsx, filasTexto, numFmt: [null, '0', null, '0.00', '0.00', '0'] } };
 const PANTALLAS = { costos: Costos, flexion: Flexion, cortante: Cortante, flecha: Flecha,
-  flexionT: FlexionT, flechaT: FlechaT, alternativas: Alternativas, plano: Plano, sismica: Sismica };
+  flexionT: FlexionT, flechaT: FlechaT, alternativas: Alternativas, plano: Plano, sismica: Sismica, torsion: Torsion };
 
 export default function App() {
   const conectarCostos = useCostos(configCostos);

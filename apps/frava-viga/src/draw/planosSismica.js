@@ -6,9 +6,9 @@ const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
 
 const acero = 'S-CONC-RBAR', hormigon = 'S-CONC', cota = 'C-ANNO-DIMS';
 
-function vistaSismica(a, id, camara) {
+function vistaArmado(a, id, camara) {
   const { d, r, barras, aros, luz, posiciones } = a;
-  const { b, h, c1, estribo } = d;
+  const { b, h, c1 = 0, estribo } = d;
   const x = b / 2, z = h / 2;
   const borde = [[-x, -z], [x, -z], [x, z], [-x, z]];
   const sc = r.separacionConfinada, s = r.separacionCentral;
@@ -24,9 +24,9 @@ function vistaSismica(a, id, camara) {
   }
   if (id === 'seccion' || id === 'centro') {
     const centro = id === 'centro', zona = centro ? 'centro' : 'apoyo';
-    const e = elegirEscala(Math.max(b / 40, h / 42));
-    const v = grupo([centro ? -31 : -99, -55], e / 1000, 'SECCIÓN · ' + zona.toUpperCase(), 86);
-    v.ancho = 66;
+    const e = elegirEscala(Math.max(b / (a.torsion ? 84 : 40), h / 42));
+    const v = grupo([a.torsion ? -65 : centro ? -31 : -99, -55], e / 1000, a.torsion ? 'SECCIÓN' : 'SECCIÓN · ' + zona.toUpperCase(), 86);
+    v.ancho = a.torsion ? 130 : 66;
     v.texto(0, 32, 'Escala 1:' + e);
     const proyectar = p => p.map(u => u / e);
     v.linea([...borde, borde[0]].map(proyectar), hormigon);
@@ -38,6 +38,12 @@ function vistaSismica(a, id, camara) {
     }
     dimension(v, [-x / e, -z / e - 4], [x / e, -z / e - 4], String(b), false, -4);
     dimension(v, [-z / e, x / e + 4], [z / e, x / e + 4], String(h), true, 4);
+    if (a.torsion) {
+      v.texto(0, 25, 'Sup. ' + a.caras.superior.marca);
+      v.texto(0, -34, 'Inf. ' + a.caras.inferior.marca);
+      v.texto(0, -39, r.niveles ? r.niveles + ' Ø' + d.diametroTorsion + ' por lado' : 'Sin barras intermedias');
+      return v;
+    }
     const marca = c => c[zona] + ' Ø' + c.diametro;
     v.texto(0, 25, 'Sup. ' + marca(r.superior));
     v.texto(0, -34, 'Inf. ' + marca(r.inferior));
@@ -45,7 +51,7 @@ function vistaSismica(a, id, camara) {
     return v;
   }
   const planta = id === 'planta', alto = planta ? b : h;
-  const e = elegirEscala(Math.max((luz + 2 * c1) / 252, alto / (planta ? 16 : 22)));
+  const e = elegirEscala(Math.max((luz + 2 * c1) / 252, alto / (a.torsion ? (planta ? 18 : 30) : (planta ? 16 : 22))));
   const v = grupo([0, planta ? 7 : 61], e / 1000, (planta ? 'PLANTA' : 'ALZADO') + ' · 1:' + e, planta ? 38 : 68);
   v.ancho = 266;
   const X = u => (u - luz / 2) / e, y = alto / (2 * e), izq = X(0), der = X(luz);
@@ -61,7 +67,21 @@ function vistaSismica(a, id, camara) {
       v.linea([[X(t.inicio), f], [X(t.fin), f]], acero);
     }
   }
-  if (planta) {
+  if (a.torsion) {
+    if (planta) v.texto(0, -15, a.rotulo);
+    else {
+      // Llamadas de las caras en alzado, fuera del tramo acotado.
+      for (const [cara, signo, nombre] of [['superior', 1, 'Sup.'], ['inferior', -1, 'Inf.']]) {
+        const nivel = a.caras[cara].z / e;
+        const inicio = Math.max(-90, izq);
+        v.linea([[inicio, nivel], [-99, signo * 15], [-121, signo * 15]], cota);
+        v.texto(-110, signo * 15 + 2, nombre + ' ' + a.caras[cara].marca);
+      }
+      dimension(v, [izq, -y - 6], [der, -y - 6], String(luz), false, -4);
+      if (r.s) v.linea([[X(posiciones.at(-1)), 0], [88, 9], [123, 9]], cota);
+      v.texto(105, 11, r.s ? d.ramas + ' ramas Ø' + estribo + ' c/' + enCm(r.s) + ' cm' : 'Sin estribos');
+    }
+  } else if (planta) {
     v.texto(0, -15, 'Luz libre ' + luz.toFixed(0) + ' mm · c1 = ' + c1 + ' mm en ambos extremos');
   } else {
     const fin = X(r.longitudConfinada);
@@ -85,7 +105,7 @@ function laminaSismica(a) {
   return {
     titulo: 'VIGA DE PÓRTICO SÍSMICO · ' + (r.des ? 'DES' : 'DMO'),
     subtitulo: 'Armado longitudinal y confinamiento', escala: 'S/E',
-    grupos: ['perfil', 'planta', 'seccion', 'centro', '3d'].map(id => vistaSismica(a, id)),
+    grupos: ['perfil', 'planta', 'seccion', 'centro', '3d'].map(id => vistaArmado(a, id)),
     filas: [['Sección', d.b + ' × ' + d.h + ' mm'], ['Recubrimiento', d.recubrimiento + ' mm'],
       ['f′c / fy / fyt', [d.fc, d.fy, d.fyt].join(' / ') + ' MPa'], ['Luz libre', d.ln + ' m'],
       ['Mn negativo / positivo en apoyo', r.MnNegApoyo.toFixed(1) + ' / ' + r.MnPosApoyo.toFixed(1) + ' kN·m'],
@@ -107,4 +127,4 @@ function laminaSismica(a) {
   };
 }
 
-module.exports = { vistaSismica, laminaSismica };
+module.exports = { vistaArmado, vistaSismica: vistaArmado, laminaSismica };

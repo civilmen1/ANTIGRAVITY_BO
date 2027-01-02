@@ -9,7 +9,9 @@ const { calcularFlechaT } = require('../calc/flechaT');
 const { calcularAlternativas } = require('../calc/alternativas');
 
 const { calcularSismica } = require('../calc/vigaSismica');
+const { calcularTorsion } = require('../calc/torsion');
 const motores = {
+  torsion: calcularTorsion,
   sismica: calcularSismica,
   flexion: calcularFlexion, cortante: calcularCortante, flecha: calcularFlecha,
   flexionT: calcularFlexionT, flechaT: calcularFlechaT, alternativas: calcularAlternativas,
@@ -29,6 +31,8 @@ const t8 = { forma: 'T', bw: 300, h: 600, hf: 100, L: 8, alaLibre: 2700, fc: 21,
 const resistencias = [10, 12.5, 15, 17.5, 20, 21, 25, 30, 35];
 const hormigon = fc => ({ nombre: 'H-' + String(fc).replace('.', ','), fc });
 const inicialV2 = {
+  torsion: { ...base, fc: 21, fyt: 420, ramas: 2, diametro: 20, diametroTorsion: 12,
+    caraTraccion: 'superior', Mu: 100, Vu: 90, Tu: 15, origen: 'equilibrio', ladosAla: 0, hf: 150 },
   sismica: { disipacion: 'moderada', b: 300, h: 500, ln: 5.4, c1: 400, c2: 400, excentricidad: 0,
     fc: 21, fy: 420, fyt: 420, recubrimiento: 40, estribo: 10, ramas: 2,
     diametroSup: 20, nSupApoyo: 3, nSupCentro: 2, diametroInf: 20, nInfApoyo: 2, nInfCentro: 2,
@@ -41,6 +45,8 @@ const inicialV2 = {
 };
 
 const campos = {
+  Tu: ['Torque mayorado Tu', 'kN·m'], origen: ['Origen del torque'], ladosAla: ['Lados con ala'],
+  caraTraccion: ['Cara en tracción'], diametroTorsion: ['Diámetro opuesto y lateral', 'mm'],
   disipacion: ['Capacidad de disipación'], ln: ['Luz libre ln', 'm'], c1: ['Columna paralela c1', 'mm'],
   c2: ['Columna perpendicular c2', 'mm'], excentricidad: ['Excentricidad', 'mm'],
   diametroSup: ['Diámetro superior', 'mm'], nSupApoyo: ['Superiores en cada apoyo'], nSupCentro: ['Superiores continuas'],
@@ -74,9 +80,10 @@ function calcular(tipo, datos) {
   if (tipo === 'flechaT') datos = { apoyo: 'simple', ...servicio, ...datos };
   if (tipo === 'flechaT' || tipo === 'flexionT') datos = { separacionCapas: materiales.separacionCapas, ...datos };
   const claves = Object.keys(datos);
-  const especiales = claves.filter(k => ['disipacion', 'forma', 'apoyo', 'secciones', 'hormigones', 'diametros'].includes(k)
+  const especiales = claves.filter(k => ['origen', 'caraTraccion', 'disipacion', 'forma', 'apoyo', 'secciones', 'hormigones', 'diametros'].includes(k)
     || (k === 'barras' && Array.isArray(datos[k])));
   const entrada = valoresNumericos(datos, claves.filter(k => !especiales.includes(k)));
+  if (tipo === 'torsion' && entrada.ladosAla === 0) delete entrada.hf;
   for (const k of especiales) entrada[k] = datos[k];
   if (entrada.h > 900 && (tipo === 'flexion' || tipo === 'flexionT')) {
     if (!('diametroPiel' in entrada)) entrada.diametroPiel = diametroPielInicial;

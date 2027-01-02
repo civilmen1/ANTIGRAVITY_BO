@@ -4,6 +4,8 @@ const { resolverCaso } = require('../../../frava-muro/src/calc/empujes');
 const norma = 'ACI 318-08, según el texto de NSR-10 Título C';
 const alcanceAla = 'En secciones con ala sólo se considera momento positivo (ala comprimida). No se cuenta acero de compresión.';
 const alcance = {
+  torsion: ['Sección rectangular maciza de peso normal, sin presfuerzo ni carga axial. El ala solo interviene en Acp y pcp.',
+    'Use las acciones simultáneas a d del apoyo para secciones más próximas, salvo torque concentrado en ese tramo. En ese caso diseñe en la cara (C.11.5.2.4).'],
   sismica: ['El estudio sísmico del proyecto define la capacidad de disipación. No se aplica la dispensa de C.10.5.3.',
     'El acero de la losa puede aumentar Mpr y no se cuenta. Se supone Pu = 0.',
     'Sin empalmes en el nudo (C.21.3.4.5) ni en DES a menos de 2h de su cara (C.21.5.2.3).',
@@ -30,7 +32,7 @@ function resolverViga(tipo, datos, verificar) {
   notas.push('Norma: ' + norma + '.', ...alcance[tipo]);
   if (!r) return salida;
   if (datos.recubrimiento < 40) avisos.push('Recubrimiento menor de 40 mm (C.7.7.1, p. 109).');
-  if (tipo === 'alternativas' || tipo === 'sismica') return salida;
+  if (tipo === 'alternativas' || tipo === 'sismica' || tipo === 'torsion') return salida;
   if (tipo === 'flexion' || tipo === 'flexionT') {
     notas.push(`Apoyos laterales cada 50·b como máximo, equivalente a ${(50 * (r.bf ?? datos.b) / 1000).toFixed(2)} m (C.10.4.1, p. 155).`,
       'Prolongue 150 mm dentro del apoyo al menos 1/3 de las barras inferiores en vigas simples o 1/4 en continuas (C.12.11.1, p. 245).',

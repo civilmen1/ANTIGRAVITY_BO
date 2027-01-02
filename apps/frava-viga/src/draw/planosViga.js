@@ -1,5 +1,6 @@
+const { laminaTorsion, cuadroAnclajes } = require('./armadoTorsion');
 const { enCm } = require('../../../frava-canal/src/draw/numero');
-const { vistaSismica, laminaSismica } = require('./planosSismica');
+const { vistaArmado, laminaSismica } = require('./planosSismica');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
@@ -167,8 +168,8 @@ function barrasViga({ luz, cantidad, c }, corte) {
 }
 
 function vistaViga(armado, id, camara, deformada) {
-  if (armado.sismica) {
-    const v = vistaSismica(armado, id, camara);
+  if (armado.sismica || armado.torsion) {
+    const v = vistaArmado(armado, id, camara);
     v.rotulos.splice(0, id === 'perfil' || id === 'planta' ? 1 : 2);
     return svgGrupo(v, figura);
   }
@@ -202,11 +203,13 @@ function figura(v, P, radio) {
 }
 
 function datosPlanoViga(armado, meta = {}) {
-  if (armado.sismica) {
-    const datos = laminaSismica(armado);
+  if (armado.sismica || armado.torsion) {
+    const datos = armado.torsion ? laminaTorsion(armado, vistaArmado) : laminaSismica(armado);
     datos.cajetin = { proyecto: meta.proyecto, contenido: datos.subtitulo, elaborado: meta.usuario,
       fecha: meta.fecha, lamina: 'V-01', ...datosRevision({ ...meta, version }) };
-    return componerLamina(datos, figura, require('./acerosViga').acerosVigaCsv(armado));
+    const lamina = componerLamina(datos, figura, require('./acerosViga').acerosVigaCsv(armado));
+    if (armado.torsion) cuadroAnclajes(lamina.complemento, armado);
+    return lamina;
   }
   const { d, f, c, Mu, Vu } = armado;
   const { ld, ldh, empalme, piel } = f.detalle;

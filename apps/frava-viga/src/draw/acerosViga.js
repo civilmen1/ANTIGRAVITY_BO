@@ -41,7 +41,7 @@ function acerosVigaCsv(armado) {
 }
 
 function planillaViga(armado) {
-  if (armado.sismica) return planilla(armado.filas, 4);
+  if (armado.sismica || armado.torsion) return planilla(armado.filas, 4);
   const { luz, d, rec, cantidad, n1, n2, f, diametroPiel } = armado;
   const filas = [['Inferior', d.diametro, n1 + n2, luz]];
   if (cantidad) filas.push(['Estribo', d.estribo, cantidad, 2 * (d.b + d.h - 4 * rec) / 1000]);
@@ -55,7 +55,7 @@ function planilla(filas, decimales) {
   for (const [pos, db, n, largo] of filas) {
     const peso = n * largo * areaBarra(db) / 1e6 * 7850;
     total += peso;
-    csv.push([pos, db, n, numeroVisible(largo, decimales), peso.toFixed(1)].join(','));
+    csv.push([pos, db, Number(numeroVisible(n)), numeroVisible(largo, decimales), peso.toFixed(1)].join(','));
   }
   return { total, csv: [...csv, 'Total,,,,' + total.toFixed(1)].join('\n') + '\n' };
 }

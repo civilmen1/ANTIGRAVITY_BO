@@ -6,11 +6,11 @@ function cuantiasViga(tipo, datos, r) {
   const { fc = 21, fy = 420, fyt = 420, hf } = datos;
   const b = datos.forma && datos.forma !== 'rectangular' ? datos.bw : datos.b;
   const filas = [];
-  function estribos(nombre, q, s) {
+  function estribos(nombre, q, s, cita = 'C.11.4.6.3') {
     if (q.s == null || !s) return;
     const areaMin = b * s;
     const AsMin = areaMin * Math.max(0.062 * Math.sqrt(fc), 0.35) / Math.min(fyt, 420);
-    filas.push({ nombre, As: q.Av, AsMin, areaMin, b, s, fc, fyt, cita: 'C.11.4.6.3' });
+    filas.push({ nombre, As: q.Av, AsMin, areaMin, b, s, fc, fyt, cita });
   }
   if ((tipo === 'flexion' || tipo === 'flexionT') && r.barras) {
     const { d, dt = d, bf = b, AsReq, AsProvisto: As } = r;
@@ -18,6 +18,15 @@ function cuantiasViga(tipo, datos, r) {
     filas.push({ nombre: 'tracción', As, AsMin, areaMin: b * d, b, d,
       cita: AsMin < r.AsMin ? 'C.10.5.3' : 'C.10.5.1', cumpleMax: r.cumpleDuctilidad,
       seccion: { b, d, dt, bf, hf, fc, fy } });
+  }
+  if (tipo === 'torsion') {
+    if (r.considera) {
+      estribos('estribos cerrados', { s: r.s, Av: 2 * r.Ab }, r.s, 'C.11.5.5.2');
+      if (r.armado) filas.push({ nombre: 'longitudinal de torsión', As: r.AlDispuesto,
+        AsMin: r.AlMin, areaMin: r.Acp, Acp: r.Acp, cita: 'C.11.5.5.3' });
+    } else estribos('estribos', { s: r.s, Av: datos.ramas * r.Ab }, r.s);
+    if (r.armado && datos.Mu) filas.push(...cuantiasViga('flexion', datos,
+      { ...r, barras: r.nTraccion, AsProvisto: r.AsTraccion }));
   }
   if (tipo === 'cortante') estribos('estribos', r, r.s);
   if (tipo === 'sismica') {
@@ -46,6 +55,11 @@ function pasosCuantia(filas, tipo, datos, r) {
     const { nombre, As, AsMin, areaMin, cita, seccion, s } = q;
     const valores = { ...q, ...seccion };
     const paso = grupoPasos(filas, 'Cuantías · ' + nombre, valores);
+    if (q.Acp) {
+      paso('Cuantía colocada', cita, 'ρ = 100·As/Acp', 100 * As / areaMin, '%');
+      paso('Cuantía mínima', cita, 'ρmin = 100·AsMin/Acp', 100 * AsMin / areaMin, '%');
+      continue;
+    }
     if (s) {
       valores.Av = As;
       paso('Cuantía colocada', cita, 'ρv = 100·Av/(b·s)', 100 * As / areaMin, '%');
