@@ -10,6 +10,7 @@ config.watchFolders = [canal, path.resolve(raiz, '../frava-agua/src')];
 const fflate = path.resolve(raiz, '../frava-agua/node_modules/fflate');
 config.watchFolders.push(fflate);
 config.resolver.extraNodeModules = { fflate };
+config.watchFolders.push(path.resolve(raiz, '../frava-viga/src/calc'), path.resolve(raiz, '../frava-muro/src/calc'), path.resolve(raiz, '../frava-pavimento/src/calc'));
 config.resolver.nodeModulesPaths = [path.resolve(raiz, 'node_modules')];
 
 const esPaquete = (nombre) => !nombre.startsWith('.') && !path.isAbsolute(nombre);

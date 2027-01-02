@@ -4,6 +4,7 @@ import { SvgXml } from 'react-native-svg';
 import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import { useTema, papelDibujo, E } from '../../../../frava-canal/src/ui/tema';
 import { tipos, posiciones, clases, modos, juntas } from '../../opcionesPiso';
+import { camposEnCm } from '../../../../frava-canal/src/draw/numero';
 import { inicial } from '../datos';
 import { camposPiso, filasPiso, tablasPiso, memoriaPisoHtml } from '../../draw/memoriaPiso';
 import { filasCargas, csvCargas, importarCargas, unidades } from '../../draw/cargasPiso';
@@ -11,7 +12,9 @@ import { curvaPiso } from '../../draw/graficosPiso';
 import CalculoPavimento, { Cuadro, usePavimento } from './CalculoPavimento';
 import Planilla from './Planilla';
 
-const defectos = { lado: 100, placa: 0, separacion: 300, e: 5, fy: 500, f: 1.5 };
+const dInicial = { ...inicial.piso, junta: camposEnCm(inicial.piso.junta, camposPiso) };
+const datosPiso = d => d.junta ? { ...d, junta: camposEnCm(d.junta, camposPiso, true) } : d;
+const defectos = { lado: 100, placa: 0, separacion: 30, e: 5, fy: 500, f: 1.5 };
 
 function campos(datos, claves, editar) {
   return claves.map(k => <Campo key={k} etiqueta={camposPiso[k][0]} unidad={camposPiso[k][1]}
@@ -69,7 +72,7 @@ function Detalle({ r }) {
 }
 
 export default function Piso(props) {
-  const { d, cambiar, calculo } = usePavimento('piso');
+  const { d, cambiar, calculo } = usePavimento('piso', null, dInicial, datosPiso);
   const { acento } = props;
   const { junta, retraccion, cargas, modo = 'verificar' } = d;
   const actualizar = cambios => cambiar(prev => ({ ...prev, ...cambios }));
@@ -83,7 +86,7 @@ export default function Piso(props) {
     <Titulo>Junta y pasadores</Titulo>
     <Opciones acento={acento} opciones={juntas}
       valor={junta?.tipo ?? 'sin'} onChange={tipo => actualizar({ junta: tipo === 'sin' ? null
-        : { ...(junta ?? inicial.piso.junta), tipo, pasador: junta?.pasador ?? (tipo === 'dilatacion' ? 20 : null) } })} />
+        : { ...(junta ?? dInicial.junta), tipo, pasador: junta?.pasador ?? (tipo === 'dilatacion' ? 20 : null) } })} />
     {junta?.tipo === 'serrada' && <Opciones acento={acento} opciones={[[true, 'Con pasador'], [false, 'Sin pasador']]}
       valor={junta.pasador != null} onChange={v => v ? editarJunta({ pasador: junta.pasador ?? 16 }) : actualizar({ junta: { tipo: 'serrada' } })} />}
     {junta?.pasador != null && campos(junta, ['pasador', 'separacion', 'e'], editarJunta)}

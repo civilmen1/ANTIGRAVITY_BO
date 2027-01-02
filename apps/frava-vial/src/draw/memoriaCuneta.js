@@ -1,5 +1,5 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
-const { documentoVial } = require('./documentoVial');
+const { documentoVial } = require('./memoriaVial');
 
 const TITULO_CUNETA = 'Memoria · Cuneta de carretera';
 

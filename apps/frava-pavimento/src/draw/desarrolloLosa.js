@@ -1,3 +1,4 @@
+const { cuantiaAmarre } = require('./cuantiasPavimento');
 const { cuentaGrupo, num } = require('../../../frava-canal/src/draw/controlDocumento');
 
 function radio(pasos, d, r) {
@@ -30,11 +31,15 @@ function amarre(pasos, d, r) {
   p('Tracción', 'T = h·W·gammaC·f', r.traccion, 'kN/m');
   p('Esfuerzo de trabajo', 'fr = factorFr·fy', v.factorFr * v.fy, 'MPa');
   p('Acero requerido', 'Ar = T·1000/fr', r.Ar, 'mm²/m');
-  p('Separación teórica', 'st = π·diametro²/(4·Ar)', r.separacionCalculada, 'm');
-  p('Separación adoptada', 's = mín(1.2; 0.05·⌊st/0.05⌋)', r.separacion, 'm', 'FHWA · MAR p. 35', red =>
-    Math.min(1.2, 0.05 * Math.floor(red(v.st) / 0.05))
+  p('Separación teórica', 'st = 100·π·diametro²/(4·Ar)', r.separacionCalculada * 100, 'cm');
+  p('Separación adoptada', 's = mín(120; 5·⌊st/5⌋)', r.separacion * 100, 'cm', 'FHWA · MAR p. 35', red =>
+    Math.min(120, 5 * Math.floor(red(v.st) / 5))
   );
-  p('Fuerza por perímetro', 'F = 2·T·s·1000/(π·diametro)', (2 * r.traccion * r.separacion * 1000) / (Math.PI * v.diametro), 'kN/m');
+  const q = cuantiaAmarre(d, r);
+  p('Acero colocado', 'As = 100·π·diametro²/(4·s)', q.As, 'mm²/m');
+  p('Cuantía colocada', 'ρ = 100·As/(1000·1000·h)', q.colocada, '%', 'MAR p. 32');
+  p('Cuantía mínima', 'ρmin = 100·Ar/(1000·1000·h)', q.minima, '%', 'MAR p. 32');
+  p('Fuerza por perímetro', 'F = 2·T·s·10/(π·diametro)', (2 * r.traccion * r.separacion * 1000) / (Math.PI * v.diametro), 'kN/m');
   p('Longitud por adherencia', 'ta = F/2400', r.longitudAdherencia, 'm');
   p(
     v.tabla ? 'Tabla FHWA · fy = ' + v.fy + ' MPa, Ø' + v.diametro + ' mm' : 'Sin fila FHWA · por adherencia',
@@ -60,16 +65,16 @@ function pasadores(pasos, d, r, factores, espesorCalculado) {
   };
   const p = cuentaGrupo(pasos, 'Reparto · ' + (d.posicion ?? 'borde'), v, 'MAR p. 64');
   const cociente = v.ancho / v.separacion;
+  v.s = 100 * v.separacion;
   p(
     'Cantidad · empate al par',
-    r.pasadores < cociente && cociente % 1 === 0.5 ? 'N = ⌊ancho/separacion⌋' : 'N = ⌊ancho/separacion + 0.5⌋',
+    r.pasadores < cociente && cociente % 1 === 0.5 ? 'N = ⌊100·ancho/s⌋' : 'N = ⌊100·ancho/s + 0.5⌋',
     r.pasadores
   );
   p('Alcance', 'L = 1.8·l', r.alcance, 'm');
   const indice = factores.indexOf(1);
   const muestra = indice === 0 ? 1 : indice - 1;
-  v.s = v.separacion;
-  p('Reparto · pasador ' + (muestra + 1) + ' junto al crítico', 'F' + (muestra + 1) + ' = máx(0; 1 − s/L)', factores[muestra]);
+  p('Reparto · pasador ' + (muestra + 1) + ' junto al crítico', 'F' + (muestra + 1) + ' = máx(0; 1 − s/(100·L))', factores[muestra]);
   const suma = factores.map((f, i) => {
     v['F' + (i + 1)] = f;
     return 'F' + (i + 1);

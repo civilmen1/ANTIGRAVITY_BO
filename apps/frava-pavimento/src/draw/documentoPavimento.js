@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { dato } = require('../../../frava-canal/src/costos/memoriaCostos');
 const { cuentaGrupo, desarrolloHtml, deDetalle, esc, num, control, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -36,7 +37,7 @@ function datosEntrada(tipo, entrada, origenes) {
       const inicial = capa ? ejemplo[clave]?.[k] : ejemplo[k];
       // Las resistencias del ejemplo se convierten de psi a MPa en datos.js.
       const convertido = v === inicial && ['Mr', 'E', 'Sc', 'Ec'].includes(k);
-      filas.push([(capa ? clave + ' · ' : '') + nombre, convertido || heredado(origenes, k) ? num(v) : dato(v), unidad,
+      filas.push([(capa ? clave + ' · ' : '') + nombre, k === 'separacion' ? enCm(v * 1000) : convertido || heredado(origenes, k) ? num(v) : dato(v), unidad,
         origenes?.[k] ?? origen(tipo, k, v, inicial)]);
     }
   }
@@ -77,7 +78,7 @@ function documentoPavimento(tipo, entrada, r, datos, ecuaciones, filas, motivo, 
         control('Abertura · MAR p. 37', r.abertura, 1, 'mm', r.trabazon));
       break;
     case 'amarre':
-      controles.push(deDetalle(control('Separación · FHWA, MAR p. 35', r.separacion, 1.20, 'm', r.separacion <= 1.20)),
+      controles.push(deDetalle(control('Separación · FHWA, MAR p. 35', r.separacion * 100, 120, 'cm', r.separacion <= 1.20, false, 0)),
         control('Adherencia · MAR p. 34', r.adherencia, 2400, 'kPa', r.adherencia <= 2400, false, 0));
       break;
     case 'losa':

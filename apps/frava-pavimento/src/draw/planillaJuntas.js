@@ -1,4 +1,5 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { errorSeparacion } = require('../ui/datos');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { calcularPasadores } = require('../calc/pasadores');
 const { calcularAmarre } = require('../calc/amarre');
 const { errorVia } = require('./civil3dPavimento');
@@ -27,7 +28,7 @@ function calcularJuntasPlano({ via, L, pasadores, amarre }) {
 function geometriaJuntas({ via, L, pasadores, amarre }, errores = []) {
   const p = calcularPasadores({ ancho: via?.anchoCarril, ...pasadores });
   const a = calcularAmarre(amarre);
-  errores.push(...p.errores, ...a.errores);
+  errores.push(...p.errores.map(errorSeparacion), ...a.errores.map(errorSeparacion));
   const escalaMinima = Math.max(3 * L / 228, via?.carriles * via?.anchoCarril / 88) * 1000;
   const resultado = { ...via, L, escalaMinima, pasadores, amarre, rp: p.resultado, ra: a.resultado };
   if (p.ok) {
@@ -45,13 +46,13 @@ function geometriaJuntas({ via, L, pasadores, amarre }, errores = []) {
 
 function planillaJuntas({ L, carriles, pasador, barra }) {
   const losas = Math.ceil(1000 / L - 1e-9);
-  const filas = ['Elemento,Diametro_mm,Separacion_m,Longitud_m,Cantidad_por_km,Peso_kg_por_km'];
+  const filas = ['Elemento,Diametro_mm,Separacion_cm,Longitud_m,Cantidad_por_km,Peso_kg_por_km'];
   let total = 0;
   function agregar(nombre, { diametro, separacion, longitud, cantidad }, multiplicador) {
     const n = losas * multiplicador * cantidad;
     const peso = n * longitud * Math.PI * (diametro / 1000) ** 2 / 4 * 7850;
     total += peso;
-    filas.push([nombre, diametro, +numeroVisible(separacion), longitud, n, peso.toFixed(2)].join(','));
+    filas.push([nombre, diametro, enCm(separacion * 1000), longitud, n, peso.toFixed(2)].join(','));
   }
   agregar('Pasadores', pasador, carriles);
   if (carriles > 1) agregar('Barras de amarre', barra, carriles - 1);

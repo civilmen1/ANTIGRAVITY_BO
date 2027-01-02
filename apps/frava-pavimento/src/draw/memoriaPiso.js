@@ -1,3 +1,5 @@
+const { cuantiaRetraccion } = require('./cuantiasPavimento');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { rotulos } = require('../opcionesPiso');
 const { esc, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
@@ -8,7 +10,7 @@ const { plantaPiso, seccionPiso } = require('./graficosPiso');
 const camposPiso = {
   h: ['Espesor h', 'mm'], fck: ['Resistencia cilíndrica fck', 'MPa'], k: ['Módulo de reacción k', 'MN/m³'],
   fR1: ['Resistencia residual fR1', 'MPa'], fR4: ['Resistencia residual fR4', 'MPa'],
-  pasador: ['Diámetro del pasador', 'mm'], separacion: ['Separación de pasadores', 'mm'], e: ['Abertura e', 'mm'],
+  pasador: ['Diámetro del pasador', 'mm'], separacion: ['Separación de pasadores', 'cm'], e: ['Abertura e', 'mm'],
   L: ['Longitud del paño L', 'm'], fy: ['Fluencia fy', 'MPa'], f: ['Fricción f', '—'],
   lado: ['Lado de la placa', 'mm'], placa: ['Espesor de placa', 'mm'], x: ['Separación x', 'mm'], y: ['Separación y', 'mm'],
 };
@@ -23,7 +25,8 @@ function filasPiso(r) {
     ['Espesor', r.h, 'mm'], ['Rige', 'Carga ' + (r.indice + 1) + ' · ' + c.rige],
     ['Relación máxima', n(r.relacionMaxima, 4)], ['Radio de rigidez l', n(r.l, 0), 'mm'],
     ['λ', n(r.lambda, 4), '1/m'], ['Momento Mn', n(r.Mn), 'kN·m/m'], ['Momento Mp', n(r.Mp), 'kN·m/m'],
-    ...(r.aceroRetraccion == null ? [] : [['Acero equivalente de retracción (informativo)', n(r.aceroRetraccion), 'mm²/m']]),
+    ...(r.aceroRetraccion == null ? [] : [['Acero equivalente de retracción (informativo)', n(r.aceroRetraccion), 'mm²/m'],
+      ['Cuantía equivalente de retracción (informativa)', n(cuantiaRetraccion(r), 2), '%']]),
     ...(r.pasador ? Object.entries(r.pasador).map(([k, v]) => ['Pasador · ' + k, n(v, 2), 'kN']) : []),
   ];
 }
@@ -45,7 +48,7 @@ function entradaPiso(e) {
   const filas = [['Modo', rotulos[e.modo ?? 'verificar'], '', 'Ingresado']];
   function agregar(datos, clave, defecto) {
     const [titulo, unidad] = camposPiso[clave];
-    filas.push([titulo, dato(datos[clave] ?? defecto), unidad, datos[clave] == null
+    filas.push([titulo, unidad === 'cm' ? enCm(datos[clave] ?? defecto) : dato(datos[clave] ?? defecto), unidad, datos[clave] == null
       ? 'Por defecto · ' + (clave === 'f' ? 'U. Nacional de Colombia' : 'FRAVA') : 'Ingresado']);
   }
   if (e.modo !== 'dimensionar') agregar(e, 'h');

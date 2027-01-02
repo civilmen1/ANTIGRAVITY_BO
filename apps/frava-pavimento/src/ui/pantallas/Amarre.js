@@ -1,11 +1,16 @@
-import { Texto } from '../../../../frava-canal/src/ui/piezas';
+import { Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
+import { Texto, Titulo } from '../../../../frava-canal/src/ui/piezas';
 import React from 'react';
-import { filasAmarre, memoriaAmarreHtml } from '../../draw/memoriaAmarre';
+import { cuantiaAmarre, filasAmarre, memoriaAmarreHtml } from '../../draw/memoriaAmarre';
 import CalculoPavimento, { Campos, SelectorEditable, useLosa } from './CalculoPavimento';
 
 export default function Amarre(props) {
   const datos = useLosa('amarre', props);
-  return <CalculoPavimento {...props} {...datos} filas={filasAmarre} memoria={memoriaAmarreHtml}>
+  return <CalculoPavimento {...props} {...datos} filas={filasAmarre} memoria={memoriaAmarreHtml}
+    detalle={r => {
+      const { fila: [nombre, valor, limite, estado] } = cuantiaAmarre(datos.calculo.entrada, r);
+      return <><Titulo>Cuantías de acero</Titulo><Resultados valores={[[nombre, valor + ' · Criterio ' + limite, estado]]} /></>;
+    }}>
     <Texto>W es la distancia de la junta longitudinal al borde libre.</Texto>
     <Campos {...datos} lista={['h', 'W', 'gammaC', 'f']} />
     <SelectorEditable datos={datos} campo="diametro" titulo="Barra · FHWA · MAR p. 35"

@@ -9,6 +9,7 @@ const DG14 = { Q: 8.4950539776, B: 1.524, D: 1.524, nCeldas: 1, L: 76.2, S: 0.02
 const EJ53 = { Q: 0.05, z1: 4, z2: 25, SL: 0.01, n: 0.016, h: 0.3, fClima: 1 };
 const LLUVIA = { C: 0.8, i: 90, anchoTributario: 10, longitud: 500 };
 
+const { revisarCuantias } = require('../draw/cuantiasCajon');
 const { calcularCajonEstructura, defecto, recubrimientos } = require('../calc/cajonEstructura');
 const TESA = { luz: 1.5, altura: 1.5, espesorLosaSuperior: 0.25, espesorLosaInferior: 0.25,
   espesorMuro: 0.25, relleno: 2.5, gammaSuelo: 21.6, phiSuelo: 29, fc: 21, fy: 420 };
@@ -86,7 +87,10 @@ function formularioEstructura(d) {
     entrada.recubrimientos[k] = entrada[k];
     delete entrada[k];
   }
-  return { entrada, ...calcularCajonEstructura(entrada) };
+  const caso = calcularCajonEstructura(entrada);
+  if (!caso.ok) return { entrada, ...caso };
+  const resultado = revisarCuantias(entrada, caso.resultado);
+  return { entrada, ...caso, resultado, avisos: resultado.avisos };
 }
 
 function filasEntrada(datos, origen) {

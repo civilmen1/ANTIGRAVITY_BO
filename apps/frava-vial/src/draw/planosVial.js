@@ -1,9 +1,10 @@
-const { num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
+const { enCm, num: numeroVisible } = require('../../../frava-canal/src/draw/numero');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
 const { dxfLaminaComun } = require('../../../frava-canal/src/draw/dxfLamina');
 const { svgGrupo, proyectarArmado, extruir, cara: superficie } = require('../../../frava-canal/src/draw/vista3d');
 const { grupo, dimension, render } = require('../../../frava-agua/src/draw/planosAgua');
+const { revisarCuantias } = require('./cuantiasCajon');
 const { calcularCajonEstructura, defecto, recubrimientos, nombres } = require('../calc/cajonEstructura');
 const { calcularCajonHidraulica } = require('../calc/cajonHidraulica');
 const { calcularCuneta } = require('../calc/cuneta');
@@ -33,7 +34,7 @@ function modeloCajon(hid, est) {
   if (!coinciden(h, d)) {
     throw new Error('La luz, altura y cantidad de celdas deben coincidir con la hidráulica.');
   }
-  return { tipo: 'cajon', hidraulica: h, estructura: d, agua: hid.resultado, resistencia: est.resultado };
+  return { tipo: 'cajon', hidraulica: h, estructura: d, agua: hid.resultado, resistencia: revisarCuantias(d, est.resultado) };
 }
 
 function calcularPlanos({ tipo, datos, hidraulica, estructura }) {
@@ -194,7 +195,7 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }, opciones
       v.texto(x + 3.5, y - 1, i ? 'ext.' : 'int.');
       const acero = r.elementos[id].caras[cara].barra;
       const altura = estrecha ? -signo * (4 + 4 * i) : (losa ? -signo : delta) * 5;
-      v.texto(estrecha ? centro + delta * 2 : x, y - 1 + altura, `Ø${acero.diam} c/${acero.sep / 10} cm`);
+      v.texto(estrecha ? centro + delta * 2 : x, y - 1 + altura, `Ø${acero.diam} c/${enCm(acero.sep, 1)} cm`);
     }
   }
   if (opciones.vista === 'perfil') return v;
@@ -212,11 +213,11 @@ function seccionCajon({ estructura: d, hidraulica: h, resistencia: r }, opciones
     tabla.texto(-34, y, posicion(id) + ' · ' + nombres[id]);
     for (const cara of ['interior', 'exterior']) {
       const { cumple, barra } = elemento.caras[cara];
-      tabla.texto(cara === 'interior' ? 1 : 36, y, cumple ? `Ø${barra.diam} c/${barra.sep} mm` : 'No cumple');
+      tabla.texto(cara === 'interior' ? 1 : 36, y, cumple ? `Ø${barra.diam} c/${enCm(barra.sep, 1)} cm` : 'No cumple');
     }
   });
   const pieTabla = 15 - elementos.length * 10;
-  tabla.texto(0, pieTabla, 'Diámetro y separación en mm');
+  tabla.texto(0, pieTabla, 'Ø en mm y separación en cm');
   return { escala, grupos: [v, iso, tabla] };
 }
 

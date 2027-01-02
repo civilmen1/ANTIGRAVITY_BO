@@ -1,6 +1,7 @@
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { calcularCajonHidraulica, ENTRADAS_CAJON } = require('../calc/cajonHidraulica');
-const { tablaVial, documentoVial } = require('./documentoVial');
+const { documentoVial } = require('./memoriaVial');
+const { tablaVial } = require('./documentoVial');
 
 const TITULO_CAJON = 'Memoria · Alcantarilla cajón';
 const control = r => r.control === 'entrada' ? 'Entrada' : 'Salida';

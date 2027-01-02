@@ -8,15 +8,15 @@ import { Texto, Boton, Campo, Opciones, Titulo } from '../../../../frava-canal/s
 import { Mensajes, Resultados } from '../../../../frava-canal/src/ui/pantallas/Resalto';
 import { BotonesMemoria } from '../../../../frava-canal/src/ui/documento';
 import { useTema, F } from '../../../../frava-canal/src/ui/tema';
-import { calcular, campos, inicial, camposLosa, fuentes, origenLosa } from '../datos';
+import { calcular, camposPasadores, campos, inicial, camposLosa, fuentes, origenLosa } from '../datos';
 import { OBRAS } from '../menu';
 
-export function usePavimento(tipo, transito) {
-  const [d, cambiar] = useState(inicial[tipo]);
+export function usePavimento(tipo, transito, base = inicial[tipo], convertir) {
+  const [d, cambiar] = useState(base);
   useEffect(() => {
     if (transito) cambiar(prev => tipo === 'transito' ? transito : { ...prev, ...transito });
   }, [tipo, transito]);
-  const calculo = useMemo(() => calcular(tipo, d), [tipo, d]);
+  const calculo = useMemo(() => calcular(tipo, convertir ? convertir(d) : d), [tipo, d, convertir]);
   return { d, cambiar, tipo, calculo };
 }
 
@@ -27,7 +27,8 @@ export function useLosa(tipo, { rigido, acento }) {
     if (rigido?.origen) editar(({ h, k, ...resto }) => resto);
   }, [rigido]);
   const heredados = rigido ? { h: rigido.D / 100, ...(tipo === 'amarre' ? {} : { k: rigido.k }) } : {};
-  const d = { ...inicial[tipo], ...heredados, ...edicion };
+  const base = tipo === 'pasadores' ? camposPasadores(inicial[tipo]) : inicial[tipo];
+  const d = { ...base, ...heredados, ...edicion };
   const cambiar = nuevo => {
     const cambios = {};
     for (const [k, v] of Object.entries(nuevo)) {
@@ -43,14 +44,14 @@ export function useLosa(tipo, { rigido, acento }) {
   for (const k of Object.keys(heredados)) {
     if (!(k in edicion)) origenes[k] = rigido.origen ?? 'Pavimento rígido · AASHTO 93';
   }
-  const calculo = calcular(tipo, d);
+  const calculo = calcular(tipo, tipo === 'pasadores' ? camposPasadores(d, true) : d);
   return { d, cambiar, tipo, acento, calculo, origenes };
 }
 
 export function Campos({ d, cambiar, lista, tipo, origenes }) {
   return lista.map(k => {
     const [etiqueta, unidad] = (fuentes[tipo] ? camposLosa : campos)[k];
-    const ayuda = fuentes[tipo] && (origenes?.[k] ?? origenLosa(tipo, k, Number(d[k])));
+    const ayuda = fuentes[tipo] && (origenes?.[k] ?? origenLosa(tipo, k, Number(k === 'separacion' ? camposPasadores(d, true)[k] : d[k])));
     return <Campo key={k} ayuda={ayuda === 'Usuario' ? undefined : ayuda}
       teclado={['pendiente', 'dTsuperior', 'dTinferior'].includes(k) ? 'default' : 'decimal-pad'}
       etiqueta={etiqueta} unidad={unidad} valor={String(d[k] ?? '')}
@@ -175,7 +176,7 @@ export default function CalculoPavimento({ PanelPavimento, children, tipo, calcu
       {resultado.cumple != null && <Text style={{ fontFamily: F.textoB, color: resultado.cumple ? C.ok : C.mal }}>
         {resultado.cumple ? 'Cumple' : 'No cumple'}
       </Text>}
-      <Resultados valores={filas(resultado)} />
+      <Resultados valores={filas(resultado, entrada)} />
       {detalle?.(resultado)}
       {(['flexible', 'rigido'].includes(tipo) || (tipo === 'pca' && resultado.h != null)) &&
         <Boton texto="Llevar a la comparación económica" onPress={() => props.comparar(tipo, entrada, resultado)} />}

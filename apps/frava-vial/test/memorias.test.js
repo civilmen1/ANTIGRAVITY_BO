@@ -53,7 +53,7 @@ test('estructura TESA presenta fuentes, recubrimientos, armadura y falla por cor
     'Verificaciones', 'Observaciones', 'Control del documento',
   ]);
   for (const cita of ['FV-EST-', 'AASHTO LRFD', 'Rodríguez', 'CulvertCalc', 'LTRC', 'TESA',
-    'Recubrimiento exterior de losa inferior', 'Ø16 c/12.5', 'FRAVA Vial v']) assert.ok(html.includes(cita), cita);
+    'Recubrimiento exterior de losa inferior', 'Ø16 c/12.5 cm', 'FRAVA Vial v']) assert.ok(html.includes(cita), cita);
   assert.match(html.split('Verificaciones')[1].split('Observaciones')[0], /No cumple.*cortante/);
   assert.doesNotMatch(html, /preliminar|NaN|Infinity|undefined/i);
 });

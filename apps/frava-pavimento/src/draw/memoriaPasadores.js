@@ -1,11 +1,13 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { inicial } = require('../ui/datos');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { dato, documentoPavimento, radio, ecuacionRadio } = require('./documentoPavimento');
 
-function filasPasadores(r) {
+function filasPasadores(r, e = inicial.pasadores) {
   return [
     radio(r),
+    ['Separación entre centros', enCm((e.separacion ?? inicial.pasadores.separacion) * 1000), 'cm'],
     ['Diámetro de tabla', num(r.diametroTabla, 1), 'mm'],
     ['Longitud de tabla', num(r.longitudTabla, 2), 'm'],
     ['Pasadores en el ancho', num(r.pasadores, 0)],
@@ -47,7 +49,7 @@ function memoriaPasadoresHtml(e, r, meta) {
     'PCA 1975, MAR p. 66. Se toma la primera fila que cubre h. Diámetro analizado d = ' + dato(e.diametro ?? r.diametroTabla) + ' mm.',
     'MAR p. 64. El número de pasadores se redondea al entero más cercano, con empates al par. La mitad de P se reparte en proporción a F = máx(0, 1−x/(1.8·l)) para cada distancia x.',
     'Friberg, MAR p. 62 y p. 63. El ejemplo confirma β³ en la deflexión. El límite ACI usa el diámetro en pulgadas.',
-  ], filasPasadores(r), 'Se exige σb ≤ fb (MAR p. 62).',
+  ], filasPasadores(r, e), 'Se exige σb ≤ fb (MAR p. 62).',
   `<div style="break-inside:avoid"><h3>${titulo}</h3>${svg}</div>${tablaVial(filas.slice(1), filas[0])}`, { factores });
 }
 
