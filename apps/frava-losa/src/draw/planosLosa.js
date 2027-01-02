@@ -304,7 +304,11 @@ function datosPlanoLosa(modelo, meta = {}) {
     const fondo = nota.p[1];
     const factor = Math.min(1, (221 - y) / (fondo - y));
     const ajustar = p => { p[1] = y + factor * (p[1] - y); };
-    for (const t of textos) if (t.p[0] >= 292 && t.p[1] > y && t.p[1] <= fondo) ajustar(t.p);
+    for (const t of textos) if (t.p[0] >= 292 && t.p[1] > y && t.p[1] <= fondo) {
+      ajustar(t.p);
+      // La letra no se reduce. Se baja para centrarla entre las dos líneas de su renglón.
+      t.p[1] += 2.4 * (1 - factor);
+    }
     for (const linea of lineas) if (linea[0][0] === 290 && linea[0][1] > y) linea.forEach(ajustar);
   }
   return plano;
