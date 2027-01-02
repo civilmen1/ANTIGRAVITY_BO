@@ -97,6 +97,45 @@ def franja(M, d, h, fc, fy, diam, asmin, smax):
             'cumple': pm >= M and et >= 0.004}
 
 
+# ---------------------------------------------------------------- refuerzo de esquina (codex/fuentes/losa-esquinas.md, NSR-10 C.13.3.6)
+ESQUINAS = {1: ['NE', 'NO', 'SE', 'SO'], 4: ['SO'], 6: ['SE', 'SO'], 7: ['NO', 'SO']}   # N es el borde largo de arriba; E, el corto derecho
+
+
+def esquinas(caso, la, lb, MaPos, MbPos, dA, dB, arm, h, fc, fy, diam, asmin, smax):
+    if caso not in ESQUINAS:
+        return None
+    M = max(MaPos, MbPos)
+    r = {'cuales': ESQUINAS[caso], 'lado': lb / 5, 'M': M,
+         'superiorA': franja(M, dA, h, fc, fy, diam, asmin, smax), 'superiorB': franja(M, dB, h, fc, fy, diam, asmin, smax)}
+    ab = math.pi * diam ** 2 / 4
+    for clave, dd, f in (('inferiorA', dA, arm['aPos']), ('inferiorB', dB, arm['bPos'])):
+        q = franja(M, dd, h, fc, fy, diam, asmin, smax)
+        panel_ = f.get('AsProvisto')
+        x = {'M': M, 'd': dd, 'AsReq': q['AsReq'], 'As': q['As'], 'AsPanel': panel_, 'AsAdicional': None, 's': None, 'cumple': False}
+        r[clave] = x
+        if q['As'] is None or panel_ is None:
+            continue
+        x['AsAdicional'] = mas = max(0.0, q['As'] - panel_)
+        total = panel_
+        if mas > 1e-6:
+            x['sCalculo'] = 1000 * ab / mas
+            s = math.floor(min(x['sCalculo'], smax) / 10 + 1e-9) * 10
+            if s < 10:
+                continue
+            x['s'], total = s, panel_ + 1000 * ab / s
+        a = total * fy / (0.85 * fc * 1000)
+        c = a / beta1(fc)
+        et, ety = 0.003 * (dd - c) / c, fy / ES
+        phi = 0.65 if et <= ety else (0.9 if et >= 0.005 else 0.65 + (et - ety) * 0.25 / (0.005 - ety))
+        pm = phi * total * fy * (dd - a / 2) / 1e6
+        x.update(AsProvisto=total, et=et, phiMn=pm, cumple=pm >= M and et >= 0.004)
+    r['cumple'] = all(r[k]['cumple'] for k in CAPAS)
+    return r
+
+
+CAPAS = ('superiorA', 'superiorB', 'inferiorA', 'inferiorB')
+
+
 # ---------------------------------------------------------------- panel por coeficientes (§2, §4, §5, §8)
 def panel(d):
     la, lb, caso, h = d['la'], d['lb'], d['caso'], d['h']
@@ -143,7 +182,8 @@ def panel(d):
          'AsMin': asmin, 'sMax': smax, 'armado': arm, 'cortante': cor,
          'cargaVigaLarga': c['qa'] * qu * la / 2, 'cargaVigaCorta': max(c['qb'] * qu * lb / 2, qu * la / 3),
          'hMinimo': hmin, 'cumpleEspesor': h >= hmin}
-    r['cumple'] = r['cumpleEspesor'] and cor['cumple'] and all(f['cumple'] for f in arm.values() if f)
+    esq = r['esquinas'] = esquinas(caso, la, lb, MaPos, MbPos, dA, dB, arm, h, fc, fy, diam, asmin, smax)
+    r['cumple'] = r['cumpleEspesor'] and cor['cumple'] and all(f['cumple'] for f in arm.values() if f) and (esq is None or esq['cumple'])
     return r
 
 
@@ -289,27 +329,39 @@ def comparar(caso, app, ref):
         limite = True
     elif cor_app.get('cumple') != cor['cumple']:
         falla('%s: cortante.cumple = %s' % (pid, cor_app.get('cumple')))
-    for clave, f in ref['armado'].items():
-        fa = (app.get('armado') or {}).get(clave)
+    esq, esq_app = ref['esquinas'], app.get('esquinas')
+    pares = [('armado.' + k, f, (app.get('armado') or {}).get(k)) for k, f in ref['armado'].items()]
+    if esq is not None:
+        if not isinstance(esq_app, dict):
+            falla('%s: falta esquinas' % pid)
+            return
+        if sorted(esq_app.get('cuales') or []) != esq['cuales']:
+            falla('%s: esquinas.cuales = %s, esperado %s' % (pid, esq_app.get('cuales'), esq['cuales']))
+        comparar_dic(pid, 'esquinas', esq_app, esq, ['lado', 'M'])
+        pares += [('esquinas.' + k, esq[k], esq_app.get(k)) for k in CAPAS]
+    antes = len(fallas)
+    for clave, f, fa in pares:
         if f is None:
             if fa is not None:
-                falla('%s: armado.%s debe ser null' % (pid, clave))
+                falla('%s: %s debe ser null' % (pid, clave))
             continue
         if not isinstance(fa, dict):
-            falla('%s: falta armado.%s' % (pid, clave))
+            falla('%s: falta %s' % (pid, clave))
             continue
-        comparar_dic(pid, 'armado.' + clave, fa, f, CAMPOS_FRANJA)
+        comparar_dic(pid, clave, fa, f, CAMPOS_FRANJA + ['AsPanel', 'AsAdicional'])
         if f.get('s') is None:
             if fa.get('s') is not None:
-                falla('%s: armado.%s.s debe ser null' % (pid, clave))
+                falla('%s: %s.s debe ser null' % (pid, clave))
         else:
             x = min(f['sCalculo'], ref['sMax']) / 10
             if abs(x - round(x)) > 1e-3 and fa.get('s') != f['s']:
-                falla('%s: armado.%s.s = %s, esperado %d' % (pid, clave, fa.get('s'), f['s']))
+                falla('%s: %s.s = %s, esperado %d' % (pid, clave, fa.get('s'), f['s']))
         junto = f.get('phiMn') is not None and (casi(f['phiMn'], f['M']) or casi(f['et'], 0.004))
         limite = limite or junto
         if not junto and fa.get('cumple') != f['cumple']:
-            falla('%s: armado.%s.cumple = %s' % (pid, clave, fa.get('cumple')))
+            falla('%s: %s.cumple = %s' % (pid, clave, fa.get('cumple')))
+    if esq is not None and not limite and len(fallas) == antes and esq_app.get('cumple') != esq['cumple']:
+        falla('%s: esquinas.cumple = %s' % (pid, esq_app.get('cumple')))
     if not limite and app.get('cumple') != ref['cumple']:
         falla('%s: cumple = %s, esperado %s' % (pid, app.get('cumple'), ref['cumple']))
 

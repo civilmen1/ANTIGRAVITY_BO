@@ -35,7 +35,7 @@ def nodo(js):
 INICIAL = nodo("console.log(JSON.stringify(require('./src/ui/datos').inicial))")
 I = lambda t, **k: {**INICIAL[t], **k}  # noqa: E731
 CASOS = [  # (caso, tipo, datos, ancho, extensión, cumple, hay acero)
-    ('panel', 'panel', I('panel'), 5, 1, True, True), ('panel de esquina', 'panel', I('panel', la=3, lb=6, caso=4), 5, .8, True, True),
+    ('panel', 'panel', I('panel'), 5, 1, True, True), ('panel de esquina', 'panel', I('panel', la=3, lb=6, caso=4), 5, .8, True, True), ('panel con cuatro esquinas', 'panel', I('panel', caso=1, h=160), 5, 1, True, True),
     ('panel delgado', 'panel', I('panel', h=100), 5, 1, False, True), ('panel con extensión excesiva', 'panel', I('panel'), 5, 3, True, False),
     ('maciza simple', 'unaDireccion', I('unaDireccion'), 5, 1, True, True), ('maciza extrema', 'unaDireccion', I('unaDireccion', tramo='extremo', vanos=2, ln=3, h=130), 6, .9, True, True),
     ('maciza en voladizo', 'unaDireccion', I('unaDireccion', tramo='voladizo', ln=1.5), 4, 1.2, True, True),
@@ -127,6 +127,10 @@ def esperado(tipo, m, ancho, ext):
         kg = acero_sin_vigas(d, r, barras) + acero_estribos(d, r)
     else:
         kg = sum(b['cantidad'] * b['longitud'] for b in barras) * area(d['diametro']) * KG / (d['la'] * d['lb'] if tipo == 'panel' else ancho * d['ln'])
+        if tipo == 'panel' and r.get('esquinas'):
+            e = r['esquinas']
+            n = sum(math.floor(e['lado'] * 1000 / e[k]['s'] + 1e-9) + 1 for k in ('superiorA', 'superiorB', 'inferiorA', 'inferiorB') if e[k]['s'])
+            kg += len(e['cuales']) * n * e['lado'] * area(d['diametro']) * KG / (d['la'] * d['lb'])
     h, enc = d['h'] / 1000, 1
     if tipo == 'sinVigas' and d.get('hAbaco'):  # un panel lleva medio ábaco por apoyo; en el borde llega a ras de la losa
         ras = [e['c'] / 2000 if e['extremo'] else 0 for e in r['direcciones']]

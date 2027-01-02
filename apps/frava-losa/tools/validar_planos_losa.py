@@ -73,6 +73,16 @@ def grupos(caso):
     return r, [(pos, clave, db, n, largo, sentido, bordes, arm[clave]['s']) for pos, clave, n, largo, sentido, bordes in g]
 
 
+def piezas_esquina(caso, r):
+    """Barras de esquina: (posición, cantidad, longitud m, separación). Cada capa llena un cuadrado de lb/5 por esquina."""
+    e = r.get('esquinas')
+    if e is None:
+        return []
+    nombres = (('superiorA', 'Esquina superior corta'), ('superiorB', 'Esquina superior larga'),
+               ('inferiorA', 'Esquina inferior corta'), ('inferiorB', 'Esquina inferior larga'))
+    return [(n, len(e['cuales']) * cantidad(e['lado'], e[k]['s']), e['lado'], e[k]['s']) for k, n in nombres if e[k]['s']]
+
+
 def peso_barra(db, largo):
     return math.pi * (db / 1000) ** 2 / 4 * 7850 * largo          # kg, acero de 7850 kg/m³
 
@@ -135,6 +145,23 @@ def revisar_dxf(caso, ruta):
     pedidos = ['PLANTA', 'SECCIÓN', 'VISTA ISOMÉTRICA', f'{lb:.2f}', f'{la:.2f}', f'h = {h} mm', f'{ext:.2f}']
     for pos, clave, db, n, largo, sentido, bordes, s in gr:
         pedidos.append(f'{pos}: Ø{db} c/{s} mm')
+    esq = piezas_esquina(caso, res)
+    for pos, n, largo, s in esq:
+        pedidos.append(f'{pos}: Ø{db} c/{s} mm')
+    if esq:
+        pedidos.append(f"{res['esquinas']['lado']:.2f}")
+    elif any('squina' in t for t in map(str, tx)):
+        lam.falla(f'{nombre}: el caso {d["caso"]} no tiene esquinas exteriores')
+    if planta:
+        for cual in (res['esquinas'] or {'cuales': []})['cuales']:
+            lado = res['esquinas']['lado']
+            u = x0 + (lb - lado if 'E' in cual else 0)
+            v = y0 + (la - lado if 'N' in cual else 0)
+            dentro = [p for p in seg if u - TOL <= min(p[0], p[2]) and max(p[0], p[2]) <= u + lado + TOL
+                      and v - TOL <= min(p[1], p[3]) and max(p[1], p[3]) <= v + lado + TOL]
+            for sentido, largo in (('v', lambda p: abs(p[3] - p[1])), ('h', lambda p: abs(p[2] - p[0]))):
+                if not any(abs(largo(p) - lado) < TOL for p in dentro):
+                    lam.falla(f'{nombre}: en la planta falta una barra {sentido} de {lado:.2f} m en la esquina {cual}')
     na, nb = vl.CONTINUOS[d['caso']]
     if na + nb:
         pedidos.append('Borde continuo')
@@ -158,7 +185,9 @@ def revisar_csv(caso, ruta):
     tabla = {f[0].strip(): f[1:] for f in filas[1:] if len(f) >= 5}
     total = 0.0
     res, gr = grupos(caso)
-    for pos, clave, db, n, largo, sentido, bordes, s in gr:
+    lista = [(pos, db, n, largo) for pos, clave, db, n, largo, *_ in gr]
+    lista += [(pos, gr[0][2], n, largo) for pos, n, largo, s in piezas_esquina(caso, res)]
+    for pos, db, n, largo in lista:
         peso = n * peso_barra(db, largo)
         total += peso
         try:
@@ -168,7 +197,7 @@ def revisar_csv(caso, ruta):
             ok = False
         if not ok:
             lam.falla(f'{nombre}: fila {pos} = {tabla.get(pos)}; se espera Ø{db}, {n} piezas de {largo:.2f} m y {peso:.1f} kg')
-    sobran = set(tabla) - {g[0] for g in gr} - {'Total'}
+    sobran = set(tabla) - {g[0] for g in lista} - {'Total'}
     if sobran:
         lam.falla(f'{nombre}: filas que no corresponden a este caso de bordes: {sorted(sobran)}')
     try:
