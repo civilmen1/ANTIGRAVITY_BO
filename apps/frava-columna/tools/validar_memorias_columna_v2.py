@@ -50,15 +50,15 @@ FILAS = {
     'esbeltez': m1.FILAS['esbeltez'],
     'estribos': [
         ('Diámetro mínimo del estribo', lambda r: r['diametroMinimo'], 0),
-        ('Separación máxima de los estribos', lambda r: r['separacionMaxima'], 0),
+        ('Separación máxima de los estribos', lambda r: r['separacionMaxima'], 'cm'),
     ],
     'espiral': [
         ('Diámetro mínimo de la espiral', lambda r: r['diametroMinimo'], 0),
         ('Diámetro del núcleo', lambda r: r['nucleo'], 0),
         ('Cuantía volumétrica mínima', lambda r: 100 * r['cuantiaMinima'], 3),
         ('Cuantía volumétrica provista', lambda r: 100 * r['cuantia'], 3),
-        ('Paso máximo por cuantía', lambda r: r['pasoMaximoPorCuantia'], 1),
-        ('Paso libre', lambda r: r['pasoLibre'], 0),
+        ('Paso máximo por cuantía', lambda r: r['pasoMaximoPorCuantia'], 'cm'),
+        ('Paso libre', lambda r: r['pasoLibre'], 'cm'),
     ],
 }
 CITAS = {

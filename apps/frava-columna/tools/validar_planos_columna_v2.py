@@ -107,7 +107,7 @@ def revisar_dxf(caso, ruta):
         lam.falla(f'{nombre}: falta en C-ANNO-GRAF la curva de diseño φPn–φMn')
     tx = lam.textos(doc)
     s = caso['separacionEstribos']
-    transversal = f'Espiral Ø{est} paso {s} mm' if espiral else f'Estribos circulares Ø{est} c/{s} mm'
+    transversal = f'Espiral Ø{est} paso {s / 10:g} cm' if espiral else f'Estribos circulares Ø{est} c/{s / 10:g} cm'
     pedidos = ['SECCIÓN', 'DIAGRAMA DE INTERACCIÓN', 'VISTA ISOMÉTRICA', f'D = {D:.2f}', f'{n} Ø{db}', transversal,
                f"φPn,máx = {ref['phiPnMax']:.0f} kN", 'φMn (kN·m)', 'φPn (kN)']
     if espiral:

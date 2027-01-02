@@ -113,7 +113,7 @@ def revisar_dxf(caso, ruta):
         lam.falla(f'{nombre}: falta en C-ANNO-GRAF la curva de diseño φPn–φMn')
     tx = lam.textos(doc)
     pedidos = ['SECCIÓN', 'DIAGRAMA DE INTERACCIÓN', 'VISTA ISOMÉTRICA', f'{b:.2f}', f'{h:.2f}',
-               f'{total} Ø{db}', f"Estribos Ø{est} c/{caso['separacionEstribos']} mm",
+               f'{total} Ø{db}', f"Estribos Ø{est} c/{caso['separacionEstribos'] / 10:g} cm",
                f"φPn,máx = {ref['phiPnMax']:.0f} kN", 'φMn (kN·m)', 'φPn (kN)']
     if caso['tipo'] == 'verificar':
         pedidos.append(f"Pu = {caso['datos']['Pu']:.0f} kN")
