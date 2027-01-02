@@ -20,8 +20,8 @@ try {
     }
     exige(e && e.cuales.length === esquinas[caso], t + ': número de esquinas'); if (!e) continue;
     for (const cita of ['C.13.3.6', 'C.13.3.6.1', 'C.13.3.6.3', 'C.13.3.6.4', 'p. 264']) exige(m.includes(cita), `${t}: la memoria no trae ${cita}`);
-    exige(new RegExp('Momento de esquina[^|]*\\|' + n2(e.M) + '0?\\|').test(m), `${t}: falta «Momento de esquina» con ${n2(e.M)}`);
-    exige(new RegExp('Lado del refuerzo de esquina[^|]*\\|' + n2(e.lado) + '0?\\|').test(m), `${t}: falta «Lado del refuerzo de esquina» con ${n2(e.lado)}`);
+    exige(new RegExp('Momento de esquina[^|]*\\|' + n2(e.M) + '(0|\\.00)?\\|').test(m), `${t}: falta «Momento de esquina» con ${n2(e.M)}`);
+    exige(new RegExp('Lado del refuerzo de esquina[^|]*\\|' + n2(e.lado) + '(0|\\.00)?\\|').test(m), `${t}: falta «Lado del refuerzo de esquina» con ${n2(e.lado)}`);
     const filas = csv.split('\n').map((f) => f.split(','));
     for (const [k, nombre] of Object.entries(nombres)) {
       const f = e[k], rotulo = `${nombre}: Ø${c.entrada.diametro} c/${f.s} mm`, fila = filas.find((x) => x[0] === nombre);

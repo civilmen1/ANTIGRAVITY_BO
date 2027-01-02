@@ -26,9 +26,9 @@ function preparar() {
   if (!libro.getSheetByName('Resumen')) {
     const hoja = libro.insertSheet('Resumen', 0);
     hoja.appendRow(['Dato', 'Cantidad']);
-    hoja.appendRow(['Personas registradas', '=MAX(0,COUNTA(Personas!A:A)-1)']);
-    hoja.appendRow(['Descargas', '=COUNTIF(Actividad!C:C,"descarga")']);
-    for (const a of APPS) hoja.appendRow(['Descargas de ' + a, '=COUNTIFS(Actividad!C:C,"descarga",Actividad!D:D,"frava-' + a + '")']);
+    hoja.appendRow(['Personas registradas', '=MAX(0;COUNTA(Personas!A:A)-1)']);
+    hoja.appendRow(['Descargas', '=COUNTIF(Actividad!C:C;"descarga")']);
+    for (const a of APPS) hoja.appendRow(['Descargas de ' + a, '=COUNTIFS(Actividad!C:C;"descarga";Actividad!D:D;"frava-' + a + '")']);
     hoja.getRange(1, 1, 1, 2).setFontWeight('bold').setBackground('#14130F').setFontColor('#F4F1E8');
     hoja.setFrozenRows(1);
     hoja.setColumnWidth(1, 240);

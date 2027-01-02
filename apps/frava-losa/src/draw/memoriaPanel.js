@@ -29,7 +29,7 @@ function resumenPanel(d, r) {
   const e = r.esquinas;
   if (e) {
     filas.push(['Esquinas exteriores', e.cuales.join(', '), ''], ['Momento de esquina', num(e.M), 'kN·m/m'],
-      ['Lado del refuerzo de esquina', num(e.lado).replace(/\.00$/, ''), 'm']);
+      ['Lado del refuerzo de esquina', num(e.lado), 'm']);
     for (const [k, nombre] of Object.entries(capasEsquina)) {
       const f = e[k];
       filas.push(f.s ? ['Separación · ' + nombre, num(f.s, 0), 'mm'] :
