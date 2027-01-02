@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { vistaSismica, laminaSismica } = require('./planosSismica');
 const { componerLamina, elegirEscala, laminaA3Html } = require('../../../frava-canal/src/draw/laminaA3');
 const { datosRevision } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -75,7 +76,7 @@ function seccion(armado, perfil) {
     v.texto(-x + r / 2, y + 9, 'Rec. ' + rec + ' mm');
   }
   if (!n1) {
-    v.texto(0, -y - 16, c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : 'Sin armado longitudinal definido');
+    v.texto(0, -y - 16, c.s ? `Estribos Ø${d.estribo} c/${enCm(c.s)} cm` : 'Sin armado longitudinal definido');
     return v;
   }
   const px = columna(0), py = signo * (y - d.d / escala);
@@ -95,7 +96,7 @@ function seccion(armado, perfil) {
   }
   const capas = n2 ? ` · ${n1} + ${n2} en dos capas` : '';
   v.texto(0, -y - 16, 'P1 · ' + (n1 + n2) + ' Ø' + d.diametro + capas, 2.8);
-  const estribos = c.s ? `Estribos Ø${d.estribo} c/${c.s} mm` : c.s === null ? 'Sin estribos por cálculo' : 'Estribos sin dimensionar';
+  const estribos = c.s ? `Estribos Ø${d.estribo} c/${enCm(c.s)} cm` : c.s === null ? 'Sin estribos por cálculo' : 'Estribos sin dimensionar';
   v.texto(0, -y - 22, (c.s ? 'P2 · ' : '') + estribos + (ala ? ` · Rec. ${rec} mm` : ''));
   return v;
 }
@@ -228,7 +229,7 @@ function datosPlanoViga(armado, meta = {}) {
       'Armado de la sección de momento y cortante máximos; el despiece a lo largo de la viga lo define el calculista.',
       `Barras inferiores (mm) · ld ${ld.toFixed(1)} · Gancho estándar ${ldh.toFixed(1)} · Empalme clase B ${empalme.toFixed(1)}.`,
       ...(!f.cumpleCabida ? [`No cumple C.7.6.1. Las barras no caben. Máximo ${f.nMaxCapa} por capa.`] : []),
-      ...(piel ? [`Piel por cara · ${piel.n} Ø${armado.diametroPiel} c/${piel.separacion.toFixed(1)} mm. Diámetro no fijado por C.10.6.7, sin aporte a resistencia.`] : []),
+      ...(piel ? [`Piel por cara · ${piel.n} Ø${armado.diametroPiel} c/${enCm(piel.separacion)} cm. Diámetro no fijado por C.10.6.7, sin aporte a resistencia.`] : []),
       'El acero superior y los portaestribos no se calculan.',
       ...(d.forma && d.forma !== 'rectangular' ? ['Ancho de ala efectivo según C.8.12.'] : []),
       'Cotas en metros salvo indicación. Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).',

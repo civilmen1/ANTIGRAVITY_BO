@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { proyectarArmado, extruir } = require('../../../frava-canal/src/draw/vista3d');
@@ -40,7 +41,7 @@ function vistaSismica(a, id, camara) {
     const marca = c => c[zona] + ' Ø' + c.diametro;
     v.texto(0, 25, 'Sup. ' + marca(r.superior));
     v.texto(0, -34, 'Inf. ' + marca(r.inferior));
-    v.texto(0, -39, posiciones.length ? 'Ø' + estribo + ' c/' + (centro && r.estribosPorExtremo ? s : sc) + ' mm' : 'Sin paso viable');
+    v.texto(0, -39, posiciones.length ? 'Ø' + estribo + ' c/' + enCm(centro && r.estribosPorExtremo ? s : sc) + ' cm' : 'Sin paso viable');
     return v;
   }
   const planta = id === 'planta', alto = planta ? b : h;
@@ -70,11 +71,11 @@ function vistaSismica(a, id, camara) {
     }
     if (posiciones.length) {
       dimension(v, [izq, -y - 7], [X(50), -y - 7], '');
-      v.texto(izq, -y - 12, '1.º a 50 mm');
+      v.texto(izq, -y - 12, '1.º a 5 cm');
     }
     v.texto(0, -29, !sc ? 'Sin paso viable' : r.estribosPorExtremo
-      ? r.estribosPorExtremo + ' estribos por extremo c/' + sc + ' · centro c/' + s + ' mm máximo'
-      : 'Confinamiento continuo c/' + sc + ' mm máximo');
+      ? r.estribosPorExtremo + ' estribos por extremo c/' + enCm(sc) + ' cm · centro c/' + enCm(s) + ' cm máximo'
+      : 'Confinamiento continuo c/' + enCm(sc) + ' cm máximo');
   }
   return v;
 }
@@ -94,12 +95,12 @@ function laminaSismica(a) {
       ['Vsismo', r.Vsismo.toFixed(1) + ' kN'], ['Vdiseño', r.Vdiseno.toFixed(1) + ' kN'],
       ['Confinamiento 2h', r.longitudConfinada + ' mm'], ['Ramas por estribo', String(d.ramas)],
       ['Estribos totales', String(r.totalEstribos)], ['NSR-10 · Título C', estado(r.cumple)]],
-    notas: ['Cotas en mm salvo indicación. Primer estribo a 50 mm de cada cara. Separaciones máximas.',
+    notas: ['Cotas en mm salvo indicación. Primer estribo a 5 cm de cada cara. Separaciones máximas.',
       'Barras adicionales desplazadas en alzado para lectura. Apoyo hasta ln/4 + d desde la cara.',
       'Criterio de dibujo: longitud de corte por confirmar con el diagrama de momentos.',
       'Estribos cerrados con ganchos sísmicos de más de 135° y extensión de 6db, no menor de 75 mm (C.2.2).',
       ...(d.ramas > 2 ? ['Cada rama interior abraza una barra. Alinee con ella las barras de la otra cara (C.7.10.5.3).'] : []),
-      r.empalme ? `Empalmes a más de 2h de la cara. Sup. ${r.empalme.superior.toFixed(0)} · inf. ${r.empalme.inferior.toFixed(0)} mm, con estribos cerrados c/${r.empalme.separacion} mm (C.21.5.2.3).`
+      r.empalme ? `Empalmes a más de 2h de la cara. Sup. ${r.empalme.superior.toFixed(0)} · inf. ${r.empalme.inferior.toFixed(0)} mm, con estribos cerrados c/${enCm(r.empalme.separacion)} cm (C.21.5.2.3).`
         : 'Sin empalmes por traslapo dentro del nudo (C.21.3.4.5).',
       ...(d.nInfCentro > d.nInfApoyo ? ['Refuerzo inferior adicional en la mitad central de la luz, por confirmar.'] : []),
       'Grosores de línea según serie ISO 128 (0.18 / 0.35 / 0.70 mm).'],

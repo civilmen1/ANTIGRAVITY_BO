@@ -34,7 +34,7 @@ function pasosSeccion(datos, r, filas) {
     else filas.push(['Sección', 'Arreglo hallado por búsqueda del primer total suficiente', 'C.7.6',
       'n1 = mín(n; nmáx)', `mín(${n1 + n2}; ${nMaxCapa})`, n1, ''],
     ['Sección', 'Resto en segunda capa', 'C.7.6', 'n2 = n − n1', `${n1 + n2} − ${n1}`, n2, '']);
-    if (n2) filas.push(['Sección', 'Segunda capa', 'C.7.6', 'd2 = dt − db − sv', `${d1} − ${db} − ${separacionCapas}`, d2, 'mm'],
+    if (n2) filas.push(['Sección', 'Segunda capa', 'C.7.6', 'd2 = dt − db − 10·svCm', `${d1} − ${db} − 10·${separacionCapas / 10}`, d2, 'mm'],
       ['Sección', 'Centroide', 'C.10.2', 'd = (n1·dt + n2·d2)/n', `(${n1}·${d1} + ${n2}·${d2})/${n1 + n2}`, r.d, 'mm']);
   }
   return s;
@@ -94,7 +94,7 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
   pasosDemanda(filas, acero, { Mu, d, fc, fy, AsReq, b, bf, hf, forma });
   filas.push([acero, 'Acero mínimo', 'C.10-3', 'As,mín = máx(0.25·√f′c; 1.4)·b·d/fy',
     `máx(0.25·√${fc}; 1.4)·${b}·${d}/${fy}`, AsMin, 'mm²']);
-  if (forma && AsReq != null) {
+  if (AsReq != null) {
     filas.push([acero, 'Mínimo aplicable', 'C.10.5.3', 'As,lim = mín(As,mín; 4·As,an/3)',
       `mín(${AsMin}; 4·${AsReq}/3)`, Math.min(AsMin, 4 * AsReq / 3), 'mm²']);
   }
@@ -112,9 +112,9 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
     pasosResistencia(filas, bloque, r, { b, bf, hf, d1, forma, fc, fy });
     filas.push(
       [detalle, 'Separación', 'C.10.6.4', forma ? 's = (bw − 2·cc − db)/(n1 − 1)' : 's = (b − 2·cc − db)/(n − 1)',
-        `(${b} − 2·(${recubrimiento} + ${estribo}) − ${db})/(${n1} − 1)`, r.separacion, 'mm'],
+        `(${b} − 2·(${recubrimiento} + ${estribo}) − ${db})/(${n1} − 1)`, r.separacion, 'mm→cm'],
       [detalle, 'Máxima por fisuración', 'C.10-4', 'smáx = mín(380·280/fs − 2.5·cc; 300·280/fs)',
-        `mín(380·280/${fs} − 2.5·(${recubrimiento} + ${estribo}); 300·280/${fs})`, r.sMaxFisuracion, 'mm']);
+        `mín(380·280/${fs} − 2.5·(${recubrimiento} + ${estribo}); 300·280/${fs})`, r.sMaxFisuracion, 'mm→cm']);
   }
   const { K, raiz, l0 } = desarrolloBase({ fc, fy, diametro: db }, r.separacion == null ? db : r.separacion - db);
   const q = r.detalle;
@@ -125,8 +125,8 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
   }
   const paso = (nombre, cita, formula, cuenta, valor, unidad = 'mm', entero) =>
     filas.push(['Detalle de barras', nombre, cita, formula, cuenta, valor, unidad, entero]);
-  paso('Separación libre', 'C.7.6.1', 'sl = s − db', `${r.separacion} − ${db}`, r.separacion - db);
-  paso('Separación mínima', 'C.7.6.1', 'smín = máx(db; 25)', `máx(${db}; 25)`, Math.max(db, 25));
+  paso('Separación libre', 'C.7.6.1', 'sl = s − db', `${r.separacion} − ${db}`, r.separacion - db, 'mm→cm');
+  paso('Separación mínima', 'C.7.6.1', 'smín = máx(db; 25)', `máx(${db}; 25)`, Math.max(db, 25), 'mm→cm');
   paso('Raíz limitada', 'C.12.1.2', 'R = mín(√f′c; 8.3)', `mín(√${fc}; 8.3)`, raiz, '√MPa');
   paso('Desarrollo sin mínimo', 'Tabla C.12.2.2', 'l0 = fy·db/(K·R)', `${fy}·${db}/(${K}·${raiz})`, l0);
   paso('Longitud de desarrollo', 'C.12.2.2', 'ℓd = máx(300; l0)', `máx(300; ${l0})`, q.ld);
@@ -139,7 +139,7 @@ function pasosFlexion(datos, r, filas, { bw: b, bf, hf, d1 }) {
     paso('Zona de piel', 'C.10.6.7', 'z = h/2 − (h − dt)', `${h}/2 − (${h} − ${d1})`, zona);
     paso('Barras por cara', 'C.10.6.7', 'np = ⌈z/smáx⌉', `⌈${zona}/${r.sMaxFisuracion}⌉`, n, '',
       red => Math.ceil(red(zona) / red(r.sMaxFisuracion)));
-    paso('Separación de piel', 'C.10.6.7', 'sp = z/np', `${zona}/${n}`, separacion);
+    paso('Separación de piel', 'C.10.6.7', 'sp = z/np', `${zona}/${n}`, separacion, 'mm→cm');
   }
 }
 

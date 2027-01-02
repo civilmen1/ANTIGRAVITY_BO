@@ -1,3 +1,4 @@
+import { camposEnCm } from '../../../../frava-canal/src/draw/numero';
 import PanelViga from '../PanelViga';
 import React from 'react';
 import { Texto, Boton, Opciones, Titulo } from '../../../../frava-canal/src/ui/piezas';
@@ -38,7 +39,8 @@ function Resumen({ memoria, salida }) {
 export default function Plano(props) {
   const [origen, setOrigen] = React.useState('flexion');
   const simple = useHerramienta(ejemplo, calcularPlano);
-  const capas = useHerramienta(ejemploT, calcularPlano);
+  const capas = useHerramienta(() => camposEnCm(ejemploT, campos),
+    datos => calcularPlano(camposEnCm(datos, campos, true)));
   const conCapas = origen === 'flexionT';
   const { d, set, r } = conCapas ? capas : simple;
   const { f, c, luz, armado, error } = r;

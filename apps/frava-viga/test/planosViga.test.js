@@ -91,6 +91,7 @@ test('Las dos salidas comparten la planilla y la jaula calculada', () => {
 test('La salida para PDF y SVG incluye la nota de anclaje, gancho y empalme', () => {
   const meta = { fecha: '04/12/2026' };
   const html = planoVigaHtml(ejemplo(), meta);
+  assert.ok(html.includes('Estribos Ø10 c/22 cm'));
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'),
-    '989a5a856d949a781f016276560c8a4c582eaa04063ce602c9ffb0a883cc2db0');
+    'e0881c49d40f4b361c06ee00b93c01db67a7d2449e1d8fc1cad55d2012367a3b');
 });

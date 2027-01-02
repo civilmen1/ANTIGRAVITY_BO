@@ -1,3 +1,5 @@
+const { filasCuantia, pasosCuantia } = require('./cuantiasViga');
+const { enCm, camposEnCm } = require('../../../frava-canal/src/draw/numero');
 const { graficasViga } = require('./graficasViga');
 const { pasosSeccion } = require('./desarrolloViga');
 const { documentoHtml, num, desarrolloHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
@@ -29,31 +31,43 @@ function valorEntrada(k, valor) {
   return valor;
 }
 
-function documentoViga({ tipo, metodo, pasos, filas, verificaciones, columnas, criterio, resumenCaso }) {
+function documentoViga({ tipo, metodo, pasos, filas, verificaciones: controles, columnas, criterio, resumenCaso }) {
   const { titulo, grupo } = OBRAS.find(o => o.id === tipo);
   const ejemplo = inicial[tipo] || inicialV2[tipo];
   const ecuaciones = inicialV2[tipo] ? [norma + '.', ...metodo] : [
     norma + '. Sección rectangular de hormigón de peso normal con una capa de acero de tracción. Se excluyen las vigas T y el diseño con doble armadura por resistencia.',
     ...metodo,
   ];
+  function verificaciones(d, r) {
+    return [...controles(d, r), ...filasCuantia(tipo, d, r)];
+  }
   function html(d, r, datos) {
     const meta = { ...datos, proyecto: datos?.proyecto || grupo, version: expo.version };
+    const visibles = camposEnCm(d, campos);
     const entradas = Object.entries(d).map(([k, valor]) => {
       const [nombre, unidad] = campos[columnas && k === 'wD' ? 'wDSinPeso' : k];
       const origen = JSON.stringify(valor) === JSON.stringify(ejemplo[k]) ? fuentes[k] || 'FRAVA Viga · ejemplo' : 'Usuario';
-      return [nombre, valorEntrada(k, valor), unidad, origen];
+      return [nombre, valorEntrada(k, visibles[k]), unidad, origen];
     });
     const cuentas = [];
     if (pasos) pasos(d, r, cuentas, tipo === 'sismica' ? null : pasosSeccion(d, r, cuentas));
-    const desarrollo = cuentas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) =>
-      ({ grupo, concepto, cita, formula, sustitucion, valor, unidad, entero }));
+    pasosCuantia(cuentas, tipo, d, r);
+    const desarrollo = cuentas.map(([grupo, concepto, cita, formula, sustitucion, valor, unidad, entero]) => {
+      if (unidad === 'mm→cm') {
+        const [simbolo, expresion] = formula.split(' = ');
+        return { grupo, concepto, cita, formula: `${simbolo}Cm = (${expresion})/10`,
+          sustitucion: `(${sustitucion})/10`, valor: valor / 10, unidad: 'cm',
+          entero: entero && (red => entero(red) / 10) };
+      }
+      return { grupo, concepto, cita, formula, sustitucion, valor, unidad, entero };
+    });
     const resultados = filas(r, d), pruebas = verificaciones(d, r);
     const barras = r.barras ?? d.barras;
     const cantidad = Array.isArray(barras) ? barras.filter(Boolean).join(' + ') : barras;
     const resumen = resumenCaso ? resumenCaso(d, r) : columnas ? pruebas : [
       ['Sección', (d.b ?? d.bw) + ' × ' + d.h, 'mm'],
       ...(tipo === 'cortante' ? [
-        ['Estribos', r.s == null ? 'Sin estribos' : (d.ramas ?? 2) + ' ramas Ø' + (d.estribo ?? 10) + ' c/' + r.s + ' mm'],
+        ['Estribos', r.s == null ? 'Sin estribos' : (d.ramas ?? 2) + ' ramas Ø' + (d.estribo ?? 10) + ' c/' + enCm(r.s) + ' cm'],
         ['Resistencia φVn', num(r.phiVn, 1), 'kN'],
       ] : [
         ['Armado', cantidad ? cantidad + ' Ø' + (d.diametro ?? 16) + ' mm' : 'Sin solución'],
