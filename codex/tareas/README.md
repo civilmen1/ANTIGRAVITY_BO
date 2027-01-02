@@ -224,7 +224,7 @@ Roles y reglas para no duplicar código: [`../ROLES.md`](../ROLES.md).
 | 213 | Losa: refuerzo de las esquinas exteriores del panel | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 | 215 | Blood: el cálculo del panel de Losa en WebAssembly (piloto) | codex | blood/losa | ACEPTADA · integrada (1 ronda) |
 | 216 | Pavimento flexible: módulo de base y subbase con el modelo k-θ | codex | apps/frava-pavimento | ACEPTADA · integrada (1 ronda) |
-| 217 | Losa: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-losa | EN CURSO |
+| 217 | Losa: cuantías en Verificaciones y separación de barras en cm | codex | apps/frava-losa | ACEPTADA · integrada (1 ronda) |
 
 ## Ciclo automático
 
