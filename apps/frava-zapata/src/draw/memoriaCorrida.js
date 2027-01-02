@@ -1,3 +1,5 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasZapata');
 const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { grupoPasos } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { desarrolloBase } = require('../../../frava-viga/src/calc/detalle');
@@ -27,10 +29,10 @@ function resumenCorrida(d, r) {
   ];
   if (s) {
     filas.push(...filasArmado('Transversal del tramo', f), ['Anclaje', a.tipo ?? 'Insuficiente'],
-      ['Longitudinales', s.barras + ' Ø' + d.diametro, 'mm'], ['Separación longitudinal', num(s.separacion), 'mm'],
+      ['Longitudinales', s.barras + ' Ø' + d.diametro, 'mm'], ['Separación longitudinal', enCm(s.separacion), 'cm'],
       ['Empalmes por línea', e.cantidad], ['Longitud de empalme', num(e.longitud), 'mm'],
       ['Largo por línea con empalmes', num(e.largo), 'm']);
-    verificaciones.push(...comprobarArmado([], [['Flexión transversal', f]], d));
+    verificaciones.push(...comprobarArmado([], [['Flexión transversal', f]]));
     if (a.ld != null) {
       verificaciones.push(control('Anclaje · C.15.6', a.disponible, a.tipo === 'recta' ? a.ld : a.ldh,
         'mm', a.tipo === 'recta' || a.disponible >= a.ldh, true));
@@ -39,10 +41,10 @@ function resumenCorrida(d, r) {
   } else verificaciones.push(control('Flexión · C.22-2', f.Mu, f.phiMn, 'kN·m/m', f.cumple));
   if (p) {
     filas.push(['Aplastamiento del muro', num(ap.phiPnbColumna), 'kN/m'], ['Pasadores', p.barras + ' Ø' + p.diametro, 'mm'],
-      ['Capas', p.capas], ['Separación por capa', num(p.separacion), 'mm'], ['Largo por pasador', num(p.longitud), 'mm']);
-    verificaciones.push(control('Pasadores · C.14.3.2', p.As, p.AsMin, 'mm²', p.As >= p.AsMin - 1e-9, true),
-      control('Desarrollo · C.12.3', p.disponible, p.ldc, 'mm', p.cumple, true));
+      ['Capas', p.capas], ['Separación por capa', enCm(p.separacion), 'cm'], ['Largo por pasador', num(p.longitud), 'mm']);
+    verificaciones.push(control('Desarrollo · C.12.3', p.disponible, p.ldc, 'mm', p.cumple, true));
   }
+  verificaciones.push(...filasCuantia(d, r));
   return { filas, verificaciones };
 }
 
@@ -58,7 +60,7 @@ function memoriaCorridaHtml(entrada, r, meta) {
     ...(s ? ['C.15.5.2. Cortante a d de la cara. C.15.4.3. Reparto uniforme en todo el tramo.', minimo,
       'C.12.15.1. Empalme clase B con longitud de desarrollo sin mínimo. Se descuentan los recubrimientos extremos.']
       : ['C.22.7.4 y C.22.4.7. Espesor mínimo 200 mm. Se descuentan 50 mm por vaciado contra suelo para flexión (C.22-2) y cortante (C.22-9).']),
-    ...(p ? ['C.15.8.2.2 y C.14.3.2. Pasadores en dos capas si t supera 250 mm. Separación máxima de 3t y 450 mm.'] : []),
+    ...(p ? ['C.15.8.2.2 y C.14.3.2. Pasadores en dos capas si t supera 250 mm. Separación máxima de 3t y 45 cm.'] : []),
   ];
   const pasos = [], mat = { ...materiales(d), h, R: raizFc(fc) };
   const datos = { ...d, ...mat, ...r, P: r.Ptotal, a: r.vuelo, v: r.brazo, gc: d.gammaHormigon, gs: d.gammaSuelo };
@@ -117,7 +119,7 @@ function memoriaCorridaHtml(entrada, r, meta) {
       Amin: p.AsMin, u: L * 1000 - 2 * mat.rec - dp });
     pas('Acero mínimo', 'C.14.3.2', 'Amin = rho·t·L·10^6', p.AsMin, 'mm²');
     pas('Número de pasadores', 'C.14.3.5', 'N = máx(4; capas·máx(2; ⌈4·Amin/(capas·π·dp²)⌉; ⌈u/mín(3000·t; 450)⌉ + 1))', p.barras);
-    pas('Separación por capa', 'C.14.3.5', 's = u/(N/capas − 1)', p.separacion, 'mm');
+    pas('Separación por capa', 'C.14.3.5', 's = u/(N/capas − 1)', p.separacion, 'mm→cm');
     pasosDesarrolloPasador(pas, p, fy, fcColumna, exterior, radio);
   }
   const entradas = Object.entries(d).map(([k, v]) => {
@@ -125,7 +127,7 @@ function memoriaCorridaHtml(entrada, r, meta) {
     return [nombre, k === 'muro' ? p ? 'Hormigón' : 'Albañilería' : v, unidad,
       ['qadm', 'Df', 'gammaSuelo'].includes(k) ? 'Estudio geotécnico' : 'Proyecto'];
   });
-  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'corrida', '', { filas: entradas }, desarrollo(pasos, d));
+  return documentoZapata(d, r, meta, metodo, filas, verificaciones, 'corrida', '', { filas: entradas }, desarrollo(pasos, d, r));
 }
 
 module.exports = { resumenCorrida, memoriaCorridaHtml };

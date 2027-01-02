@@ -1,4 +1,5 @@
-const { materiales } = require('../calc/armado');
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { avisosCuantia } = require('./cuantiasZapata');
 const { esc, num, control, cuadroControles, documentoHtml, metodoHtml } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { estado } = require('../../../frava-muro/src/draw/documentoMuro');
@@ -55,10 +56,13 @@ function documentoZapata(d, r, datos, metodo, resultados, verificaciones,
       'C.10.2 y C.9.3.2. Se busca c por bisección hasta φPn = Pu en cada dirección. Las distancias se miden desde la cara comprimida y los momentos respecto del centro. No se descuenta el hormigón desplazado. β1 vale 0.85 hasta 28 MPa y baja 0.05 por cada 7 MPa adicionales hasta 0.65.',
       'C.12.17.2 y C.12.15.1. Todas las barras se empalman en clase B. El gancho de la unión se desarrolla sin reducción por acero sobrante. C.12.5 permite k = 0.7 con 65 mm laterales y 50 mm en la pata.');
   }
+  if (verificaciones.some(f => f[0].startsWith('Cuantía máxima'))) {
+    metodo.push('C.10.3.5. La cuantía máxima de flexión se calcula sobre b·d de cada capa con εt = 0.004. El bloque comprimido tiene profundidad β1·3·d/7.');
+  }
   const html = documentoHtml({ app: 'Zapata', prefijo: 'FZ', titulo, meta, tipo, entrada: d, subtitulo: grupo,
     controles: verificaciones, resumen,
     css: 'figure{break-inside:avoid-page}figure figcaption{break-after:auto}figure svg{vertical-align:middle}',
-    avisos: r.avisos, notas: r.notas,
+    avisos: [...new Set([...(r.avisos ?? []), ...avisosCuantia(verificaciones)])], notas: r.notas,
     secciones: `<h2>Datos de entrada</h2><h3>Datos generales</h3>${tablaVial(entradas, ['Dato', 'Valor', 'Unidad', 'Origen'])}${datosEntrada?.extra ?? ''}
     <h2>Método y ecuaciones</h2>${metodoHtml(metodo)}${desarrollo}
     <h2>Resultados</h2>${croquis}${tablaVial(resultados)}` });
@@ -80,7 +84,7 @@ function graficas(tipo, caso, curvas) {
     <h3>Gráficas de diseño</h3>${figuras}${curvas}</section>`;
 }
 
-const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 156 y 117. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 450 mm).';
+const minimo = 'NSR-10 C.10.5.4 y C.7.12.2.1, pp. 156 y 117. Para fy < 420 MPa, ρmín = 0.0020. Para fy ≥ 420 MPa, ρmín = max(0.0014, 0.0018·420/fy). As = max(As requerido, ρmín·b·h), separación ≤ min(3h, 45 cm).';
 const metodoArmado = [
   'ACI 318-08, según el texto de NSR-10 Título C. C.9.2.1, p. 134. Envolvente de 1.4D y 1.2D + 1.6L sin peso propio para el diseño estructural.',
   'Cortante a un canto útil de la cara, C.11-3, p. 180. Punzonamiento a d/2, C.11.11.2.1, pp. 215–217. β es la relación entre lados mayor y menor. Resistencias en N con MPa y mm.',
@@ -95,33 +99,35 @@ function filasCorte(nombre, c) {
 function filasArmado(nombre, f) {
   return [[nombre + ': momento de diseño', num(f.Mu, 1), 'kN·m'],
     [nombre + ': acero', num(f.As, 0), 'mm²'], [nombre + ': barras', num(f.barras, 0)],
-    [nombre + ': separación', num(f.separacion, 0), 'mm']];
+    [nombre + ': separación', enCm(f.separacion), 'cm']];
 }
 
 // En la pantalla estrecha, la referencia acompaña al límite.
 function cuadroZapata(filas) {
   return cuadroControles(filas.map(([titulo, valor, limite, estado, uso]) => {
+    if (titulo.startsWith('Cuantía ')) return [titulo, valor, limite, estado, uso];
     const [nombre, ...fuentes] = titulo.split(' · ');
     const fuente = fuentes.join(' · ');
     return [nombre, valor, fuente ? limite + ' · ' + fuente : limite, estado, uso];
   }));
 }
 
-function comprobarArmado(cortes, flexiones, d, aislada = false) {
-  const { db } = materiales(d);
+function controlSeparacion(nombre, paso, limite, cumple, minimo = false) {
+  const cm = paso == null ? null : paso / 10;
+  const fila = control(nombre, cm, limite / 10, 'cm', cumple, minimo);
+  // Conservar el redondeo hacia el lado que falla cuando las cifras coinciden.
+  if (cm != null) fila[1] = Number(num(cm, 2, cumple ? undefined : limite / 10)) + ' cm';
+  fila[2] = (minimo ? '≥ ' : '≤ ') + enCm(limite) + ' cm';
+  return fila;
+}
+
+function comprobarArmado(cortes, flexiones) {
   return [
     ...cortes.map(([nombre, c]) => control(nombre + ' · C.11', c.Vu, c.phiVc, 'kN', c.cumple, false, 1,
       'Vu ≤ ' + num(c.phiVc, 1) + ' kN')),
-    ...flexiones.map(([nombre, f]) => {
-      const provisto = f.barras == null ? null : f.barras * Math.PI * db ** 2 / 4;
-      const criterio = aislada ? ' · discriminante ≥ 0' : '';
-      const fila = control(nombre + ' · C.15.4' + criterio, provisto, f.As, 'mm²', f.cumple, true, 1,
-        f.As == null ? 'Sin armado viable' : 'As ≥ ' + num(f.As, 1) + ' mm²');
-      if (provisto != null) fila[1] = 'As provisto ' + fila[1];
-      fila[5] = { criterioFlexion: aislada ? 'Mu ≤ φMn, discriminante ≥ 0' : 'Mu ≤ φMn · C.15.4' };
-      return fila;
-    }),
+    ...flexiones.filter(([, f]) => !f.cumple).map(([nombre, f]) =>
+      control(nombre + ' · C.15.4', f.Mu, null, 'kN·m', false, false, 2, 'Sin armado viable')),
   ];
 }
 
-module.exports = { cuadroZapata, documentoZapata, estado, minimo, metodoArmado, filasCorte, filasArmado, comprobarArmado };
+module.exports = { cuadroZapata, documentoZapata, estado, minimo, metodoArmado, filasCorte, filasArmado, comprobarArmado, controlSeparacion };

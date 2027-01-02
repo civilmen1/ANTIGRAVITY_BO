@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
@@ -185,10 +186,9 @@ function planoLosa(caso, { rect, colocarPasadores, vista, opciones }) {
           ' Ø' +
           db +
           ' · Columnas c/' +
-          columnas.separacion +
+          enCm(columnas.separacion, 1) + ' cm' +
           ' · Central c/' +
-          central.separacion +
-          ' mm'
+          enCm(central.separacion, 1) + ' cm'
       );
     });
     return proyectarArmado(v, caras, lineas, { alto: 90, ...opciones });
@@ -221,11 +221,11 @@ function planoLosa(caso, { rect, colocarPasadores, vista, opciones }) {
   const filas = [
     ['Veredicto global', estado(r.cumple), true],
     ['Presión máxima', fijo(r.qmax) + ' kPa'],
-    ['Armado por faja', 'Diámetro y paso en mm', true],
+    ['Armado por faja', 'Ø en mm y paso en cm', true],
   ];
   barras.forEach(({ eje, cara, direccion, db }, i) => {
     for (const [tipo, f] of Object.entries(r.armado[cara][direccion]))
-      filas.push(['P' + (i + 1) + ' · ' + eje + ' · ' + tipo, 'Ø' + db + ' c/' + f.separacion]);
+      filas.push(['P' + (i + 1) + ' · ' + eje + ' · ' + tipo, 'Ø' + db + ' c/' + enCm(f.separacion, 1) + ' cm']);
   });
   return {
     titulo: 'LOSA DE CIMENTACIÓN',

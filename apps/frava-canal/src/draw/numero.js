@@ -35,8 +35,10 @@ function divisiones(min, max, decimales, cantidad = 4) {
 }
 
 const centimetros = formato({ maximumFractionDigits: 2 });
-function enCm(mm) {
-  return mm != null && Number.isFinite(Number(mm)) ? centimetros.format(mm / 10) : '—';
+const centimetrosPlano = formato({ maximumFractionDigits: 1 });
+function enCm(mm, decimales = 2) {
+  const formatoCm = decimales === 1 ? centimetrosPlano : centimetros;
+  return mm != null && Number.isFinite(Number(mm)) ? formatoCm.format(mm / 10) : '—';
 }
 
 // El formulario conserva el texto mientras se edita. El diseño siempre usa mm.

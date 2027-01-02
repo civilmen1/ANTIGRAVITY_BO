@@ -1,9 +1,11 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
+const { filasCuantia } = require('./cuantiasZapata');
 const { control, num } = require('../../../frava-canal/src/draw/controlDocumento');
 const { tablaVial } = require('../../../frava-vial/src/draw/documentoVial');
 const { grupoPasos, pasosReparto } = require('../../../frava-muro/src/draw/desarrolloArmado');
 const { desarrollo, pasosCorte, pasosFlexion, pasosPunzon } = require('./desarrolloArmado');
 const { pasosDesarrolloPasador } = require('./memoriaUnion');
-const { documentoZapata, estado } = require('./documentoZapata');
+const { documentoZapata, controlSeparacion, estado } = require('./documentoZapata');
 const { campos } = require('../ui/datos');
 const { completarLosa, sensibilidadBalasto } = require('../calc/losaCimentacion');
 const { raizFc } = require('../calc/armado');
@@ -43,10 +45,10 @@ function resumenLosa(d, r) {
   for (const f of fajasLosa(r)) {
     filas.push([
       f.nombre,
-      num(f.Mu) + ' kN·m/m · ' + (f.separacion ? 'Ø' + f.db + ' c/' + f.separacion : 'Aumente h'),
-      'mm',
+      num(f.Mu) + ' kN·m/m · ' + (f.separacion ? 'Ø' + f.db + ' c/' + enCm(f.separacion) + ' cm' : 'Aumente h'),
+      '',
     ]);
-    verificaciones.push(control('Paso ' + f.nombre, f.separacion, f.db + Math.max(25, f.db), 'mm', f.cumple, true));
+    verificaciones.push(controlSeparacion('Paso ' + f.nombre, f.separacion, f.db + Math.max(25, f.db), f.cumple, true));
   }
   for (const c of r.columnas)
     verificaciones.push(
@@ -67,6 +69,7 @@ function resumenLosa(d, r) {
             : 'Aumente h';
     fila[0] = nombre + ' · ' + accion;
   }
+  verificaciones.push(...filasCuantia(d, r));
   return { filas, verificaciones };
 }
 
@@ -183,7 +186,7 @@ function desarrolloLosa(d, r) {
       z('Clase B', 'C.12.15.1', 'Le = máx(300; 1.3·psi·fy·db/(K·raiz))', b.empalme, 'mm');
       z('Largo con empalmes', 'Despiece', 'L = luz + (cantidad·empalme − 2·rec)/1000', b.largo, 'm');
     }
-  return desarrollo(pasos, d);
+  return desarrollo(pasos, d, r);
 }
 
 function memoriaLosaHtml(entrada, r, meta, sensibilidad) {
@@ -210,7 +213,7 @@ function memoriaLosaHtml(entrada, r, meta, sensibilidad) {
     'C.15.10.1, C.15.10.2 y C.15.10.3. Placa elástica de 12 grados de libertad por elemento sobre resortes k por área tributaria. Integración de Gauss 3 × 3, ν = 0.20 y módulo de C.8.5.1. Se excluye el método directo.',
     'C.15.2.2. Cargas repartidas en nueve nodos con pesos ¼, ½ y ¼ por eje. Peso propio y sobrecarga pasan al suelo sin flexión. La hipótesis rígida usa la resultante de las columnas.',
     'C.9.2.1. Se envuelven 1.4D y 1.2D + 1.6L. Fuera de las columnas se promedia máx(0, ±M + |Mxy|) por faja. La faja de columnas cubre un cuarto de luz a cada lado y todo el voladizo.',
-    'C.15.10.4. La mitad del mínimo por cara se calcula con h/2. Separación máxima de 3h o 450 mm, redondeada hacia abajo a 10 mm.',
+    'C.15.10.4. La mitad del mínimo por cara se calcula con h/2. Separación máxima de 3h o 45 cm, redondeada hacia abajo a 1 cm.',
     'C.11.2.1.1 y C.11.11.2.1. Cortante a d de la cara y punzonamiento a d/2. Se elige el perímetro de mayor uso.',
     'C.11.11.7 y C.13.5.3.2. Respecto al centroide g del perímetro, γv = 1 − 1/(1 + 2/3·√(a/b)). Se suma el aporte de ambos momentos en cada vértice con J de CR11.11.7.',
     'C.15.8.2.1. Pasadores para el 0.005 del área de columna. C.12.15.1 y C.12.2.4. Empalmes clase B con factor superior 1.3 si hay más de 300 mm debajo.',
@@ -242,9 +245,9 @@ function memoriaLosaHtml(entrada, r, meta, sensibilidad) {
       fajasLosa(r).map((f) => [
         f.nombre,
         ...[f.Mu, f.d, f.AsReq, f.AsMin, f.As, f.AsProvisto].map((x) => num(x)),
-        f.separacion ? 'Ø' + f.db + ' c/' + f.separacion : 'Aumente h',
+        f.separacion ? 'Ø' + f.db + ' c/' + enCm(f.separacion) + ' cm' : 'Aumente h',
       ]),
-      ['Faja', 'Mu', 'd (mm)', 'As req.', 'Mín.', 'As', 'Provisto', 'Barras (mm)']
+      ['Faja', 'Mu', 'd (mm)', 'As req.', 'Mín.', 'As', 'Provisto', 'Barras (Ø en mm)']
     ) +
     '<h3>Secciones críticas de flexión</h3>' +
     tablaVial(

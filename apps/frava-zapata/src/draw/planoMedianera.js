@@ -1,3 +1,4 @@
+const { enCm } = require('../../../frava-canal/src/draw/numero');
 const { grupo, dimension } = require('../../../frava-agua/src/draw/planosAgua');
 const { elegirEscala } = require('../../../frava-canal/src/draw/laminaA3');
 const { extruir, proyectarArmado } = require('../../../frava-canal/src/draw/vista3d');
@@ -17,7 +18,7 @@ function planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opcio
     h2 + r.interior.pasadores.traslapo / 1000 + .05);
   const columnas = [[a1, c1x, c1y], [x2, c2x, c2y]];
   const bases = [[B1 / 2, B1, L1, h1], [x2, B2, L2, h2]];
-  const paso = r.viga.cortante.s, rotulo = 'Ø' + estribo + ' c/' + paso;
+  const paso = r.viga.cortante.s, rotulo = 'Ø' + estribo + ' c/' + enCm(paso, 1) + ' cm';
   // Un único despiece espacial en metros alimenta las proyecciones y el corte.
   const barras = [], seccion = [];
   const retiro = (rv + estribo / 2) / 1000;
@@ -95,7 +96,7 @@ function planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opcio
     v.linea([[(a + b) / 2, -17], [(a + b) / 2, -21], [0, -21]], cota);
     v.texto(0, -25, 'Material compresible · sin apoyo');
     v.texto(0, -39, 'Veredicto global · ' + estado(r.cumple));
-    v.texto(0, -32, 'Estribos cerrados ' + rotulo + ' mm en toda la viga');
+    v.texto(0, -32, 'Estribos cerrados ' + rotulo + ' en toda la viga');
     v.texto(X(B1 / 2), -20, 'h1 = ' + fijo(h1));
     for (const [x, h, et] of [[X(0) - 6, hv, 'hv'], [X(fin) + 6, h2, 'h2']]) {
       dimension(v, [-14, x], [Z(h), x], et + ' = ' + fijo(h), true, x < 0 ? -3 : 4);
@@ -115,7 +116,7 @@ function planoMedianera(caso, { rect, posiciones, colocarPasadores, vista, opcio
     dimension(v, [-y, bv * k / 2 + 5], [y, bv * k / 2 + 5], fijo(hv), true, 4);
     v.texto(-bv * k / 2 - 12, y - 2, 'P1 · ' + r.viga.superior.barras + ' Ø' + d.diametroViga);
     v.texto(-bv * k / 2 - 12, -y + 2, 'P2 · ' + r.viga.inferior.barras + ' Ø' + d.diametroViga);
-    v.texto(0, -37, 'P3 · ' + rotulo + ' mm');
+    v.texto(0, -37, 'P3 · ' + rotulo);
     return v;
   }
   function iso() {

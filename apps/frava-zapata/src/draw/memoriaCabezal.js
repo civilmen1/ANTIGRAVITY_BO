@@ -1,3 +1,4 @@
+const { filasCuantia } = require('./cuantiasZapata');
 const { filasUnion, controlesUnion, pasosUnion } = require('./memoriaUnion');
 const { COMBINACIONES, materiales } = require('../calc/armado');
 const { desarrollo, pasosCantos, pasosCorte, pasosPunzon, pasosFlexion } = require('./desarrolloArmado');
@@ -42,13 +43,14 @@ function resumenCabezal(d, r, memoria = false) {
     ...controlesUnion(r),
     control('Capacidad admisible · C.15.2.2', r.Rmax, d.Radm, 'kN', r.cumpleCapacidad, false, 1, 'Rmax ≤ ' + num(d.Radm, 1) + ' kN'),
     ['Sin tracción · criterio de proyecto', num(r.Rmin, 1) + ' kN', 'Rmin ≥ 0 kN', estado(r.sinTraccion)],
-    ...comprobarArmado(cortes, flexiones, d),
+    ...comprobarArmado(cortes, flexiones),
     control('Pilote en servicio · C.15.11.3', r.Rmax, r.pilote.limiteServicio, 'kN', r.Rmax <= r.pilote.limiteServicio,
       false, 1, '0.25f′c·Ag = ' + num(r.pilote.limiteServicio, 1) + ' kN'),
     control('Pilote mayorado · C.15.11.3', r.RuMax, r.pilote.limiteMayorado, 'kN', r.RuMax <= r.pilote.limiteMayorado,
       false, 1, '0.35f′c·Ag = ' + num(r.pilote.limiteMayorado, 1) + ' kN'),
     deDetalle(control('Altura mínima · C.15.7', r.dX + (d.diametro ?? 16) / 2, 300, 'mm', r.cumpleAltura, true, 0, 'h − empotramiento − recubrimiento ≥ 300 mm')),
   ];
+  verificaciones.push(...filasCuantia(d, r));
   return { filas, verificaciones, criterio: 'Rmax ≤ 0.25f′c·Ag y Ru máx ≤ 0.35f′c·Ag · C.15.11.3' };
 }
 
@@ -129,7 +131,7 @@ function desarrolloCabezal(datos, r) {
     grupo = 'Cortante en ' + eje;
     const corte = r['cortante' + eje], flexion = r['flexion' + eje];
     const seccion = c / 2 + di / 1000;
-    paso('Sección crítica', 'ucrit = c/2 + di/1000', `${c}/2 + ${di}/1000`, seccion, 'm', 'C.15.5');
+    paso('Sección crítica', 'ucrit = 0.5·c + di/1000', `${c}/2 + ${di}/1000`, seccion, 'm', 'C.15.5');
     const signos = m === 1 ? [0] : m === 2 ? [1, -1] : [1, 0, -1];
     const factores = signos.map(signo => {
       const t = signo * radio - seccion;
@@ -149,7 +151,7 @@ function desarrolloCabezal(datos, r) {
       `máx(0; ${valores.map(v => v.V).join('; ')})`, corte.Vu, 'kN', 'C.15.5');
     pasosCorte(filas, grupo, corte, ancho, di, mat.fc, { limite: true });
     grupo = 'Flexión en ' + eje;
-    paso('Momento en la cara', 'Mu = máx(F1; F2)·máx(0; u − c/2)',
+    paso('Momento en la cara', 'Mu = máx(F1; F2)·máx(0; u − 0.5·c)',
       `máx(${valores.map(v => v.F).join('; ')})·máx(0; ${radio} − ${c}/2)`, flexion.Mu, 'kN·m', 'C.15.4');
     pasosFlexion(filas, grupo, flexion, ancho, di, h, mat);
   }
@@ -181,5 +183,5 @@ function desarrolloCabezal(datos, r) {
     paso(nombre, `Plim = ${k}·f′c,p·Ag/1000`, `${k}·${datos.fcPilote ?? mat.fc}·${Ag}/1000`, valor, 'kN', 'C.15.11.3');
   }
   pasosUnion(filas, datos, r);
-  return desarrollo(filas, datos);
+  return desarrollo(filas, datos, r);
 }

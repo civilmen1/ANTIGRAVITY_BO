@@ -91,6 +91,7 @@ test('Las memorias nuevas conservan el momento y marcan el armado inexistente', 
     for (const fila of ['acero', 'barras', 'separación']) {
       assert.ok(html.includes(etiqueta + ': ' + fila + '</td><td>—</td>'));
     }
+    assert.ok(html.includes(etiqueta + ': separación</td><td>—</td><td>cm</td>'));
     assert.match(html, new RegExp(etiqueta + ': momento de diseño</td><td>[0-9]'));
   }
 });
